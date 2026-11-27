@@ -18,6 +18,7 @@ import type { PresentadorDePagina } from '../components/pages/CabeceraDePagina';
 import { PALETA_WEEPAGE as P, RADIO_WEEPAGE, interfazWeePage } from '../constants/estiloWeePage';
 import { RellenoDeMarca } from '../components/GradienteDeMarca';
 import { useDireccion } from '../hooks/useDireccion';
+import ReportSheet from '../components/ReportSheet';
 
 /*
  * UNA WEË PAGE, VISTA DESDE FUERA — la plantilla negra de museo (boceto aprobado por el dueño, 2026-11-23).
@@ -49,6 +50,7 @@ const WeePageScreen: React.FC = () => {
   const [sigue, setSigue] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [escena, setEscena] = useState<{ title: string; videoURL: string; posterURL: string } | null>(null);
+  const [denunciando, setDenunciando] = useState(false);
   const desplazable = useRef<ScrollView>(null);
 
   useFocusEffect(useCallback(() => {
@@ -163,6 +165,12 @@ const WeePageScreen: React.FC = () => {
                   <TouchableOpacity onPress={compartir} style={[s.botonIcono, s.botonSuperficie]} accessibilityRole="button" accessibilityLabel={t('pages.share')}>
                     <Ionicons name="share-outline" size={19} color={P.tinta} />
                   </TouchableOpacity>
+                  {/* Denunciar la Página (pauta 1.2 de Apple): una Página es una entidad. Solo con sesión y nunca la propia. */}
+                  {!esMia && !!user && (
+                    <TouchableOpacity onPress={() => setDenunciando(true)} style={[s.botonIcono, s.botonSuperficie]} accessibilityRole="button" accessibilityLabel={t('moderation.report')}>
+                      <Ionicons name="flag-outline" size={19} color={P.tinta} />
+                    </TouchableOpacity>
+                  )}
                 </View>
               )}
               debajoDeAcciones={myWees.disponible && !myWees.cargando ? (
@@ -191,6 +199,10 @@ const WeePageScreen: React.FC = () => {
             <IconoDireccional name="arrow-back" size={22} color={P.tinta} />
           </TouchableOpacity>
         </View>
+      )}
+
+      {denunciando && !!pagina && !esMia && (
+        <ReportSheet visible={denunciando} onClose={() => setDenunciando(false)} objetivo={{ type: 'ENTITY', id: pagina.id }} surface="wee_page" />
       )}
 
       <Modal visible={!!escena} animationType="fade" onRequestClose={() => setEscena(null)} supportedOrientations={['portrait', 'landscape']}>

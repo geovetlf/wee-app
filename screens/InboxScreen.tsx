@@ -20,6 +20,7 @@ import { useUserProfile } from '../contexts/UserProfileContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { messagesService, Conversation, claveDeAvisoGuardado } from '../services/messagesService';
 import { useConversaciones } from '../hooks/useConversaciones';
+import { useBloqueados } from '../hooks/useBloqueados';
 import { getRelativeTime } from '../utils/formatoCorto';
 import { InboxStackParamList } from '../navigation/InboxStackNavigator';
 import Header from '../components/Header';
@@ -54,6 +55,7 @@ const InboxScreen = () => {
    * sola al cambiar de cara.
    */
   const { conversaciones, cargando } = useConversaciones();
+  const { estaBloqueado } = useBloqueados();
   useEffect(() => {
     setConversations(conversaciones);
     setLoading(cargando);
@@ -81,15 +83,17 @@ const InboxScreen = () => {
     messagesService.deleteConversation(id).catch(console.error);
   };
 
+  /* Las conversaciones con una identidad bloqueada no salen en la bandeja (pauta 1.2 de Apple); desbloquear la devuelve. */
+  const sinBloqueadas = conversations.filter(c => !estaBloqueado(c.participants.find(id => id !== activeUid)));
   const filtered = search.trim()
-    ? conversations.filter(c => {
+    ? sinBloqueadas.filter(c => {
         const otherId = c.participants.find(id => id !== activeUid);
         if (!otherId) return false;
         const name = paraBuscar(c.participantsData[otherId]?.displayName);
         const msg = paraBuscar(c.lastMessage?.content);
         return name.includes(paraBuscar(search)) || msg.includes(paraBuscar(search));
       })
-    : conversations;
+    : sinBloqueadas;
 
   // ─── Render item ───
   const renderItem = ({ item }: { item: Conversation }) => {

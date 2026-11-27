@@ -38,6 +38,9 @@ import { confirmAction, notify } from '../utils/notify';
 import TextoEnMayusculas from '../components/TextoEnMayusculas';
 import EtiquetaDemo from '../components/EtiquetaDemo';
 import { RellenoDeMarca } from '../components/GradienteDeMarca';
+import MenuDeSeguridad from '../components/MenuDeSeguridad';
+import { useBloqueados, useEsCaraPropia } from '../hooks/useBloqueados';
+import { referenciaPublicaDe } from '../utils/identidadPublica';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const BANNER_HEIGHT = 160;
@@ -73,6 +76,15 @@ const UserProfileScreen: React.FC = () => {
    * ella este perfil se quedaba sin botón de ËContact.
    */
   const econtact = useEContact(userProfile?.uid);
+
+  /*
+   * DENUNCIAR Y BLOQUEAR ESTE PERFIL (pauta 1.2 de Apple). El ⋯ abre el menú común: denunciar va como `ENTITY` con su
+   * referencia pública (la entidad si la tiene; si no, su uid, que el servidor resuelve leyendo el perfil) y bloquear
+   * guarda su identidad en la lista privada de la cuenta. Nunca sobre una cara propia.
+   */
+  const [opcionesDelPerfil, setOpcionesDelPerfil] = useState(false);
+  const { estaBloqueado, desbloquear } = useBloqueados();
+  const esCaraPropia = useEsCaraPropia();
 
   const [userPosts, setUserPosts] = useState<Post[]>([]);
   const [userReposts, setUserReposts] = useState<Post[]>([]);
@@ -497,8 +509,10 @@ const UserProfileScreen: React.FC = () => {
     );
   }
 
-  // Verificar si es el perfil del usuario actual
-  const isOwnProfile = user?.uid === userId;
+  // Verificar si es el perfil del usuario actual (cualquiera de sus caras, no solo el Perfil Real)
+  const isOwnProfile = user?.uid === userId || esCaraPropia(userProfile.uid) || esCaraPropia(userId);
+  const perfilBloqueado = !isOwnProfile && estaBloqueado(userProfile.uid);
+  const referenciaDelPerfil = referenciaPublicaDe(userProfile);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -633,12 +647,40 @@ const UserProfileScreen: React.FC = () => {
 
               <TouchableOpacity
                 style={[styles.moreButton, { backgroundColor: theme.colors.surface }]}
-                onPress={() => {/* Menu de opciones */}}
+                onPress={() => (user ? setOpcionesDelPerfil(true) : navigation.navigate('Login'))}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={t('wall.moreOptions')}
               >
                 <IconoDeTrazo name="ellipsis-horizontal" size={20} color={theme.colors.text} />
               </TouchableOpacity>
             </View>
+          )}
+
+          {perfilBloqueado && (
+            <View style={[styles.avisoDeBloqueo, { backgroundColor: theme.colors.surface }]} accessibilityLiveRegion="polite">
+              <IconoDeTrazo name="ban-outline" size={18} color={theme.colors.textSecondary} />
+              <Text style={[styles.textoDeBloqueo, { color: theme.colors.text }]}>{t('moderation.blockedNotice')}</Text>
+              <TouchableOpacity
+                onPress={() => { desbloquear(userProfile.uid).catch(() => notify(t('moderation.blockFailed'))); }}
+                accessibilityRole="button"
+                accessibilityLabel={t('moderation.unblock')}
+                hitSlop={8}
+              >
+                <Text style={[styles.textoDeBloqueo, { color: tinta, fontWeight: '700' }]}>{t('moderation.unblock')}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {!isOwnProfile && opcionesDelPerfil && (
+            <MenuDeSeguridad
+              visible={opcionesDelPerfil}
+              onClose={() => setOpcionesDelPerfil(false)}
+              denuncia={referenciaDelPerfil ? { type: 'ENTITY', id: referenciaDelPerfil } : null}
+              identidad={userProfile.uid}
+              nombre={userProfile.displayName}
+              surface="profile"
+            />
           )}
 
           {isOwnProfile && (
@@ -869,6 +911,19 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avisoDeBloqueo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+    padding: SPACING.md,
+    borderRadius: BORDER_RADIUS.lg,
+    marginTop: SPACING.md,
+  },
+  textoDeBloqueo: {
+    flexShrink: 1,
+    fontSize: FONT_SIZE.sm,
   },
   editProfileButton: {
     flex: 1,

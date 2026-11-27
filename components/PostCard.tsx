@@ -54,7 +54,9 @@ import { formatNumber, getRelativeTime } from '../utils/formatoCorto';
 import AvatarDisplay from './avatars/AvatarDisplay';
 import ImageViewer from './ImageViewer';
 import ReportSheet from './ReportSheet';
+import { useBloqueados } from '../hooks/useBloqueados';
 import Poll from './Poll';
+import TarjetaDeTitular from './motores/TarjetaDeTitular';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS, ICON_SIZE } from '../constants/design';
 import { scale } from '../utils/scale';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -192,6 +194,8 @@ const PostCard: React.FC<PostCardProps> = ({
   const tinta = theme.dark ? '#FAFAFA' : '#0A0A0A';
   const { user } = useAuth();
   const { userProfile: activeProfile, realProfile, weeProfile, alterEgos = [] } = useUserProfile();
+  /* Bloquear (pauta 1.2 de Apple): la lista privada de la cuenta. Lo de una identidad bloqueada no se pinta. */
+  const { estaBloqueado, bloquear } = useBloqueados();
   const navigation = useNavigation<PostCardNavigationProp>();
   const isFocused = useIsFocused();
 
@@ -803,6 +807,24 @@ const PostCard: React.FC<PostCardProps> = ({
     setDenunciando(true);
   };
 
+  /*
+   * BLOQUEAR A QUIEN LA FIRMA (pauta 1.2 de Apple). Se bloquea la identidad que se VE —en un repost, la del original—,
+   * con confirmación, y desde ese momento sus publicaciones, comentarios, Weëls y mensajes dejan de pintarse para esta
+   * cuenta (`useBloqueados`). No se le avisa. Sin sesión, a registrarse, como el resto del menú.
+   */
+  const handleBlockAuthor = async (identidad: string | undefined, nombre: string | undefined) => {
+    setMenuVisible(false);
+    if (!user) { navigateToRegister(); return; }
+    if (!identidad) return;
+    const titulo = t('moderation.blockTitle', { nombre: nombre || t('common.user') });
+    if (!(await confirmAction(titulo, t('moderation.blockBody'), t('moderation.block'), true, t))) return;
+    try {
+      await bloquear(identidad);
+    } catch {
+      notify(t('moderation.blockFailed'));
+    }
+  };
+
   const handleTextPress = (text: string) => {
     if (text.startsWith('#')) {
       // TODO: Navegar a búsqueda con hashtag
@@ -1202,6 +1224,11 @@ const PostCard: React.FC<PostCardProps> = ({
     return null;
   }
 
+  /* Lo de una identidad bloqueada por esta cuenta no se pinta: ni su publicación ni el repost de ella. */
+  if (estaBloqueado(displayPost.userId) || estaBloqueado(post.userId)) {
+    return null;
+  }
+
   /*
    * LO QUE HAY DENTRO DEL MENÚ DE LOS TRES PUNTOS.
    *
@@ -1258,6 +1285,19 @@ const PostCard: React.FC<PostCardProps> = ({
         <TouchableOpacity style={[styles.menuOption, puedeDenunciar && separadorDelMenu]} onPress={handleDeletePost}>
           <IconoDeTrazo name="trash-outline" size={20} color={tinta} />
           <Text style={[styles.menuOptionText, { color: tinta }]}>{t('wall.deletePost')}</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Bloquear a quien la firma: solo lo ajeno, igual que denunciar. */}
+      {puedeDenunciar && (
+        <TouchableOpacity
+          style={[styles.menuOption, separadorDelMenu]}
+          onPress={() => { void handleBlockAuthor(displayPost.userId, postAuthor?.displayName); }}
+          accessibilityRole="button"
+          accessibilityLabel={t('moderation.block')}
+        >
+          <IconoDeTrazo name="ban-outline" size={20} color={theme.colors.textSecondary} />
+          <Text style={[styles.menuOptionText, { color: theme.colors.text }]}>{t('moderation.block')}</Text>
         </TouchableOpacity>
       )}
 
@@ -2065,4 +2105,14 @@ const styles = StyleSheet.create({
  * la que cambió. Con las mismas props, la tarjeta se queda como está. Para que
  * surta efecto, quien la monta le pasa funciones estables (`useCallback`).
  */
-export default React.memo(PostCard);
+/*
+ * Motores de contenido (2026-11-26): un titular de una cuenta oficial de Weë no es una publicación de una persona —no
+ * tiene autor que cargar, ni reacciones de persona—: se pinta con su propia tarjeta, que abre la fuente e invita a hacer
+ * un Weël sobre él. Se decide AQUÍ, fuera de PostCard, para no alterar el orden de sus hooks.
+ */
+const PublicacionOTitular: React.FC<PostCardProps> = (props) => {
+  if (props.post.motor && props.post.enlace) return <TarjetaDeTitular post={props.post} enMuro={props.variante === 'muro'} />;
+  return <PostCard {...props} />;
+};
+
+export default React.memo(PublicacionOTitular);

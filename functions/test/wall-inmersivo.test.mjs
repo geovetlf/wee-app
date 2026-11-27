@@ -36,7 +36,9 @@ console.log('\n── C · La lógica social es la de siempre ──');
 check('6) votar es useVote, que vota la cuenta', /useVote\(\{[\s\S]*?userId: user\?\.uid/.test(PIEZA));
 check('7) guardar es useBookmarks', /useBookmarks\(\)/.test(PIEZA));
 check('8) comentar abre la hoja única de ComentariosContext', /useComentariosDeLaPublicacion\(\)/.test(PIEZA) && /abrirComentarios\(visible\)/.test(PIEZA));
-check('9) denunciar es ReportSheet sobre la publicación', /<ReportSheet[\s\S]*?objetivo=\{\{ type: 'POST', id: visible\.id! \}\}/.test(PIEZA));
+/* Desde la pauta 1.2 de Apple el ⋯ abre MenuDeSeguridad (denunciar + bloquear), que monta la misma ReportSheet. */
+check('9) denunciar es ReportSheet sobre la publicación (vía MenuDeSeguridad, que también bloquea)',
+  /<MenuDeSeguridad[\s\S]*?denuncia=\{\{ type: 'POST', id: visible\.id! \}\}/.test(PIEZA) && /<ReportSheet/.test(leer('components/MenuDeSeguridad.tsx')));
 check('10) el perfil se abre por la referencia pública, no por el uid', /referenciaPublicaDe\(perfil\) \?\? uid/.test(PIEZA) && /navigate\('UserProfile'/.test(PIEZA));
 check('11) un repost enseña la original y quién la compartió', /postsService\.getById\(post\.originalPostId!\)/.test(PIEZA) && /wall\.repostedBy/.test(PIEZA));
 check('12) sin sesión, las acciones piden entrar en vez de fallar', /const conSesion = /.test(PIEZA) && /conSesion\(\(\) => abrirComentarios/.test(PIEZA));
@@ -155,7 +157,7 @@ check('29) la librería: en la web una tarjeta no modal pinta en «modo página�
 const DESCRIPTORES = (() => { const f = path.join(RAIZ, 'node_modules/@react-navigation/core/src/useDescriptors.tsx'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; })();
 check('30) la librería: las opciones de una pantalla se juntan con Object.assign (cardStyle se sustituye, no se suma)', /Object\.assign\(\s*acc,/.test(DESCRIPTORES));
 check('31) la lista abre en la semilla: initialScrollIndex y la página inicial del ajuste salen del mismo índice, con altura fija',
-  /initialScrollIndex=\{Math\.min\(semilla\?\.indice \?\? 0, /.test(PANTALLA) && /useAjusteVerticalWeb<Post>\(alto, posts\.length, semilla\?\.indice \?\? 0\)/.test(PANTALLA)
+  /initialScrollIndex=\{Math\.min\(semilla\?\.indice \?\? 0, /.test(PANTALLA) && /useAjusteVerticalWeb<Post>\(alto, (?:posts|postsVisibles)\.length, semilla\?\.indice \?\? 0\)/.test(PANTALLA)
   && /getItemLayout=\{\(_, index\) => \(\{ length: alto, offset: alto \* index, index \}\)\}/.test(PANTALLA));
 
 console.log(fallos ? `\n✘ ${fallos} fallos` : '\n✔ todo bien');

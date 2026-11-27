@@ -13,6 +13,7 @@ import { IconoDeTrazo } from '../components/icons/IconoDeTrazo';
 import IconoDireccional from '../components/IconoDireccional';
 import type { NombreDeIcono } from '../components/icons/trazosDeWee';
 import { EDAD_MINIMA } from '../utils/edadMinima';
+import { OPERADOR } from '../constants/operador';
 
 interface FaqItem {
   /* El icono es un identificador de la familia IconoWee, no una frase: no se traduce. */
@@ -64,8 +65,15 @@ const HelpScreen: React.FC = () => {
         <Text style={[styles.sectionTitle, { color: tinta }]} accessibilityRole="header">{t('help.legalTitle')}</Text>
       </View>
       <View style={[styles.bloque, { backgroundColor: tono }]}>
+        <Text style={[styles.answer, { color: tinta }]}>{t('help.legalOperator', { ...OPERADOR })}</Text>
+        <Text style={[styles.answer, { color: tinta }]}>{t('help.legalAge', { edad: EDAD_MINIMA })}</Text>
         <Text style={[styles.answer, { color: tinta }]}>{t('help.legalBody')}</Text>
+        <Text style={[styles.answer, { color: tinta }]}>{t('help.legalIdentity')}</Text>
         <Text style={[styles.answer, { color: tinta }]}>{t('help.legalVisibility')}</Text>
+        <Text style={[styles.answer, { color: tinta }]}>{t('help.legalReport')}</Text>
+        <Text style={[styles.answer, { color: tinta }]}>{t('help.legalBlock')}</Text>
+        <Text style={[styles.answer, { color: tinta }]}>{t('help.legalDelete')}</Text>
+        <Text style={[styles.answer, { color: tinta }]}>{t('help.legalHeadlines')}</Text>
         <Text style={[styles.answer, { color: theme.colors.textSecondary }]}>{t('help.legalPending')}</Text>
       </View>
     </View>

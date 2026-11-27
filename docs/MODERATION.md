@@ -215,6 +215,39 @@ de denunciar es el primer componente que la usa: sentido en la raíz, sentido en
 textos, ninguna propiedad física de lado, ni separación de letras ni mayúsculas
 forzadas. **Nada de esto activa RTL**: hoy devuelve `ltr` siempre.
 
+## 12. Pauta 1.2 de Apple: denunciar y bloquear en todo lo que publica la gente (2026-11-27)
+
+Lo vigila `functions/test/apple-ugc-legal.test.mjs` (en `npm test`).
+
+**Dónde se denuncia** — siempre con la hoja única `ReportSheet`, solo con sesión y nunca sobre una cara propia:
+
+| Superficie | Objetivo | Cómo se abre |
+|---|---|---|
+| Publicación (`PostCard`) | `POST` | ⋯ → Denunciar (el de siempre) |
+| Muro inmersivo (`PublicacionInmersiva`) | `POST` | ⋯ → `MenuDeSeguridad` |
+| Weëls (`ReelsScreen`) | `POST` | bandera del carril |
+| Comentario (`CommentCard`) | `COMMENT` | ⋯ → `MenuDeSeguridad` |
+| Perfil (`UserProfileScreen`) | `ENTITY` (referencia pública) | ⋯ → `MenuDeSeguridad` |
+| WeeTalk (`ConversationScreen`) | `ENTITY` (la otra persona) | ⋯ de la cabecera → `MenuDeSeguridad` |
+| WeëPage (`WeePageScreen`) | `ENTITY` (la Página) | bandera junto a Compartir |
+
+`MenuDeSeguridad` no es otra hoja de denunciar: es el menú corto «Denunciar · Bloquear» que monta la misma
+`ReportSheet`. El resolutor `ENTITY` del servidor lee, por este orden, la entidad (`entities/{ent_…}`), un perfil que
+aún no tiene entidad (`users/{uid}`, dueño por `entidadDelPerfil` o, si no, por su firma) y una WeëPage
+(`pages/{id}`, dueña por `private/ownership` o el campo público antiguo). Un **mensaje** de WeeTalk suelto no se
+denuncia todavía: su identificador vive dentro de la conversación y el contrato solo admite un id; se denuncia a la
+persona. Abrir `MESSAGE` exige ampliar la petición con la conversación (decisión pendiente).
+
+**Bloquear** — `services/bloqueadosService.ts` + `hooks/useBloqueados.ts`: la lista privada de la CUENTA en
+`users/{uid}/blockedUsers/{identidad}` (reglas: solo el dueño; forma cerrada; nadie se bloquea a sí mismo). Se
+bloquea la identidad que se ve (el `uid` del perfil que firma), sin deducir la cuenta de detrás. Ocultan lo bloqueado:
+`PostCard`, `CommentCard`, `WallScreen`, `ReelsScreen`, `InboxScreen` y `ConversationScreen`. No se le avisa a la
+persona bloqueada. **Es un ocultado en el cliente**: el servidor no impide todavía que la persona bloqueada escriba
+por WeeTalk (sus mensajes llegan, pero no se pintan).
+
+**Los titulares de los motores de contenido** (`components/motores/TarjetaDeTitular.tsx`) no se denuncian ni se
+moderan (decisión del dueño): `PostCard` los desvía antes de su menú.
+
 ## 11. Cómo se prueba
 
 ```bash

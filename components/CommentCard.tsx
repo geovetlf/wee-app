@@ -14,6 +14,8 @@ import AvatarDisplay from './avatars/AvatarDisplay';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS, ICON_SIZE } from '../constants/design';
 import { scale } from '../utils/scale';
 import EtiquetaPersonajeWee from './personaje/EtiquetaPersonajeWee';
+import MenuDeSeguridad from './MenuDeSeguridad';
+import { useBloqueados, useEsCaraPropia } from '../hooks/useBloqueados';
 
 interface CommentCardProps {
   comment: Comment;
@@ -40,6 +42,14 @@ const CommentCard: React.FC<CommentCardProps> = ({ comment, onProfilePress }) =>
   const { user } = useAuth();
   const { userProfile: commentAuthor, loading: loadingAuthor } = useUserById(comment.userId);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
+  /*
+   * DENUNCIAR Y BLOQUEAR (pauta 1.2 de Apple). El ⋯ del comentario abre el menú común: «Denunciar» lleva a la hoja de
+   * siempre con `COMMENT` y «Bloquear» a la lista privada de la cuenta. Solo con sesión y nunca en un comentario propio.
+   */
+  const [opciones, setOpciones] = useState(false);
+  const { estaBloqueado } = useBloqueados();
+  const esPropia = useEsCaraPropia();
+  const ofreceOpciones = !!user && !!comment.id && !esPropia(comment.userId);
 
   /*
    * El voto, con respuesta inmediata. Se pinta lo que la persona acaba de
@@ -118,6 +128,9 @@ const CommentCard: React.FC<CommentCardProps> = ({ comment, onProfilePress }) =>
     );
   };
 
+  /* El comentario de una identidad bloqueada no se pinta. */
+  if (estaBloqueado(comment.userId)) return null;
+
   return (
     <View style={styles.fila}>
       <TouchableOpacity onPress={() => onProfilePress?.(referenciaPublicaDe(commentAuthor) ?? comment.userId)} activeOpacity={0.7} disabled={loadingAuthor}>
@@ -161,11 +174,34 @@ const CommentCard: React.FC<CommentCardProps> = ({ comment, onProfilePress }) =>
         <View style={styles.acciones}>
           {pulgar('agree', aFavor, t('wall.agreeWithComment'))}
           {pulgar('disagree', enContra, t('wall.disagreeWithComment'))}
+          {ofreceOpciones && (
+            <TouchableOpacity
+              style={styles.pulgar}
+              onPress={() => setOpciones(true)}
+              activeOpacity={0.6}
+              accessibilityRole="button"
+              accessibilityLabel={t('wall.moreOptions')}
+              hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+            >
+              <Ionicons name="ellipsis-horizontal" size={ICON_SIZE.xs} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
       {!!comment.imageUrl && (
         <ImageViewer visible={imageViewerVisible} imageUrls={[comment.imageUrl]} onClose={() => setImageViewerVisible(false)} />
+      )}
+
+      {ofreceOpciones && opciones && (
+        <MenuDeSeguridad
+          visible={opciones}
+          onClose={() => setOpciones(false)}
+          denuncia={{ type: 'COMMENT', id: comment.id! }}
+          identidad={comment.userId}
+          nombre={commentAuthor?.displayName}
+          surface="comment"
+        />
       )}
     </View>
   );

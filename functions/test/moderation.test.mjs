@@ -493,7 +493,9 @@ console.log('\n── E · Estructura: lo que hay, y lo que a propósito no hay 
    * (followingId + createdAt) y el de `users` por cuentaEstado + borrarEn (eliminar cuenta); preparados y sin desplegar.
    */
   check('111) UN índice nuevo y justificado —la cola: estado + antigüedad—, y los de antes siguen',
-    deReportes.length === 1 && igual(deReportes[0].fields.map((c) => [c.fieldPath, c.order]), [['status', 'ASCENDING'], ['createdAt', 'ASCENDING']]) && indices.length === 41,
+    deReportes.length === 1 && igual(deReportes[0].fields.map((c) => [c.fieldPath, c.order]), [['status', 'ASCENDING'], ['createdAt', 'ASCENDING']])
+    /* 42: +1 de los motores de contenido (2026-11-26): «Weëls sobre esto» = posts por respondeA.postId + createdAt. */
+    && indices.length === 42,
     `${deReportes.length} de reports, ${indices.length} en total`);
   check('112) el contrato de contenido ya tenía la costura: `moderationStatus` y `moderationCaseId` siguen ahí, sin tocar',
     /export type ModerationStatus = 'clear' \| 'pending' \| 'restricted' \| 'removed';/.test(leer('functions/src/core/content/content.ts')));
@@ -561,7 +563,8 @@ console.log('\n── G · Idiomas: los que haya, y sin dar por hecho que se lee
   const locales = fs.readdirSync(path.resolve(RAIZ, DIR), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
   const clavesDe = (loc) => [...leer(`${DIR}/${loc}/moderation.ts`).matchAll(/^ {2}([A-Za-z][A-Za-z0-9_]*): '(.*)',$/gm)].map(([, k, v]) => [k, v]);
   const es = clavesDe('es');
-  check('137) el español define veinticuatro claves, y todas con texto', es.length === 24 && es.every(([, v]) => v.trim().length > 0));
+  /* 24 de denunciar + 6 de bloquear (pauta 1.2 de Apple, 2026-11-27: functions/test/apple-ugc-legal.test.mjs). */
+  check('137) el español define treinta claves (24 de denunciar y 6 de bloquear), y todas con texto', es.length === 30 && es.every(([, v]) => v.trim().length > 0));
   const sinModulo = locales.filter((l) => !existe(`${DIR}/${l}/moderation.ts`));
   check(`138) los ${locales.length} diccionarios que existen tienen el módulo`, sinModulo.length === 0 && locales.length >= 11, sinModulo.join(', '));
   const desparejos = locales.filter((l) => !igual(clavesDe(l).map(([k]) => k), es.map(([k]) => k)) || clavesDe(l).some(([, v]) => !v.trim()));
@@ -570,7 +573,7 @@ console.log('\n── G · Idiomas: los que haya, y sin dar por hecho que se lee
   check('140) y registrado en su índice', sinRegistrar.length === 0, sinRegistrar.join(', '));
   check('141) la marca no se traduce: «Weë» en la confirmación de todos', locales.every((l) => clavesDe(l).find(([k]) => k === 'successBody')[1].includes('Weë')));
   check('142) tipados contra el español: si falta una clave, no compila', locales.filter((l) => l !== 'es').every((l) => /export const moderation: typeof import\('\.\.\/es\/moderation'\)\.moderation = \{/.test(leer(`${DIR}/${l}/moderation.ts`))));
-  const copiados = locales.filter((l) => l !== 'es' && l !== 'pt-PT' && clavesDe(l).filter(([k, v]) => k !== 'reasonSpam' && v === es.find(([k2]) => k2 === k)[1]).length > 2);
+  const copiados = locales.filter((l) => l !== 'es' && l !== 'pt-PT' && clavesDe(l).filter(([k, v]) => !['reasonSpam', 'block', 'unblock'].includes(k) && v === es.find(([k2]) => k2 === k)[1]).length > 2);
   check('143) traducidos de verdad, no copiados del español', copiados.length === 0, copiados.join(', '));
 
   const PROMESAS = { es: /revis|elimin|borr|quitar/i, en: /review|remov|delet|taken down/i, pt: /analis|remov|exclu/i, 'pt-PT': /analis|remov|elimin/i, fr: /examin|supprim|retir/i, it: /esamin|rimoss|elimin/i, de: /prüf|entfern|gelösch/i };

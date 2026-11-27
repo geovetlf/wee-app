@@ -499,9 +499,32 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // «Tus secciones» (motores de contenido, 2026-11-27): qué titulares ver más o no ver. Solo el dueño, solo ese
+      // documento, y solo con niveles conocidos.
+      match /preferencias/{docId} {
+        allow read: if isAuthenticated() && request.auth.uid == userId && docId == 'contenido';
+        allow write: if isAuthenticated() && request.auth.uid == userId && docId == 'contenido'
+          && request.resource.data.keys().hasOnly(['secciones', 'updatedAt', 'pais'])
+          && (!('secciones' in request.resource.data) || request.resource.data.secciones is map)
+          && (!('pais' in request.resource.data) || request.resource.data.pais == null
+              || (request.resource.data.pais is string && request.resource.data.pais.size() == 2));
+      }
+
       // Guardados: solo el dueño lee y escribe sus marcadores
       match /bookmarks/{postId} {
         allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      }
+
+      // Bloqueados (pauta 1.2 de Apple, services/bloqueadosService.ts): la lista PRIVADA de la cuenta. Solo su dueño la
+      // lee y la escribe; cada documento es la identidad bloqueada (su id) y no lleva nada más que eso y la fecha. Nadie
+      // se bloquea a sí mismo, y nadie más puede saber a quién ha bloqueado una cuenta.
+      match /blockedUsers/{blockedId} {
+        allow read, delete: if isAuthenticated() && request.auth.uid == userId;
+        allow create, update: if isAuthenticated() && request.auth.uid == userId
+          && blockedId != userId
+          && request.resource.data.keys().hasOnly(['blockedId', 'createdAt'])
+          && request.resource.data.blockedId == blockedId
+          && request.resource.data.createdAt is timestamp;
       }
 
       // "Mis documentos" de Weë Writer: solo el dueño
@@ -584,11 +607,21 @@ service cloud.firestore {
     // lo pone la desactivación de la cuenta. Ningún cliente los crea ni los cambia, y
     // el texto de algo escrito por la IA no se reescribe a mano (seguiría marcado como
     // IA con palabras de otro). Borrarlo, su autor sí puede.
+    // `motor`, `enlace` y `pageId`: las publicaciones de los motores de contenido de Weë (functions/src/motores). Solo
+    // el servidor las escribe: nadie puede hacerse pasar por una cuenta oficial de Weë ni colgar un titular «de Weë».
     function sinMarcasDelServidor() {
-      return !('autonomo' in request.resource.data) && !('ocultaPorDesactivacion' in request.resource.data);
+      return !('autonomo' in request.resource.data) && !('ocultaPorDesactivacion' in request.resource.data)
+        && !('motor' in request.resource.data) && !('enlace' in request.resource.data) && !('pageId' in request.resource.data);
+    }
+    // «Haz tu Weël sobre esto» (motores de contenido, 2026-11-26): solo el id de la publicación que comenta, nada más.
+    function respondeABienFormado() {
+      return !('respondeA' in request.resource.data) || (
+        request.resource.data.respondeA is map && request.resource.data.respondeA.keys().hasOnly(['postId'])
+        && request.resource.data.respondeA.postId is string && request.resource.data.respondeA.postId.size() > 0
+        && request.resource.data.respondeA.postId.size() <= 128);
     }
     function marcaIntacta(camposDelTexto) {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['autonomo', 'ocultaPorDesactivacion'])
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['autonomo', 'ocultaPorDesactivacion', 'motor', 'enlace', 'pageId'])
         && !(resource.data.get('autonomo', false) == true
              && request.resource.data.diff(resource.data).affectedKeys().hasAny(camposDelTexto));
     }
@@ -602,7 +635,7 @@ service cloud.firestore {
       // Se publica con la identidad real o con la Weë (hidi), y SIEMPRE tienen
       // que ser identidades de esta misma cuenta.
       // Con alter egos (F3): cualquiera de las caras de la cuenta (`esMia`).
-      allow create: if isAuthenticated() && visibilidadDeclarada() && sinMarcasDelServidor() &&
+      allow create: if isAuthenticated() && visibilidadDeclarada() && sinMarcasDelServidor() && respondeABienFormado() &&
         esMia(request.resource.data.userId);
 
       // El autor puede actualizar su post, o cualquier usuario autenticado puede actualizar contadores.
@@ -1387,6 +1420,13 @@ service cloud.firestore {
       // `resource == null`: la app empieza a escuchar su trabajo ANTES de que el servidor lo cree (un documento que no
       // existe no enseña nada); sin esto el oyente moría con permission-denied y la pantalla se quedaba «En cola».
       allow read: if isAuthenticated() && (resource == null || resource.data.accountId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // WITE · verificación de persona real en BytePlus (functions/src/wite/verificacion.ts). La persona lee SOLO la suya
+    // (para saber si ya está verificada); escribe únicamente el servidor. El token de BytePlus nunca se guarda: su huella.
+    match /realPersonVerifications/{accountId} {
+      allow read: if isAuthenticated() && request.auth.uid == accountId;
       allow write: if false;
     }
 

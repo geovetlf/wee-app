@@ -22,7 +22,8 @@ import { seccionDe } from '../../utils/sectionFeed';
 import { notify } from '../../utils/notify';
 import AvatarDisplay from '../avatars/AvatarDisplay';
 import MedioNoDisponible from '../media/MedioNoDisponible';
-import ReportSheet from '../ReportSheet';
+import MenuDeSeguridad from '../MenuDeSeguridad';
+import { useEsCaraPropia } from '../../hooks/useBloqueados';
 import HowIMadeIt from '../HowIMadeIt';
 import Poll from '../Poll';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../../constants/design';
@@ -101,7 +102,10 @@ const PublicacionInmersiva: React.FC<Props> = ({ post, activa, alto, ancho, marg
   const guardada = isSaved(visible.id!);
 
   const [expandida, setExpandida] = useState(false);
+  /* El ⋯ abre denunciar y bloquear (pauta 1.2 de Apple): solo con sesión y nunca en lo propio. */
   const [denunciando, setDenunciando] = useState(false);
+  const esCaraPropia = useEsCaraPropia();
+  const esPropia = esCaraPropia(visible.userId);
   const [silencio, setSilencio] = useState(true);
   const [medioRoto, setMedioRoto] = useState(false);
   const [cargandoVideo, setCargandoVideo] = useState(true);
@@ -285,11 +289,20 @@ const PublicacionInmersiva: React.FC<Props> = ({ post, activa, alto, ancho, marg
         {!!visible.videoUrl && !medioRoto && (
           <BotonDelRail icono={silencio ? 'volume-mute' : 'volume-high'} etiqueta={silencio ? t('wall.unmute') : t('wall.mute')} onPress={() => setSilencio((v) => !v)} />
         )}
-        <BotonDelRail icono="ellipsis-horizontal" etiqueta={t('wall.moreOptions')} onPress={() => setDenunciando(true)} />
+        {!esPropia && (
+          <BotonDelRail icono="ellipsis-horizontal" etiqueta={t('wall.moreOptions')} onPress={conSesion(() => setDenunciando(true))} />
+        )}
       </View>
 
-      {denunciando && (
-        <ReportSheet visible={denunciando} onClose={() => setDenunciando(false)} objetivo={{ type: 'POST', id: visible.id! }} surface="wall_immersive" />
+      {denunciando && !!user && !esPropia && (
+        <MenuDeSeguridad
+          visible={denunciando}
+          onClose={() => setDenunciando(false)}
+          denuncia={{ type: 'POST', id: visible.id! }}
+          identidad={visible.userId}
+          nombre={autor?.displayName}
+          surface="wall_immersive"
+        />
       )}
     </View>
   );

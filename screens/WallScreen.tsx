@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Platform, useWindowDimensions, ViewToken } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { useIdioma } from '../contexts/IdiomaContext';
 import { Post, postsService } from '../services/firestoreService';
 import { recogerSemilla } from '../utils/semillaDelMuro';
 import PublicacionInmersiva from '../components/wall/PublicacionInmersiva';
+import { useBloqueados } from '../hooks/useBloqueados';
 import { ALTO_BARRA } from '../components/BarraInferior';
 import { useResponsive } from '../hooks/useResponsive';
 import { useAjusteVerticalWeb } from '../hooks/useAjusteVerticalWeb';
@@ -48,6 +49,9 @@ const WallScreen: React.FC = () => {
   const [cargandoMas, setCargandoMas] = useState(false);
   const [error, setError] = useState(false);
   const [activa, setActiva] = useState(semilla?.indice ?? 0);
+  /* Lo de una identidad bloqueada por la cuenta no entra en el muro (pauta 1.2 de Apple). */
+  const { estaBloqueado } = useBloqueados();
+  const postsVisibles = useMemo(() => posts.filter((p) => !estaBloqueado(p.userId)), [posts, estaBloqueado]);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -92,7 +96,7 @@ const WallScreen: React.FC = () => {
   }, [cargandoMas, hayMas, cursor]);
 
   /* Una publicación a la vez también en la web: ajuste al soltar la rueda y flechas del teclado. */
-  const { lista, alDesplazar } = useAjusteVerticalWeb<Post>(alto, posts.length, semilla?.indice ?? 0);
+  const { lista, alDesplazar } = useAjusteVerticalWeb<Post>(alto, postsVisibles.length, semilla?.indice ?? 0);
 
   const alCambiarVisibles = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     const primera = viewableItems.find((v) => v.isViewable);
@@ -132,7 +136,7 @@ const WallScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
     );
-  } else if (posts.length === 0) {
+  } else if (postsVisibles.length === 0) {
     contenido = (
       <View style={s.estado}>
         <Ionicons name="images-outline" size={scale(40)} color="rgba(255,255,255,0.7)" />
@@ -143,7 +147,7 @@ const WallScreen: React.FC = () => {
     contenido = (
       <FlatList
         ref={lista}
-        data={posts}
+        data={postsVisibles}
         keyExtractor={(p) => p.id!}
         renderItem={({ item, index }) => (
           <PublicacionInmersiva post={item} activa={index === activa} alto={alto} ancho={ancho} margenInferior={margenInferior} />
@@ -153,7 +157,7 @@ const WallScreen: React.FC = () => {
         decelerationRate="fast"
         showsVerticalScrollIndicator={false}
         getItemLayout={(_, index) => ({ length: alto, offset: alto * index, index })}
-        initialScrollIndex={Math.min(semilla?.indice ?? 0, Math.max(0, posts.length - 1))}
+        initialScrollIndex={Math.min(semilla?.indice ?? 0, Math.max(0, postsVisibles.length - 1))}
         onViewableItemsChanged={alCambiarVisibles}
         onScroll={alDesplazar}
         scrollEventThrottle={32}

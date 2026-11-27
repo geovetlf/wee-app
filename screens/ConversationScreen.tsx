@@ -40,6 +40,8 @@ import { styles } from './ConversationScreen.styles';
 import { CHAT_THEMES, CHAT_WALLPAPERS, getThemeById, ChatTheme } from '../constants/chatThemes';
 import { InboxStackParamList } from '../navigation/InboxStackNavigator';
 import EtiquetaPersonajeWee from '../components/personaje/EtiquetaPersonajeWee';
+import MenuDeSeguridad from '../components/MenuDeSeguridad';
+import { useBloqueados, useEsCaraPropia } from '../hooks/useBloqueados';
 
 type ConvRoute = RouteProp<InboxStackParamList, 'Conversation'>;
 
@@ -99,6 +101,19 @@ const ConversationScreen = () => {
   const myUid = userProfile?.uid || user?.uid;
   /* El respaldo solo se PINTA en la cabecera (no se guarda en ningún sitio): por eso sí pasa por t(). */
   const other = otherUserData || { displayName: t('common.user'), avatarType: 'predefined' as const, avatarId: 'male' };
+
+  /*
+   * DENUNCIAR Y BLOQUEAR A LA OTRA PERSONA (pauta 1.2 de Apple). WeeTalk sigue gratis y privado: se denuncia a la
+   * persona (`ENTITY`, por su identidad), no se copia ningún mensaje al reporte. Bloquearla oculta aquí sus mensajes y
+   * en la bandeja la conversación; no se le avisa.
+   */
+  const [opcionesDelChat, setOpcionesDelChat] = useState(false);
+  const { estaBloqueado, desbloquear } = useBloqueados();
+  const esCaraPropia = useEsCaraPropia();
+  const ofreceOpciones = !!user && !!otherUserId && !esCaraPropia(otherUserId);
+  const otraBloqueada = !!otherUserId && estaBloqueado(otherUserId);
+  /* Lo que escribió una identidad bloqueada no se pinta. */
+  const mensajesVisibles = otraBloqueada ? messages.filter((m) => m.senderId !== otherUserId) : messages;
 
   // ─── Subscribe to conversation metadata (ephemeral state, theme) ───
   useEffect(() => {
@@ -468,8 +483,8 @@ const ConversationScreen = () => {
   };
 
   const showDate = (index: number) => {
-    const msg = messages[index];
-    const next = messages[index + 1];
+    const msg = mensajesVisibles[index];
+    const next = mensajesVisibles[index + 1];
     if (!next) return true;
     const d1 = msg.timestamp?.toDate ? msg.timestamp.toDate() : new Date(msg.timestamp as any);
     const d2 = next.timestamp?.toDate ? next.timestamp.toDate() : new Date(next.timestamp as any);
@@ -628,7 +643,33 @@ const ConversationScreen = () => {
         >
           <IconoDeTrazo name={ephemeral ? 'eye-off' : 'eye-off-outline'} size={20} color={ephemeral ? tinta : chatTheme.headerIcon} />
         </TouchableOpacity>
+        {ofreceOpciones && (
+          <TouchableOpacity hitSlop={8} onPress={() => setOpcionesDelChat(true)} style={styles.ephemeralBtn} accessibilityRole="button" accessibilityLabel={t('wall.moreOptions')}>
+            <IconoDeTrazo name="ellipsis-horizontal" size={20} color={chatTheme.headerIcon} />
+          </TouchableOpacity>
+        )}
       </View>
+
+      {otraBloqueada && (
+        <View style={[styles.ephemeralBanner, { backgroundColor: chatTheme.datePillBackground, flexWrap: 'wrap' }]} accessibilityLiveRegion="polite">
+          <IconoDeTrazo name="ban-outline" size={14} color={chatTheme.datePillText} />
+          <Text style={[styles.ephemeralBannerText, { color: chatTheme.datePillText, flexShrink: 1 }]}>{t('moderation.blockedNotice')}</Text>
+          <TouchableOpacity onPress={() => { desbloquear(otherUserId!).catch(() => notify(t('moderation.blockFailed'))); }} accessibilityRole="button" accessibilityLabel={t('moderation.unblock')} hitSlop={8}>
+            <Text style={[styles.ephemeralBannerText, { color: chatTheme.headerText, fontWeight: '700' }]}>{t('moderation.unblock')}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {ofreceOpciones && opcionesDelChat && (
+        <MenuDeSeguridad
+          visible={opcionesDelChat}
+          onClose={() => setOpcionesDelChat(false)}
+          denuncia={{ type: 'ENTITY', id: otherUserId! }}
+          identidad={otherUserId}
+          nombre={other.displayName}
+          surface="weetalk"
+        />
+      )}
 
       {/* Ephemeral banner */}
       {ephemeral && (
@@ -658,7 +699,7 @@ const ConversationScreen = () => {
       >
         <FlatList
           style={styles.fill}
-          data={messages}
+          data={mensajesVisibles}
           renderItem={renderItem}
           keyExtractor={m => m.id || `${m.senderId}-${m.timestamp}`}
           inverted
@@ -736,7 +777,7 @@ const ConversationScreen = () => {
       <View style={[styles.fill, { marginBottom: androidKbHeight > 0 ? androidKbHeight + 16 : 24 }]}>
         <FlatList
           style={styles.fill}
-          data={messages}
+          data={mensajesVisibles}
           renderItem={renderItem}
           keyExtractor={m => m.id || `${m.senderId}-${m.timestamp}`}
           inverted

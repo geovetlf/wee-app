@@ -38,6 +38,9 @@ import { esVisibleEnWeels } from '../utils/visibilidadDeWeels';
 import { useAjusteVerticalWeb } from '../hooks/useAjusteVerticalWeb';
 import { MARCA } from '../constants/marca';
 import { RellenoDeMarca } from '../components/GradienteDeMarca';
+import ReportSheet from '../components/ReportSheet';
+import { useBloqueados, useEsCaraPropia } from '../hooks/useBloqueados';
+import { confirmAction, notify } from '../utils/notify';
 
 /* Solo para el gesto de volver (umbral y recorrido); el tamaño de cada Weël NO sale de aquí. */
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -90,6 +93,17 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
   const { userProfile: postAuthor } = useUserById(post.userId);
   const videoRef = useRef<Video>(null);
   const [isPaused, setIsPaused] = useState(false);
+  /* Denunciar un Weël (2026-11-27): la misma hoja única de toda la app (`ReportSheet`), solo con sesión y nunca el propio. */
+  const [denunciando, setDenunciando] = useState(false);
+  const esCaraPropia = useEsCaraPropia();
+  const esMio = activeProfile?.uid === post.userId || user?.uid === post.userId || esCaraPropia(post.userId);
+  /* Bloquear a quien lo firma (pauta 1.2 de Apple): con confirmación, y su Weël sale del visor para esta cuenta. */
+  const { bloquear } = useBloqueados();
+  const bloquearAutor = async () => {
+    const titulo = t('moderation.blockTitle', { nombre: postAuthor?.displayName || t('common.user') });
+    if (!(await confirmAction(titulo, t('moderation.blockBody'), t('moderation.block'), true, t))) return;
+    try { await bloquear(post.userId); } catch { notify(t('moderation.blockFailed')); }
+  };
   const [isBuffering, setIsBuffering] = useState(true);
   const [hasStartedPlaying, setHasStartedPlaying] = useState(false);
   /* Sube al reintentar: remonta el reproductor para que vuelva a pedir el archivo. */
@@ -401,10 +415,25 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
                 {formatNumber(post.shares, locale)}
               </Text>
             </TouchableOpacity>
+
+            {/* Denunciar: lo que publica la gente se puede denunciar (los titulares de Weë no se moderan, por decisión del dueño). */}
+            {user && !esMio && post.id ? (
+              <TouchableOpacity style={styles.sidebarBtn} accessibilityRole="button" accessibilityLabel={t('moderation.report')} onPress={() => setDenunciando(true)}>
+                <Ionicons name="flag-outline" size={scale(24)} color="white" />
+              </TouchableOpacity>
+            ) : null}
+            {user && !esMio ? (
+              <TouchableOpacity style={styles.sidebarBtn} accessibilityRole="button" accessibilityLabel={t('moderation.block')} onPress={() => { void bloquearAutor(); }}>
+                <Ionicons name="ban-outline" size={scale(24)} color="white" />
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
       </LinearGradient>
 
+      {denunciando && post.id ? (
+        <ReportSheet visible={denunciando} onClose={() => setDenunciando(false)} objetivo={{ type: 'POST', id: post.id }} surface="weels" />
+      ) : null}
     </View>
   );
 });
@@ -441,6 +470,9 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
   const t = useT();
   const insets = useSafeAreaInsets();
   const [videoPosts, setVideoPosts] = useState<Post[]>(() => initialVideoPosts.filter(esVisibleEnWeels));
+  /* Los Weëls de una identidad bloqueada por la cuenta no entran en el visor. */
+  const { estaBloqueado } = useBloqueados();
+  const weelsVisibles = useMemo(() => videoPosts.filter((p) => !estaBloqueado(p.userId)), [videoPosts, estaBloqueado]);
   /*
    * EL FEED CARGA LO SUYO. Antes el visor solo enseñaba la lista que le pasaba quien lo abría, y quien lo abría, si no
    * tenía Weëls cargados, mandaba al compositor en vez de al feed. Ahora, sin lista de entrada, pide la primera página
@@ -678,7 +710,7 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
           ref={listaDeWeels}
           onScroll={alDesplazar}
           scrollEventThrottle={32}
-          data={videoPosts}
+          data={weelsVisibles}
           renderItem={renderItem}
           keyExtractor={keyExtractor}
           pagingEnabled={!isWeb}
