@@ -316,6 +316,8 @@ const linking: any = {
        */
       Reels: { path: 'weels', alias: ['Reels', 'reels'] },
       TransformarIdentidad: { path: 'weels/transformar', alias: ['TransformarIdentidad'] },
+      EntraEnLaEscena: { path: 'weeai/escena', alias: ['EntraEnLaEscena'] },
+      PreferenciasDeContenido: { path: 'ajustes/secciones', alias: ['PreferenciasDeContenido'] },
       WeeCreator: { path: 'weeai', alias: ['WeeCreator'] },
       CrearVideo: { path: 'weeai/video', alias: ['CrearVideo'] },
       CrearPublicacion: { path: 'weeai/crear', alias: ['CrearPublicacion'] },

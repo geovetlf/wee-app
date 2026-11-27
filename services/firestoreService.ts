@@ -111,6 +111,16 @@ export interface Post {
   /** «Recrear este estilo»: de qué publicación salió la idea y a quién se menciona como inspiración. */
   estiloDe?: { postId: string; userId: string; nombre: string };
 
+  // === Motores de contenido (2026-11-26, functions/src/motores) ===
+  /** Titular con enlace a su fuente original. Solo lo escribe el servidor (firestore.rules). */
+  enlace?: { url: string; fuente: string; dominio: string | null; publicadoEn: number | null };
+  /** Lo publicó un motor de contenido de Weë (una cuenta oficial). Solo lo escribe el servidor. */
+  motor?: { seccion: string; fuenteId: string; idioma: string; pais: string | null };
+  /** La WeëPage que firma la publicación (las cuentas oficiales de los motores). Solo lo escribe el servidor. */
+  pageId?: string;
+  /** «Haz tu Weël sobre esto»: este Weël comenta otra publicación (p. ej. un titular). */
+  respondeA?: { postId: string };
+
   // === NUEVO: Sistema de comunidades ===
   communityId?: string; // ID de la comunidad (requerido para nuevos posts)
   communitySlug?: string; // Slug para navegación rápida
@@ -579,6 +589,11 @@ export const postsService = {
     return firestoreService.create<Post>('posts', postData);
   },
   getById: (id: string) => firestoreService.getById<Post>('posts', id),
+  /** «Weëls sobre esto»: los Weëls que comentan una publicación, los más nuevos primero (índice respondeA.postId + createdAt). */
+  getWeelsSobre: (postId: string, limitCount = 10) => firestoreService.getMany<Post>('posts',
+    [{ field: 'respondeA.postId', operator: '==', value: postId }],
+    'createdAt', 'desc', limitCount,
+  ),
   getByUserId: async (userId: string, limitCount = 50) => {
     // Obtener posts del usuario sin ordenamiento para evitar índice compuesto
     const posts = await firestoreService.getMany<Post>('posts', 

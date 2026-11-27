@@ -100,6 +100,14 @@ const CreateScreen: React.FC = () => {
   // Tipo elegido en la hoja Crear (post | weel | image | video | text | question | poll)
   const presetKind: string | null = routeParams.kind || null;
   /*
+   * «Haz tu Weël sobre esto» (motores de contenido, 2026-11-26): el Weël comenta una publicación (p. ej. un titular de
+   * una cuenta oficial de Weë). Solo se guarda su id; el titular viaja para enseñarlo arriba, no se guarda.
+   */
+  const respondeA: { postId: string; titular: string } | null =
+    routeParams.respondeA && typeof routeParams.respondeA.postId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(routeParams.respondeA.postId)
+      ? { postId: routeParams.respondeA.postId, titular: String(routeParams.respondeA.titular ?? '').slice(0, 300) }
+      : null;
+  /*
    * `poll` no es una sección nueva de Weë ni una publicación aparte: es una
    * forma de ENTRAR al compositor con la encuesta ya abierta. Quien toca 📊 no
    * tiene que volver a tocar "Encuesta" al llegar.
@@ -823,6 +831,7 @@ const CreateScreen: React.FC = () => {
         ...(destinos.length > 0 ? { destinations: destinos } : {}),
         ...(aiPrompt.trim() ? { aiPrompt: aiPrompt.trim() } : {}),
         ...(aiProcess.trim() ? { aiProcess: aiProcess.trim() } : {}),
+        ...(respondeA ? { respondeA: { postId: respondeA.postId } } : {}),
         likes: 0,
         comments: 0,
         shares: 0,
@@ -927,11 +936,34 @@ const CreateScreen: React.FC = () => {
           {t('composer.weelHint', { segundos: maxVideoDurationSeconds })}
         </Text>
       )}
-      {/* WITE (2026-11-26): grabarte y ponerte la apariencia de tu personaje. Oculto mientras el flag esté apagado. */}
-      {isWeel && TRANSFORMAR_IDENTIDAD_EN_WEELS && (
-        <TouchableOpacity onPress={() => (navigation as any).navigate('TransformarIdentidad')} accessibilityRole="button" style={styles.entradaWite}>
-          <Text style={[styles.kindHint, { color: tinta, textDecorationLine: 'underline' }]}>{t('weels.witeTitle')}</Text>
-        </TouchableOpacity>
+      {/* «Haz tu Weël sobre esto»: de qué titular habla este Weël (el titular es del medio y no se traduce). */}
+      {respondeA ? (
+        <Text style={[styles.kindHint, { color: theme.colors.text }]} numberOfLines={2}>
+          {t('weels.motorSobre', { titular: respondeA.titular })}
+        </Text>
+      ) : null}
+      {/*
+        WITE (2026-11-26): ponerte en el lugar de tu Perfil Weë en una FOTO o en un VIDEO de hasta 15 s, a mano al
+        publicar (decisión del dueño). Las dos abren la misma pantalla con su `tipo`. Ocultas mientras el flag esté apagado.
+        «Entra en la escena» NO va aquí: es creación y vive en WeëAI → Herramientas (el compositor se queda limpio).
+      */}
+      {TRANSFORMAR_IDENTIDAD_EN_WEELS && (
+        <View style={styles.entradasWite}>
+          {([
+            { tipo: 'foto', icono: 'camara', clave: 'weels.witeTitlePhoto' },
+            { tipo: 'video', icono: 'weels', clave: 'weels.witeEntryVideo' },
+          ] as const).map((e) => (
+            <TouchableOpacity
+              key={e.tipo}
+              onPress={() => (navigation as any).navigate('TransformarIdentidad', { tipo: e.tipo })}
+              accessibilityRole="button"
+              style={[styles.entradaWite, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]}
+            >
+              <IconoWee name={e.icono} size={18} color={tinta} />
+              <Text style={[styles.entradaWiteTexto, { color: tinta }]} numberOfLines={1}>{t(e.clave)}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       )}
     </View>
   );
@@ -1625,7 +1657,9 @@ const CreateScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  entradaWite: { alignSelf: 'flex-start', paddingVertical: 4 },
+  entradasWite: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.sm },
+  entradaWite: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999, borderWidth: 1, minHeight: 44 },
+  entradaWiteTexto: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
   kindHint: {
     fontSize: 12,
     lineHeight: 16,

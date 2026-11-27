@@ -60,6 +60,7 @@ const DESTINO_DE_RUTA: Record<string, DestinoId> = {
   CrearPublicacion: 'WeeAI',
   Plantillas: 'WeeAI',
   Herramientas: 'WeeAI',
+  EntraEnLaEscena: 'WeeAI',
   Filmmaker: 'WeeAI',
   FilmmakerTandas: 'WeeAI',
   Specialist: 'WeeAI',

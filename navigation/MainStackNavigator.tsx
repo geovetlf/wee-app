@@ -40,6 +40,8 @@ import WeeCreatorScreen from '../screens/WeeCreatorScreen';
 import CrearVideoScreen from '../screens/CrearVideoScreen';
 import CrearPublicacionScreen from '../screens/CrearPublicacionScreen';
 import TransformarIdentidadScreen from '../screens/TransformarIdentidadScreen';
+import EntraEnLaEscenaScreen from '../screens/EntraEnLaEscenaScreen';
+import PreferenciasDeContenidoScreen from '../screens/PreferenciasDeContenidoScreen';
 import PlantillasWeeAiScreen from '../screens/PlantillasWeeAiScreen';
 import HerramientasWeeAiScreen from '../screens/HerramientasWeeAiScreen';
 import FilmmakerCrearScreen from '../screens/FilmmakerCrearScreen';
@@ -99,7 +101,7 @@ export type MainStackParamList = {
    * montar y lo que hubiera escrito sigue escrito. `null` significa "quítalo", y
    * el sello distingue dos elecciones seguidas del mismo sitio.
    */
-  Create: { communitySlug?: string; sourceSection?: string; kind?: string; prefill?: { content?: string; aiTools?: string[]; aiProcess?: string; media?: { type: 'image' | 'video'; uri: string; aspectRatio?: number; assetId?: string }[] }; lugarElegido?: PostPlace | null; ubicacionElegida?: UbicacionPublica | null; selloUbicacion?: string } | undefined;
+  Create: { communitySlug?: string; sourceSection?: string; kind?: string; respondeA?: { postId?: string; titular?: string }; prefill?: { content?: string; aiTools?: string[]; aiProcess?: string; media?: { type: 'image' | 'video'; uri: string; aspectRatio?: number; assetId?: string }[] }; lugarElegido?: PostPlace | null; ubicacionElegida?: UbicacionPublica | null; selloUbicacion?: string } | undefined;
   /** El lugar y la zona que ya trae el compositor, para poder enseñarlos y quitarlos. */
   AgregarUbicacion: { place?: PostPlace; ubicacion?: UbicacionPublica } | undefined;
   WeeCreator: { category?: string } | undefined;
@@ -108,7 +110,9 @@ export type MainStackParamList = {
   /* WeëAI sencillo (2026-11-23): Imagen, Video corto y Editar mi foto, para publicar. */
   CrearPublicacion: { tipo: 'imagen' | 'video' | 'editar'; idea?: string; estiloDe?: { postId: string; autorId: string; nombre: string }; jobId?: string } | undefined;
   /* Weëls · Transform Your Identity (WITE): vídeo propio → personaje propio → revisar → publicar a mano. */
-  TransformarIdentidad: undefined;
+  TransformarIdentidad: { tipo?: 'foto' | 'video' } | undefined;
+  EntraEnLaEscena: undefined;
+  PreferenciasDeContenido: undefined;
   /* Las plantillas de WeëAI: la pantalla con el muro completo (portada v2). */
   Plantillas: undefined;
   /* Las herramientas de WeëAI: Weë Brain, Moda y el avatar (portada v2). */
@@ -426,6 +430,9 @@ const MainStackNavigator: React.FC = () => {
       <Stack.Screen name="CrearPublicacion" component={CrearPublicacionScreen} />
       {/* Weëls · Transform Your Identity (WITE, 2026-11-26): la entrada del compositor depende de TRANSFORMAR_IDENTIDAD_EN_WEELS; el servidor, de su propia puerta. */}
       <Stack.Screen name="TransformarIdentidad" component={TransformarIdentidadScreen} />
+      <Stack.Screen name="EntraEnLaEscena" component={EntraEnLaEscenaScreen} />
+      {/* Motores de contenido (2026-11-27): «Tus secciones», qué titulares ver más o no ver. */}
+      <Stack.Screen name="PreferenciasDeContenido" component={PreferenciasDeContenidoScreen} />
       <Stack.Screen name="Plantillas" component={PlantillasWeeAiScreen} />
       <Stack.Screen name="Herramientas" component={HerramientasWeeAiScreen} />
       {/* Weë Filmmaker ARCHIVADO (2026-11-23, docs/ARCHIVO.md): sin la puerta, sus pantallas no tienen ruta. */}
