@@ -20,6 +20,7 @@ import EspacioDeEscritura from '../components/EspacioDeEscritura';
 import { notify } from '../utils/notify';
 import { MARCA } from '../constants/marca';
 import { RellenoDeMarca } from '../components/GradienteDeMarca';
+import BotonApple from '../components/BotonApple';
 const LoginScreen: React.FC = () => {
   const { t, idioma } = useIdioma();
   const [email, setEmail] = useState('');
@@ -289,6 +290,9 @@ const LoginScreen: React.FC = () => {
                 <Text style={styles.dividerText}>{t('auth.orContinueWith')}</Text>
                 <View style={styles.dividerLine} />
               </View>
+
+              {/* Apple (pauta 4.8): solo en iOS y web, y solo si de verdad puede funcionar */}
+              <BotonApple ocupado={setLoading} />
 
               {/* Google Login Button: solo si de verdad puede funcionar */}
               {conGoogle && (

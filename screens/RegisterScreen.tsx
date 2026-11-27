@@ -19,6 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import EspacioDeEscritura from '../components/EspacioDeEscritura';
 import { MARCA } from '../constants/marca';
 import { RellenoDeMarca } from '../components/GradienteDeMarca';
+import BotonApple from '../components/BotonApple';
 
 const RegisterScreen: React.FC = () => {
   const t = useT();
@@ -283,6 +284,9 @@ const RegisterScreen: React.FC = () => {
               <Text style={styles.dividerText}>{t('auth.orRegisterWith')}</Text>
               <View style={styles.dividerLine} />
             </View>
+
+            {/* Apple (pauta 4.8): solo en iOS y web, y solo si de verdad puede funcionar */}
+            <BotonApple ocupado={setLoading} />
 
             {/* Google Register Button */}
             <TouchableOpacity style={styles.googleButton} onPress={handleGoogleRegister}>
