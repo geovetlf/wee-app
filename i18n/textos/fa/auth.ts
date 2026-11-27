@@ -77,4 +77,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'ثبت‌نام با ایمیل مجاز نیست',
   googleFailedTitle: 'نتوانستیم با Google ادامه دهیم',
   guestFailedTitle: 'نتوانستیم به‌عنوان مهمان وارد شویم',
+  continueWithApple: 'ادامه با Apple',
+  appleFailed: 'ورود با Apple انجام نشد. دوباره تلاش کنید.',
+  appleFailedTitle: 'نتوانستیم با Apple ادامه دهیم',
 };

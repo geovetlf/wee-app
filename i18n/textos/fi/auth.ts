@@ -78,4 +78,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Rekisteröityminen sähköpostilla ei ole sallittua',
   googleFailedTitle: 'Jatkaminen Google-tilillä ei onnistunut',
   guestFailedTitle: 'Vieraana jatkaminen ei onnistunut',
+  continueWithApple: 'Jatka Apple-tilillä',
+  appleFailed: 'Kirjautuminen Apple-tilillä ei onnistunut. Yritä uudelleen.',
+  appleFailedTitle: 'Jatkaminen Apple-tilillä ei onnistunut',
 };

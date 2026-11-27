@@ -72,7 +72,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: '编辑',
   publishToCommunity: '发布到我的社区',
   changesAndPurchases: '变更与购买记录',
-  shareAnonymously: '在 Weë 上匿名说说你的看法',
+  shareAnonymously: '用你的 Weë 主页说说你的看法',
   statViews: '浏览',
   statAgree: '赞同',
   statComments: '评论',

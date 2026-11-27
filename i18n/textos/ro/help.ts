@@ -46,4 +46,11 @@ export const help: ConPlurales<typeof import('../es/help').help> = {
   heroTitle: 'Cu ce te putem ajuta?',
   legalVisibility: 'Ce publici este vizibil pentru comunitate; ce creezi în Weë AI este privat până când decizi să publici. Îți poți șterge postările și proiectele oricând.',
   askPrefill: 'O întrebare pentru Weë: ',
+  legalOperator: 'Weë este operat de {{empresa}}, cu sediul în Lima (Peru). RUC (cod fiscal): {{ruc}}. Adresă: {{domicilio}}. E-mail de contact: {{correo}}.',
+  legalAge: 'Weë este doar pentru persoanele de {{edad}} ani sau mai mult.',
+  legalIdentity: 'Profilul tău Weë îți separă identitatea față de ceilalți: cine îl vede nu știe care este Profilul tău real. Asta nu te ascunde de Weë: Weë știe ce cont se află în spatele celor două profiluri ale tale și poate folosi această informație pentru a proteja comunitatea sau când legea o cere.',
+  legalReport: 'Poți raporta postări, Weëls, comentarii, profiluri și pagini din meniul lor. Fiecare raportare este înregistrată pentru ca echipa Weë să o analizeze. Raportarea nu costă Credits, iar persoana raportată nu știe cine a raportat-o.',
+  legalBlock: 'Poți bloca pe cineva și din profilul său, din postările sau comentariile sale ori dintr-o conversație WeeTalk: nu vei mai vedea ce publică și nici mesajele sale. Persoana nu este anunțată și poți anula oricând vrei.',
+  legalDelete: 'Îți poți șterge contul oricând din Setări. Se șterge tot ce este al tău pe Weë: cele două profiluri, postările, mesajele și creațiile tale. Se păstrează doar evidențele contabile, fără legătură cu tine.',
+  legalHeadlines: 'Unele secțiuni afișează titluri de știri din alte publicații. Weë afișează doar titlul și trimite la sursa originală, care aparține celui care a publicat-o: nu este conținut al Weë sau al comunității sale.',
 };

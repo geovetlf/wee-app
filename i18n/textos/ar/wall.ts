@@ -80,7 +80,7 @@ export const wall: ConPlurales<typeof import('../es/wall').wall> = {
   edit: 'تعديل',
   publishToCommunity: 'نشر في مجتمعي',
   changesAndPurchases: 'قائمة التغييرات والمشتريات',
-  shareAnonymously: 'إبداء الرأي بهوية مجهولة على Weë',
+  shareAnonymously: 'أبدِ رأيك بملف Weë الخاص بك',
   statViews: 'مشاهدة',
   statAgree: 'موافقة',
   statComments: 'تعليقات',

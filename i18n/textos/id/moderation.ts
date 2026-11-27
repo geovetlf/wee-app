@@ -32,4 +32,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Tidak ada koneksi. Coba lagi.',
   errorRateLimited: 'Anda mengirim terlalu banyak laporan berturut-turut. Coba lagi nanti.',
   errorUnavailable: 'Konten ini sudah tidak tersedia.',
+  block: 'Blokir',
+  unblock: 'Buka blokir',
+  blockTitle: 'Blokir {{nombre}}?',
+  blockBody: 'Anda tidak akan lagi melihat postingan, komentar, Weëls, dan pesan dari orang ini di akun Anda, dari profil mana pun. Orang tersebut tidak diberi tahu, dan Anda bisa membuka blokir kapan saja.',
+  blockedNotice: 'Anda telah memblokir orang ini: Anda tidak akan melihat postingan maupun pesannya.',
+  blockFailed: 'Kami tidak dapat menyelesaikan pemblokiran. Coba lagi.',
 };

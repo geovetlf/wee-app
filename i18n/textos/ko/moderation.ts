@@ -32,4 +32,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: '연결되어 있지 않아요. 다시 시도해 주세요.',
   errorRateLimited: '짧은 시간에 신고를 많이 보내셨어요. 나중에 다시 시도해 주세요.',
   errorUnavailable: '이 콘텐츠는 더 이상 볼 수 없어요.',
+  block: '차단',
+  unblock: '차단 해제',
+  blockTitle: '{{nombre}} 님을 차단할까요?',
+  blockBody: '어느 프로필에서든 내 계정에서 이 사람의 게시물, 댓글, Weëls, 메시지가 더 이상 보이지 않아요. 상대방에게는 알림이 가지 않으며, 언제든 차단을 해제할 수 있어요.',
+  blockedNotice: '이 사람을 차단했어요. 이 사람의 게시물과 메시지는 보이지 않아요.',
+  blockFailed: '차단을 완료하지 못했어요. 다시 시도해 주세요.',
 };

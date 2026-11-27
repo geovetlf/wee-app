@@ -27,4 +27,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Geen verbinding. Probeer het opnieuw.',
   errorRateLimited: 'Je hebt veel meldingen achter elkaar verstuurd. Probeer het later opnieuw.',
   errorUnavailable: 'Deze content is niet meer beschikbaar.',
+  block: 'Blokkeren',
+  unblock: 'Deblokkeren',
+  blockTitle: '{{nombre}} blokkeren?',
+  blockBody: 'Je ziet de berichten, reacties, Weëls en chats van deze persoon niet meer in je account, met geen van je profielen. Deze persoon krijgt geen melding en je kunt de blokkering altijd opheffen.',
+  blockedNotice: 'Je hebt deze persoon geblokkeerd: je ziet niet wat die persoon plaatst en ook geen berichten van die persoon.',
+  blockFailed: 'We konden het blokkeren niet afronden. Probeer het opnieuw.',
 };

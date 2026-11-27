@@ -91,4 +91,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'ईमेल से साइन अप करने की अनुमति नहीं है',
   googleFailedTitle: 'Google के साथ जारी नहीं रखा जा सका',
   guestFailedTitle: 'मेहमान के रूप में जारी नहीं रखा जा सका',
+  continueWithApple: 'Apple के साथ जारी रखें',
+  appleFailed: 'Apple से साइन इन नहीं हो सका. फिर से कोशिश करें.',
+  appleFailedTitle: 'Apple के साथ जारी नहीं रखा जा सका',
 };

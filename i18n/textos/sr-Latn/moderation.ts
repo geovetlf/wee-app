@@ -38,4 +38,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Nema veze sa internetom. Pokušaj ponovo.',
   errorRateLimited: 'Poslato je mnogo prijava zaredom. Pokušaj kasnije.',
   errorUnavailable: 'Ovaj sadržaj više nije dostupan.',
+  block: 'Blokiraj',
+  unblock: 'Odblokiraj',
+  blockTitle: 'Blokirati korisnika {{nombre}}?',
+  blockBody: 'Više nećeš videti njegove objave, komentare, Weëls i poruke na svom nalogu, ni sa jednog od svojih profila. Ne dobija obaveštenje, a blokadu možeš da ukloniš kad god poželiš.',
+  blockedNotice: 'Ova osoba je blokirana: nećeš videti šta objavljuje ni njene poruke.',
+  blockFailed: 'Nismo uspeli da dovršimo blokiranje. Pokušaj ponovo.',
 };

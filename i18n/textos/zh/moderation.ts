@@ -31,4 +31,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: '没有网络连接，请再试一次。',
   errorRateLimited: '你连续提交了很多举报，请稍后再试。',
   errorUnavailable: '这条内容已无法查看。',
+  block: '屏蔽',
+  unblock: '取消屏蔽',
+  blockTitle: '要屏蔽 {{nombre}} 吗？',
+  blockBody: '无论使用你的哪个主页，你的账号都不会再看到此人的帖子、评论、Weëls 和消息。对方不会收到通知，你可以随时取消屏蔽。',
+  blockedNotice: '你已屏蔽此人：你不会看到此人发布的内容和消息。',
+  blockFailed: '未能完成屏蔽，请重试。',
 };

@@ -39,4 +39,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'Chúng tôi có thể giúp gì cho bạn?',
   legalVisibility: 'Những gì bạn đăng sẽ hiển thị với cộng đồng; những gì bạn tạo trong Weë AI là riêng tư cho đến khi bạn quyết định đăng. Bạn có thể xóa bài viết và dự án của mình bất cứ lúc nào.',
   askPrefill: 'Một câu hỏi cho Weë: ',
+  legalOperator: 'Weë do {{empresa}} vận hành, có trụ sở tại Lima (Peru). RUC (mã số thuế): {{ruc}}. Địa chỉ: {{domicilio}}. Email liên hệ: {{correo}}.',
+  legalAge: 'Weë chỉ dành cho người từ {{edad}} tuổi trở lên.',
+  legalIdentity: 'Hồ sơ Weë giúp tách danh tính của bạn trước người khác: ai xem nó cũng không biết Hồ sơ thật của bạn là hồ sơ nào. Nhưng điều đó không giấu bạn khỏi Weë: Weë biết tài khoản nào đứng sau cả hai hồ sơ của bạn và có thể dùng thông tin đó để bảo vệ cộng đồng hoặc khi pháp luật yêu cầu.',
+  legalReport: 'Bạn có thể báo cáo bài đăng, Weëls, bình luận, hồ sơ và trang từ menu của chúng. Mỗi báo cáo đều được ghi lại để đội ngũ Weë xem xét. Báo cáo không tốn Credits và người bị báo cáo không biết ai đã báo cáo.',
+  legalBlock: 'Bạn cũng có thể chặn ai đó từ hồ sơ, bài đăng, bình luận của họ hoặc từ một cuộc trò chuyện WeeTalk: bạn sẽ không còn thấy những gì họ đăng và tin nhắn của họ. Người đó không được thông báo và bạn có thể hoàn tác bất cứ lúc nào.',
+  legalDelete: 'Bạn có thể xóa tài khoản bất cứ lúc nào trong Cài đặt. Mọi thứ của bạn trên Weë đều bị xóa: cả hai hồ sơ, bài đăng, tin nhắn và tác phẩm của bạn. Chỉ các chứng từ kế toán được giữ lại, không còn liên kết với bạn.',
+  legalHeadlines: 'Một số mục hiển thị tiêu đề tin tức từ các cơ quan báo chí khác. Weë chỉ hiển thị tiêu đề và dẫn liên kết đến nguồn gốc, thuộc về bên đã đăng tải: đó không phải nội dung của Weë hay cộng đồng của Weë.',
 };

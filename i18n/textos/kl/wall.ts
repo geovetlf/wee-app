@@ -65,7 +65,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'Aaqqissoruk',
   publishToCommunity: 'Peqatigiiffimni saqqummiuguk',
   changesAndPurchases: 'Allannguutit pisiassallu allattorsimaffiat',
-  shareAnonymously: 'Weë atorlugu ateqanngitsutut isummertigit',
+  shareAnonymously: 'Profili Weë atorlugu isummertigit',
   statViews: 'takuneqarnerit',
   statAgree: 'isumaqatigisut',
   statComments: 'oqaaseqaatit',

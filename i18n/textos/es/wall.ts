@@ -59,7 +59,7 @@ export const wall = {
   edit: 'Editar',
   publishToCommunity: 'Publicar en mi comunidad',
   changesAndPurchases: 'Lista de cambios y compras',
-  shareAnonymously: 'Opina de forma anónima en Weë',
+  shareAnonymously: 'Opina con tu Perfil Weë',
   statViews: 'vistas',
   statAgree: 'de acuerdo',
   statComments: 'comentarios',

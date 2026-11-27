@@ -40,4 +40,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'En què t\'ajudem?',
   legalVisibility: 'El que publiques és visible per a la comunitat; el que crees a Weë AI és privat fins que decideixes publicar-ho. Pots esborrar les teves publicacions i els teus projectes quan vulguis.',
   askPrefill: 'Una pregunta per a Weë: ',
+  legalOperator: 'Weë l\'opera {{empresa}}, amb seu a Lima (Perú). RUC (identificador fiscal): {{ruc}}. Domicili: {{domicilio}}. Correu de contacte: {{correo}}.',
+  legalAge: 'Weë és només per a persones de {{edad}} anys o més.',
+  legalIdentity: 'El teu Perfil Weë separa la teva identitat davant de les altres persones: qui el veu no sap quin és el teu Perfil real. Això no t\'amaga de Weë: Weë sap quin compte hi ha darrere dels teus dos perfils i pot fer servir aquesta informació per protegir la comunitat o quan la llei ho exigeixi.',
+  legalReport: 'Pots denunciar publicacions, Weëls, comentaris, perfils i pàgines des del seu menú. Cada denúncia queda registrada perquè l\'equip de Weë la revisi. Denunciar no costa Credits i la persona denunciada no sap qui ho ha fet.',
+  legalBlock: 'També pots blocar algú des del seu perfil, les seves publicacions, els seus comentaris o una conversa de WeeTalk: deixaràs de veure el que publiqui i els seus missatges. No se l\'avisa i pots desfer-ho quan vulguis.',
+  legalDelete: 'Pots eliminar el teu compte quan vulguis des de Configuració. S\'esborra tot el que és teu a Weë: els teus dos perfils, les teves publicacions, els teus missatges i les teves creacions. Només es conserven els registres comptables, sense relació amb tu.',
+  legalHeadlines: 'Algunes seccions mostren titulars de notícies d\'altres mitjans. Weë mostra només el titular i enllaça a la font original, que pertany a qui l\'ha publicat: no és contingut de Weë ni de la seva comunitat.',
 };

@@ -26,4 +26,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Nincs kapcsolat. Próbáld újra.',
   errorRateLimited: 'Túl sok jelentést küldtél egymás után. Próbáld újra később.',
   errorUnavailable: 'Ez a tartalom már nem érhető el.',
+  block: 'Letiltás',
+  unblock: 'Letiltás feloldása',
+  blockTitle: 'Letiltod ezt a felhasználót: {{nombre}}?',
+  blockBody: 'Nem látod többé a bejegyzéseit, hozzászólásait, Weëls-videóit és üzeneteit a fiókodban, egyik profilodból sem. Nem kap értesítést, és a letiltást bármikor feloldhatod.',
+  blockedNotice: 'Letiltottad ezt a személyt: nem látod, amit közzétesz, és az üzeneteit sem.',
+  blockFailed: 'Nem sikerült befejezni a letiltást. Próbáld újra.',
 };

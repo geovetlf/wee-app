@@ -33,4 +33,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Attaveqanngilaq. Misileqqiguk.',
   errorRateLimited: 'Naammagittaalliuutit amerlavallaaqisut ataatsikkut nassiussimavatit. Kingusinnerusukkut misileqqiguk.',
   errorUnavailable: 'Imaq una atorneqarsinnaajunnaarpoq.',
+  block: 'Matuguk',
+  unblock: 'Ammaqqiguk',
+  blockTitle: '{{nombre}} matussaviuk?',
+  blockBody: 'Kontomini, profilitit sorliugaluarpataluunniit, inuup taassuma saqqummiussai, oqaaseqaatai, Weëls nalunaarutaalu takusinnaajunnaassavatit. Ilisimatinneqarnavianngilaq, piumasaraangakkullu ammaqqissinnaavat.',
+  blockedNotice: 'Inuk una matuvat: saqqummiussai nalunaarutaalu takunavianngilatit.',
+  blockFailed: 'Matuineq naammassisinnaanngilarput. Misileqqiguk.',
 };

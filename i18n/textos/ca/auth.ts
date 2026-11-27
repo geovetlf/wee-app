@@ -75,4 +75,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'El registre amb correu electrònic no està permès',
   googleFailedTitle: 'No hem pogut continuar amb Google',
   guestFailedTitle: 'No hem pogut entrar com a convidat',
+  continueWithApple: 'Continua amb Apple',
+  appleFailed: 'No s\'ha pogut iniciar la sessió amb Apple. Torna-ho a provar.',
+  appleFailedTitle: 'No hem pogut continuar amb Apple',
 };

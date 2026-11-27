@@ -28,4 +28,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Không có kết nối. Vui lòng thử lại.',
   errorRateLimited: 'Bạn đã gửi quá nhiều báo cáo liên tiếp. Vui lòng thử lại sau.',
   errorUnavailable: 'Nội dung này không còn khả dụng.',
+  block: 'Chặn',
+  unblock: 'Bỏ chặn',
+  blockTitle: 'Chặn {{nombre}}?',
+  blockBody: 'Bạn sẽ không còn thấy bài đăng, bình luận, Weëls và tin nhắn của người này trong tài khoản của bạn, từ bất kỳ hồ sơ nào của bạn. Người đó không được thông báo và bạn có thể bỏ chặn bất cứ lúc nào.',
+  blockedNotice: 'Bạn đã chặn người này: bạn sẽ không thấy những gì họ đăng hay tin nhắn của họ.',
+  blockFailed: 'Không thể hoàn tất việc chặn. Hãy thử lại.',
 };

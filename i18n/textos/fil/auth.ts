@@ -95,4 +95,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Hindi puwedeng mag-sign up gamit ang email.',
   googleFailedTitle: 'Hindi natuloy ang pag-sign in gamit ang Google',
   guestFailedTitle: 'Hindi natuloy ang pagpasok bilang bisita',
+  continueWithApple: 'Magpatuloy gamit ang Apple',
+  appleFailed: 'Hindi makapag-sign in gamit ang Apple. Subukan ulit.',
+  appleFailedTitle: 'Hindi natuloy ang pag-sign in gamit ang Apple',
 };

@@ -51,4 +51,11 @@ export const help: ConPlurales<typeof import('../es/help').help> = {
   heroTitle: 'W czym możemy ci pomóc?',
   legalVisibility: 'To, co publikujesz, widzi społeczność; to, co tworzysz w Weë AI, jest prywatne, dopóki nie zdecydujesz się tego opublikować. Możesz usunąć swoje posty i projekty, kiedy chcesz.',
   askPrefill: 'Pytanie do Weë: ',
+  legalOperator: 'Operatorem Weë jest {{empresa}} z siedzibą w Limie (Peru). RUC (numer podatkowy): {{ruc}}. Adres: {{domicilio}}. E-mail kontaktowy: {{correo}}.',
+  legalAge: 'Weë jest tylko dla osób, które mają co najmniej {{edad}} lat.',
+  legalIdentity: 'Twój Profil Weë oddziela twoją tożsamość wobec innych osób: kto go widzi, nie wie, który Prawdziwy profil jest twój. Przed Weë cię to jednak nie ukrywa: Weë wie, które konto stoi za oboma twoimi profilami, i może użyć tej informacji, aby chronić społeczność lub gdy wymaga tego prawo.',
+  legalReport: 'Posty, Weëls, komentarze, profile i strony możesz zgłosić z ich menu. Każde zgłoszenie jest zapisywane, aby zespół Weë mógł je sprawdzić. Zgłoszenie nie kosztuje żadnych Credits, a zgłoszona osoba nie wie, kto ją zgłosił.',
+  legalBlock: 'Możesz też zablokować kogoś z jego profilu, postów, komentarzy lub rozmowy w WeeTalk: nie zobaczysz już tego, co publikuje, ani jego wiadomości. Ta osoba nie dostaje powiadomienia, a możesz to cofnąć w każdej chwili.',
+  legalDelete: 'Konto możesz usunąć w każdej chwili w Ustawieniach. Usuwane jest wszystko, co masz w Weë: oba profile, posty, wiadomości i twórczość. Zachowywane są tylko zapisy księgowe, już niepowiązane z tobą.',
+  legalHeadlines: 'Niektóre sekcje pokazują nagłówki wiadomości z innych mediów. Weë pokazuje tylko nagłówek i odsyła do oryginalnego źródła, które należy do tego, kto je opublikował: to nie są treści Weë ani jego społeczności.',
 };

@@ -31,4 +31,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Níl aon nasc ann. Bain triail eile as.',
   errorRateLimited: 'Sheol tú an iomarca tuairiscí as a chéile. Bain triail eile as ar ball.',
   errorUnavailable: 'Níl an t-ábhar seo ar fáil a thuilleadh.',
+  block: 'Cuir bac',
+  unblock: 'Bain an bac',
+  blockTitle: 'Bac a chur ar {{nombre}}?',
+  blockBody: 'Ní fheicfidh tú poist, tráchtanna, Weëls ná teachtaireachtaí an duine sin a thuilleadh i do chuntas, ó aon cheann de do phróifílí. Ní chuirtear é in iúl don duine sin, agus is féidir leat an bac a bhaint uair ar bith.',
+  blockedNotice: 'Tá bac curtha agat ar an duine seo: ní fheicfidh tú poist ná teachtaireachtaí an duine sin.',
+  blockFailed: 'Níorbh fhéidir linn an bac a chur i bhfeidhm. Bain triail eile as.',
 };

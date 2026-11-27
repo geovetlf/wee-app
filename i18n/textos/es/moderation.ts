@@ -34,4 +34,10 @@ export const moderation = {
   errorOffline: 'No hay conexión. Inténtalo nuevamente.',
   errorRateLimited: 'Has enviado muchos reportes seguidos. Inténtalo más tarde.',
   errorUnavailable: 'Este contenido ya no está disponible.',
+  block: 'Bloquear',
+  unblock: 'Desbloquear',
+  blockTitle: '¿Bloquear a {{nombre}}?',
+  blockBody: 'Dejarás de ver sus publicaciones, comentarios, Weëls y mensajes en tu cuenta, con cualquiera de tus perfiles. No se le avisa y puedes desbloquear cuando quieras.',
+  blockedNotice: 'Has bloqueado a esta persona: no verás lo que publique ni sus mensajes.',
+  blockFailed: 'No pudimos completar el bloqueo. Inténtalo nuevamente.',
 };

@@ -38,4 +38,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'How can we help?',
   legalVisibility: 'What you post is visible to the community; what you create in Weë AI stays private until you decide to post it. You can delete your posts and your projects whenever you want.',
   askPrefill: 'A question for Weë: ',
+  legalOperator: 'Weë is operated by {{empresa}}, based in Lima, Peru. RUC (tax ID): {{ruc}}. Address: {{domicilio}}. Contact email: {{correo}}.',
+  legalAge: 'Weë is only for people aged {{edad}} or over.',
+  legalIdentity: 'Your Weë profile keeps your identity separate from other people: whoever sees it does not know which Real profile is yours. That does not hide you from Weë: Weë knows which account is behind both of your profiles and may use that information to protect the community or when the law requires it.',
+  legalReport: 'You can report posts, Weëls, comments, profiles and pages from their menu. Every report is recorded so the Weë team can review it. Reporting costs no Credits, and the person reported does not know who reported them.',
+  legalBlock: 'You can also block someone from their profile, their posts, their comments or a WeeTalk conversation: you will stop seeing what they post and their messages. They are not notified, and you can undo it whenever you want.',
+  legalDelete: 'You can delete your account whenever you want from Settings. Everything of yours on Weë is erased: both of your profiles, your posts, your messages and your creations. Only the accounting records are kept, no longer linked to you.',
+  legalHeadlines: 'Some sections show news headlines from other outlets. Weë shows only the headline and links to the original source, which belongs to whoever published it: it is not content from Weë or its community.',
 };

@@ -77,7 +77,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: '編輯',
   publishToCommunity: '發布到我的社群',
   changesAndPurchases: '變更與購買紀錄',
-  shareAnonymously: '在 Weë 上匿名說說你的看法',
+  shareAnonymously: '用你的 Weë 個人檔案說說你的看法',
   statViews: '瀏覽',
   statAgree: '贊同',
   statComments: '留言',

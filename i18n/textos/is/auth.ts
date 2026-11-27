@@ -79,4 +79,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Skráning með netfangi er ekki leyfð',
   googleFailedTitle: 'Ekki tókst að halda áfram með Google',
   guestFailedTitle: 'Ekki tókst að halda áfram sem gestur',
+  continueWithApple: 'Halda áfram með Apple',
+  appleFailed: 'Ekki tókst að skrá inn með Apple. Reyndu aftur.',
+  appleFailedTitle: 'Ekki tókst að halda áfram með Apple',
 };

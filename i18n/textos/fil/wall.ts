@@ -85,7 +85,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'I-edit',
   publishToCommunity: 'I-post sa komunidad ko',
   changesAndPurchases: 'Mga pagbabago at bibilhin',
-  shareAnonymously: 'Ibahagi ang opinyon mo nang anonymous sa Weë',
+  shareAnonymously: 'Ibahagi ang opinyon mo gamit ang Weë profile mo',
   statViews: 'view',
   statAgree: 'sang-ayon',
   statComments: 'komento',

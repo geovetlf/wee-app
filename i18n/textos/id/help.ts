@@ -44,4 +44,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'Apa yang dapat kami bantu?',
   legalVisibility: 'Apa yang Anda terbitkan terlihat oleh komunitas; apa yang Anda buat di Weë AI bersifat privat sampai Anda memutuskan untuk menerbitkannya. Anda dapat menghapus postingan dan proyek Anda kapan saja.',
   askPrefill: 'Pertanyaan untuk Weë: ',
+  legalOperator: 'Weë dioperasikan oleh {{empresa}}, yang berkedudukan di Lima, Peru. RUC (nomor pajak): {{ruc}}. Alamat: {{domicilio}}. Email kontak: {{correo}}.',
+  legalAge: 'Weë hanya untuk orang berusia {{edad}} tahun ke atas.',
+  legalIdentity: 'Profil Weë Anda memisahkan identitas Anda di hadapan orang lain: siapa pun yang melihatnya tidak tahu Profil Asli Anda yang mana. Namun, hal itu tidak menyembunyikan Anda dari Weë: Weë tahu akun mana yang ada di balik kedua profil Anda dan dapat menggunakan informasi itu untuk melindungi komunitas atau jika diwajibkan oleh hukum.',
+  legalReport: 'Anda bisa melaporkan postingan, Weëls, komentar, profil, dan halaman dari menunya. Setiap laporan dicatat agar tim Weë dapat meninjaunya. Melapor tidak memerlukan Credits, dan orang yang dilaporkan tidak tahu siapa yang melaporkannya.',
+  legalBlock: 'Anda juga bisa memblokir seseorang dari profilnya, postingannya, komentarnya, atau percakapan WeeTalk: Anda tidak akan lagi melihat postingan maupun pesannya. Orang tersebut tidak diberi tahu, dan Anda bisa membatalkannya kapan saja.',
+  legalDelete: 'Anda bisa menghapus akun kapan saja dari Pengaturan. Semua milik Anda di Weë akan dihapus: kedua profil, postingan, pesan, dan kreasi Anda. Hanya catatan akuntansi yang disimpan, tanpa keterkaitan dengan Anda.',
+  legalHeadlines: 'Beberapa bagian menampilkan judul berita dari media lain. Weë hanya menampilkan judulnya dan menautkan ke sumber aslinya, yang dimiliki oleh pihak yang menerbitkannya: itu bukan konten Weë atau komunitasnya.',
 };

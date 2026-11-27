@@ -73,7 +73,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'Düzenle',
   publishToCommunity: 'Topluluğumda paylaş',
   changesAndPurchases: 'Değişiklikler ve alışveriş listesi',
-  shareAnonymously: 'Weë\'de anonim olarak fikrini paylaş',
+  shareAnonymously: 'Weë profilinle fikrini paylaş',
   statViews: 'görüntülenme',
   statAgree: 'kişi katılıyor',
   statComments: 'yorum',

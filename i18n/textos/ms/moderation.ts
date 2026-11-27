@@ -31,4 +31,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Tiada sambungan. Sila cuba lagi.',
   errorRateLimited: 'Anda telah menghantar terlalu banyak laporan berturut-turut. Cuba lagi nanti.',
   errorUnavailable: 'Kandungan ini tidak lagi tersedia.',
+  block: 'Sekat',
+  unblock: 'Nyahsekat',
+  blockTitle: 'Sekat {{nombre}}?',
+  blockBody: 'Anda tidak akan melihat lagi siaran, komen, Weëls dan mesej orang ini dalam akaun anda, daripada mana-mana profil anda. Orang itu tidak dimaklumkan dan anda boleh menyahsekat bila-bila masa.',
+  blockedNotice: 'Anda telah menyekat orang ini: anda tidak akan melihat siaran atau mesejnya.',
+  blockFailed: 'Kami tidak dapat melengkapkan sekatan. Cuba lagi.',
 };

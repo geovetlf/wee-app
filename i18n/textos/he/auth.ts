@@ -84,4 +84,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'הרשמה עם אימייל אינה מותרת',
   googleFailedTitle: 'לא הצלחנו להמשיך עם Google',
   guestFailedTitle: 'לא הצלחנו להיכנס כאורח/ת',
+  continueWithApple: 'המשך עם Apple',
+  appleFailed: 'לא הצלחנו להיכנס עם Apple. כדאי לנסות שוב.',
+  appleFailedTitle: 'לא הצלחנו להמשיך עם Apple',
 };

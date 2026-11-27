@@ -80,7 +80,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'एडिट करें',
   publishToCommunity: 'अपनी कम्यूनिटी में पोस्ट करें',
   changesAndPurchases: 'बदलावों और खरीदारी की सूची',
-  shareAnonymously: 'Weë पर गुमनाम रहकर अपनी राय दें',
+  shareAnonymously: 'अपनी Weë प्रोफ़ाइल से अपनी राय दें',
   statViews: 'व्यू',
   statAgree: 'सहमत',
   statComments: 'टिप्पणियाँ',

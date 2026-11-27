@@ -65,7 +65,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'Edit',
   publishToCommunity: 'Terbitkan di komunitas saya',
   changesAndPurchases: 'Daftar perubahan dan pembelian',
-  shareAnonymously: 'Berpendapat secara anonim di Weë',
+  shareAnonymously: 'Berpendapat dengan Profil Weë Anda',
   statViews: 'tayangan',
   statAgree: 'setuju',
   statComments: 'komentar',

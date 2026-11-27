@@ -75,7 +75,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: '편집',
   publishToCommunity: '내 커뮤니티에 게시',
   changesAndPurchases: '변경 및 구매 내역',
-  shareAnonymously: 'Weë에서 익명으로 의견 남기기',
+  shareAnonymously: 'Weë 프로필로 의견 남기기',
   statViews: '조회',
   statAgree: '공감',
   statComments: '댓글',

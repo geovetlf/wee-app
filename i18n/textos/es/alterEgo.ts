@@ -1,7 +1,7 @@
 /*
  * ALTER EGOS — las caras de una cuenta (plan de alter egos, F6, 2026-11-23).
  *
- * Una cuenta tiene un Perfil Real y hasta cinco alter egos (Perfiles Weë). Aquí
+ * Una cuenta tiene un Perfil Real y UN alter ego (Perfil Weë), y nada más (dueño, 2026-11-27). Aquí
  * van la hoja «Cambiar de cara», los bloques «Tus caras» y «Tu mundo» del menú ☰
  * y de la barra lateral, crear un alter ego y borrarlo.
  *

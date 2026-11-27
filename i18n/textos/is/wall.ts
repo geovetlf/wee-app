@@ -63,7 +63,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'Breyta',
   publishToCommunity: 'Birta í samfélaginu mínu',
   changesAndPurchases: 'Listi yfir breytingar og innkaup',
-  shareAnonymously: 'Segðu skoðun þína nafnlaust í Weë',
+  shareAnonymously: 'Segðu skoðun þína með Weë-prófílnum þínum',
   statViews: 'áhorf',
   statAgree: 'sammála',
   statComments: 'athugasemdir',

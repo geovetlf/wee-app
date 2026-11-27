@@ -64,4 +64,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'Paano ka namin matutulungan?',
   legalVisibility: 'Nakikita ng komunidad ang mga pino-post mo; pribado ang mga ginagawa mo sa Weë AI hanggang magpasya kang i-post ang mga ito. Puwede mong i-delete ang mga post at proyekto mo kahit kailan mo gusto.',
   askPrefill: 'Isang tanong para sa Weë: ',
+  legalOperator: 'Ang Weë ay pinapatakbo ng {{empresa}}, na nakabase sa Lima, Peru. RUC (tax ID): {{ruc}}. Address: {{domicilio}}. Email para makipag-ugnayan: {{correo}}.',
+  legalAge: 'Ang Weë ay para lang sa mga taong {{edad}} taong gulang pataas.',
+  legalIdentity: 'Pinaghihiwalay ng Weë profile mo ang pagkakakilanlan mo sa harap ng ibang tao: hindi alam ng nakakakita nito kung alin ang Tunay na profile mo. Pero hindi ka nito itinatago sa Weë: alam ng Weë kung aling account ang nasa likod ng dalawa mong profile at puwede nitong gamitin ang impormasyong iyon para protektahan ang komunidad o kapag hinihingi ng batas.',
+  legalReport: 'Puwede mong i-report ang mga post, Weëls, komento, profile at page mula sa menu nila. Nire-record ang bawat report para masuri ito ng Weë team. Walang bayad na Credits ang pag-report, at hindi alam ng ni-report kung sino ang nag-report sa kanya.',
+  legalBlock: 'Puwede mo ring i-block ang isang tao mula sa profile niya, mga post niya, mga komento niya o isang usapan sa WeeTalk: hindi mo na makikita ang mga ipino-post niya at ang mga mensahe niya. Hindi siya aabisuhan, at puwede mo itong bawiin kahit kailan.',
+  legalDelete: 'Puwede mong burahin ang account mo kahit kailan mula sa Mga setting. Mabubura ang lahat ng sa iyo sa Weë: ang dalawa mong profile, mga post, mensahe at likha mo. Ang mga talaang pang-accounting lang ang itatago, at hindi na ito konektado sa iyo.',
+  legalHeadlines: 'May mga seksyong nagpapakita ng mga headline ng balita mula sa ibang media. Ang headline lang ang ipinapakita ng Weë at may link ito sa orihinal na pinagmulan, na pag-aari ng naglathala nito: hindi ito content ng Weë o ng komunidad nito.',
 };

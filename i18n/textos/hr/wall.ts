@@ -70,7 +70,7 @@ export const wall: ConPlurales<typeof import('../es/wall').wall> = {
   edit: 'Uredi',
   publishToCommunity: 'Objavi u mojoj zajednici',
   changesAndPurchases: 'Popis promjena i kupnji',
-  shareAnonymously: 'Anonimno iznesi mišljenje u aplikaciji Weë',
+  shareAnonymously: 'Iznesi mišljenje svojim Weë profilom',
   statViews: 'pregleda',
   statAgree: 'slaganja',
   statComments: 'komentara',

@@ -35,4 +35,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'İnternet bağlantısı yok. Yeniden dene.',
   errorRateLimited: 'Arka arkaya çok fazla şikâyet gönderdin. Daha sonra yeniden dene.',
   errorUnavailable: 'Bu içerik artık mevcut değil.',
+  block: 'Engelle',
+  unblock: 'Engeli kaldır',
+  blockTitle: '{{nombre}} engellensin mi?',
+  blockBody: 'Bu kişinin gönderilerini, yorumlarını, Weëls videolarını ve mesajlarını hesabında, hiçbir profilinden artık görmezsin. Kişiye bildirim gitmez ve engeli istediğin zaman kaldırabilirsin.',
+  blockedNotice: 'Bu kişiyi engelledin: paylaştıklarını ve mesajlarını görmezsin.',
+  blockFailed: 'Engelleme tamamlanamadı. Tekrar dene.',
 };

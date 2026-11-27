@@ -45,4 +45,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'Qanoq ikiorsinnaavatsigit?',
   legalVisibility: 'Saqqummiussatit peqatigiiffimmit takuneqarsinnaapput; Weë AI atorlugu pilersitatit isertortuupput saqqummiunniarlugit aalajangiinnginnerit tikillugu. Saqqummiussatit suliniutitillu piumasaraangakkit peersinnaavatit.',
   askPrefill: 'Weë aperaara: ',
+  legalOperator: 'Weë ingerlattarpaa suliffeqarfik {{empresa}}, Limami (Peru) najugaqartoq. RUC (akileraartarnermut normu): {{ruc}}. Najugaq: {{domicilio}}. E-mail attaveqarfik: {{correo}}.',
+  legalAge: 'Weë inunnut ukiullit {{edad}} sinnerlugillu taamaallaat atugassaavoq.',
+  legalIdentity: 'Profili Weë inunnut allanut kinaassutsit avissaartittarpaa: takusaata nalusarpaa Profili piviusoq sorleq ilinniusoq. Weë-mulli isertorneqanngilatit: Weë ilisimavaa profilitit marluk tunuanni konto sorleq atorneqartoq, paasissutissallu taakku peqatigiiffiup illersornissaanut imaluunniit inatsisit piumasaqarpata atorsinnaavai.',
+  legalReport: 'Saqqummiussat, Weëls, oqaaseqaatit, profilit quppernerillu menuiat atorlugu naammagittaalliuutigisinnaavatit. Naammagittaalliuut tamarmi nalunaarsorneqartarpoq Weë-p sulisuisa misissorsinnaaniassammassuk. Naammagittaalliorneq Credits-inik akeqanngilaq, naammagittaalliuutigineqartorlu nalusarpoq kia naammagittaalliuutigigaani.',
+  legalBlock: 'Aamma inuk profiliani, saqqummiussaani, oqaaseqaataani imaluunniit WeeTalk-imi oqaloqatigiinnermi matusinnaavat: saqqummiussai nalunaarutaalu takusinnaajunnaassavatit. Ilisimatinneqarnavianngilaq, piumasaraangakkullu utertissinnaavat.',
+  legalDelete: 'Kontot piumasaraangakku Aaqqissuussinerni peersinnaavat. Weë-mi pigisatit tamarmik peerneqassapput: profilitit marluk, saqqummiussatit, nalunaarutitit pilersitatillu. Kisiisa naatsorsuutinut nalunaarsuutit toqqorneqassapput, illinnut ataqatigiissutaajunnaarlutik.',
+  legalHeadlines: 'Immikkoortut ilaanni tusagassiuutinit allanit nutaarsiassat qulequtaat takutinneqartarput. Weë qulequtaannaa takutittarpaa aallaavimmullu siullermut attavilerlugu, saqqummersitsisumut pigisaasoq: Weë-p imaluunniit peqatigiiffiata imarisaa pinngilaq.',
 };

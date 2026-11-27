@@ -74,7 +74,7 @@ export const wall: ConPlurales<typeof import('../es/wall').wall> = {
   edit: 'Cuir in eagar',
   publishToCommunity: 'Foilsigh i mo phobal',
   changesAndPurchases: 'Liosta athruithe agus ceannachán',
-  shareAnonymously: 'Tabhair do thuairim gan ainm ar Weë',
+  shareAnonymously: 'Tabhair do thuairim le do Phróifíl Weë',
   statViews: 'amhairc',
   statAgree: 'ar aon intinn',
   statComments: 'tráchtanna',

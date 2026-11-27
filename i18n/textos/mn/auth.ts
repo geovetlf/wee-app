@@ -73,4 +73,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Имэйлээр бүртгүүлэхийг зөвшөөрөөгүй',
   googleFailedTitle: 'Google-ээр үргэлжлүүлж чадсангүй',
   guestFailedTitle: 'Зочноор нэвтэрч чадсангүй',
+  continueWithApple: 'Apple-ээр үргэлжлүүлэх',
+  appleFailed: 'Apple-ээр нэвтэрч чадсангүй. Дахин оролдоно уу.',
+  appleFailedTitle: 'Apple-ээр үргэлжлүүлж чадсангүй',
 };

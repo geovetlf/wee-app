@@ -70,4 +70,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Ní cheadaítear clárú le ríomhphost',
   googleFailedTitle: 'Níorbh fhéidir linn leanúint ar aghaidh le Google',
   guestFailedTitle: 'Níorbh fhéidir linn dul isteach mar aoi',
+  continueWithApple: 'Lean ort le Apple',
+  appleFailed: 'Níorbh fhéidir logáil isteach le Apple. Bain triail eile as.',
+  appleFailedTitle: 'Níorbh fhéidir linn leanúint ar aghaidh le Apple',
 };

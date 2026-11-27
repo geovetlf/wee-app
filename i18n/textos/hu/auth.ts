@@ -74,4 +74,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Az e-mailes regisztráció nem engedélyezett',
   googleFailedTitle: 'Nem sikerült folytatni a Google-lel',
   guestFailedTitle: 'Nem sikerült vendégként belépni',
+  continueWithApple: 'Folytatás Apple-fiókkal',
+  appleFailed: 'Nem sikerült bejelentkezni az Apple-lel. Próbáld újra.',
+  appleFailedTitle: 'Nem sikerült folytatni az Apple-lel',
 };

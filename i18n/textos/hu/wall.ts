@@ -57,7 +57,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'Szerkesztés',
   publishToCommunity: 'Közzététel a közösségemben',
   changesAndPurchases: 'Változtatások és vásárlások listája',
-  shareAnonymously: 'Mondd el a véleményed névtelenül a Weë-n',
+  shareAnonymously: 'Mondd el a véleményed a Weë-profiloddal',
   statViews: 'megtekintés',
   statAgree: 'egyetért',
   statComments: 'hozzászólás',

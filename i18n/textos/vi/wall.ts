@@ -58,7 +58,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'Chỉnh sửa',
   publishToCommunity: 'Đăng lên cộng đồng của tôi',
   changesAndPurchases: 'Danh sách thay đổi và mua sắm',
-  shareAnonymously: 'Bày tỏ ý kiến ẩn danh trên Weë',
+  shareAnonymously: 'Bày tỏ ý kiến bằng Hồ sơ Weë của bạn',
   statViews: 'lượt xem',
   statAgree: 'đồng ý',
   statComments: 'bình luận',

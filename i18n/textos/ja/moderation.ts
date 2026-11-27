@@ -32,4 +32,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'インターネットに接続されていません。もう一度お試しください。',
   errorRateLimited: '短時間での報告が多すぎます。しばらくしてから、もう一度お試しください。',
   errorUnavailable: 'このコンテンツは、もう利用できません。',
+  block: 'ブロック',
+  unblock: 'ブロックを解除',
+  blockTitle: '{{nombre}}さんをブロックしますか？',
+  blockBody: 'あなたのアカウントでは、どのプロフィールからも、この人の投稿・コメント・Weëls・メッセージが表示されなくなります。相手には通知されず、いつでもブロックを解除できます。',
+  blockedNotice: 'この人をブロックしています。この人の投稿やメッセージは表示されません。',
+  blockFailed: 'ブロックを完了できませんでした。もう一度お試しください。',
 };

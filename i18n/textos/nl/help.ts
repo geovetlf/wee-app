@@ -38,4 +38,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'Waarmee kunnen we je helpen?',
   legalVisibility: 'Wat je plaatst, is zichtbaar voor de community; wat je in Weë AI maakt, blijft privé tot je besluit het te plaatsen. Je kunt je berichten en projecten verwijderen wanneer je wilt.',
   askPrefill: 'Een vraag voor Weë: ',
+  legalOperator: 'Weë wordt beheerd door {{empresa}}, gevestigd in Lima (Peru). RUC (fiscaal nummer): {{ruc}}. Adres: {{domicilio}}. Contactmail: {{correo}}.',
+  legalAge: 'Weë is alleen voor mensen van {{edad}} jaar of ouder.',
+  legalIdentity: 'Je Weë-profiel houdt je identiteit gescheiden tegenover anderen: wie het ziet, weet niet welk Echt profiel van jou is. Voor Weë verbergt het je niet: Weë weet welk account achter je twee profielen zit en kan die informatie gebruiken om de community te beschermen of wanneer de wet dat vereist.',
+  legalReport: 'Je kunt berichten, Weëls, reacties, profielen en pagina’s melden via hun menu. Elke melding wordt vastgelegd, zodat het Weë-team die kan beoordelen. Melden kost geen Credits en de gemelde persoon weet niet wie de melding heeft gedaan.',
+  legalBlock: 'Je kunt iemand ook blokkeren vanaf diens profiel, berichten, reacties of een gesprek in WeeTalk: je ziet dan niet meer wat die persoon plaatst en ook geen berichten van die persoon. Deze persoon krijgt geen melding en je kunt het altijd terugdraaien.',
+  legalDelete: 'Je kunt je account altijd verwijderen via Instellingen. Alles van jou op Weë wordt gewist: je twee profielen, je berichten, je chats en je creaties. Alleen de boekhoudgegevens worden bewaard, zonder koppeling aan jou.',
+  legalHeadlines: 'Sommige onderdelen tonen nieuwskoppen van andere media. Weë toont alleen de kop en linkt naar de oorspronkelijke bron, die toebehoort aan wie het heeft gepubliceerd: het is geen content van Weë of de community.',
 };

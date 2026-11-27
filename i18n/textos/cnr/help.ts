@@ -41,4 +41,11 @@ export const help: ConPlurales<typeof import('../es/help').help> = {
   heroTitle: 'Kako možemo da ti pomognemo?',
   legalVisibility: 'Ono što objaviš vidljivo je zajednici; ono što stvoriš u Weë AI privatno je dok ne odlučiš da to objaviš. Svoje objave i projekte možeš da obrišeš kad god želiš.',
   askPrefill: 'Pitanje za Weë: ',
+  legalOperator: 'Weë vodi {{empresa}}, sa sjedištem u Limi (Peru). RUC (poreski broj): {{ruc}}. Adresa: {{domicilio}}. E-mail za kontakt: {{correo}}.',
+  legalAge: 'Weë je samo za osobe od {{edad}} ili više godina.',
+  legalIdentity: 'Tvoj Weë profil odvaja tvoj identitet od drugih ljudi: ko ga vidi, ne zna koji je tvoj Pravi profil. To te ne skriva od Weë: Weë zna koji nalog stoji iza tvoja dva profila i može da koristi tu informaciju da zaštiti zajednicu ili kada to zakon zahtijeva.',
+  legalReport: 'Objave, Weëls, komentare, profile i stranice možeš da prijaviš iz njihovog menija. Svaka prijava se bilježi kako bi je pregledao Weë tim. Prijava ne košta Credits, a prijavljena osoba ne zna ko ju je prijavio.',
+  legalBlock: 'Nekoga možeš i da blokiraš sa njegovog profila, njegovih objava, komentara ili iz WeeTalk razgovora: više nećeš viđeti šta objavljuje ni njegove poruke. Ne dobija obavještenje, a to možeš da poništiš kad god poželiš.',
+  legalDelete: 'Svoj nalog možeš da izbrišeš kad god poželiš u Podešavanjima. Briše se sve tvoje na Weë: oba tvoja profila, objave, poruke i kreacije. Čuvaju se samo računovodstveni zapisi, bez veze sa tobom.',
+  legalHeadlines: 'Neke rubrike prikazuju naslove vijesti iz drugih medija. Weë prikazuje samo naslov i vodi na izvorni izvor, koji pripada onome ko ga je objavio: to nije sadržaj koji objavljuje Weë ni njegova zajednica.',
 };

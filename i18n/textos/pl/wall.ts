@@ -71,7 +71,7 @@ export const wall: ConPlurales<typeof import('../es/wall').wall> = {
   edit: 'Edytuj',
   publishToCommunity: 'Opublikuj w swojej społeczności',
   changesAndPurchases: 'Lista zmian i zakupów',
-  shareAnonymously: 'Wyraź opinię anonimowo w Weë',
+  shareAnonymously: 'Wyraź opinię swoim Profilem Weë',
   statViews: 'wyświetleń',
   statAgree: 'zgadza się',
   statComments: 'komentarzy',

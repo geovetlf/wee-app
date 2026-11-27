@@ -45,4 +45,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'Miten voimme auttaa?',
   legalVisibility: 'Se, mitä julkaiset, näkyy yhteisölle; se, mitä luot Weë AI -palvelussa, on yksityistä, kunnes päätät julkaista sen. Voit poistaa julkaisusi ja projektisi milloin haluat.',
   askPrefill: 'Kysymys Weë-yhteisölle: ',
+  legalOperator: 'Weë-palvelua ylläpitää {{empresa}}, jonka kotipaikka on Lima, Peru. RUC (verotunniste): {{ruc}}. Osoite: {{domicilio}}. Yhteyssähköposti: {{correo}}.',
+  legalAge: 'Weë on vain {{edad}} vuotta täyttäneille.',
+  legalIdentity: 'Weë-profiilisi pitää identiteettisi erillään muista ihmisistä: sen näkevä ei tiedä, mikä Oikea profiili on sinun. Se ei kuitenkaan piilota sinua Weë-palvelulta: Weë tietää, mikä tili on molempien profiiliesi takana, ja voi käyttää tätä tietoa yhteisön suojelemiseen tai silloin, kun laki sitä vaatii.',
+  legalReport: 'Voit ilmiantaa julkaisuja, Weëls-videoita, kommentteja, profiileja ja sivuja niiden valikosta. Jokainen ilmianto kirjataan, jotta Weë-tiimi voi tarkistaa sen. Ilmiantaminen ei maksa Credits-yksiköitä, eikä ilmiannettu henkilö tiedä, kuka hänet ilmiantoi.',
+  legalBlock: 'Voit myös estää jonkun hänen profiilistaan, julkaisuistaan, kommenteistaan tai WeeTalk-keskustelusta: et enää näe hänen julkaisujaan etkä viestejään. Hänelle ei ilmoiteta, ja voit perua eston milloin haluat.',
+  legalDelete: 'Voit poistaa tilisi milloin haluat kohdasta Asetukset. Kaikki sinun Weë-sisältösi poistetaan: molemmat profiilisi, julkaisusi, viestisi ja luomuksesi. Vain kirjanpitotiedot säilytetään, eikä niitä enää yhdistetä sinuun.',
+  legalHeadlines: 'Joissakin osioissa näytetään muiden medioiden uutisotsikoita. Weë näyttää vain otsikon ja linkittää alkuperäiseen lähteeseen, joka kuuluu sen julkaisijalle: se ei ole Weë-palvelun eikä sen yhteisön sisältöä.',
 };

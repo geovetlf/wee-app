@@ -79,4 +79,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'التسجيل بالبريد الإلكتروني غير مسموح به',
   googleFailedTitle: 'تعذّرت المتابعة باستخدام Google',
   guestFailedTitle: 'تعذّر الدخول كضيف',
+  continueWithApple: 'المتابعة باستخدام Apple',
+  appleFailed: 'تعذّر تسجيل الدخول باستخدام Apple. يُرجى المحاولة مرة أخرى.',
+  appleFailedTitle: 'تعذّرت المتابعة باستخدام Apple',
 };

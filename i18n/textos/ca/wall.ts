@@ -60,7 +60,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'Edita',
   publishToCommunity: 'Publica a la meva comunitat',
   changesAndPurchases: 'Llista de canvis i compres',
-  shareAnonymously: 'Opina de manera anònima a Weë',
+  shareAnonymously: 'Opina amb el teu Perfil Weë',
   statViews: 'visualitzacions',
   statAgree: 'd\'acord',
   statComments: 'comentaris',

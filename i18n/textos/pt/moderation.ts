@@ -31,4 +31,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Sem conexão. Tente novamente.',
   errorRateLimited: 'Você enviou muitas denúncias seguidas. Tente mais tarde.',
   errorUnavailable: 'Este conteúdo não está mais disponível.',
+  block: 'Bloquear',
+  unblock: 'Desbloquear',
+  blockTitle: 'Bloquear {{nombre}}?',
+  blockBody: 'Você deixará de ver as publicações, os comentários, os Weëls e as mensagens dessa pessoa na sua conta, com qualquer um dos seus perfis. Ela não é avisada, e você pode desbloquear quando quiser.',
+  blockedNotice: 'Você bloqueou esta pessoa: não verá o que ela publicar nem as mensagens dela.',
+  blockFailed: 'Não conseguimos concluir o bloqueio. Tente novamente.',
 };

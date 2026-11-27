@@ -29,4 +29,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'No hi ha connexió. Torna-ho a provar.',
   errorRateLimited: 'Has enviat moltes denúncies seguides. Torna-ho a provar més tard.',
   errorUnavailable: 'Aquest contingut ja no està disponible.',
+  block: 'Bloca',
+  unblock: 'Desbloca',
+  blockTitle: 'Vols blocar {{nombre}}?',
+  blockBody: 'Deixaràs de veure les seves publicacions, comentaris, Weëls i missatges al teu compte, amb qualsevol dels teus perfils. No se l\'avisa i pots desfer-ho quan vulguis.',
+  blockedNotice: 'Has blocat aquesta persona: no veuràs el que publiqui ni els seus missatges.',
+  blockFailed: 'No hem pogut completar el bloqueig. Torna-ho a provar.',
 };

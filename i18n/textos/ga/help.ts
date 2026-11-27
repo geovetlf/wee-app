@@ -47,4 +47,11 @@ export const help: ConPlurales<typeof import('../es/help').help> = {
   heroTitle: 'Cén chaoi ar féidir linn cabhrú leat?',
   legalVisibility: 'Tá an méid a fhoilsíonn tú le feiceáil ag an bpobal; tá an méid a chruthaíonn tú in Weë AI príobháideach go dtí go gcinneann tú é a fhoilsiú. Is féidir leat do phostálacha agus do thionscadail a scriosadh nuair is mian leat.',
   askPrefill: 'Ceist do Weë: ',
+  legalOperator: 'Is é {{empresa}}, atá lonnaithe i Lima, Peiriú, a oibríonn Weë. RUC (uimhir chánach): {{ruc}}. Seoladh: {{domicilio}}. Ríomhphost teagmhála: {{correo}}.',
+  legalAge: 'Níl Weë ann ach do dhaoine atá {{edad}} bliain d\'aois nó níos sine.',
+  legalIdentity: 'Coinníonn do Phróifíl Weë d\'fhéiniúlacht scartha ó dhaoine eile: ní fios don té a fheiceann í cén Fhíorphróifíl atá agat. Ní cheileann sé sin thú ar Weë: tá a fhios ag Weë cén cuntas atá taobh thiar de do dhá phróifíl, agus féadfaidh sé an t-eolas sin a úsáid chun an pobal a chosaint nó nuair a éilíonn an dlí é.',
+  legalReport: 'Is féidir leat poist, Weëls, tráchtanna, próifílí agus leathanaigh a thuairisciú óna roghchlár. Taifeadtar gach tuairisc ionas gur féidir le foireann Weë í a athbhreithniú. Ní chosnaíonn tuairisciú aon Credits, agus níl a fhios ag an duine a tuairiscíodh cé a rinne é.',
+  legalBlock: 'Is féidir leat bac a chur ar dhuine freisin ón bpróifíl, ó na poist, ó na tráchtanna nó ó chomhrá WeeTalk leis an duine sin: ní fheicfidh tú poist ná teachtaireachtaí an duine sin a thuilleadh. Ní chuirtear é in iúl don duine sin, agus is féidir leat é a chealú uair ar bith.',
+  legalDelete: 'Is féidir leat do chuntas a scriosadh uair ar bith ó Socruithe. Scriostar gach rud atá agat ar Weë: do dhá phróifíl, do phoist, do theachtaireachtaí agus do chruthúcháin. Ní choinnítear ach na taifid chuntasaíochta, gan aon cheangal leat.',
+  legalHeadlines: 'Taispeánann roinnt rannóg ceannlínte nuachta ó mheáin eile. Ní thaispeánann Weë ach an cheannlíne agus nascann sé leis an bhfoinse bhunaidh, ar leis an té a d\'fhoilsigh í: ní ábhar de chuid Weë ná a phobail é.',
 };

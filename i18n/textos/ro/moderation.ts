@@ -31,4 +31,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Nu există conexiune. Încearcă din nou.',
   errorRateLimited: 'Ai trimis multe rapoarte într-un timp scurt. Încearcă mai târziu.',
   errorUnavailable: 'Acest conținut nu mai este disponibil.',
+  block: 'Blochează',
+  unblock: 'Deblochează',
+  blockTitle: 'Blochezi utilizatorul {{nombre}}?',
+  blockBody: 'Nu vei mai vedea postările, comentariile, Weëls și mesajele acestei persoane în contul tău, de pe niciunul dintre profilurile tale. Persoana nu este anunțată și poți debloca oricând vrei.',
+  blockedNotice: 'Ai blocat această persoană: nu vei vedea ce publică și nici mesajele ei.',
+  blockFailed: 'Nu am putut finaliza blocarea. Încearcă din nou.',
 };

@@ -79,4 +79,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Registracija imejlom nije dozvoljena',
   googleFailedTitle: 'Nismo mogli da nastavimo preko Google naloga',
   guestFailedTitle: 'Nismo uspeli da te prijavimo kao gosta',
+  continueWithApple: 'Nastavi preko Apple naloga',
+  appleFailed: 'Prijava preko Apple naloga nije uspela. Pokušaj ponovo.',
+  appleFailedTitle: 'Nismo mogli da nastavimo preko Apple naloga',
 };

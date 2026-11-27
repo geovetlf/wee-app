@@ -41,4 +41,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'Bagaimana kami boleh membantu anda?',
   legalVisibility: 'Apa yang anda siarkan boleh dilihat oleh komuniti; apa yang anda cipta dalam Weë AI adalah peribadi sehingga anda memutuskan untuk menyiarkannya. Anda boleh memadam siaran dan projek anda pada bila-bila masa.',
   askPrefill: 'Soalan untuk Weë: ',
+  legalOperator: 'Weë dikendalikan oleh {{empresa}}, yang beribu pejabat di Lima, Peru. RUC (nombor cukai): {{ruc}}. Alamat: {{domicilio}}. E-mel hubungan: {{correo}}.',
+  legalAge: 'Weë hanya untuk mereka yang berumur {{edad}} tahun ke atas.',
+  legalIdentity: 'Profil Weë anda memisahkan identiti anda di hadapan orang lain: sesiapa yang melihatnya tidak tahu yang mana Profil Sebenar anda. Namun, ia tidak menyembunyikan anda daripada Weë: Weë tahu akaun mana yang berada di sebalik kedua-dua profil anda dan boleh menggunakan maklumat itu untuk melindungi komuniti atau apabila dikehendaki oleh undang-undang.',
+  legalReport: 'Anda boleh melaporkan siaran, Weëls, komen, profil dan halaman daripada menunya. Setiap laporan direkodkan supaya pasukan Weë dapat menyemaknya. Membuat laporan tidak memerlukan Credits, dan orang yang dilaporkan tidak tahu siapa yang melaporkannya.',
+  legalBlock: 'Anda juga boleh menyekat seseorang daripada profilnya, siarannya, komennya atau perbualan WeeTalk: anda tidak akan melihat lagi siaran atau mesejnya. Orang itu tidak dimaklumkan dan anda boleh membatalkannya bila-bila masa.',
+  legalDelete: 'Anda boleh memadam akaun anda bila-bila masa daripada Tetapan. Semua milik anda di Weë akan dipadam: kedua-dua profil, siaran, mesej dan hasil ciptaan anda. Hanya rekod perakaunan yang disimpan, tanpa kaitan dengan anda.',
+  legalHeadlines: 'Sesetengah bahagian memaparkan tajuk berita daripada media lain. Weë hanya memaparkan tajuk dan memautkan ke sumber asal, yang dimiliki oleh pihak yang menerbitkannya: ia bukan kandungan Weë atau komunitinya.',
 };

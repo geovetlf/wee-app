@@ -31,4 +31,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'No connection. Please try again.',
   errorRateLimited: 'You have sent many reports in a row. Try again later.',
   errorUnavailable: 'This content is no longer available.',
+  block: 'Block',
+  unblock: 'Unblock',
+  blockTitle: 'Block {{nombre}}?',
+  blockBody: 'You will stop seeing their posts, comments, Weëls and messages on your account, from any of your profiles. They are not notified, and you can unblock them whenever you want.',
+  blockedNotice: 'You have blocked this person: you will not see what they post or their messages.',
+  blockFailed: 'We could not complete the block. Please try again.',
 };

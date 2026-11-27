@@ -56,7 +56,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'Засах',
   publishToCommunity: 'Миний нийгэмлэгт нийтлэх',
   changesAndPurchases: 'Өөрчлөлт ба худалдан авалтын жагсаалт',
-  shareAnonymously: 'Weë дээр нэрээ нууцлан санал бодлоо хэлээрэй',
+  shareAnonymously: 'Weë профайлаараа санал бодлоо хэлээрэй',
   statViews: 'үзэлт',
   statAgree: 'санал нийлсэн',
   statComments: 'сэтгэгдэл',

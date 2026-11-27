@@ -31,4 +31,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Ei yhteyttä. Yritä uudelleen.',
   errorRateLimited: 'Olet lähettänyt monta ilmoitusta peräkkäin. Yritä myöhemmin uudelleen.',
   errorUnavailable: 'Tämä sisältö ei ole enää saatavilla.',
+  block: 'Estä',
+  unblock: 'Poista esto',
+  blockTitle: 'Estetäänkö {{nombre}}?',
+  blockBody: 'Et enää näe hänen julkaisujaan, kommenttejaan, Weëls-videoitaan etkä viestejään tililläsi, millään profiilillasi. Hänelle ei ilmoiteta, ja voit poistaa eston milloin haluat.',
+  blockedNotice: 'Olet estänyt tämän henkilön: et näe hänen julkaisujaan etkä viestejään.',
+  blockFailed: 'Eston viimeistely epäonnistui. Yritä uudelleen.',
 };

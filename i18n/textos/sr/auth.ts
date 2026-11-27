@@ -75,4 +75,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Регистрација имејлом није дозвољена',
   googleFailedTitle: 'Нисмо могли да наставимо преко Google налога',
   guestFailedTitle: 'Нисмо успели да те пријавимо као госта',
+  continueWithApple: 'Настави преко Apple налога',
+  appleFailed: 'Пријава преко Apple налога није успела. Покушај поново.',
+  appleFailedTitle: 'Нисмо могли да наставимо преко Apple налога',
 };

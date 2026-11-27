@@ -83,4 +83,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'E-mail atorlugu nalunaarsorneqarneq akuerineqanngilaq',
   googleFailedTitle: 'Google atorlugu ingerlaqqinneq iluatsinngilaq',
   guestFailedTitle: 'Pulaartutut iserneq iluatsinngilaq',
+  continueWithApple: 'Apple atorlugu ingerlaqqigit',
+  appleFailed: 'Apple atorlugu iserneq iluatsinngilaq. Misileqqiguk.',
+  appleFailedTitle: 'Apple atorlugu ingerlaqqinneq iluatsinngilaq',
 };

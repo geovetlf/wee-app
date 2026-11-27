@@ -32,4 +32,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'لا يوجد اتصال. يُرجى المحاولة مرة أخرى.',
   errorRateLimited: 'لقد أرسلت بلاغات كثيرة متتالية. يُرجى المحاولة لاحقًا.',
   errorUnavailable: 'لم يعد هذا المحتوى متاحًا.',
+  block: 'حظر',
+  unblock: 'إلغاء الحظر',
+  blockTitle: 'هل تريد حظر {{nombre}}؟',
+  blockBody: 'لن ترى بعد الآن منشوراته وتعليقاته و Weëls ورسائله في حسابك، من أيٍّ من ملفيك. لن يصله أي إشعار، ويمكنك إلغاء الحظر متى شئت.',
+  blockedNotice: 'لقد حظرت هذا الشخص: لن ترى ما ينشره ولا رسائله.',
+  blockFailed: 'تعذّر إتمام الحظر. حاول مرة أخرى.',
 };

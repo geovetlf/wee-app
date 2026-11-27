@@ -75,4 +75,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Không cho phép đăng ký bằng email',
   googleFailedTitle: 'Không thể tiếp tục với Google',
   guestFailedTitle: 'Không thể vào với tư cách khách',
+  continueWithApple: 'Tiếp tục với Apple',
+  appleFailed: 'Không thể đăng nhập bằng Apple. Vui lòng thử lại.',
+  appleFailedTitle: 'Không thể tiếp tục với Apple',
 };

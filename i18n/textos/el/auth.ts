@@ -75,4 +75,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Η εγγραφή με email δεν επιτρέπεται',
   googleFailedTitle: 'Δεν μπορέσαμε να συνεχίσουμε με Google',
   guestFailedTitle: 'Δεν μπορέσαμε να σε συνδέσουμε ως επισκέπτη',
+  continueWithApple: 'Συνέχεια με Apple',
+  appleFailed: 'Δεν ήταν δυνατή η σύνδεση με Apple. Δοκίμασε ξανά.',
+  appleFailedTitle: 'Δεν μπορέσαμε να συνεχίσουμε με Apple',
 };

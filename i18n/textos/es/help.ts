@@ -43,4 +43,11 @@ export const help = {
   heroTitle: '¿En qué te ayudamos?',
   legalVisibility: 'Lo que publicas es visible para la comunidad; lo que creas en Weë AI es privado hasta que decides publicarlo. Puedes borrar tus publicaciones y tus proyectos cuando quieras.',
   askPrefill: 'Una pregunta para Weë: ',
+  legalOperator: 'Weë lo opera {{empresa}}, con sede en Lima (Perú). RUC: {{ruc}}. Domicilio: {{domicilio}}. Correo de contacto: {{correo}}.',
+  legalAge: 'Weë es solo para personas de {{edad}} años o más.',
+  legalIdentity: 'Tu Perfil Weë separa tu identidad frente a las demás personas: quien lo ve no sabe cuál es tu Perfil Real. Eso no te oculta de Weë: Weë sabe qué cuenta hay detrás de tus dos perfiles y puede usar esa información para proteger a la comunidad o cuando la ley lo exija.',
+  legalReport: 'Puedes denunciar publicaciones, Weëls, comentarios, perfiles y páginas desde su menú. Cada denuncia queda registrada para que el equipo de Weë la revise. Denunciar no cuesta Credits y la persona denunciada no sabe quién lo hizo.',
+  legalBlock: 'También puedes bloquear a alguien desde su perfil, sus publicaciones, sus comentarios o una conversación de WeeTalk: dejarás de ver lo que publique y sus mensajes. No se le avisa y puedes deshacerlo cuando quieras.',
+  legalDelete: 'Puedes eliminar tu cuenta cuando quieras desde Configuración. Se borra todo lo tuyo en Weë: tus dos perfiles, tus publicaciones, tus mensajes y tus creaciones. Solo se conservan los registros contables, sin relación contigo.',
+  legalHeadlines: 'Algunas secciones muestran titulares de noticias de otros medios. Weë enseña solo el titular y enlaza a la fuente original, que pertenece a quien lo publicó: no es contenido de Weë ni de su comunidad.',
 };

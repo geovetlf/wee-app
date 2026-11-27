@@ -50,4 +50,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'Sana nasıl yardımcı olabiliriz?',
   legalVisibility: 'Paylaştıklarını topluluk görebilir; Weë AI\'da oluşturdukların ise sen paylaşmaya karar verene kadar gizli kalır. Gönderilerini ve projelerini istediğin zaman silebilirsin.',
   askPrefill: 'Weë\'ye bir sorum var: ',
+  legalOperator: 'Weë, merkezi Lima\'da (Peru) bulunan {{empresa}} tarafından işletilir. RUC (vergi numarası): {{ruc}}. Adres: {{domicilio}}. İletişim e-postası: {{correo}}.',
+  legalAge: 'Weë yalnızca {{edad}} yaş ve üzeri kişiler içindir.',
+  legalIdentity: 'Weë profilin, kimliğini diğer insanlardan ayrı tutar: onu gören kişi Gerçek profilinin hangisi olduğunu bilmez. Ama bu seni Weë\'den gizlemez: Weë, iki profilinin arkasında hangi hesabın olduğunu bilir ve bu bilgiyi topluluğu korumak için veya yasa gerektirdiğinde kullanabilir.',
+  legalReport: 'Gönderileri, Weëls videolarını, yorumları, profilleri ve sayfaları kendi menülerinden şikâyet edebilirsin. Her şikâyet, Weë ekibi incelesin diye kaydedilir. Şikâyet etmek Credits harcamaz ve şikâyet edilen kişi kimin şikâyet ettiğini bilmez.',
+  legalBlock: 'Birini profilinden, gönderilerinden, yorumlarından veya bir WeeTalk sohbetinden de engelleyebilirsin: artık paylaştıklarını ve mesajlarını görmezsin. Kişiye bildirim gitmez ve bunu istediğin zaman geri alabilirsin.',
+  legalDelete: 'Hesabını istediğin zaman Ayarlar\'dan silebilirsin. Weë\'deki her şeyin silinir: iki profilin, gönderilerin, mesajların ve eserlerin. Yalnızca muhasebe kayıtları, seninle bağlantısı kesilerek saklanır.',
+  legalHeadlines: 'Bazı bölümler başka yayın organlarının haber başlıklarını gösterir. Weë yalnızca başlığı gösterir ve onu yayımlayana ait olan orijinal kaynağa bağlantı verir: bu, Weë\'nin ya da topluluğunun içeriği değildir.',
 };

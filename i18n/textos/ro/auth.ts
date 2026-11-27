@@ -73,4 +73,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Înregistrarea cu e-mail nu este permisă',
   googleFailedTitle: 'Nu am putut continua cu Google',
   guestFailedTitle: 'Nu am putut intra ca invitat',
+  continueWithApple: 'Continuă cu Apple',
+  appleFailed: 'Nu te-am putut conecta cu Apple. Încearcă din nou.',
+  appleFailedTitle: 'Nu am putut continua cu Apple',
 };

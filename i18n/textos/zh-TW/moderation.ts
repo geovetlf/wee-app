@@ -32,4 +32,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: '沒有網路連線，請再試一次。',
   errorRateLimited: '你連續送出了很多檢舉，請稍後再試。',
   errorUnavailable: '這則內容已無法查看。',
+  block: '封鎖',
+  unblock: '解除封鎖',
+  blockTitle: '要封鎖 {{nombre}} 嗎？',
+  blockBody: '無論使用你的哪個個人檔案，你的帳號都不會再看到這個人的貼文、留言、Weëls 和訊息。對方不會收到通知，你可以隨時解除封鎖。',
+  blockedNotice: '你已封鎖這個人：你不會看到這個人發布的內容和訊息。',
+  blockFailed: '無法完成封鎖，請再試一次。',
 };

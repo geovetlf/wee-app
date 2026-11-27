@@ -64,7 +64,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: '編集',
   publishToCommunity: 'コミュニティに投稿',
   changesAndPurchases: '変更点と買い物リスト',
-  shareAnonymously: 'Weëなら、匿名で意見を伝えられます',
+  shareAnonymously: 'Weëプロフィールで意見を伝えよう',
   statViews: '件の表示',
   statAgree: '人が賛成',
   statComments: '件のコメント',

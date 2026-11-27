@@ -79,4 +79,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Pendaftaran dengan e-mel tidak dibenarkan',
   googleFailedTitle: 'Kami tidak dapat meneruskan dengan Google',
   guestFailedTitle: 'Kami tidak dapat masuk sebagai tetamu',
+  continueWithApple: 'Teruskan dengan Apple',
+  appleFailed: 'Tidak dapat log masuk dengan Apple. Cuba lagi.',
+  appleFailedTitle: 'Kami tidak dapat meneruskan dengan Apple',
 };

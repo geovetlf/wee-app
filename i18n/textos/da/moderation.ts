@@ -38,4 +38,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Der er ingen internetforbindelse. Prøv igen.',
   errorRateLimited: 'Du har sendt mange anmeldelser lige efter hinanden. Prøv igen senere.',
   errorUnavailable: 'Dette indhold er ikke længere tilgængeligt.',
+  block: 'Bloker',
+  unblock: 'Fjern blokering',
+  blockTitle: 'Vil du blokere {{nombre}}?',
+  blockBody: 'Du ser ikke længere personens opslag, kommentarer, Weëls og beskeder på din konto, uanset hvilken af dine profiler du bruger. Personen får ikke besked, og du kan fjerne blokeringen, når du vil.',
+  blockedNotice: 'Du har blokeret denne person: du ser ikke det, personen slår op, eller personens beskeder.',
+  blockFailed: 'Vi kunne ikke gennemføre blokeringen. Prøv igen.',
 };

@@ -34,4 +34,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Engin nettenging. Reyndu aftur.',
   errorRateLimited: 'Þú hefur sent margar tilkynningar í röð. Reyndu aftur síðar.',
   errorUnavailable: 'Þetta efni er ekki lengur tiltækt.',
+  block: 'Loka á',
+  unblock: 'Opna fyrir',
+  blockTitle: 'Loka á {{nombre}}?',
+  blockBody: 'Þú hættir að sjá færslur, athugasemdir, Weëls og skilaboð frá þessum aðila á reikningnum þínum, í hvaða prófíl sem er. Viðkomandi fær ekki tilkynningu og þú getur opnað fyrir hvenær sem þú vilt.',
+  blockedNotice: 'Þú hefur lokað á þennan aðila: þú sérð hvorki færslur né skilaboð frá honum.',
+  blockFailed: 'Ekki tókst að ljúka lokuninni. Reyndu aftur.',
 };

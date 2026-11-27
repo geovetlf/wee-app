@@ -30,4 +30,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Ingen tilkobling. Prøv igjen.',
   errorRateLimited: 'Du har sendt mange rapporter på rad. Prøv igjen senere.',
   errorUnavailable: 'Dette innholdet er ikke lenger tilgjengelig.',
+  block: 'Blokker',
+  unblock: 'Opphev blokkering',
+  blockTitle: 'Vil du blokkere {{nombre}}?',
+  blockBody: 'Du ser ikke lenger innleggene, kommentarene, Weëls og meldingene til denne personen på kontoen din, uansett hvilken av profilene dine du bruker. Personen får ikke beskjed, og du kan oppheve blokkeringen når du vil.',
+  blockedNotice: 'Du har blokkert denne personen: du ser ikke det personen legger ut, eller meldingene fra personen.',
+  blockFailed: 'Vi fikk ikke fullført blokkeringen. Prøv igjen.',
 };

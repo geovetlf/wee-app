@@ -64,7 +64,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'កែសម្រួល',
   publishToCommunity: 'បង្ហោះ​ក្នុង​សហគមន៍​របស់ខ្ញុំ',
   changesAndPurchases: 'បញ្ជី​ការផ្លាស់ប្តូរ​និង​ការទិញ',
-  shareAnonymously: 'បញ្ចេញមតិ​ដោយ​អនាមិក​នៅលើ Weë',
+  shareAnonymously: 'បញ្ចេញមតិ​ជាមួយ​ប្រវត្តិរូប Weë របស់​អ្នក',
   statViews: 'ការមើល',
   statAgree: 'យល់ស្រប',
   statComments: 'មតិ',

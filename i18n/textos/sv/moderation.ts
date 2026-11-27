@@ -36,4 +36,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Ingen internetanslutning. Försök igen.',
   errorRateLimited: 'Du har skickat många anmälningar i rad. Försök igen senare.',
   errorUnavailable: 'Det här innehållet är inte längre tillgängligt.',
+  block: 'Blockera',
+  unblock: 'Avblockera',
+  blockTitle: 'Vill du blockera {{nombre}}?',
+  blockBody: 'Du slutar se personens inlägg, kommentarer, Weëls och meddelanden på ditt konto, oavsett vilken av dina profiler du använder. Personen får inget meddelande och du kan avblockera när du vill.',
+  blockedNotice: 'Du har blockerat den här personen: du ser inte det personen publicerar eller personens meddelanden.',
+  blockFailed: 'Vi kunde inte slutföra blockeringen. Försök igen.',
 };

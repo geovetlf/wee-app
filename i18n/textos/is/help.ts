@@ -45,4 +45,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'Hvernig getum við hjálpað?',
   legalVisibility: 'Það sem þú birtir er sýnilegt samfélaginu; það sem þú býrð til í Weë AI er lokað þar til þú ákveður að birta það. Þú getur eytt færslunum þínum og verkefnunum hvenær sem þú vilt.',
   askPrefill: 'Spurning til Weë: ',
+  legalOperator: 'Weë er rekið af {{empresa}}, með aðsetur í Lima í Perú. RUC (skattnúmer): {{ruc}}. Heimilisfang: {{domicilio}}. Netfang: {{correo}}.',
+  legalAge: 'Weë er aðeins fyrir fólk sem er {{edad}} ára eða eldra.',
+  legalIdentity: 'Weë-prófíllinn þinn heldur auðkenni þínu aðskildu gagnvart öðrum: sá sem sér hann veit ekki hver Raunprófíllinn þinn er. Það felur þig þó ekki fyrir Weë: Weë veit hvaða reikningur stendur að baki báðum prófílunum þínum og getur notað þær upplýsingar til að vernda samfélagið eða þegar lög krefjast þess.',
+  legalReport: 'Þú getur tilkynnt færslur, Weëls, athugasemdir, prófíla og síður úr valmynd þeirra. Hver tilkynning er skráð svo að teymi Weë geti farið yfir hana. Það kostar enga Credits að tilkynna og sá sem er tilkynntur veit ekki hver tilkynnti.',
+  legalBlock: 'Þú getur líka lokað á einhvern úr prófíl viðkomandi, færslum, athugasemdum eða WeeTalk-samtali: þú hættir að sjá það sem viðkomandi birtir og skilaboð frá honum. Viðkomandi fær ekki tilkynningu og þú getur afturkallað það hvenær sem þú vilt.',
+  legalDelete: 'Þú getur eytt reikningnum þínum hvenær sem er í Stillingum. Öllu þínu í Weë er eytt: báðum prófílunum þínum, færslum, skilaboðum og sköpunarverkum. Aðeins bókhaldsgögn eru varðveitt, án tengsla við þig.',
+  legalHeadlines: 'Sumir hlutar sýna fyrirsagnir frétta frá öðrum miðlum. Weë sýnir aðeins fyrirsögnina og tengir á upprunalegu heimildina, sem tilheyrir þeim sem birti hana: það er ekki efni frá Weë eða samfélaginu.',
 };

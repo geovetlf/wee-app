@@ -78,4 +78,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'មិន​អនុញ្ញាត​ឱ្យ​ចុះឈ្មោះ​ដោយ​អ៊ីមែល​ទេ',
   googleFailedTitle: 'យើង​មិនអាច​បន្ត​ជាមួយ Google បានទេ',
   guestFailedTitle: 'យើង​មិនអាច​ចូល​ជា​ភ្ញៀវ​បានទេ',
+  continueWithApple: 'បន្ត​ជាមួយ Apple',
+  appleFailed: 'មិនអាច​ចូល​ជាមួយ Apple បានទេ។ សូម​ព្យាយាម​ម្តងទៀត។',
+  appleFailedTitle: 'យើង​មិនអាច​បន្ត​ជាមួយ Apple បានទេ',
 };

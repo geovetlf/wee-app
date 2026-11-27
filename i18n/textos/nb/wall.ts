@@ -64,7 +64,7 @@ export const wall: typeof import('../es/wall').wall = {
   edit: 'Rediger',
   publishToCommunity: 'Publiser i fellesskapet mitt',
   changesAndPurchases: 'Liste over endringer og kjøp',
-  shareAnonymously: 'Si din mening anonymt på Weë',
+  shareAnonymously: 'Si din mening med Profil Weë',
   statViews: 'visninger',
   statAgree: 'enige',
   statComments: 'kommentarer',

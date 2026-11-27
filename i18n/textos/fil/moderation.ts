@@ -38,4 +38,10 @@ export const moderation: typeof import('../es/moderation').moderation = {
   errorOffline: 'Walang koneksyon sa internet. Subukan ulit.',
   errorRateLimited: 'Masyadong maraming report ang naipadala mo nang sunod-sunod. Subukan ulit mamaya.',
   errorUnavailable: 'Hindi na available ang content na ito.',
+  block: 'I-block',
+  unblock: 'I-unblock',
+  blockTitle: 'I-block si {{nombre}}?',
+  blockBody: 'Hindi mo na makikita ang mga post, komento, Weëls at mensahe niya sa account mo, mula sa alinman sa mga profile mo. Hindi siya aabisuhan, at puwede mo siyang i-unblock kahit kailan.',
+  blockedNotice: 'Na-block mo ang taong ito: hindi mo makikita ang mga ipino-post niya o ang mga mensahe niya.',
+  blockFailed: 'Hindi namin natapos ang pag-block. Subukan ulit.',
 };

@@ -38,4 +38,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'Miben segíthetünk?',
   legalVisibility: 'Amit közzéteszel, azt a közösség látja; amit a Weë AI segítségével alkotsz, az privát marad, amíg úgy nem döntesz, hogy közzéteszed. A bejegyzéseidet és a projektjeidet bármikor törölheted.',
   askPrefill: 'Kérdés a Weë-nek: ',
+  legalOperator: 'A Weë üzemeltetője: {{empresa}}, székhelye Lima (Peru). RUC (adóazonosító): {{ruc}}. Cím: {{domicilio}}. Kapcsolattartási e-mail: {{correo}}.',
+  legalAge: 'A Weë csak {{edad}} éves vagy idősebb személyeknek szól.',
+  legalIdentity: 'A Weë-profilod elkülöníti az identitásodat mások előtt: aki látja, nem tudja, melyik a Valódi profilod. A Weë elől viszont ez nem rejt el: a Weë tudja, melyik fiók áll mindkét profilod mögött, és ezt az információt felhasználhatja a közösség védelmére, vagy ha a törvény előírja.',
+  legalReport: 'A bejegyzéseket, Weëls-videókat, hozzászólásokat, profilokat és oldalakat a menüjükből jelentheted. Minden jelentést rögzítünk, hogy a Weë csapata átnézhesse. A jelentés nem kerül Credits-be, és a jelentett személy nem tudja, ki jelentette.',
+  legalBlock: 'Valakit a profiljából, a bejegyzéseiből, a hozzászólásaiból vagy egy WeeTalk-beszélgetésből is letilthatsz: többé nem látod, amit közzétesz, és az üzeneteit sem. Nem kap értesítést, és ezt bármikor visszavonhatod.',
+  legalDelete: 'A fiókodat bármikor törölheted a Beállításokban. Minden, ami a tiéd a Weë-n, törlődik: mindkét profilod, a bejegyzéseid, az üzeneteid és az alkotásaid. Csak a számviteli nyilvántartások maradnak meg, tőled függetlenítve.',
+  legalHeadlines: 'Egyes rovatok más médiumok hírcímeit mutatják. A Weë csak a címet mutatja, és az eredeti forrásra hivatkozik, amely a közzétevőé: ez nem a Weë vagy a közössége tartalma.',
 };

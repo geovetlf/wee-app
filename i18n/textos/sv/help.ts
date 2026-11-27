@@ -50,4 +50,11 @@ export const help: typeof import('../es/help').help = {
   heroTitle: 'Vad kan vi hjälpa dig med?',
   legalVisibility: 'Det du publicerar syns för communityn, medan det du skapar i Weë AI är privat tills du väljer att publicera det. Du kan ta bort dina inlägg och projekt när du vill.',
   askPrefill: 'En fråga till Weë: ',
+  legalOperator: 'Weë drivs av {{empresa}}, med säte i Lima i Peru. RUC (skattenummer): {{ruc}}. Adress: {{domicilio}}. Kontaktmejl: {{correo}}.',
+  legalAge: 'Weë är bara för personer som är {{edad}} år eller äldre.',
+  legalIdentity: 'Din Weë-profil håller din identitet åtskild gentemot andra: den som ser den vet inte vilken riktig profil som är din. Det döljer dig inte för Weë: Weë vet vilket konto som finns bakom båda dina profiler och kan använda den informationen för att skydda gemenskapen eller när lagen kräver det.',
+  legalReport: 'Du kan anmäla inlägg, Weëls, kommentarer, profiler och sidor från deras meny. Varje anmälan registreras så att Weë-teamet kan granska den. Det kostar inga Credits att anmäla och den anmälda personen vet inte vem som anmälde.',
+  legalBlock: 'Du kan också blockera någon från personens profil, inlägg, kommentarer eller en konversation i WeeTalk: du slutar se det personen publicerar och personens meddelanden. Personen får inget meddelande och du kan ångra det när du vill.',
+  legalDelete: 'Du kan radera ditt konto när du vill under Inställningar. Allt ditt på Weë raderas: båda dina profiler, dina inlägg, dina meddelanden och dina skapelser. Bara bokföringsuppgifterna sparas, utan koppling till dig.',
+  legalHeadlines: 'Vissa avsnitt visar nyhetsrubriker från andra medier. Weë visar bara rubriken och länkar till originalkällan, som tillhör den som publicerade den: det är inte innehåll från Weë eller gemenskapen.',
 };
