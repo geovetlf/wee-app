@@ -265,11 +265,7 @@ const OnboardingScreen: React.FC = () => {
         notify(t('onboarding.underAgeTitle'), t('onboarding.birthDateHint', { edad: EDAD_MINIMA }));
         return;
       }
-      // Validar género
-      if (!gender) {
-        notify(t('onboarding.genderMissingTitle'), t('onboarding.genderMissing'));
-        return;
-      }
+      /* El género es OPCIONAL (decisión del dueño, 2026-11-27): no se exige para seguir; si no se elige, no se guarda. */
       // Validar país
       if (!selectedCountry) {
         notify(t('onboarding.countryMissingTitle'), t('onboarding.countryMissing'));
@@ -463,7 +459,7 @@ const OnboardingScreen: React.FC = () => {
       {/* Género */}
       <View style={styles.inputSection}>
         <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
-          {t('onboarding.gender')}
+          {t('onboarding.genderOptional')}
         </Text>
         <View style={styles.genderContainer}>
           <TouchableOpacity
@@ -474,7 +470,7 @@ const OnboardingScreen: React.FC = () => {
                 borderColor: gender === 'male' ? theme.colors.accent : theme.colors.border,
               }
             ]}
-            onPress={() => setGender('male')}
+            onPress={() => setGender((v) => (v === 'male' ? null : 'male'))}
           >
             <RellenoDeMarca radio={scale(12)} apagada={gender !== 'male'} />
             <IconoDeTrazo
@@ -498,7 +494,7 @@ const OnboardingScreen: React.FC = () => {
                 borderColor: gender === 'female' ? theme.colors.accent : theme.colors.border,
               }
             ]}
-            onPress={() => setGender('female')}
+            onPress={() => setGender((v) => (v === 'female' ? null : 'female'))}
           >
             <RellenoDeMarca radio={scale(12)} apagada={gender !== 'female'} />
             <IconoDeTrazo
@@ -522,7 +518,7 @@ const OnboardingScreen: React.FC = () => {
                 borderColor: gender === 'other' ? theme.colors.accent : theme.colors.border,
               }
             ]}
-            onPress={() => setGender('other')}
+            onPress={() => setGender((v) => (v === 'other' ? null : 'other'))}
           >
             <RellenoDeMarca radio={scale(12)} apagada={gender !== 'other'} />
             <IconoDeTrazo

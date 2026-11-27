@@ -444,9 +444,9 @@ console.log('\n── H · Sin cablear, y el contrato para la fase 4 ──');
   await nacer(bd);
   check('76) sin configuración, el límite es 1', (await cuentas.limiteDeAlterEgosEnWee(bd)) === 1);
   bd.escribir('identitySettings/limites', { alterEgosPorCuenta: 50 });
-  check('77) una configuración por encima del techo se queda en 10', (await cuentas.limiteDeAlterEgosEnWee(bd)) === 10);
-  bd.escribir('identitySettings/limites', { alterEgosPorCuenta: 2 });
-  check('78) y una más baja se respeta', (await cuentas.limiteDeAlterEgosEnWee(bd)) === 2);
+  check('77) en Weë, ninguna configuración pasa de UN Perfil Weë por cuenta (dueño, 2026-11-27)', (await cuentas.limiteDeAlterEgosEnWee(bd)) === 1 && cuentas.PERFILES_WEE_POR_CUENTA === 1);
+  bd.escribir('identitySettings/limites', { alterEgosPorCuenta: 0 });
+  check('78) y una más baja (0) se respeta', (await cuentas.limiteDeAlterEgosEnWee(bd)) === 0);
 }
 
 console.log(failures ? `\n✘ ${failures} fallos` : '\n✔ todo bien');

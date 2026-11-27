@@ -114,11 +114,16 @@ export const crearPaginaEnWee = (db: Firestore, accountId: AccountId, clave: str
 /**
  * 2.1 · EL LÍMITE DE ALTER EGOS QUE VALE HOY: lo configurado en
  * `identitySettings/limites.alterEgosPorCuenta`, nunca por encima del techo
- * del Core. Sin documento o con un valor raro, el de por defecto (5).
+ * del Core NI del de producto. Sin documento o con un valor raro, el de por defecto (1).
  */
+/**
+ * EL TECHO DE PRODUCTO (decisión del dueño, 2026-11-27): una cuenta = Perfil Real + UN Perfil Weë, y nada más. El Core
+ * conserva su mecanismo para N caras (y sus pruebas), pero Weë nunca deja crear más de 1: ninguna configuración lo abre.
+ */
+export const PERFILES_WEE_POR_CUENTA = 1;
 export const limiteDeAlterEgosEnWee = async (db: Firestore): Promise<number> => {
   const snap = await db.collection(AJUSTES_DE_IDENTIDAD).doc(DOC_DE_LIMITES).get();
-  return limiteDeAlterEgos(snap.exists ? snap.data()?.alterEgosPorCuenta : undefined);
+  return Math.min(PERFILES_WEE_POR_CUENTA, limiteDeAlterEgos(snap.exists ? snap.data()?.alterEgosPorCuenta : undefined));
 };
 
 /**
