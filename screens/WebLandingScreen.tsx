@@ -25,6 +25,8 @@ import DrawerMenu from '../components/DrawerMenu';
 import PromotedSlot from '../components/boost/PromotedSlot';
 import PestanasDeInicio, { AtajoDeInicio } from '../components/inicio/PestanasDeInicio';
 import { HomeFeedId, filterBySections, seccionesDelFeed } from '../utils/feedFilters';
+import { aplicarPreferencias } from '../utils/preferenciasDeContenido';
+import { usePreferenciasDeContenido } from '../hooks/usePreferenciasDeContenido';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
 import { scale } from '../utils/scale';
 import { useScrollDeBarra } from '../hooks/useScrollDeBarra';
@@ -127,7 +129,9 @@ const WebLandingScreen: React.FC = () => {
   }, []);
 
   /* El muro, acotado por la pastilla puesta. Con «Para ti», entero. */
-  const filteredPosts = useMemo(() => filterBySections(posts, seccionesDelFeed(feedFilter)), [posts, feedFilter]);
+  /* Tus secciones (motores de contenido, 2026-11-27): más, normal o nada de cada sección de titulares. */
+  const { prefs: prefsDeSecciones, pais: paisDeTitulares } = usePreferenciasDeContenido();
+  const filteredPosts = useMemo(() => aplicarPreferencias(filterBySections(posts, seccionesDelFeed(feedFilter)), prefsDeSecciones, paisDeTitulares), [posts, feedFilter, prefsDeSecciones, paisDeTitulares]);
 
   /*
    * ABRIR EL COMPOSITOR, SUBIENDO DOS NIVELES.

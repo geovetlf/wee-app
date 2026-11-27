@@ -272,6 +272,13 @@ const SettingsScreen: React.FC = () => {
               t('settings.communitiesJoined', { contador: joinedCommunitiesCount }),
               handleCommunities
             )}
+            {/* Motores de contenido (2026-11-27): qué titulares ver más o no ver. */}
+            {renderSettingItem(
+              'newspaper',
+              t('weels.motorPrefTitulo'),
+              t('weels.motorPrefIntro'),
+              () => (navigation as any).navigate('PreferenciasDeContenido')
+            )}
           </View>
         </View>
 

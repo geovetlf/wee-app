@@ -120,6 +120,10 @@ export { generateWorld } from './creator/mundo';
  * El código sigue en creator/documentos, creator/imagenes y creator/renders. Para retomarlo: volver a exportarlas.
  */
 export { seedanceCallback } from './engine/webhooks';
+/* WITE con BytePlus empresarial: la vuelta de la prueba de vida de la persona (wite/retorno.ts). */
+export { witeVerificacion } from './wite/retorno';
+/* Motores de contenido (2026-11-26): titulares con enlace a su fuente, como cuentas oficiales de Weë. Puerta cerrada. */
+export { motoresDeContenido } from './motores';
 export { evalRun } from './evals';
 
 /*

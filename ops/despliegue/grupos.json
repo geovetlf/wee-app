@@ -126,6 +126,14 @@
     {
       "funcion": "listMyCommunities",
       "porque": "Comunidades por identidad (2026-11-05): listar las comunidades de la cara activa (solo esa cara), con lecturas directas y sin collection group. Sin IA ni Credits. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las otras ocho y en el orden de docs/COMUNIDADES-IDENTIDAD.md §9 (Functions → reglas de transición, aún por escribir → app → reglas finales); desplegar las reglas de este árbol antes rompería la app publicada."
+    },
+    {
+      "funcion": "witeVerificacion",
+      "porque": "WITE con BytePlus empresarial (2026-11-26): página HTTP a la que BytePlus devuelve a la persona tras su prueba de vida (CallbackURL); confirma la verificación con GetVisualValidateResult. Está en el código y NO en producción: es nueva, necesita las llaves AK/SK de BytePlus en Secret Manager y se despliega solo con decisión del dueño."
+    },
+    {
+      "funcion": "motoresDeContenido",
+      "porque": "Motores de contenido (2026-11-26): tarea programada que publica titulares con enlace a su fuente como cuentas oficiales de Weë. Está en el código y NO en producción: es nueva, su puerta contentEngine/global está cerrada, necesita las fuentes aprobadas por el dueño y se despliega solo con su decisión."
     }
   ]
 }

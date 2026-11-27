@@ -1,0 +1,87 @@
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { fetchText } from '../engine/http';
+import { sanitizeForLog } from '../engine/sanitize';
+import { leerFeed } from './rss';
+import {
+  COLECCION_FUENTES, ConfigDeMotores, DOC_GLOBAL, Fuente, idDePublicacion, leerConfig, leerFuente, publicacionDeEntrada, revisarEntrada,
+} from './modelo';
+
+/**
+ * MOTORES DE CONTENIDO DE Weë (decisión del dueño, 2026-11-26; plan en
+ * wee-trabajo/_simulacion-adopcion-2026-11-26/PLAN-MOTORES-DE-CONTENIDO.md).
+ *
+ * Cada 30 minutos: lee los feeds RSS/Atom PÚBLICOS de las fuentes aprobadas y publica, como cuentas oficiales de Weë
+ * (una WeëPage por sección), SOLO el titular, el medio y el enlace a la fuente original. Al tocarlo se abre la fuente.
+ *
+ *   · Puerta `contentEngine/global.abierto`, CERRADA por defecto: cerrada no descarga nada.
+ *   · Sin IA y sin APIs de pago: coste ~0 (lecturas/escrituras de Firestore y unas descargas de texto pequeñas).
+ *   · Sin duplicados: el id es la huella de la URL y se escribe con `create` (si ya existe, se salta).
+ *   · Filtros sin coste: solo https, solo hacia el dominio del medio, recientes, sin palabras bloqueadas, y un tope por
+ *     fuente y corrida y por sección y día para no inundar el feed.
+ *   · Una fuente que falla no tumba a las demás.
+ */
+export interface ResumenDeCorrida { abierto: boolean; fuentes: number; publicadas: number; repetidas: number; descartadas: Record<string, number>; fallidas: number }
+
+const inicioDelDia = (ahora: number): number => { const d = new Date(ahora); d.setUTCHours(0, 0, 0, 0); return d.getTime(); };
+
+/** Cuántas publicó hoy cada sección (para el tope diario). */
+const publicadasHoy = async (ahora: number): Promise<Map<string, number>> => {
+  const snap = await getFirestore().collection('posts').where('userId', '==', 'wee_motores').where('createdAt', '>=', Timestamp.fromMillis(inicioDelDia(ahora))).select('motor').get();
+  const cuenta = new Map<string, number>();
+  for (const d of snap.docs) {
+    const s = (d.get('motor') as { seccion?: string } | undefined)?.seccion;
+    if (s) cuenta.set(s, (cuenta.get(s) ?? 0) + 1);
+  }
+  return cuenta;
+};
+
+export const correrMotores = async (ahora: number = Date.now(), descargar: (url: string) => Promise<string> = (url) => fetchText(url, { provider: 'motores' })): Promise<ResumenDeCorrida> => {
+  const db = getFirestore();
+  const cfg: ConfigDeMotores = leerConfig((await db.doc(DOC_GLOBAL).get()).data());
+  const resumen: ResumenDeCorrida = { abierto: cfg.abierto, fuentes: 0, publicadas: 0, repetidas: 0, descartadas: {}, fallidas: 0 };
+  if (!cfg.abierto) return resumen;
+
+  const fuentes = (await db.collection(COLECCION_FUENTES).get()).docs
+    .map((d) => leerFuente(d.id, d.data()))
+    .filter((f): f is Fuente => !!f && !cfg.seccionesPausadas.includes(f.seccion.id) && !(f.seccion.sensible && cfg.seccionesPausadas.includes('sensibles')));
+  resumen.fuentes = fuentes.length;
+  const hoy = await publicadasHoy(ahora);
+
+  for (const fuente of fuentes) {
+    let xml: string;
+    try {
+      xml = await descargar(fuente.rss);
+    } catch (e) {
+      resumen.fallidas++;
+      console.warn('Motores: la fuente no respondió', fuente.id, sanitizeForLog(e, 200));
+      continue;
+    }
+    let deEstaFuente = 0;
+    /* Las más nuevas primero. */
+    const entradas = leerFeed(xml).sort((a, b) => (b.fecha ?? 0) - (a.fecha ?? 0));
+    for (const entrada of entradas) {
+      if (deEstaFuente >= cfg.maxPorFuenteYCorrida) break;
+      if ((hoy.get(fuente.seccion.id) ?? 0) >= cfg.maxPorSeccionYDia) break;
+      const motivo = revisarEntrada(entrada, fuente, cfg, ahora);
+      if (motivo) { resumen.descartadas[motivo] = (resumen.descartadas[motivo] ?? 0) + 1; continue; }
+      const { creadoEn, ...datos } = publicacionDeEntrada(entrada, fuente, ahora);
+      try {
+        await db.collection('posts').doc(idDePublicacion(entrada.url)).create({ ...datos, createdAt: Timestamp.fromMillis(creadoEn), updatedAt: Timestamp.fromMillis(creadoEn) });
+        resumen.publicadas++;
+        deEstaFuente++;
+        hoy.set(fuente.seccion.id, (hoy.get(fuente.seccion.id) ?? 0) + 1);
+      } catch (e) {
+        /* ALREADY_EXISTS (código 6): esa noticia ya estaba publicada. */
+        if ((e as { code?: number }).code === 6) resumen.repetidas++;
+        else console.error('Motores: no se pudo publicar', fuente.id, sanitizeForLog(e, 200));
+      }
+    }
+  }
+  return resumen;
+};
+
+export const motoresDeContenido = onSchedule({ schedule: 'every 30 minutes', region: 'us-central1', timeoutSeconds: 300, memory: '256MiB', maxInstances: 1 }, async () => {
+  const r = await correrMotores();
+  if (r.abierto) console.log('Motores de contenido', JSON.stringify(r));
+});

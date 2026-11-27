@@ -41,6 +41,8 @@ import { scale } from '../utils/scale';
 import { sembrarMuro } from '../utils/semillaDelMuro';
 import PestanasDeInicio, { AtajoDeInicio } from '../components/inicio/PestanasDeInicio';
 import { HomeFeedId, filterBySections, seccionesDelFeed } from '../utils/feedFilters';
+import { aplicarPreferencias } from '../utils/preferenciasDeContenido';
+import { usePreferenciasDeContenido } from '../hooks/usePreferenciasDeContenido';
 import { useScrollDeBarra } from '../hooks/useScrollDeBarra';
 import { RellenoDeMarca } from '../components/GradienteDeMarca';
 
@@ -631,7 +633,9 @@ const LandingScreen: React.FC = () => {
   /* Las pastillas «Para ti · Creatividad» se quitaron del Home (encargo del dueño, 2026-11-16): el muro sube justo bajo WeëAI y se ve entero. */
 
   /* El muro, acotado por la pastilla puesta. Con «Para ti», entero. */
-  const filteredFeedPosts = useMemo(() => filterBySections(feedPosts, seccionesDelFeed(feedFilter)), [feedPosts, feedFilter]);
+  /* Tus secciones (motores de contenido, 2026-11-27): más, normal o nada de cada sección de titulares. */
+  const { prefs: prefsDeSecciones, pais: paisDeTitulares } = usePreferenciasDeContenido();
+  const filteredFeedPosts = useMemo(() => aplicarPreferencias(filterBySections(feedPosts, seccionesDelFeed(feedFilter)), prefsDeSecciones, paisDeTitulares), [feedPosts, feedFilter, prefsDeSecciones, paisDeTitulares]);
   /* Lo que el Ẅall inmersivo recibe al tocar una publicación: el muro tal como se ve, y por dónde seguir. */
   const filteredFeedPostsRef = useRef(filteredFeedPosts);
   filteredFeedPostsRef.current = filteredFeedPosts;
