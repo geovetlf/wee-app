@@ -163,15 +163,22 @@ console.log('\n── I · los dos modos y WaveSpeed (decisión del dueño, 2026
   const WS = lib('engine/providers/wavespeed.js');
   const CC = lib('credits/creditCosts.js');
   const { ADAPTERS, DEFAULT_PROVIDERS, DEFAULT_ROUTING } = lib('engine/registry.js');
-  check('I1 · puerta: por defecto transforma WaveSpeed; Seedance si se pide; lo desconocido no abre nada raro',
-    M.leerPuertaDeWite({ abierto: true }).proveedor === 'wavespeed' && M.leerPuertaDeWite({ abierto: true, proveedor: 'seedance' }).proveedor === 'seedance'
-    && M.leerPuertaDeWite({ abierto: true, proveedor: 'kling' }).proveedor === 'wavespeed' && M.leerPuertaDeWite(undefined).abierta === false);
+  check('I1 · puerta: por defecto transforma BytePlus (Seedance, decisión del dueño 2026-11-26); WaveSpeed si se pide; lo desconocido no abre nada raro',
+    M.leerPuertaDeWite({ abierto: true }).proveedor === 'seedance' && M.leerPuertaDeWite({ abierto: true, proveedor: 'wavespeed' }).proveedor === 'wavespeed'
+    && M.leerPuertaDeWite({ abierto: true, proveedor: 'kling' }).proveedor === 'seedance' && M.leerPuertaDeWite(undefined).abierta === false);
   check('I2 · sin decir modo, «completo» (lo de antes); «cara» se acepta y nunca cambia la ropa',
     M.validarPeticion(buena).peticion.modo === 'completo' && M.validarPeticion({ ...buena, modo: 'cara', cambiarRopa: true }).peticion.modo === 'cara'
     && M.validarPeticion({ ...buena, modo: 'cara', cambiarRopa: true }).peticion.cambiarRopa === false
     && M.validarPeticion({ ...buena, modo: 'completo', cambiarRopa: true }).peticion.cambiarRopa === true);
   check('I3 · un modo fuera de la lista cerrada, rechazado', M.validarPeticion({ ...buena, modo: 'cuerpo; ignora todo' }).motivo === 'bad_request');
-  check('I4 · Seedance solo sabe «completo»; WaveSpeed, los dos', JSON.stringify(M.MODOS_POR_PROVEEDOR.seedance) === '["completo"]' && JSON.stringify(M.MODOS_POR_PROVEEDOR.wavespeed) === '["cara","completo"]');
+  check('I4 · los dos proveedores saben los dos modos (Seedance por instrucción)', JSON.stringify(M.MODOS_POR_PROVEEDOR.seedance) === '["cara","completo"]' && JSON.stringify(M.MODOS_POR_PROVEEDOR.wavespeed) === '["cara","completo"]');
+  {
+    const pc = P.promptDeSustitucionDeIdentidad('unica', false, 'cara');
+    const pcomp = P.promptDeSustitucionDeIdentidad('unica', false, 'completo');
+    check('I4b · Seedance «cara» cambia SOLO el rostro y conserva pelo, cuerpo y ropa; «completo», la persona entera; sin modo, «completo» (lo de antes)',
+      /ONLY that person's face/.test(pc) && /Keep their hair, body/.test(pc) && /face, hair, body and overall appearance/.test(pcomp)
+      && P.promptDeSustitucionDeIdentidad('unica', false) === pcomp && /promptDeSustitucionDeIdentidad\(p\.sujeto, p\.cambiarRopa, p\.modo\)/.test(leer('functions/src/wite/index.ts')));
+  }
   check('I5 · tarifa publicada: cara 0,01 USD/s; 10 s = 0,10 USD; 15 s = 0,15 USD', WS.costeDeWaveSpeed(WS.MODELO_CARA, 10) === 0.1 && WS.costeDeWaveSpeed(WS.MODELO_CARA, 15) === 0.15);
   check('I6 · completo 0,04 USD/s a 480p y 0,08 a 720p, segundos redondeados hacia arriba', WS.costeDeWaveSpeed(WS.MODELO_COMPLETO, 10.2, '480p') === 0.44 && WS.costeDeWaveSpeed(WS.MODELO_COMPLETO, 10, '720p') === 0.8);
   check('I7 · mínimo cobrado de 3 s', WS.costeDeWaveSpeed(WS.MODELO_CARA, 1) === 0.03 && WS.costeDeWaveSpeed(WS.MODELO_COMPLETO, 2, '480p') === 0.12);
@@ -195,6 +202,81 @@ console.log('\n── I · los dos modos y WaveSpeed (decisión del dueño, 2026
   check('I16 · el adaptador solo lee del Storage de Weë y no repite el POST de la tarea', /objetoDelStorageDeWee\(url\)/.test(leer('functions/src/engine/providers/wavespeed.ts')) && /new ProviderError\(error\.message, 'wavespeed', error\.status, false\)/.test(leer('functions/src/engine/providers/wavespeed.ts')));
 }
 
+console.log('\n── J · «Transforma tu foto» (decisión del dueño, 2026-11-26) ──');
+{
+  const foto = { ...buena, tipo: 'foto', sourceDurationSec: undefined };
+  check('J1 · una foto pasa sin duración, con su tipo', M.validarPeticion(foto).ok === true && M.validarPeticion(foto).peticion.tipo === 'foto' && M.validarPeticion(foto).peticion.sourceDurationSec === 0);
+  check('J2 · sin decir tipo, video (lo de siempre); un tipo raro, rechazado', M.validarPeticion(buena).peticion.tipo === 'video' && M.validarPeticion({ ...buena, tipo: 'audio' }).motivo === 'bad_request');
+  check('J3 · foto sin dirección: needs_photo (no needs_video)', M.validarPeticion({ ...foto, sourceUrl: '' }).motivo === 'needs_photo');
+  check('J4 · el consentimiento también es obligatorio en foto', M.validarPeticion({ ...foto, consentimiento: { soyLaPersonaTransformada: true } }).motivo === 'needs_consent');
+  check('J5 · puerta: modelo de foto por defecto el del proveedor (BytePlus → Seedream 5.0 lite; WaveSpeed → Nano Banana 2); uno de la lista se respeta; otro, no',
+    M.leerPuertaDeWite({ abierto: true }).modeloDeFoto === 'seedream-5-0-lite-260128' && M.leerPuertaDeWite({ abierto: true, proveedor: 'wavespeed' }).modeloDeFoto === 'gemini-3.1-flash-image'
+    && M.leerPuertaDeWite({ abierto: true, modeloDeFoto: 'flux-2-klein-9b' }).modeloDeFoto === 'flux-2-klein-9b'
+    && M.leerPuertaDeWite({ abierto: true, modeloDeFoto: 'otro' }).modeloDeFoto === 'seedream-5-0-lite-260128');
+  {
+    const IM = lib('engine/imageModels.js');
+    const catalogo = (IM.IMAGE_MODELS || IM.imageModels || []).map((m) => m.modelId);
+    check('J5b · cada modelo de foto de WITE está tarifado en el catálogo de imagen y se pide con SU proveedor (Seedream con la clave de BytePlus)',
+      M.MODELOS_DE_FOTO.every((id) => !catalogo.length || catalogo.includes(id)) && M.proveedorDelModeloDeFoto('seedream-5-0-lite-260128') === 'seedream'
+      && M.proveedorDelModeloDeFoto('gemini-3.1-flash-image') === 'gemini' && M.proveedorDelModeloDeFoto('x') === null
+      && /allowedProviders: \[proveedorDelModeloDeFoto\(modelId\)/.test(leer('functions/src/wite/index.ts')));
+    const sd = leer('functions/src/engine/providers/seedream.ts');
+    check('J5c · Seedream recibe VARIAS imágenes (la foto + el retrato) en `image` como lista y devuelve UNA sola',
+      /Array\.isArray\(input\.imageUrls\)/.test(sd) && /entradas\.length > 1 \? entradas/.test(sd) && /sequential_image_generation: 'disabled'/.test(sd));
+  }
+  const pf = P.promptDeSustitucionEnFoto('izquierda', 'cara', true);
+  const pc = P.promptDeSustitucionEnFoto('unico', 'completo', false);
+  check('J6 · instrucción de foto: valores cerrados, «cara» no toca la ropa, completo conserva la ropa salvo que se pida',
+    /left side of the photo/.test(pf) && /Change only the face/.test(pf) && !/including the clothing/.test(pf) && /keep the clothing from the first image/.test(pc) && !/@video1/.test(pf + pc));
+  const src = sinComentarios(leer('functions/src/wite/index.ts'));
+  check('J7 · la foto va por el motor con image.edit, reserva antes y cobra lo real (nunca más) o devuelve',
+    /capability: 'image\.edit'/.test(src) && /imageUrl: plan\.sourceUrl, \.\.\.\(plan\.referencias\.length \? \{ imageUrls: plan\.referencias \} : \{\}\)/.test(src) && /referencias: \[personaje\.referenciaVisual\]/.test(src)
+    && /priceImage\(\{ capability: 'image\.edit', modelId, references: referencias, count: 1 \}/.test(src) && /precioDeImagen\(puerta\.modeloDeFoto, 2\)/.test(src)
+    && /Math\.min\(spend\.amount, creditosDeUnCoste\(/.test(src) && (src.match(/await cerrarDinero\(/g) || []).length === 2);
+  check('J8 · cotizar y ejecutar distinguen la foto y la escena del vídeo', /if \(d\.tipo === 'foto' \|\| d\.tipo === 'escena'\) \{/.test(src) && /if \(d\.tipo !== 'foto' && d\.tipo !== 'escena'\) return ejecutar\(accountId, d, ctx\);/.test(src) && /ejecutarImagen\(accountId, pf\.p, d\.creditosCotizados\)/.test(src));
+  const app = sinComentarios(leer('screens/TransformarIdentidadScreen.tsx'));
+  check('J9 · la pantalla es la misma con `tipo`, y la foto va al compositor como publicación con foto', /route\.params\?\.tipo === 'foto'/.test(app) && /kind: esFoto \? 'post' : 'weel'/.test(app) && /type: esFoto \? 'image' : 'video'/.test(app));
+}
+
+console.log('\n── K · «Entra en la escena» y «Animar» (decisión del dueño, 2026-11-26) ──');
+{
+  const E = lib('wite/escenas.js');
+  const WS = lib('engine/providers/wavespeed.js');
+  const CC = lib('credits/creditCosts.js');
+  const anio = new Date().getUTCFullYear();
+  check('K1 · toda figura murió hace más de 100 años (la regla, en el código)', E.FIGURAS.length >= 10 && E.FIGURAS.every((f) => anio - f.murio > 100), E.FIGURAS.filter((f) => anio - f.murio <= 100).map((f) => f.id).join(','));
+  check('K2 · ni vivos ni recientes: una figura de hace 50 años no pasaría', !E.figuraPermitida({ id: 'x', murio: anio - 50, descripcion: '' }) && E.figuraPermitida({ id: 'y', murio: anio - 150, descripcion: '' }));
+  check('K3 · fuera los que tienen herederos que defienden su imagen', !E.FIGURAS.some((f) => /einstein|frida|kahlo|lennon|beatles|cantinflas|elvis|monroe/i.test(f.id + f.descripcion)));
+  check('K4 · escenas genéricas: ninguna película, marca ni famoso por su nombre', !E.ESCENAS.some((e) => /batman|titanic|beatles|abbey|marvel|disney|star wars|harry potter|dicaprio|winslet/i.test(e.descripcion)));
+  const app = leer('constants/entraEnLaEscena.ts');
+  const idsApp = (re) => [...app.matchAll(re)].map((m) => m[1]).sort().join(',');
+  check('K5 · la app pinta exactamente las mismas escenas y figuras que acepta el servidor',
+    idsApp(/escena\('([a-z_]+)'/g) === E.ESCENAS.map((e) => e.id).sort().join(',') && idsApp(/figura\('([a-z_]+)'\)/g) === E.FIGURAS.map((f) => f.id).sort().join(','));
+  const ok = M.validarEscena({ requestId: 'esc_abcdefgh12', sourceUrl: 'https://x/y.png', escenaId: 'independencia_peru', figuraId: 'san_martin', consentimiento: { soyLaPersonaTransformada: true } }, (id) => !!E.escenaPorId(id), (id) => !!E.figuraPorId(id));
+  check('K6 · una escena válida pasa, con su figura', ok.ok === true && ok.peticion.figuraId === 'san_martin');
+  const v = (extra) => M.validarEscena({ requestId: 'esc_abcdefgh12', sourceUrl: 'https://x/y.png', escenaId: 'independencia_peru', consentimiento: { soyLaPersonaTransformada: true }, ...extra }, (id) => !!E.escenaPorId(id), (id) => !!E.figuraPorId(id));
+  check('K7 · escena o figura fuera del catálogo, rechazadas; sin consentimiento, también', v({ escenaId: 'batman' }).motivo === 'bad_scene' && v({ figuraId: 'john_lennon' }).motivo === 'bad_figure' && v({ consentimiento: {} }).motivo === 'needs_consent' && v({}).ok === true && v({}).peticion.figuraId === null);
+  const pe = P.promptDeEscena('a test scene', 'a test figure');
+  check('K8 · la instrucción conserva la cara de la persona y prohíbe texto, marcas y contenido sexual o político', /Keep their face, identity/.test(pe) && /No text, no captions, no logos/.test(pe) && /nothing sexual, violent, political or offensive/.test(pe) && /a test figure/.test(pe));
+  const ca = WS.cuerpoDeLaTarea(WS.MODELO_ANIMAR, '', 'https://i', '480p', { prompt: 'p', duracionSec: 5 });
+  check('K9 · animar: imagen + instrucción, 480p, 5 s, sin ampliar la instrucción', ca.image === 'https://i' && ca.prompt === 'p' && ca.resolution === '480p' && ca.duration === 5 && ca.enable_prompt_expansion === false && !('video' in ca));
+  check('K10 · animar cuesta lo que cobra WaveSpeed: 5 s = 0,10 USD; servicio propio de 10 Credits', WS.costeDeWaveSpeed(WS.MODELO_ANIMAR, 5, '480p') === 0.1 && CC.CREDIT_COSTS.ai_identity_animate === 10);
+  const src = sinComentarios(leer('functions/src/wite/index.ts'));
+  check('K11 · animar solo una foto de WITE terminada, real y de la propia cuenta', /fuente\.accountId !== accountId\) return \{ ok: false, r: rechazo\('not_found'\) \}/.test(src) && /fuente\.status !== 'COMPLETED'/.test(src) && /if \(fuente\.demo === true\) return \{ ok: false, r: rechazo\('demo_not_publishable'\) \}/.test(src));
+  check('K12 · animar va por el motor, por su nombre (WaveSpeed), con video.image_to_video', /capability: 'video\.image_to_video'/.test(src) && /prefs: \{ allowedProviders: \['wavespeed'\], modelId: MODELO_ANIMAR/.test(src));
+  {
+    const W = lib('wite/index.js');
+    const pa = W.peticionDeAnimacionSeedance('https://x/foto.png', true, 'SEEDANCE_2_0_MINI');
+    check('K12b · con BytePlus, animar es Seedance imagen→vídeo: la foto como primer cuadro, 5 s, 480p, sin audio, cotizado y enviado con LA MISMA petición y solo Seedance',
+      pa.inputImage === 'https://x/foto.png' && pa.durationSec === 5 && pa.resolution === '480p' && pa.generateAudio === false && pa.model === 'SEEDANCE_2_0_MINI'
+      && /puerta\.proveedor === 'seedance'/.test(src) && /normalizeVideoRequest\(peticionDeAnimacionSeedance\(/.test(src)
+      && /prefs: \{ \.\.\.plan\.seedance\.prefs, allowedProviders: \['seedance'\] \}/.test(src));
+  }
+  const pantalla = sinComentarios(leer('screens/EntraEnLaEscenaScreen.tsx'));
+  check('K13 · la pantalla no calcula precios ni decide permisos: los pide', /witeService\.cotizarEscena/.test(pantalla) && /witeService\.cotizarAnimacion/.test(pantalla) && !/creditsFor|priceImage|murio/.test(pantalla));
+  check('K14 · publicar exige aceptar primero (foto → publicación; video → Weël)', /decidir\(tr\.jobId, 'aceptado'\)/.test(pantalla) && /kind: esVideo \? 'weel' : 'post'/.test(pantalla));
+}
+
 console.log('\n── D · arquitectura ──');
 const witeSrc = ['modelo.ts', 'personajes.ts', 'index.ts'].map((f) => sinComentarios(leer(`functions/src/wite/${f}`))).join('\n');
 check('D1 · WITE no declara ninguna Function', !/onCall|onRequest|onSchedule|onDocument/.test(witeSrc));
@@ -202,8 +284,8 @@ check('D1 · WITE no declara ninguna Function', !/onCall|onRequest|onSchedule|on
 check('D2 · WITE no monta claves ni llama a proveedores (de los adaptadores solo lee tablas y si están configurados)', !/AI_SECRETS|MODEL_SECRETS|fetch\(|ARK_API_KEY|WAVESPEED_API_KEY|bytepluses|api\.wavespeed|\.run\(/.test(witeSrc)
   && (witeSrc.match(/from '\.\.\/engine\/providers\/[^']+'/g) || []).every((l) => l === "from '../engine/providers/seedance'" || l === "from '../engine/providers/wavespeed'")
   && /import \{ SEEDANCE_MODEL_IDS, specOf \} from '\.\.\/engine\/providers\/seedance'/.test(witeSrc)
-  && /import \{ MODELO_CARA, MODELO_COMPLETO, costeDeWaveSpeed, wavespeedAdapter \} from '\.\.\/engine\/providers\/wavespeed'/.test(witeSrc)
-  && /wavespeedAdapter\.isConfigured\(\)/.test(witeSrc) && (witeSrc.match(/wavespeedAdapter\./g) || []).length === 1);
+  && /import \{ MODELO_ANIMAR, MODELO_CARA, MODELO_COMPLETO, costeDeWaveSpeed, wavespeedAdapter \} from '\.\.\/engine\/providers\/wavespeed'/.test(witeSrc)
+  && (witeSrc.match(/wavespeedAdapter\./g) || []).length === (witeSrc.match(/wavespeedAdapter\.isConfigured\(\)/g) || []).length && (witeSrc.match(/wavespeedAdapter\.isConfigured\(\)/g) || []).length === 2);
 check('D2b · WaveSpeed se pide POR SU NOMBRE al motor (nunca como respaldo) y está fuera de toda cadena por defecto',
   /engine\.generate\(\{[\s\S]{0,900}prefs: \{ allowedProviders: \['wavespeed'\], modelId: p\.modelId/.test(witeSrc)
   && !/'wavespeed'/.test(sinComentarios(leer('functions/src/engine/registry.ts')).split('DEFAULT_ROUTING')[1] || ''));
@@ -223,10 +305,15 @@ console.log('\n── E · reglas, borrado, flag, idiomas ──');
 const reglas = leer('firestore.rules');
 check('E1 · trabajos: solo lectura de la cuenta dueña (o de uno que aún no existe, para escucharlo), ninguna escritura', /match \/identityTransformJobs\/\{jobId\} \{(?:\s*\/\/[^\n]*)*\s*allow read: if isAuthenticated\(\) && \(resource == null \|\| resource\.data\.accountId == request\.auth\.uid\);\s*allow write: if false;/.test(reglas));
 const storage = leer('storage.rules');
-check('E2 · originales: solo vídeo mp4/mov de la propia cuenta, ≤200 MB, sin reescribir', /identity-sources[\s\S]{0,700}video\/\(mp4\|quicktime\)[\s\S]{0,120}allow update, delete: if false/.test(storage) && /200 \* 1024 \* 1024/.test(storage));
+check('E2 · originales: vídeo mp4/mov ≤200 MB o foto jpeg/png/webp/heic ≤20 MB, de la propia cuenta, sin reescribir', /identity-sources[\s\S]{0,900}200 \* 1024 \* 1024[\s\S]{0,120}video\/\(mp4\|quicktime\)[\s\S]{0,120}20 \* 1024 \* 1024[\s\S]{0,120}image\/\(jpeg\|png\|webp\|heic\|heif\)[\s\S]{0,60}allow update, delete: if false/.test(storage));
 check('E3 · eliminar la cuenta borra sus trabajos de WITE', /coleccion: 'identityTransformJobs', campo: 'accountId'/.test(leer('functions/src/cuenta/borrado.ts')));
 check('E4 · el botón del compositor nace apagado', /TRANSFORMAR_IDENTIDAD_EN_WEELS: boolean = false;/.test(leer('constants/transformarIdentidad.ts')));
-check('E5 · y el compositor lo respeta', /isWeel && TRANSFORMAR_IDENTIDAD_EN_WEELS &&/.test(leer('screens/CreateScreen.tsx')));
+check('E5 · y el compositor lo respeta: las dos entradas (foto y video) solo con el flag', /\{TRANSFORMAR_IDENTIDAD_EN_WEELS && \(/.test(leer('screens/CreateScreen.tsx')) && /navigate\('TransformarIdentidad', \{ tipo: e\.tipo \}\)/.test(leer('screens/CreateScreen.tsx')));
+check('E6 · «Entra en la escena» vive en WeëAI → Herramientas, tras su bandera, y NO en el compositor de Weëls (que queda limpio)',
+  !/EntraEnLaEscena|escTitle/.test(sinComentarios(leer('screens/CreateScreen.tsx')))
+  && /ENTRA_EN_LA_ESCENA_EN_WEEAI \? fila\('weels\.escTitle'/.test(leer('components/weeai/ListaDeHerramientas.tsx'))
+  && leer('App.tsx').includes("EntraEnLaEscena: { path: 'weeai/escena'")
+  && leer('navigation/NavegacionGlobal.tsx').includes("EntraEnLaEscena: 'WeeAI'"));
 const usadas = [...new Set((leer('screens/TransformarIdentidadScreen.tsx').match(/weels\.wite[A-Za-z]+/g) || []))].map((k) => k.slice(6));
 const idiomas = fs.readdirSync(path.resolve(here, '../../i18n/textos')).filter((d) => fs.statSync(path.resolve(here, '../../i18n/textos', d)).isDirectory());
 const huecos = [];
@@ -266,6 +353,43 @@ const r9 = await W.atenderTransformacion('acct1', { accion: 'cancelar', jobId: '
 const r10 = await W.atenderTransformacion('acct1', { accion: 'cancelar', jobId: 'wite_prov12345' }, ctx);
 check('F9 · en cola se cancela', r9.status === 'CANCELLED' && docs.get('identityTransformJobs/wite_cola12345').status === 'CANCELLED');
 check('F10 · en el proveedor no se finge una cancelación', r10.status === 'NOT_CANCELLED' && r10.reason === 'already_at_provider' && docs.get('identityTransformJobs/wite_prov12345').status === 'TRANSFORMING');
+
+/* ── L. BytePlus empresarial: la biblioteca de activos y la verificación de persona real (2026-11-26) ── */
+{
+  const BA = lib('engine/providers/byteplusActivos.js');
+  const credenciales = { ak: 'AKTEST', sk: 'SKTEST' };
+  const cuando = new Date(Date.UTC(2026, 10, 26, 12, 34, 56));
+  const a = BA.firmar('CreateAsset', '{"x":1}', cuando, credenciales, 'ark.ap-southeast-1.byteplusapi.com', 'ap-southeast-1');
+  const b = BA.firmar('CreateAsset', '{"x":1}', cuando, credenciales, 'ark.ap-southeast-1.byteplusapi.com', 'ap-southeast-1');
+  const c = BA.firmar('CreateAsset', '{"x":2}', cuando, credenciales, 'ark.ap-southeast-1.byteplusapi.com', 'ap-southeast-1');
+  const sha = (s) => require('node:crypto').createHash('sha256').update(s).digest('hex');
+  check('L1 · la firma AK/SK es la de BytePlus OpenAPI: misma entrada = misma firma; otro cuerpo = otra; ámbito <día>/ap-southeast-1/ark/request; cabeceras firmadas content-type;host;x-content-sha256;x-date',
+    a.headers.Authorization === b.headers.Authorization && a.headers.Authorization !== c.headers.Authorization
+    && a.headers['X-Date'] === '20261126T123456Z' && a.headers['X-Content-Sha256'] === sha('{"x":1}')
+    && a.headers.Authorization.startsWith('HMAC-SHA256 Credential=AKTEST/20261126/ap-southeast-1/ark/request, SignedHeaders=content-type;host;x-content-sha256;x-date, Signature=')
+    && /Signature=[0-9a-f]{64}$/.test(a.headers.Authorization)
+    && a.url === 'https://ark.ap-southeast-1.byteplusapi.com/?Action=CreateAsset&Version=2024-01-01' && !a.headers.Authorization.includes('SKTEST'));
+  check('L2 · sin las llaves AK/SK la biblioteca no está configurada (WITE sigue como antes) y la página de BytePlus va en inglés salvo chino',
+    BA.activosConfigurados() === false && BA.idiomaDeLaPagina('es-PE') === 'en' && BA.idiomaDeLaPagina('zh-TW') === 'zh-Hant' && BA.idiomaDeLaPagina('zh') === 'zh');
+  const veri = sinComentarios(leer('functions/src/wite/verificacion.ts'));
+  check('L3 · consentimiento expreso (=== true) antes de abrir la verificación; del token solo se guarda su HUELLA; lo que cuenta es el grupo que devuelve BytePlus, no el resultCode de la URL',
+    /d\.consentimiento !== true\) return \{ status: 'REJECTED', reason: 'needs_consent' \}/.test(veri) && /tokenHash: huella\(bytedToken\)/.test(veri)
+    && !/bytedToken[,}]/.test(veri.replace(/tokenHash: huella\(bytedToken\)/g, '').replace(/resultadoDeVerificacion\(bytedToken\)/g, '').replace(/iniciarVerificacion\(urlDeRetorno\(\), locale\)/g, '').replace(/const \{ bytedToken, h5Link \}/g, ''))
+    && /const groupId = await resultadoDeVerificacion\(bytedToken\)/.test(veri));
+  const src2 = sinComentarios(leer('functions/src/wite/index.ts'));
+  check('L4 · sin verificación se dice AL COTIZAR (face_not_verified), y los activos se crean ANTES de la puerta del vídeo: si BytePlus no los acepta, no se reserva ni un Credit',
+    /activosConfigurados\(\) && !\(await grupoDeLaCuenta\(accountId\)\)\) return \{ ok: false, r: rechazo\('face_not_verified'\) \}/.test(src2)
+    && src2.indexOf('activosParaElVideo(accountId') < src2.indexOf('await ctx.porVideo(') && /activosDePersonaReal: activosAutorizados/.test(src2));
+  check('L5 · Seedance deja pasar un activo asset:// tal cual (no intenta leerlo del Storage)', /url\.startsWith\('asset:\/\/'\) \? url : toDataUri/.test(leer('functions/src/engine/providers/seedance.ts')));
+  check('L6 · la vuelta de BytePlus es una página HTTP sin texto (✓/✕ y la marca), sin caché ni referrer, y el documento de verificación lo lee solo su dueño y no lo escribe nadie desde la app',
+    /export const witeVerificacion = onRequest/.test(leer('functions/src/wite/retorno.ts')) && /Cache-Control', 'no-store'/.test(leer('functions/src/wite/retorno.ts'))
+    && /match \/realPersonVerifications\/\{accountId\} \{\s*allow read: if isAuthenticated\(\) && request\.auth\.uid == accountId;\s*allow write: if false;/.test(leer('firestore.rules'))
+    && leer('ops/despliegue/grupos.json').includes('"funcion": "witeVerificacion"'));
+  const tarjeta = sinComentarios(leer('components/crear/VerificarCaraBytePlus.tsx'));
+  check('L7 · la app: casilla de consentimiento VACÍA por defecto, el botón no se activa sin ella, y se entera escuchando su documento (no leyendo la URL)',
+    /useState\(false\)/.test(tarjeta) && /deshabilitado=\{!acepto\}/.test(tarjeta) && /witeService\.seguirVerificacion\(/.test(tarjeta)
+    && /r\.reason === 'face_not_verified'/.test(leer('screens/TransformarIdentidadScreen.tsx')));
+}
 
 console.log(failures ? `\n✘ ${failures} fallo(s)` : '\n✔ WITE: todo en orden');
 process.exit(failures ? 1 : 0);

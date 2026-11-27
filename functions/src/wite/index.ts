@@ -17,11 +17,11 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { EngineError } from '../engine/errors';
 import { loadConfig } from '../engine/config';
-import { normalizeVideoRequest, videoApagado, hayVideoReal, VideoRequest } from '../engine/video';
+import { normalizeVideoRequest, videoApagado, hayVideoReal, VideoRequest, NormalizedVideo } from '../engine/video';
 import { referenciaDesdeUrlDeWee, crearMaterialDesdeUrl, anotarOrigenDelDerivado, retirarMaterial } from '../content';
 import { saveGeneratedFile, storageBucket } from '../engine/http';
 import { SEEDANCE_MODEL_IDS, specOf } from '../engine/providers/seedance';
-import { creditosDeUnCoste, priceVideoRequest } from '../credits/aiPricing';
+import { creditosDeUnCoste, priceImage, priceVideoRequest } from '../credits/aiPricing';
 import { CreditService } from '../credits/creditCosts';
 import { creditEngine } from '../credits/creditEngine';
 import { usageTransactionId } from '../credits/creditTransactions';
@@ -29,17 +29,19 @@ import { ensureAccount } from '../creator/credits';
 import { engine } from '../engine';
 import { limiter } from '../engine/limits';
 import { firestoreLedger } from '../engine/ledger';
-import { MODELO_CARA, MODELO_COMPLETO, costeDeWaveSpeed, wavespeedAdapter } from '../engine/providers/wavespeed';
+import { MODELO_ANIMAR, MODELO_CARA, MODELO_COMPLETO, costeDeWaveSpeed, wavespeedAdapter } from '../engine/providers/wavespeed';
 import { loadCostOverrides } from '../credits/creditCosts';
-import { promptDeSustitucionDeIdentidad } from '../creator/prompts';
+import { promptDeAnimacion, promptDeEscena, promptDeSustitucionDeIdentidad, promptDeSustitucionEnFoto } from '../creator/prompts';
+import { escenaPorId, figuraPorId } from './escenas';
 import { sanitizeForLog } from '../engine/sanitize';
 import {
-  BYTES_MAXIMOS, COLECCION_WITE, DOC_DE_LA_PUERTA, ETAPAS_DE_WITE, EstadoDeWite, MODOS_POR_PROVEEDOR, ModeloDeEdicion, PeticionDeWite, ProveedorDeWite, duracionValida, esRutaDeOriginal,
-  activoParaElOriginal, esTerminal, idDelOriginal, idDelTrabajo, leerPuertaDeWite, puedePasar, puertaAbiertaPara, requestIdDelVideo, revisarResultado, validarPeticion,
+  BYTES_MAXIMOS, BYTES_MAXIMOS_DE_FOTO, COLECCION_WITE, FORMATO_DE_FOTO, SEGUNDOS_DE_ANIMACION, TIPOS_ANIMABLES, validarEscena, DOC_DE_LA_PUERTA, ETAPAS_DE_WITE, EstadoDeWite, MODOS_POR_PROVEEDOR, ModeloDeEdicion, PeticionDeWite, ProveedorDeWite, duracionValida, esRutaDeOriginal,
+  activoParaElOriginal, proveedorDelModeloDeFoto, esTerminal, idDelOriginal, idDelTrabajo, leerPuertaDeWite, puedePasar, puertaAbiertaPara, requestIdDelVideo, revisarResultado, validarPeticion,
 } from './modelo';
 import { DecisionDeCalidad, RasgosDelVideo, decidirResolucion } from './calidad';
 import { MediosDeWite, SondaDeWite, mediosDeWee } from './medios';
 import { PaqueteDeIdentidad, personajesDeLaCuenta, resolverPersonaje } from './personajes';
+import { activosConfigurados, activosParaElVideo, estadoDeVerificacion, grupoDeLaCuenta, iniciar as iniciarVerificacionDeCara, retirar as retirarVerificacionDeCara } from './verificacion';
 
 export interface ContextoDeWite {
   /** Vuelve a entrar en `generateVideo` con la misma sesión: precio, cupo, Credits y proveedor los decide ESA puerta. */
@@ -65,7 +67,7 @@ const leerPuerta = async () => {
  * audio generado —el audio es el original, que FFmpeg devuelve después—. Nada del proveedor sale de aquí.
  */
 export const peticionDeVideo = (p: PeticionDeWite, referencia: string, modelo: ModeloDeEdicion, resolucion: string, fuente: string = p.sourceUrl): VideoRequest => ({
-  prompt: promptDeSustitucionDeIdentidad(p.sujeto, p.cambiarRopa),
+  prompt: promptDeSustitucionDeIdentidad(p.sujeto, p.cambiarRopa, p.modo),
   /* Sin `videoSeconds`: la puerta del vídeo no lo recibe, y la cotización tiene que salir de la MISMA petición normalizada. */
   /* `fuente`: el activo de persona real autorizado si lo hay; si no, la URL del original en el Storage de Weë. */
   references: { images: [referencia], videos: [fuente] },
@@ -130,6 +132,8 @@ const preparar = async (accountId: string, crudo: unknown, medios: MediosDeWite)
   if (videoApagado(settings) && hayVideoReal()) return { ok: false, r: rechazo('video_disabled') };
   await loadCostOverrides();
   const activo = activoParaElOriginal(puerta, accountId, ref.objectKey);
+  /* BytePlus empresarial: sin la verificación de la persona, Seedance rechazaría su cara. Se dice AL COTIZAR, sin cobrar. */
+  if (!activo && activosConfigurados() && !(await grupoDeLaCuenta(accountId))) return { ok: false, r: rechazo('face_not_verified') };
   const normalizado = normalizeVideoRequest(peticionDeVideo(peticion, personaje.referenciaVisual, modelo, decision.resolucion, activo ?? peticion.sourceUrl), settings);
   const price = priceVideoRequest(normalizado, settings);
   return {
@@ -366,7 +370,27 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
 
   /* TRANSFORMING: por la puerta del vídeo, UN render. Si alguien canceló mientras se analizaba, aquí se para, antes de cualquier cobro. */
   if (!(await avanzar(jobId, 'TRANSFORMING', { sourceAssetId: original.assetId }))) return { status: 'CANCELLED', jobId };
-  const video = peticionDeVideo(peticion, personaje.referenciaVisual as string, modelo, decision.resolucion, activo ?? peticion.sourceUrl);
+  /*
+   * BYTEPLUS EMPRESARIAL: el vídeo de la persona entra como activo de SU grupo verificado y el retrato del personaje
+   * como activo virtual (`wite/verificacion.ts`). Todo ANTES de la puerta del vídeo: si BytePlus no los acepta, no se
+   * ha reservado ni un Credit. Un activo apuntado a mano en la puerta sigue mandando.
+   */
+  let activoDelVideo = activo;
+  let referencia = personaje.referenciaVisual as string;
+  if (proveedor === 'seedance' && !activo) {
+    const activos = await activosParaElVideo(accountId, peticion.sourceUrl, `wite-${peticion.requestId.slice(-40)}`, { characterId: personaje.characterId, referenciaVisual: referencia });
+    if (activos && !activos.ok) {
+      await fallar(jobId, 'NOT_AVAILABLE', activos.motivo);
+      return { status: 'FAILED', jobId, reason: activos.motivo };
+    }
+    if (activos) {
+      activoDelVideo = activos.video;
+      referencia = activos.personaje;
+      await ref.update({ 'consentimiento.activoDePersonaReal': activos.video, activoDelPersonaje: activos.personaje }).catch(() => undefined);
+    }
+  }
+  const video = peticionDeVideo(peticion, referencia, modelo, decision.resolucion, activoDelVideo ?? peticion.sourceUrl);
+  const activosAutorizados = [activoDelVideo, referencia].filter((a): a is string => typeof a === 'string' && a.startsWith('asset://'));
   let resultado: Respuesta;
   try {
     resultado = proveedor === 'wavespeed' ? await transformarPorWaveSpeed(accountId, prep.p, jobId, original.assetId) : (await ctx.porVideo({
@@ -377,7 +401,7 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
       model: modelo,
       resolution: decision.resolucion,
       generateAudio: false,
-    }, { activosDePersonaReal: activo ? [activo] : [] })) as Respuesta;
+    }, { activosDePersonaReal: activosAutorizados })) as Respuesta;
   } catch (e) {
     /* La puerta ya devolvió los Credits si el fallo era suyo o del proveedor; aquí solo se cuenta. */
     const { code, reason } = codigoDelError(e);
@@ -457,6 +481,364 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
   return { status: 'COMPLETED', jobId, demo: informe.demo };
 };
 
+/* ── «TRANSFORMA TU FOTO» ─────────────────────────────────────────────────────
+ *
+ * La misma puerta, el mismo personaje, el mismo consentimiento y el mismo trabajo que el vídeo, con otra entrada: una
+ * foto en `identity-sources`. La hace el WEË AI ENGINE con `image.edit` (la foto + el retrato del personaje) y el
+ * modelo que diga la puerta (`modeloDeFoto`, por defecto Nano Banana 2). Es síncrona: tarda segundos, no minutos.
+ * Precio: el de imagen de todo Weë (`priceImage`, tarifa oficial del modelo), reservado antes y cobrado por lo que
+ * costó, nunca más; si falla, se devuelve entero.
+ */
+/**
+ * UNA IMAGEN DE WITE, por el motor: lo común a «Transforma tu foto» y a «Entra en la escena». Cada una prepara su
+ * plan (qué foto, qué instrucción, qué referencias, qué precio) y esto hace el resto con el mismo trabajo, el mismo
+ * dinero y la misma revisión.
+ */
+interface PlanDeImagen {
+  tipo: 'foto' | 'escena';
+  requestId: string; sourceUrl: string; objectKey: string;
+  credits: number; usd: number; service: string; modelId: string;
+  prompt: string; referencias: string[];
+  personaje: PaqueteDeIdentidad | null;
+  /** Lo que queda escrito en el trabajo para entender qué se hizo (sin texto libre de la persona). */
+  transformacion: Record<string, unknown>;
+  metadata: Record<string, unknown>;
+}
+
+const precioDeImagen = async (modelId: string, referencias: number) => {
+  const { settings } = await loadConfig();
+  await loadCostOverrides();
+  return priceImage({ capability: 'image.edit', modelId, references: referencias, count: 1 }, settings);
+};
+
+const prepararFoto = async (accountId: string, crudo: unknown): Promise<{ ok: true; p: PlanDeImagen } | { ok: false; r: Respuesta }> => {
+  const puerta = await leerPuerta();
+  if (!puertaAbiertaPara(puerta, accountId)) return { ok: false, r: rechazo('not_available') };
+  const v = validarPeticion(crudo);
+  if (!v.ok) return { ok: false, r: rechazo(v.motivo) };
+  const peticion = v.peticion;
+  if (peticion.tipo !== 'foto') return { ok: false, r: rechazo('bad_request') };
+  const ref = referenciaDesdeUrlDeWee(peticion.sourceUrl);
+  if (!ref || !esRutaDeOriginal(ref.objectKey, accountId)) return { ok: false, r: rechazo('needs_photo') };
+  const personaje = await resolverPersonaje(getFirestore(), accountId, peticion.characterId);
+  if (!personaje) return { ok: false, r: rechazo('character_not_allowed') };
+  if (personaje.permisos.visual !== 'permitido' || !personaje.referenciaVisual) return { ok: false, r: rechazo('character_without_reference') };
+  const price = await precioDeImagen(puerta.modeloDeFoto, 2);
+  return {
+    ok: true,
+    p: {
+      tipo: 'foto', requestId: peticion.requestId, sourceUrl: peticion.sourceUrl, objectKey: ref.objectKey,
+      credits: price.credits, usd: price.usd, service: price.service, modelId: price.model,
+      prompt: promptDeSustitucionEnFoto(peticion.sujeto, peticion.modo, peticion.cambiarRopa), referencias: [personaje.referenciaVisual],
+      personaje,
+      transformacion: { modo: peticion.modo === 'cara' ? 'face_swap' : 'full_character_replacement', modoVisible: peticion.modo, sujeto: peticion.sujeto, cambiarRopa: peticion.cambiarRopa },
+      metadata: { transformacion: peticion.modo === 'cara' ? 'face_swap' : 'identity_replacement', personaje: personaje.characterId },
+    },
+  };
+};
+
+/**
+ * «ENTRA EN LA ESCENA»: el selfie de la persona + una escena y, si quiere, una figura histórica del catálogo cerrado
+ * (`wite/escenas.ts`). No hace falta personaje: la cara es la suya, con su consentimiento.
+ */
+const prepararEscena = async (accountId: string, crudo: unknown): Promise<{ ok: true; p: PlanDeImagen } | { ok: false; r: Respuesta }> => {
+  const puerta = await leerPuerta();
+  if (!puertaAbiertaPara(puerta, accountId)) return { ok: false, r: rechazo('not_available') };
+  const v = validarEscena(crudo, (id) => !!escenaPorId(id), (id) => !!figuraPorId(id));
+  if (!v.ok) return { ok: false, r: rechazo(v.motivo) };
+  const peticion = v.peticion;
+  const ref = referenciaDesdeUrlDeWee(peticion.sourceUrl);
+  if (!ref || !esRutaDeOriginal(ref.objectKey, accountId)) return { ok: false, r: rechazo('needs_photo') };
+  const escena = escenaPorId(peticion.escenaId) as NonNullable<ReturnType<typeof escenaPorId>>;
+  const figura = peticion.figuraId ? figuraPorId(peticion.figuraId) : undefined;
+  const price = await precioDeImagen(puerta.modeloDeFoto, 1);
+  return {
+    ok: true,
+    p: {
+      tipo: 'escena', requestId: peticion.requestId, sourceUrl: peticion.sourceUrl, objectKey: ref.objectKey,
+      credits: price.credits, usd: price.usd, service: price.service, modelId: price.model,
+      prompt: promptDeEscena(escena.descripcion, figura?.descripcion), referencias: [],
+      personaje: null,
+      transformacion: { modo: 'escena', escenaId: escena.id, figuraId: figura?.id ?? null },
+      metadata: { transformacion: 'escena', escena: escena.id, figura: figura?.id ?? null, recreacionHistorica: !!figura },
+    },
+  };
+};
+
+/** La foto de verdad en el Storage de Weë: que existe, que es una foto y que no pasa del límite. */
+const analizarFoto = async (objectKey: string): Promise<{ defecto: string | null; tipo?: string }> => {
+  try {
+    const [meta] = await storageBucket().file(objectKey).getMetadata();
+    const tipo = typeof meta.contentType === 'string' ? meta.contentType : '';
+    const bytes = Number(meta.size);
+    if (!FORMATO_DE_FOTO.test(tipo)) return { defecto: 'bad_format' };
+    if (!Number.isFinite(bytes) || bytes <= 0 || bytes > BYTES_MAXIMOS_DE_FOTO) return { defecto: 'too_big' };
+    return { defecto: null, tipo };
+  } catch {
+    return { defecto: 'needs_photo' };
+  }
+};
+
+/** Cobrar lo real (nunca más de lo reservado) o devolverlo todo: el mismo cierre para imagen y animación. */
+const cerrarDinero = async (accountId: string, requestId: string, service: string, spend: { amount: number }, costUSD: number, meta: Record<string, unknown>) => {
+  const { settings } = await loadConfig();
+  const cobrado = Math.min(spend.amount, creditosDeUnCoste(service as CreditService, costUSD, settings));
+  await creditEngine.completeCredits({ userId: accountId, requestId, ...(cobrado !== spend.amount ? { finalAmount: cobrado } : {}), meta });
+  await firestoreLedger.settle({ creditTransactionId: usageTransactionId(requestId), finalAmount: cobrado })
+    .catch((e) => console.error('WITE: no se pudo liquidar el libro', requestId, sanitizeForLog(e, 200)));
+  return cobrado;
+};
+const devolverDinero = async (accountId: string, requestId: string, motivo: string) => {
+  await creditEngine.refundCredits({ userId: accountId, requestId, reason: motivo, source: 'weë-studio' })
+    .catch((e) => console.error('WITE: no se pudo reembolsar', requestId, sanitizeForLog(e, 200)));
+  await firestoreLedger.settle({ creditTransactionId: usageTransactionId(requestId), finalAmount: 0 })
+    .catch((e) => console.error('WITE: no se pudo liquidar el libro', requestId, sanitizeForLog(e, 200)));
+};
+
+const ejecutarImagen = async (accountId: string, plan: PlanDeImagen, cotizados: unknown): Promise<Respuesta> => {
+  const { requestId: req, credits, usd, service, modelId, personaje } = plan;
+  if (Number(cotizados) !== credits) return rechazo('price_changed', { credits });
+
+  const jobId = idDelTrabajo(req);
+  const ref = trabajos().doc(jobId);
+  const at = Date.now();
+  const creado = await getFirestore().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.exists) return snap.data() as Respuesta;
+    tx.create(ref, {
+      jobId, accountId, requestId: req, experiencia: 'weels', tipo: plan.tipo,
+      sourceUrl: plan.sourceUrl, sourceDurationSec: 0, sourceAssetId: null,
+      characterId: personaje?.characterId ?? null, characterOwnerId: personaje?.ownerAccountId ?? null, characterVersion: personaje?.version ?? null,
+      provider: 'motor', model: modelId, modelVersion: modelId,
+      transformacion: plan.transformacion,
+      consentimiento: { soyLaPersonaTransformada: true, losDemasNoSeModifican: plan.tipo === 'foto', at, activoDePersonaReal: null },
+      permisos: personaje ? { visual: personaje.permisos.visual, voz: personaje.permisos.voz } : null,
+      estimatedCredits: credits, reservedCredits: null, actualCredits: null,
+      status: 'QUEUED', decision: 'pendiente', outputAssetId: null, outputUrl: null, intermediateAssetId: null,
+      demo: false, calidad: null, error: null, createdAt: at, updatedAt: at, timestamps: { QUEUED: at },
+    });
+    return null;
+  });
+  if (creado) {
+    const estado = creado.status as EstadoDeWite;
+    return { status: esTerminal(estado) ? estado : 'IN_PROGRESS', jobId, duplicate: true };
+  }
+
+  if (!(await avanzar(jobId, 'ANALYZING'))) return { status: 'CANCELLED', jobId };
+  const { defecto, tipo } = await analizarFoto(plan.objectKey);
+  if (defecto) {
+    await fallar(jobId, 'INVALID_REQUEST', defecto);
+    return { status: 'FAILED', jobId, reason: defecto };
+  }
+  const original = await crearMaterialDesdeUrl({
+    ownerAccountId: accountId, assetId: idDelOriginal(req), url: plan.sourceUrl, kind: 'image',
+    ...(tipo ? { mimeType: tipo } : {}),
+    provenance: { createdAt: at }, metadata: { experiencia: 'weels', wite: 'original', tipo: plan.tipo },
+  }).catch((e) => { console.error('WITE imagen: no se pudo crear la ficha del original', jobId, sanitizeForLog(e, 200)); return null; });
+  if (!original) {
+    await fallar(jobId, 'GENERATION_FAILED', 'source_not_registered');
+    return { status: 'FAILED', jobId, reason: 'source_not_registered' };
+  }
+
+  if (!(await avanzar(jobId, 'TRANSFORMING', { sourceAssetId: original.assetId }))) return { status: 'CANCELLED', jobId };
+  const { settings } = await loadConfig();
+  const requestId = requestIdDelVideo(req);
+  let salida: { url: string | null; assetId: string | null; demo: boolean; cobrado: number; reservado: number; generationId: string | null };
+  try {
+    await limiter.reserve(accountId, { image: 1 }, settings.limits, requestId);
+    await ensureAccount(accountId);
+    const spend = await creditEngine.spendCredits({
+      userId: accountId, service: service as CreditService, amount: credits, requestId,
+      reason: 'Weë · Transformar identidad', source: 'weë-studio',
+      meta: { model: modelId, estimatedUsd: usd, wite: { jobId, tipo: plan.tipo } },
+    });
+    if (spend.duplicate) throw new EngineError('DUPLICATE_REQUEST');
+    try {
+      const result = await engine.generate({
+        userId: accountId, experienceId: 'weels', goal: plan.tipo === 'escena' ? 'Entra en la escena' : 'Transformar identidad en una foto', requestId, jobId,
+        creditTransactionId: usageTransactionId(requestId),
+        capability: 'image.edit',
+        input: { prompt: plan.prompt, imageUrl: plan.sourceUrl, ...(plan.referencias.length ? { imageUrls: plan.referencias } : {}), count: 1 },
+        /* El modelo Y su proveedor, por su nombre: con BytePlus la foto la hace Seedream, nunca otro a escondidas. */
+        prefs: { modelId, ...(proveedorDelModeloDeFoto(modelId) ? { allowedProviders: [proveedorDelModeloDeFoto(modelId) as string] } : {}) },
+      });
+      const url = result.output.url ?? result.output.urls?.[0] ?? null;
+      if (result.demo) {
+        await devolverDinero(accountId, requestId, 'Reembolso por generación fallida');
+        salida = { url, assetId: null, demo: true, cobrado: 0, reservado: spend.amount, generationId: result.generationId };
+      } else {
+        const final = url ? await crearMaterialDesdeUrl({
+          ownerAccountId: accountId, assetId: idDelResultado(req), url, kind: 'image',
+          provenance: { createdAt: Date.now(), jobId, requestId, generationId: result.generationId, provider: result.provider, model: result.modelId, capability: 'image.edit', sourceAssetIds: [original.assetId] },
+          metadata: { experiencia: 'weels', sintetico: true, tipo: plan.tipo, ...plan.metadata },
+        }).catch((e) => { console.error('WITE imagen: no se pudo crear la ficha del resultado', jobId, sanitizeForLog(e, 200)); return null; }) : null;
+        const cobrado = await cerrarDinero(accountId, requestId, service, spend, result.costUSD, { generationId: result.generationId, imageUrl: url });
+        salida = { url, assetId: final?.assetId ?? null, demo: false, cobrado, reservado: spend.amount, generationId: result.generationId };
+      }
+    } catch (error) {
+      await devolverDinero(accountId, requestId, 'Weë · la transformación no se pudo hacer');
+      throw error;
+    }
+  } catch (e) {
+    const { code, reason } = codigoDelError(e);
+    await fallar(jobId, code, reason);
+    return { status: 'FAILED', jobId, code, ...(reason ? { reason } : {}) };
+  }
+
+  const informe = revisarResultado({ url: salida.url, assetId: salida.assetId, demo: salida.demo }, 0);
+  await avanzar(jobId, 'QUALITY_CHECK', { calidad: informe });
+  if (!informe.ok && !informe.demo) {
+    await fallar(jobId, 'GENERATION_FAILED', informe.avisos.join(','));
+    return { status: 'FAILED', jobId, reason: informe.avisos.join(',') };
+  }
+  await avanzar(jobId, 'COMPLETED', {
+    outputAssetId: salida.assetId, outputUrl: salida.url, demo: informe.demo,
+    actualCredits: salida.cobrado, reservedCredits: salida.reservado, generationId: salida.generationId,
+  });
+  return { status: 'COMPLETED', jobId, demo: informe.demo };
+};
+
+/* ── «ANIMAR» ────────────────────────────────────────────────────────────────
+ *
+ * Una foto de WITE ya terminada (transformada o de una escena), real y de la propia cuenta, se convierte en un clip de
+ * 5 s. La hace WaveSpeed (MiniMax H3 imagen→vídeo, `engine/providers/wavespeed.ts`), pedido por su nombre como todo lo
+ * de WITE: Seedance rechazaría la cara real de la persona. Es un trabajo nuevo de `identityTransformJobs` (tipo
+ * «animacion») con su propia reserva, cobro y revisión; publicarlo sigue siendo decisión de la persona.
+ */
+interface PlanDeAnimacion {
+  requestId: string; fuente: Respuesta; fuenteJobId: string; credits: number; usd: number;
+  /** Quién anima: con BytePlus (por defecto), Seedance imagen→vídeo; con WaveSpeed, MiniMax H3. */
+  proveedor: ProveedorDeWite; modelId: string;
+  /** Solo con Seedance: la petición ya normalizada (la misma que se cotizó es la que se manda). */
+  seedance: NormalizedVideo | null;
+}
+
+/** La petición de «Animar» con Seedance: la foto como primer cuadro, 480p, 5 s, sin audio generado. */
+export const peticionDeAnimacionSeedance = (fotoUrl: string, conFigura: boolean, modelo: ModeloDeEdicion): VideoRequest => ({
+  prompt: promptDeAnimacion(conFigura),
+  inputImage: fotoUrl,
+  durationSec: SEGUNDOS_DE_ANIMACION,
+  resolution: '480p',
+  aspectRatio: '9:16',
+  model: modelo,
+  generateAudio: false,
+});
+
+const prepararAnimacion = async (accountId: string, d: Respuesta): Promise<{ ok: true; p: PlanDeAnimacion } | { ok: false; r: Respuesta }> => {
+  const puerta = await leerPuerta();
+  if (!puertaAbiertaPara(puerta, accountId)) return { ok: false, r: rechazo('not_available') };
+  if (typeof d.requestId !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(d.requestId)) return { ok: false, r: rechazo('bad_request') };
+  if (typeof d.jobId !== 'string' || !/^wite_[A-Za-z0-9_-]{8,128}$/.test(d.jobId)) return { ok: false, r: rechazo('bad_request') };
+  const snap = await trabajos().doc(d.jobId).get();
+  const fuente = snap.data() as Respuesta | undefined;
+  if (!fuente || fuente.accountId !== accountId) return { ok: false, r: rechazo('not_found') };
+  if (!(TIPOS_ANIMABLES as readonly string[]).includes(String(fuente.tipo)) || fuente.status !== 'COMPLETED' || typeof fuente.outputUrl !== 'string') return { ok: false, r: rechazo('not_animatable') };
+  if (fuente.demo === true) return { ok: false, r: rechazo('demo_not_publishable') };
+  const { settings } = await loadConfig();
+  if (videoApagado(settings) && hayVideoReal()) return { ok: false, r: rechazo('video_disabled') };
+  await loadCostOverrides();
+  if (puerta.proveedor === 'seedance') {
+    /* BytePlus: la tarifa oficial de Seedance de ESA petición (la misma normalización que se enviará). */
+    const conFigura = !!(fuente.transformacion as Record<string, unknown> | undefined)?.figuraId;
+    const seedance = normalizeVideoRequest(peticionDeAnimacionSeedance(fuente.outputUrl as string, conFigura, puerta.modelo), settings);
+    const usd = priceVideoRequest(seedance, settings).usd;
+    return { ok: true, p: { requestId: d.requestId, fuente, fuenteJobId: d.jobId, credits: creditosDeUnCoste(SERVICIO_DE_ANIMACION, usd, settings), usd, proveedor: 'seedance', modelId: seedance.modelId, seedance } };
+  }
+  if (!wavespeedAdapter.isConfigured() && hayVideoReal()) return { ok: false, r: rechazo('not_available') };
+  const usd = costeDeWaveSpeed(MODELO_ANIMAR, SEGUNDOS_DE_ANIMACION, '480p');
+  return { ok: true, p: { requestId: d.requestId, fuente, fuenteJobId: d.jobId, credits: creditosDeUnCoste(SERVICIO_DE_ANIMACION, usd, settings), usd, proveedor: 'wavespeed', modelId: MODELO_ANIMAR, seedance: null } };
+};
+
+export const SERVICIO_DE_ANIMACION: CreditService = 'ai_identity_animate';
+
+const ejecutarAnimacion = async (accountId: string, plan: PlanDeAnimacion, cotizados: unknown): Promise<Respuesta> => {
+  const { requestId: req, fuente, credits, usd } = plan;
+  if (Number(cotizados) !== credits) return rechazo('price_changed', { credits });
+  const jobId = idDelTrabajo(req);
+  const ref = trabajos().doc(jobId);
+  const at = Date.now();
+  const conFigura = !!(fuente.transformacion as Record<string, unknown> | undefined)?.figuraId;
+  const creado = await getFirestore().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.exists) return snap.data() as Respuesta;
+    tx.create(ref, {
+      jobId, accountId, requestId: req, experiencia: 'weels', tipo: 'animacion', fuenteJobId: plan.fuenteJobId,
+      sourceUrl: fuente.outputUrl, sourceDurationSec: 0, sourceAssetId: fuente.outputAssetId ?? null,
+      characterId: fuente.characterId ?? null, characterOwnerId: fuente.characterOwnerId ?? null, characterVersion: fuente.characterVersion ?? null,
+      provider: plan.proveedor, model: plan.modelId, modelVersion: plan.modelId,
+      transformacion: { modo: 'animacion', segundos: SEGUNDOS_DE_ANIMACION, de: fuente.tipo },
+      consentimiento: { ...(fuente.consentimiento as Record<string, unknown> | undefined), at },
+      estimatedCredits: credits, reservedCredits: null, actualCredits: null,
+      status: 'QUEUED', decision: 'pendiente', outputAssetId: null, outputUrl: null, intermediateAssetId: null,
+      demo: false, calidad: null, error: null, createdAt: at, updatedAt: at, timestamps: { QUEUED: at },
+    });
+    return null;
+  });
+  if (creado) {
+    const estado = creado.status as EstadoDeWite;
+    return { status: esTerminal(estado) ? estado : 'IN_PROGRESS', jobId, duplicate: true };
+  }
+  if (!(await avanzar(jobId, 'ANALYZING'))) return { status: 'CANCELLED', jobId };
+  if (!(await avanzar(jobId, 'TRANSFORMING'))) return { status: 'CANCELLED', jobId };
+  const { settings } = await loadConfig();
+  const requestId = requestIdDelVideo(req);
+  let salida: { url: string | null; assetId: string | null; demo: boolean; cobrado: number; reservado: number; generationId: string | null; durationSec: number | null };
+  try {
+    await limiter.reserve(accountId, { video: 1 }, settings.limits, requestId);
+    await ensureAccount(accountId);
+    const spend = await creditEngine.spendCredits({
+      userId: accountId, service: SERVICIO_DE_ANIMACION, amount: credits, requestId,
+      reason: 'Weë · Animar foto', source: 'weë-studio',
+      meta: { model: plan.modelId, estimatedUsd: usd, wite: { jobId, tipo: 'animacion', fuente: plan.fuenteJobId } },
+    });
+    if (spend.duplicate) throw new EngineError('DUPLICATE_REQUEST');
+    try {
+      const comun = { userId: accountId, experienceId: 'weels', goal: 'Animar foto', requestId, jobId, creditTransactionId: usageTransactionId(requestId) };
+      const result = plan.seedance
+        /* BytePlus: Seedance imagen→vídeo con la petición YA cotizada, y solo Seedance (la regla del vídeo de Weë). */
+        ? await engine.generate({ ...comun, capability: plan.seedance.capability, input: plan.seedance.input, prefs: { ...plan.seedance.prefs, allowedProviders: ['seedance'] } })
+        : await engine.generate({
+          ...comun,
+          capability: 'video.image_to_video',
+          input: { image: fuente.outputUrl, prompt: promptDeAnimacion(conFigura), durationSec: SEGUNDOS_DE_ANIMACION, resolution: '480p' },
+          /* Por su NOMBRE, como todo WaveSpeed: nunca un respaldo. */
+          prefs: { allowedProviders: ['wavespeed'], modelId: MODELO_ANIMAR, durationSec: SEGUNDOS_DE_ANIMACION },
+        });
+      const url = result.output.url ?? null;
+      if (result.demo) {
+        await devolverDinero(accountId, requestId, 'Reembolso por generación fallida');
+        salida = { url, assetId: null, demo: true, cobrado: 0, reservado: spend.amount, generationId: result.generationId, durationSec: result.output.durationSec ?? null };
+      } else {
+        const final = url ? await crearMaterialDesdeUrl({
+          ownerAccountId: accountId, assetId: idDelResultado(req), url, kind: 'video', durationSec: result.output.durationSec ?? SEGUNDOS_DE_ANIMACION,
+          provenance: { createdAt: Date.now(), jobId, requestId, generationId: result.generationId, provider: result.provider, model: result.modelId, capability: 'video.image_to_video', ...(fuente.outputAssetId ? { sourceAssetIds: [fuente.outputAssetId as string] } : {}) },
+          metadata: { experiencia: 'weels', sintetico: true, tipo: 'animacion', de: String(fuente.tipo) },
+        }).catch((e) => { console.error('WITE animar: no se pudo crear la ficha', jobId, sanitizeForLog(e, 200)); return null; }) : null;
+        const cobrado = await cerrarDinero(accountId, requestId, SERVICIO_DE_ANIMACION, spend, result.costUSD, { generationId: result.generationId, videoUrl: url });
+        salida = { url, assetId: final?.assetId ?? null, demo: false, cobrado, reservado: spend.amount, generationId: result.generationId, durationSec: result.output.durationSec ?? SEGUNDOS_DE_ANIMACION };
+      }
+    } catch (error) {
+      await devolverDinero(accountId, requestId, 'Weë · la animación no se pudo hacer');
+      throw error;
+    }
+  } catch (e) {
+    const { code, reason } = codigoDelError(e);
+    await fallar(jobId, code, reason);
+    return { status: 'FAILED', jobId, code, ...(reason ? { reason } : {}) };
+  }
+  const informe = revisarResultado({ url: salida.url, assetId: salida.assetId, demo: salida.demo }, 0);
+  await avanzar(jobId, 'QUALITY_CHECK', { calidad: informe });
+  if (!informe.ok && !informe.demo) {
+    await fallar(jobId, 'GENERATION_FAILED', informe.avisos.join(','));
+    return { status: 'FAILED', jobId, reason: informe.avisos.join(',') };
+  }
+  await avanzar(jobId, 'COMPLETED', {
+    outputAssetId: salida.assetId, outputUrl: salida.url, demo: informe.demo,
+    actualCredits: salida.cobrado, reservedCredits: salida.reservado, generationId: salida.generationId,
+  });
+  return { status: 'COMPLETED', jobId, demo: informe.demo };
+};
+
 const cancelar = async (accountId: string, jobId: unknown): Promise<Respuesta> => {
   if (typeof jobId !== 'string' || !/^wite_[A-Za-z0-9_-]{8,128}$/.test(jobId)) return rechazo('bad_request');
   const ref = trabajos().doc(jobId);
@@ -506,6 +888,11 @@ export const atenderTransformacion = async (accountId: string, datos: unknown, c
       };
     }
     case 'cotizar': {
+      if (d.tipo === 'foto' || d.tipo === 'escena') {
+        const pf = d.tipo === 'escena' ? await prepararEscena(accountId, d) : await prepararFoto(accountId, d);
+        if (!pf.ok) return pf.r;
+        return { status: 'QUOTED', allowed: true, credits: pf.p.credits, resolucion: null, siguiente: null, tipo: pf.p.tipo };
+      }
       const prep = await preparar(accountId, d, ctx.medios ?? mediosDeWee());
       if (!prep.ok) return prep.r;
       /* El importe es el MÁXIMO que se reserva; al terminar se cobra el consumo real si es menor. */
@@ -514,8 +901,28 @@ export const atenderTransformacion = async (accountId: string, datos: unknown, c
         etapas: ETAPAS_DE_WITE.map(({ id, estado }) => ({ id, estado })),
       };
     }
-    case 'ejecutar':
-      return ejecutar(accountId, d, ctx);
+    case 'ejecutar': {
+      if (d.tipo !== 'foto' && d.tipo !== 'escena') return ejecutar(accountId, d, ctx);
+      const pf = d.tipo === 'escena' ? await prepararEscena(accountId, d) : await prepararFoto(accountId, d);
+      return pf.ok ? ejecutarImagen(accountId, pf.p, d.creditosCotizados) : pf.r;
+    }
+    case 'cotizarAnimacion': {
+      const pa = await prepararAnimacion(accountId, d);
+      return pa.ok ? { status: 'QUOTED', allowed: true, credits: pa.p.credits, segundos: SEGUNDOS_DE_ANIMACION } : pa.r;
+    }
+    case 'animar': {
+      const pa = await prepararAnimacion(accountId, d);
+      return pa.ok ? ejecutarAnimacion(accountId, pa.p, d.creditosCotizados) : pa.r;
+    }
+    /* Verificación de persona real en BytePlus (wite/verificacion.ts): solo con la puerta de WITE abierta. */
+    case 'estadoVerificacion':
+      if (!puertaAbiertaPara(await leerPuerta(), accountId)) return rechazo('not_available');
+      return estadoDeVerificacion(accountId);
+    case 'iniciarVerificacion':
+      if (!puertaAbiertaPara(await leerPuerta(), accountId)) return rechazo('not_available');
+      return iniciarVerificacionDeCara(accountId, d);
+    case 'retirarVerificacion':
+      return retirarVerificacionDeCara(accountId);
     case 'cancelar':
       return cancelar(accountId, d.jobId);
     case 'decidir':

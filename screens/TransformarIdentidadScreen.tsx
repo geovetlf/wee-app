@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { ResizeMode, Video } from 'expo-av';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT, useIdioma } from '../contexts/IdiomaContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -13,10 +13,11 @@ import { useDireccion } from '../hooks/useDireccion';
 import IconoDireccional from '../components/IconoDireccional';
 import { IconoWee } from '../components/icons/IconoWee';
 import { Rotulo, Chip, FilaDeChips, BotonPrincipal, BotonSecundario, TarjetaDePrecio, Aviso } from '../components/crear/PiezasDeCrear';
+import { VerificarCaraBytePlus, PROVEEDOR_DE_VERIFICACION } from '../components/crear/VerificarCaraBytePlus';
 import { PORTADA_WEEAI as P, textoPortada, ESPACIO_WEEAI as SP } from '../constants/estiloWeeAi';
 import {
-  witeService, ModoDeWite, PersonajeDeWite, PeticionDeWite, SujetoDeWite, TrabajoDeWite, EstadoDeWite,
-  BYTES_MAXIMOS_DE_WITE, DURACION_MAXIMA_DE_WITE, DURACION_MINIMA_DE_WITE,
+  witeService, ModoDeWite, PersonajeDeWite, PeticionDeWite, SujetoDeWite, TrabajoDeWite, EstadoDeWite, TipoDeWite,
+  BYTES_MAXIMOS_DE_WITE, BYTES_MAXIMOS_DE_FOTO_WITE, DURACION_MAXIMA_DE_WITE, DURACION_MINIMA_DE_WITE,
 } from '../services/witeService';
 
 /**
@@ -31,6 +32,9 @@ import {
  *   4 Confirmar       resumen, lo que la IA no garantiza, el consentimiento y el precio máximo
  *   · Transformando   las etapas REALES que escribe el servidor (sin porcentajes)
  *   · Revisar         transformado / original, lo cobrado, y publicar SOLO si la persona lo decide
+ *
+ * «Transforma tu foto» (2026-11-26) es la MISMA pantalla con `tipo: 'foto'` en la ruta: una foto en vez de un video,
+ * sin audio ni segundos, y el resultado va al compositor como publicación con foto. Ni pantalla ni servicio paralelos.
  *
  * Con la puerta del servidor cerrada se ve «Muy pronto», no un formulario que no puede funcionar.
  * La app no calcula Credits ni habla con proveedores: todo pasa por `witeService` (la puerta del vídeo).
@@ -69,7 +73,8 @@ const SIN_LUGAR: readonly { id: SujetoDeWite; clave: string }[] = [
 const CLAVE_DEL_SUJETO: Record<SujetoDeWite, string> = Object.fromEntries([...ZONAS, ...SIN_LUGAR].map((s) => [s.id, s.clave])) as Record<SujetoDeWite, string>;
 
 /** Del motivo que contesta el servidor al texto que se enseña. Lo desconocido, el genérico. */
-const claveDelMotivo = (motivo?: string, code?: string): string => {
+const claveDelMotivo = (motivo?: string, code?: string, esFoto = false): string => {
+  if (motivo === 'needs_photo' || (esFoto && (motivo === 'too_big' || motivo === 'bad_format'))) return 'weels.witePhotoFormat';
   if (motivo === 'not_available' || motivo === 'video_disabled') return 'weels.witeErrNotAvailable';
   if (motivo === 'price_changed') return 'weels.witeErrPriceChanged';
   if (motivo === 'character_not_allowed' || motivo === 'character_without_reference') return 'weels.witeErrCharacter';
@@ -78,6 +83,8 @@ const claveDelMotivo = (motivo?: string, code?: string): string => {
   if (motivo === 'too_big' || motivo === 'bad_format' || motivo === 'needs_video') return 'weels.witeVideoFormat';
   if (motivo === 'demo_not_publishable') return 'weels.witeDemoNotice';
   if (motivo === 'mode_unavailable') return 'weels.witeErrMode';
+  if (motivo === 'face_not_accepted') return 'weels.witeErrFaceNotAccepted';
+  if (motivo === 'face_not_verified') return 'weels.witeVerifyTitle';
   if (/real|face|portrait|rostro/i.test(`${motivo ?? ''}`)) return 'weels.witeErrRealFace';
   if (code === 'RATE_LIMITED') return 'weels.witeErrLimit';
   if (code === 'INSUFFICIENT_CREDITS' || motivo === 'insufficient_credits') return 'weels.witeNoBalance';
@@ -95,6 +102,14 @@ const TransformarIdentidadScreen: React.FC = () => {
   const { formato } = useIdioma();
   const dir = useDireccion();
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  /* «foto» o «video» (por defecto): lo único que cambia es la entrada, el audio y adónde va el resultado. */
+  const tipo: TipoDeWite = route.params?.tipo === 'foto' ? 'foto' : 'video';
+  const esFoto = tipo === 'foto';
+  const motivo = (m?: string, c?: string) => claveDelMotivo(m, c, esFoto);
+  /* El título de cada paso; en foto, «Tu foto» y «¿Quién eres en la foto?». */
+  const tituloDelPaso = (p: Paso): string =>
+    esFoto && p === 'video' ? 'weels.witeStepPhoto' : esFoto && p === 'ajustes' ? 'weels.witeStepSubjectPhoto' : TITULO_DEL_PASO[p];
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { balance } = useWallet() as { balance?: number };
@@ -116,6 +131,9 @@ const TransformarIdentidadScreen: React.FC = () => {
   const [precio, setPrecio] = useState<{ credits: number } | null>(null);
   const [cotizando, setCotizando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  /* BytePlus empresarial: la persona aún no hizo su prueba de vida (una vez). Al terminarla, se vuelve a cotizar. */
+  const [verificar, setVerificar] = useState(false);
+  const [verificacionHecha, setVerificacionHecha] = useState(0);
   const [trabajo, setTrabajo] = useState<TrabajoDeWite | null>(null);
   const [vista, setVista] = useState<'despues' | 'antes'>('despues');
   const [ocupado, setOcupado] = useState(false);
@@ -136,7 +154,7 @@ const TransformarIdentidadScreen: React.FC = () => {
         if (r.status !== 'OK') {
           setPersonajes([]);
           if (r.reason === 'not_available' || r.reason === 'video_disabled') setFase('cerrado');
-          else setAviso(claveDelMotivo(r.reason));
+          else setAviso(motivo(r.reason));
           return;
         }
         const lista = (r.personajes as PersonajeDeWite[]) || [];
@@ -149,10 +167,10 @@ const TransformarIdentidadScreen: React.FC = () => {
   }, []);
 
   const peticion = useMemo<PeticionDeWite | null>(() => (video?.url && characterId ? {
-    requestId, sourceUrl: video.url, sourceDurationSec: video.segundos, characterId, sujeto, modo, cambiarRopa: modo === 'completo' && cambiarRopa, audio: 'original',
+    tipo, requestId, sourceUrl: video.url, sourceDurationSec: esFoto ? 0 : video.segundos, characterId, sujeto, modo, cambiarRopa: modo === 'completo' && cambiarRopa, audio: 'original',
     ...(resolucion ? { resolucion } : {}),
     consentimiento: { soyLaPersonaTransformada: soyYo, losDemasNoSeModifican: losDemas },
-  } : null), [video, characterId, sujeto, modo, cambiarRopa, soyYo, losDemas, requestId, resolucion]);
+  } : null), [tipo, esFoto, video, characterId, sujeto, modo, cambiarRopa, soyYo, losDemas, requestId, resolucion]);
 
   /* El precio, del servidor, en el paso de confirmar y con el consentimiento dado. */
   useEffect(() => {
@@ -163,13 +181,17 @@ const TransformarIdentidadScreen: React.FC = () => {
       witeService.cotizar(peticion)
         .then((r) => {
           if (!vivo) return;
-          if (r.status === 'QUOTED' && typeof r.credits === 'number') { setPrecio({ credits: r.credits }); setAviso(null); } else { setPrecio(null); setAviso(claveDelMotivo(r.reason, r.code)); }
+          if (r.status === 'QUOTED' && typeof r.credits === 'number') { setPrecio({ credits: r.credits }); setAviso(null); setVerificar(false); }
+          else if (r.reason === 'face_not_verified') { setPrecio(null); setAviso(null); setVerificar(true); }
+          else { setPrecio(null); setAviso(motivo(r.reason, r.code)); }
         })
         .catch(() => { if (vivo) { setPrecio(null); setAviso('weels.witeErrGeneric'); } })
         .finally(() => { if (vivo) setCotizando(false); });
     }, 350);
     return () => { vivo = false; clearTimeout(temporizador); };
-  }, [fase, peticion, soyYo, losDemas]);
+  }, [fase, peticion, soyYo, losDemas, verificacionHecha]);
+
+  const alVerificarse = useCallback(() => { setVerificar(false); setVerificacionHecha((n) => n + 1); }, []);
 
   /* ── Elegir o grabar el video ── */
   const tomarVideo = useCallback(async (origen: 'galeria' | 'camara') => {
@@ -179,18 +201,24 @@ const TransformarIdentidadScreen: React.FC = () => {
       const permiso = await ImagePicker.requestCameraPermissionsAsync().catch(() => null);
       if (permiso && !permiso.granted) return;
     }
-    const opciones: ImagePicker.ImagePickerOptions = { mediaTypes: ['videos'], allowsEditing: false, quality: 1, videoMaxDuration: DURACION_MAXIMA_DE_WITE };
+    const opciones: ImagePicker.ImagePickerOptions = esFoto
+      ? { mediaTypes: ['images'], allowsEditing: false, quality: 1 }
+      : { mediaTypes: ['videos'], allowsEditing: false, quality: 1, videoMaxDuration: DURACION_MAXIMA_DE_WITE };
     const r = origen === 'camara' ? await ImagePicker.launchCameraAsync(opciones) : await ImagePicker.launchImageLibraryAsync(opciones);
     const asset = r.assets?.[0];
     if (r.canceled || !asset) return;
-    const segundos = segundosDelSelector(asset.duration);
-    if (segundos < DURACION_MINIMA_DE_WITE || segundos > DURACION_MAXIMA_DE_WITE + 0.5) { setAviso('weels.witeVideoLength'); return; }
-    if (typeof asset.fileSize === 'number' && asset.fileSize > BYTES_MAXIMOS_DE_WITE) { setAviso('weels.witeVideoFormat'); return; }
-    const aspecto = asset.width > 0 && asset.height > 0 ? asset.width / asset.height : 9 / 16;
+    const segundos = esFoto ? 0 : segundosDelSelector(asset.duration);
+    if (esFoto) {
+      if (typeof asset.fileSize === 'number' && asset.fileSize > BYTES_MAXIMOS_DE_FOTO_WITE) { setAviso('weels.witePhotoFormat'); return; }
+    } else {
+      if (segundos < DURACION_MINIMA_DE_WITE || segundos > DURACION_MAXIMA_DE_WITE + 0.5) { setAviso('weels.witeVideoLength'); return; }
+      if (typeof asset.fileSize === 'number' && asset.fileSize > BYTES_MAXIMOS_DE_WITE) { setAviso('weels.witeVideoFormat'); return; }
+    }
+    const aspecto = asset.width > 0 && asset.height > 0 ? asset.width / asset.height : esFoto ? 3 / 4 : 9 / 16;
     setVideo({ uri: asset.uri, segundos, url: null, aspecto });
     setSubiendo(true);
     try {
-      const url = await witeService.subirOriginal(cuenta, asset.uri);
+      const url = await witeService.subirOriginal(cuenta, asset.uri, tipo);
       setVideo({ uri: asset.uri, segundos, url, aspecto });
       setRequestId(witeService.nuevoRequestId());
     } catch {
@@ -199,7 +227,7 @@ const TransformarIdentidadScreen: React.FC = () => {
     } finally {
       setSubiendo(false);
     }
-  }, [cuenta]);
+  }, [cuenta, esFoto, tipo]);
 
   /* ── Seguir el trabajo ── */
   const seguirTrabajo = useCallback((jobId: string) => {
@@ -210,7 +238,7 @@ const TransformarIdentidadScreen: React.FC = () => {
       if (tr.status === 'COMPLETED') setFase('revisar');
       if (tr.status === 'FAILED' || tr.status === 'CANCELLED') {
         setFase('confirmar');
-        setAviso(tr.status === 'CANCELLED' ? 'weels.witeStatusCancelled' : claveDelMotivo(tr.error?.reason, tr.error?.code));
+        setAviso(tr.status === 'CANCELLED' ? 'weels.witeStatusCancelled' : motivo(tr.error?.reason, tr.error?.code));
         setRequestId(witeService.nuevoRequestId());
       }
     });
@@ -228,7 +256,7 @@ const TransformarIdentidadScreen: React.FC = () => {
       if (r.status !== 'REJECTED' && typeof r.jobId === 'string') seguirTrabajo(r.jobId);
       if (r.status === 'REJECTED') {
         setFase('confirmar');
-        setAviso(claveDelMotivo(r.reason, r.code));
+        setAviso(motivo(r.reason, r.code));
         if (r.reason === 'price_changed' && typeof r.credits === 'number') setPrecio({ credits: r.credits });
       }
     } catch {
@@ -247,13 +275,14 @@ const TransformarIdentidadScreen: React.FC = () => {
     setOcupado(true);
     const r = await witeService.decidir(trabajo.jobId, 'aceptado').catch(() => null);
     setOcupado(false);
-    if (r?.status !== 'DECIDED') { setAviso(claveDelMotivo(r?.reason as string | undefined)); return; }
+    if (r?.status !== 'DECIDED') { setAviso(motivo(r?.reason as string | undefined)); return; }
     /* Publicar sigue siendo de la persona: el compositor de Weëls con el resultado puesto y su ficha. */
+    /* Una foto va como publicación con foto; un video, como Weël. */
     navigation.navigate('Create', {
-      kind: 'weel',
-      prefill: { media: [{ type: 'video', uri: trabajo.outputUrl, ...(trabajo.outputAssetId ? { assetId: trabajo.outputAssetId } : {}) }], aiTools: ['WeëAI'] },
+      kind: esFoto ? 'post' : 'weel',
+      prefill: { media: [{ type: esFoto ? 'image' : 'video', uri: trabajo.outputUrl, ...(trabajo.outputAssetId ? { assetId: trabajo.outputAssetId } : {}) }], aiTools: ['WeëAI'] },
     });
-  }, [trabajo, navigation]);
+  }, [trabajo, navigation, esFoto]);
 
   /** Volver a configurar desde el resultado. `a`: el paso al que se vuelve. */
   const volver = useCallback(async (a: Paso, descartar = true) => {
@@ -286,9 +315,11 @@ const TransformarIdentidadScreen: React.FC = () => {
    * El reproductor toma la forma del video y se limita por ALTO (`altoMax`): así nunca se recorta ni se deforma, y lo
    * que se ve es todo el cuadro —también las zonas del paso 3, que van encima con su misma forma—.
    */
-  const reproductor = (uri: string, altoMax = 420, aspecto = video?.aspecto ?? 9 / 16, controles = true) => (
+  const reproductor = (uri: string, altoMax = 420, aspecto = video?.aspecto ?? (esFoto ? 3 / 4 : 9 / 16), controles = true) => (
     <View style={[styles.marcoVideo, { aspectRatio: aspecto, maxWidth: altoMax * aspecto }]}>
-      <Video source={{ uri }} style={StyleSheet.absoluteFill} videoStyle={styles.videoInterno} resizeMode={ResizeMode.CONTAIN} useNativeControls={controles} isLooping shouldPlay={false} />
+      {esFoto
+        ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" accessibilityIgnoresInvertColors />
+        : <Video source={{ uri }} style={StyleSheet.absoluteFill} videoStyle={styles.videoInterno} resizeMode={ResizeMode.CONTAIN} useNativeControls={controles} isLooping shouldPlay={false} />}
     </View>
   );
   const opcion = (props: { titulo: string; nota?: string; puesta?: boolean; deshabilitada?: boolean; icono?: React.ReactNode; onPress?: () => void; rol?: 'radio' | 'checkbox' | 'button' }) => (
@@ -316,8 +347,8 @@ const TransformarIdentidadScreen: React.FC = () => {
           <IconoDireccional name="arrow-back" size={22} color={P.tinta} />
         </TouchableOpacity>
         <View style={styles.encoge}>
-          <Text style={[styles.titulo, dir.texto]} numberOfLines={1}>{t('weels.witeTitle')}</Text>
-          {indice >= 0 ? <Text style={[styles.nota, dir.texto]}>{t('weels.witeStepOf', { paso: formato.numero(indice + 1), total: formato.numero(PASOS.length) })} · {t(TITULO_DEL_PASO[fase as Paso])}</Text> : null}
+          <Text style={[styles.titulo, dir.texto]} numberOfLines={1}>{t(esFoto ? 'weels.witeTitlePhoto' : 'weels.witeTitle')}</Text>
+          {indice >= 0 ? <Text style={[styles.nota, dir.texto]}>{t('weels.witeStepOf', { paso: formato.numero(indice + 1), total: formato.numero(PASOS.length) })} · {t(tituloDelPaso(fase as Paso))}</Text> : null}
         </View>
       </View>
       {indice >= 0 ? (
@@ -331,13 +362,13 @@ const TransformarIdentidadScreen: React.FC = () => {
   /* 1 · Tu video */
   const pasoVideo = (
     <>
-      <Text style={[styles.intro, dir.texto]}>{t('weels.witeIntro')}</Text>
+      <Text style={[styles.intro, dir.texto]}>{t(esFoto ? 'weels.witeIntroPhoto' : 'weels.witeIntro')}</Text>
       {video ? (
         <View style={styles.tarjeta}>
           {reproductor(video.uri)}
           <View style={[styles.filaEntre, dir.contenedor]}>
-            <Text style={[styles.nota, dir.texto]}>{subiendo ? t('weels.witeUploading') : t('weels.witeSeconds', { segundos: formato.numero(video.segundos) })}</Text>
-            {subiendo ? <ActivityIndicator color={P.tinta} /> : <BotonSecundario texto={t('weels.witeChangeVideo')} plano onPress={() => setVideo(null)} />}
+            <Text style={[styles.nota, dir.texto]}>{subiendo ? t('weels.witeUploading') : esFoto ? '' : t('weels.witeSeconds', { segundos: formato.numero(video.segundos) })}</Text>
+            {subiendo ? <ActivityIndicator color={P.tinta} /> : <BotonSecundario texto={t(esFoto ? 'weels.witeChangePhoto' : 'weels.witeChangeVideo')} plano onPress={() => setVideo(null)} />}
           </View>
         </View>
       ) : (
@@ -345,12 +376,12 @@ const TransformarIdentidadScreen: React.FC = () => {
           {(['camara', 'galeria'] as const).map((o) => (
             <TouchableOpacity key={o} onPress={() => tomarVideo(o)} activeOpacity={0.85} accessibilityRole="button" style={styles.tarjetaGrande}>
               <IconoWee name={o} size={30} color={P.tinta} />
-              <Text style={styles.opcionTitulo}>{t(o === 'camara' ? 'weels.witeRecord' : 'weels.witeFromGallery')}</Text>
+              <Text style={styles.opcionTitulo}>{t(o === 'camara' ? (esFoto ? 'weels.witeTakePhoto' : 'weels.witeRecord') : 'weels.witeFromGallery')}</Text>
             </TouchableOpacity>
           ))}
         </View>
       )}
-      <Text style={[styles.nota, dir.texto]}>{t('weels.witeVideoLimits', { min: DURACION_MINIMA_DE_WITE, max: DURACION_MAXIMA_DE_WITE })}</Text>
+      <Text style={[styles.nota, dir.texto]}>{esFoto ? t('weels.witePhotoLimits') : t('weels.witeVideoLimits', { min: DURACION_MINIMA_DE_WITE, max: DURACION_MAXIMA_DE_WITE })}</Text>
     </>
   );
 
@@ -400,7 +431,7 @@ const TransformarIdentidadScreen: React.FC = () => {
   /* 3 · Ajustes: quién eres (tocando tu lugar), qué cambia, el audio */
   const pasoAjustes = (
     <>
-      <Text style={[styles.nota, dir.texto]}>{t('weels.witeSubjectHint')}</Text>
+      <Text style={[styles.nota, dir.texto]}>{t(esFoto ? 'weels.witeSubjectHintPhoto' : 'weels.witeSubjectHint')}</Text>
       {video ? (
         <View style={[styles.cuadro, { aspectRatio: video.aspecto, maxWidth: 360 * video.aspecto }]}>
           {reproductor(video.uri, 360, video.aspecto, false)}
@@ -431,9 +462,14 @@ const TransformarIdentidadScreen: React.FC = () => {
       {/* La ropa solo puede cambiar cuando cambia la persona entera. */}
       {modo === 'completo' ? opcion({ titulo: t('weels.witeChangeClothes'), puesta: cambiarRopa, rol: 'checkbox', onPress: () => setCambiarRopa((v) => !v) }) : null}
 
-      <Rotulo texto={t('weels.witeStepAudio')} />
-      {opcion({ titulo: t('weels.witeAudioOriginal'), nota: t('weels.witeAudioOriginalHint'), puesta: true, onPress: () => undefined })}
-      {opcion({ titulo: t('weels.witeAudioCharacter'), nota: t('weels.witeAudioCharacterHint'), deshabilitada: true })}
+      {/* Una foto no tiene sonido. */}
+      {esFoto ? null : (
+        <>
+          <Rotulo texto={t('weels.witeStepAudio')} />
+          {opcion({ titulo: t('weels.witeAudioOriginal'), nota: t('weels.witeAudioOriginalHint'), puesta: true, onPress: () => undefined })}
+          {opcion({ titulo: t('weels.witeAudioCharacter'), nota: t('weels.witeAudioCharacterHint'), deshabilitada: true })}
+        </>
+      )}
     </>
   );
 
@@ -451,15 +487,16 @@ const TransformarIdentidadScreen: React.FC = () => {
   const pasoConfirmar = (
     <>
       <View style={styles.resumen}>
-        {video ? fila(t('weels.witeStepVideo'), t('weels.witeSeconds', { segundos: formato.numero(video.segundos) }), 'video') : null}
+        {video ? (esFoto ? fila(t('weels.witeStepPhoto'), t('weels.witeChangePhoto'), 'video', video.uri) : fila(t('weels.witeStepVideo'), t('weels.witeSeconds', { segundos: formato.numero(video.segundos) }), 'video')) : null}
         {personaje ? fila(t('weels.witeStepCharacter'), personaje.nombre, 'personaje', personaje.imagen) : null}
         {fila(t('weels.witeStepLook'), t(modo === 'cara' ? 'weels.witeModeFace' : 'weels.witePrimaryMode'), 'ajustes')}
-        {fila(t('weels.witeStepSubject'), t(CLAVE_DEL_SUJETO[sujeto]), 'ajustes')}
-        {fila(t('weels.witeStepAudio'), t('weels.witeAudioOriginal'), 'ajustes')}
+        {fila(t(tituloDelPaso('ajustes')), t(CLAVE_DEL_SUJETO[sujeto]), 'ajustes')}
+        {esFoto ? null : fila(t('weels.witeStepAudio'), t('weels.witeAudioOriginal'), 'ajustes')}
       </View>
-      <Aviso texto={t('weels.witeNotGuaranteed')} />
-      {opcion({ titulo: t('weels.witeConsentMe'), puesta: soyYo, rol: 'checkbox', onPress: () => setSoyYo((v) => !v) })}
-      {opcion({ titulo: t('weels.witeConsentOthers'), puesta: losDemas, rol: 'checkbox', onPress: () => setLosDemas((v) => !v) })}
+      <Aviso texto={t(esFoto ? 'weels.witeNotGuaranteedPhoto' : 'weels.witeNotGuaranteed')} />
+      {opcion({ titulo: t(esFoto ? 'weels.witeConsentMePhoto' : 'weels.witeConsentMe'), puesta: soyYo, rol: 'checkbox', onPress: () => setSoyYo((v) => !v) })}
+      {opcion({ titulo: t(esFoto ? 'weels.witeConsentOthersPhoto' : 'weels.witeConsentOthers'), puesta: losDemas, rol: 'checkbox', onPress: () => setLosDemas((v) => !v) })}
+      {verificar && cuenta ? <VerificarCaraBytePlus cuentaUid={cuenta} onVerificada={alVerificarse} /> : null}
       <TarjetaDePrecio
         titulo={t('weels.witePrice')}
         nota={t('weels.witePriceNote')}
@@ -487,12 +524,12 @@ const TransformarIdentidadScreen: React.FC = () => {
           return (
             <View key={e.estado} style={[styles.etapa, dir.contenedor]}>
               {hecha ? <Ionicons name="checkmark-circle" size={20} color={P.tinta} /> : activa ? <ActivityIndicator size="small" color={P.tinta} /> : <Ionicons name="ellipse-outline" size={20} color={P.tintaDeshabilitada} />}
-              <Text style={[activa ? styles.opcionTitulo : styles.nota, dir.texto, !hecha && !activa && { color: P.tintaDeshabilitada }]}>{t(e.clave)}</Text>
+              <Text style={[activa ? styles.opcionTitulo : styles.nota, dir.texto, !hecha && !activa && { color: P.tintaDeshabilitada }]}>{t(esFoto && e.estado === 'ANALYZING' ? 'weels.witeStatusAnalyzingPhoto' : e.clave)}</Text>
             </View>
           );
         })}
       </View>
-      <Text style={[styles.nota, styles.centrado]}>{t('weels.witeWait')}</Text>
+      <Text style={[styles.nota, styles.centrado]}>{t(esFoto ? 'weels.witeWaitPhoto' : 'weels.witeWait')}</Text>
       {trabajo && (trabajo.status === 'QUEUED' || trabajo.status === 'ANALYZING') ? <BotonSecundario texto={t('weels.witeCancel')} plano onPress={cancelar} /> : null}
     </View>
   );
@@ -525,7 +562,7 @@ const TransformarIdentidadScreen: React.FC = () => {
     <View style={styles.vacio}>
       <IconoWee name="chispas" size={44} color={P.tinta} />
       <Text style={[styles.titulo, styles.centrado]}>{t('weels.witeComingSoon')}</Text>
-      <Text style={[styles.intro, styles.centrado]}>{t('weels.witeIntro')}</Text>
+      <Text style={[styles.intro, styles.centrado]}>{t(esFoto ? 'weels.witeIntroPhoto' : 'weels.witeIntro')}</Text>
       <Text style={[styles.nota, styles.centrado]}>{t('weels.witeErrNotAvailable')}</Text>
     </View>
   );
@@ -535,7 +572,7 @@ const TransformarIdentidadScreen: React.FC = () => {
     <BotonSecundario texto={t('common.back')} onPress={() => navigation.goBack()} />
   ) : fase === 'revisar' && trabajo ? (
     <>
-      <BotonPrincipal texto={t('weels.witeUse')} onPress={usar} deshabilitado={trabajo.demo || !trabajo.outputUrl} ocupado={ocupado} />
+      <BotonPrincipal texto={t(esFoto ? 'weels.witeUsePhoto' : 'weels.witeUse')} onPress={usar} deshabilitado={trabajo.demo || !trabajo.outputUrl} ocupado={ocupado} />
       <View style={[styles.filaBotones, dir.contenedor]}>
         <BotonSecundario texto={t('weels.witeRetry')} onPress={() => volver('confirmar')} />
         <BotonSecundario texto={t('weels.witeAdjust')} onPress={() => volver('personaje')} />
@@ -563,7 +600,7 @@ const TransformarIdentidadScreen: React.FC = () => {
       <ScrollView ref={desplazable} contentContainerStyle={[styles.contenido, { paddingBottom: insets.bottom + 112 }]} keyboardShouldPersistTaps="handled">
         <View style={styles.columna}>
           {cuerpo}
-          {aviso ? <Aviso texto={t(aviso)} /> : null}
+          {aviso ? <Aviso texto={t(aviso, { proveedor: PROVEEDOR_DE_VERIFICACION })} /> : null}
           <View style={styles.acciones}>{acciones}</View>
         </View>
       </ScrollView>

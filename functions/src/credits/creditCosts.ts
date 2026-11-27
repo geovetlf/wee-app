@@ -36,6 +36,7 @@ export const CREDIT_COSTS = {
   // WaveSpeed (3 s) con el margen por defecto; cada clip se cotiza por sus segundos medidos (wite/precio.ts).
   ai_identity_face: 4,     // Cambio de cara: USD 0.01 por segundo → 3 s = USD 0.03
   ai_identity_full: 16,    // Sustitución completa (Wan 2.2 Animate, 480p): USD 0.04 por segundo → 3 s = USD 0.12
+  ai_identity_animate: 10, // Animar una foto (MiniMax H3 en WaveSpeed): 5 s a 480p = USD 0.10 (cobrado; 0.20 de lista)
   // Audio
   ai_audio: 20,            // ElevenLabs: USD 0.10 por 1 000 caracteres
   ai_transcribe: 2,        // Gemini 3.5 Transcribe: ≈ USD 0.005 por minuto
@@ -148,6 +149,7 @@ export const SERVICE_LABEL: Record<CreditService, string> = {
   ai_video_edit: 'Montaje de video',
   ai_identity_face: 'Transformar identidad · cara',
   ai_identity_full: 'Transformar identidad · completa',
+  ai_identity_animate: 'Animar foto',
   ai_audio: 'Generación de voz',
   ai_transcribe: 'Transcripción y subtítulos',
   ai_music: 'Generación de música',

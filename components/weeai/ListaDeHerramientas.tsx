@@ -10,6 +10,7 @@ import { useUserProfile } from '../../contexts/UserProfileContext';
 import { useDireccion } from '../../hooks/useDireccion';
 import { MUSICA_EN_LA_UI, PORTADA_DE_WEEAI, getExperienceById } from '../../constants/weeExperiences';
 import { FASHION_MODOS } from '../../constants/fashionModes';
+import { ENTRA_EN_LA_ESCENA_EN_WEEAI } from '../../constants/entraEnLaEscena';
 import { ESPACIO_WEEAI as SPACING, PORTADA_WEEAI as P, textoPortada } from '../../constants/estiloWeeAi';
 import { scale } from '../../utils/scale';
 
@@ -64,6 +65,8 @@ export const ListaDeHerramientas: React.FC = () => {
       {/* El nombre de WeëMusic es marca: sale de la experiencia, no se traduce. Detrás de la bandera MUSICA_EN_LA_UI (apagada por defecto). */}
       {MUSICA_EN_LA_UI ? fila('music', 'notas', () => irA('music'), getExperienceById('music')?.name) : null}
       {fila('weeai.avatarForWeeProfile', 'perfilWee', avatar)}
+      {/* «Entra en la escena» (2026-11-26): es creación, así que vive aquí y no en el compositor de Weëls. Tras su bandera. */}
+      {ENTRA_EN_LA_ESCENA_EN_WEEAI ? fila('weels.escTitle', 'chispas', conCuenta(() => navigation.navigate('EntraEnLaEscena'))) : null}
     </View>
   );
 };

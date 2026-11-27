@@ -968,10 +968,51 @@ const QUIEN_EN_LA_ESCENA: Record<SujetoDeWite, string> = {
   derecha: 'the person on the right side of the frame in @video1',
   primer_plano: 'the person closest to the camera in @video1',
 };
-export const promptDeSustitucionDeIdentidad = (sujeto: SujetoDeWite, cambiarRopa: boolean): string => [
+export const promptDeSustitucionDeIdentidad = (sujeto: SujetoDeWite, cambiarRopa: boolean, modo: 'cara' | 'completo' = 'completo'): string => [
   `Edit @video1. Replace ${QUIEN_EN_LA_ESCENA[sujeto]} with the character shown in @imagen1.`,
-  `Replace that person's face, hair, body and overall appearance so they look exactly like the character in @imagen1${cambiarRopa ? ', including the clothing' : ', but keep the clothing from @video1'}.`,
+  modo === 'cara'
+    /* «Solo la cara» (BytePlus empresarial, 2026-11-26): Seedance edita con instrucciones, así que el modo es el texto. */
+    ? "Replace ONLY that person's face so it looks exactly like the face of the character in @imagen1. Keep their hair, body, skin of the body, clothing and accessories exactly as they are in @video1."
+    : `Replace that person's face, hair, body and overall appearance so they look exactly like the character in @imagen1${cambiarRopa ? ', including the clothing' : ', but keep the clothing from @video1'}.`,
   'Keep the original performance: the same body movements, gestures, facial expressions, head turns, body orientation and position in the scene, with the same timing.',
   'Keep the camera movement, framing, background, lighting and every other person exactly as they are in @video1. Do not change anyone else.',
   'Keep the original audio and dialogue unchanged. Keep the character identical from the first frame to the last.',
+].join(' ');
+
+/**
+ * «TRANSFORMA TU FOTO» (WITE en foto, 2026-11-26). La primera imagen es la foto de la persona; la segunda, su
+ * personaje. Solo valores cerrados (quién, qué cambia, la ropa): nada que escriba la persona entra aquí.
+ */
+const QUIEN_EN_LA_FOTO: Record<SujetoDeWite, string> = {
+  unico: 'the only person',
+  izquierda: 'the person on the left side of the photo',
+  centro: 'the person in the center of the photo',
+  derecha: 'the person on the right side of the photo',
+  primer_plano: 'the person closest to the camera',
+};
+export const promptDeSustitucionEnFoto = (sujeto: SujetoDeWite, modo: 'cara' | 'completo', cambiarRopa: boolean): string => [
+  `The first image is a photo. The second image shows a character. Replace ${QUIEN_EN_LA_FOTO[sujeto]} in the first image with the character from the second image.`,
+  modo === 'cara'
+    ? "Change only the face so it looks exactly like the character's face. Keep that person's hair, body, clothing, pose and hands exactly as they are."
+    : `Replace that person's face, hair, body and overall appearance so they look exactly like the character${cambiarRopa ? ', including the clothing' : ', but keep the clothing from the first image'}. Keep the same pose, body position, size and gaze.`,
+  'Keep the background, the place, the lighting, the shadows, the colours, the framing and every other person exactly as they are in the first image. Do not change anyone else.',
+  'Make the character look naturally photographed in that scene, with matching light and perspective. Return the whole photo at the same aspect ratio.',
+].join(' ');
+
+/**
+ * «ENTRA EN LA ESCENA» (2026-11-26). La imagen es el selfie de la persona (su cara, con su consentimiento); la escena y
+ * la figura salen del catálogo cerrado de `wite/escenas.ts`. Nada que escriba la persona entra aquí.
+ */
+export const promptDeEscena = (escena: string, figura?: string): string => [
+  'Create a new photorealistic photo of the same person shown in the image. Keep their face, identity, skin tone and hair exactly recognizable.',
+  `Place them naturally in ${escena}.`,
+  figura ? `Standing next to them, include ${figura}, in a friendly, respectful pose, as if posing together for a souvenir photo.` : 'They are posing happily for a souvenir photo.',
+  'Matching light, perspective and film-like quality. No text, no captions, no logos, no brand names, no watermarks. Respectful and family-friendly: nothing sexual, violent, political or offensive.',
+].join(' ');
+
+/** Animar la foto de la escena: 5 s de movimiento natural, sin cambiar a nadie. */
+export const promptDeAnimacion = (conFigura: boolean): string => [
+  'Animate this photo into a short, natural 5-second clip.',
+  conFigura ? 'The people smile, greet each other and make small natural movements, as if posing together.' : 'The person smiles and makes small natural movements, as if posing for the camera.',
+  'Gentle camera movement and lively background with the same scene. Keep every face and outfit identical to the photo. No text, no logos.',
 ].join(' ');

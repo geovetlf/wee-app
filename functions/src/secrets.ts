@@ -175,6 +175,17 @@ export const FAL_SECRETS: ReturnType<typeof defineSecret>[] = [];
  */
 export const WAVESPEED_SECRET_NAMES = ['WAVESPEED_API_KEY'] as const;
 
+/* ── BytePlus · biblioteca de activos (WITE con BytePlus empresarial): llavero DORMIDO ── */
+
+/**
+ * LAS LLAVES AK/SK DE BYTEPLUS (2026-11-26). La biblioteca de activos de ModelArk (verificación de persona real y
+ * activos `asset://`) NO acepta `ARK_API_KEY`: solo firma AK/SK. Mismo procedimiento que WaveSpeed y fal: nombradas,
+ * sin `defineSecret` y sin montar hasta que existan en Secret Manager; el adaptador (`engine/providers/
+ * byteplusActivos.ts`) las lee por `env()`. ACTIVARLAS en get-wee = crear los dos secretos, declararlos aquí, montarlos
+ * en `generateVideo` y en `witeVerificacion`, y añadirlos a `functions/test/secretos-declarados.test.mjs`.
+ */
+export const BYTEPLUS_ASSETS_SECRET_NAMES = ['BYTEPLUS_ACCESS_KEY_ID', 'BYTEPLUS_SECRET_ACCESS_KEY'] as const;
+
 /**
  * Valor de un secreto desde Secret Manager. Solo funciona dentro de una función
  * con ese secreto declarado; fuera (pruebas, scripts) devuelve undefined en vez
@@ -209,7 +220,7 @@ export function secretValue(name: string): string | undefined {
 export function knownSecretValues(): string[] {
   const values: string[] = [];
   /* LOS LLAVEROS. Una credencial de almacén o de fal en un registro es tan grave como una de un modelo. */
-  for (const name of [...PROVIDER_SECRET_NAMES, ...MEDIA_SECRET_NAMES, ...FAL_SECRET_NAMES, ...WAVESPEED_SECRET_NAMES]) {
+  for (const name of [...PROVIDER_SECRET_NAMES, ...MEDIA_SECRET_NAMES, ...FAL_SECRET_NAMES, ...WAVESPEED_SECRET_NAMES, ...BYTEPLUS_ASSETS_SECRET_NAMES]) {
     const fromEnv = process.env[name];
     if (fromEnv && fromEnv.trim().length >= 8) values.push(fromEnv.trim());
     const fromManager = secretValue(name);

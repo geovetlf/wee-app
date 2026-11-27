@@ -374,7 +374,8 @@ export function peticionEfectivaDeSeedance(
 }
 
 /** Las fotos de la persona viven en Storage privado: viajan en línea (data URI), nunca como URL. */
-const imageContent = async (url: string, role: string) => ({ type: 'image_url', image_url: { url: url.startsWith('data:') ? url : toDataUri(await readImage(url, 'seedance')) }, role });
+/* Un activo autorizado de la biblioteca de ModelArk (`asset://<id>`) viaja tal cual: lo resuelve BytePlus. */
+const imageContent = async (url: string, role: string) => ({ type: 'image_url', image_url: { url: url.startsWith('data:') || url.startsWith('asset://') ? url : toDataUri(await readImage(url, 'seedance')) }, role });
 
 /** Errores del proveedor que no se reintentan con otro modelo (entrada rechazada). */
 const isInputRejection = (message: string): boolean => /sensitive|moderat|face|portrait|InvalidParameter|InputImage|InputVideo|TaskType/i.test(message);

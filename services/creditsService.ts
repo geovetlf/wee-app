@@ -23,6 +23,7 @@ export type CreditService =
   | 'ai_video_edit'
   | 'ai_identity_face'
   | 'ai_identity_full'
+  | 'ai_identity_animate'
   | 'ai_audio'
   | 'ai_music'
   | 'ai_text'

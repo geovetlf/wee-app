@@ -142,14 +142,17 @@ service firebase.storage {
 
     // === WITE · el vídeo ORIGINAL de «Transform Your Identity» (Weëls, 2026-11-26) ===
     // Lo sube la propia cuenta y se conserva intacto: es la fuente de la transformación y del linaje.
-    // Solo mp4/mov y como mucho 200 MB, el límite oficial de un vídeo de referencia en ModelArk.
+    // Vídeo: solo mp4/mov y como mucho 200 MB, el límite oficial de un vídeo de referencia en ModelArk.
+    // Foto («Transforma tu foto»): jpeg/png/webp/heic y como mucho 20 MB (lo mismo que comprueba el servidor).
     // Borrar lo hace el servidor (deleteAsset o la eliminación de la cuenta), nunca la app.
     match /users/{userId}/identity-sources/{fileName} {
       allow read: if request.auth != null && request.auth.uid == userId;
       allow create: if request.auth != null
                     && request.auth.uid == userId
-                    && request.resource.size < 200 * 1024 * 1024
-                    && request.resource.contentType.matches('video/(mp4|quicktime)');
+                    && ((request.resource.size < 200 * 1024 * 1024
+                         && request.resource.contentType.matches('video/(mp4|quicktime)'))
+                     || (request.resource.size < 20 * 1024 * 1024
+                         && request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)')));
       allow update, delete: if false;
     }
 

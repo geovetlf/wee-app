@@ -85,11 +85,18 @@ export interface PuertaDeWite {
   cuentas: readonly string[] | null;
   modelo: ModeloDeEdicion;
   /**
-   * Quién transforma (decisión del dueño, 2026-11-26: «Ambos modos»). `wavespeed` —por defecto— ofrece los dos modos:
-   * «cara» (solo el rostro) y «completo» (la persona entera, Wan 2.2 Animate). `seedance` solo sabe «completo» y exige
-   * activos de persona real. Se cambia en `aiSettings/identityTransform.proveedor`, sin desplegar.
+   * Quién transforma. Por defecto `seedance` = BytePlus empresarial (decisión del dueño, 2026-11-26: «se va a usar el
+   * BytePlus empresarial»): vídeo con Seedance (edición, «cara» y «completo» por instrucción, con el activo de persona
+   * real de la persona), foto con Seedream y «Animar» con Seedance imagen→vídeo; todo con la MISMA clave `ARK_API_KEY`.
+   * `wavespeed` queda dormido como respaldo explícito (face swap + Wan 2.2 Animate, su propia clave).
+   * Se cambia en `aiSettings/identityTransform.proveedor`, sin desplegar.
    */
   proveedor: ProveedorDeWite;
+  /**
+   * El modelo de imagen de «Transforma tu foto» y «Entra en la escena» (ids del motor). Si la puerta no lo dice, el
+   * del proveedor: Seedream 5.0 lite con BytePlus, Nano Banana 2 con WaveSpeed. Se cambia en Firestore, sin desplegar.
+   */
+  modeloDeFoto: string;
   /**
    * Activos de persona real autorizados en BytePlus, por cuenta y por vídeo original:
    * `{ <accountId>: { <nombre del archivo en identity-sources>: 'asset://<id>' } }`. Los apunta el dueño en Firestore
@@ -132,7 +139,30 @@ export const MODELO_POR_DEFECTO: ModeloDeEdicion = 'SEEDANCE_2_0_MINI';
 
 export const PROVEEDORES_DE_WITE = ['wavespeed', 'seedance'] as const;
 export type ProveedorDeWite = (typeof PROVEEDORES_DE_WITE)[number];
-export const PROVEEDOR_POR_DEFECTO: ProveedorDeWite = 'wavespeed';
+export const PROVEEDOR_POR_DEFECTO: ProveedorDeWite = 'seedance';
+
+/** Los modelos de imagen que pueden hacer las fotos de WITE. Otro id no abre nada raro. Seedream = BytePlus (ARK_API_KEY). */
+export const MODELOS_DE_FOTO = [
+  /* Solo los Seedream que el catálogo de imagen de Weë ya tarifica (engine/imageModels.ts). */
+  'seedream-5-0-lite-260128', 'seedream-4-0-250828',
+  'flux-2-klein-9b', 'gemini-3.1-flash-image', 'gemini-3-pro-image',
+] as const;
+/** El de cada proveedor cuando la puerta no dice ninguno: con BytePlus, todo BytePlus. */
+export const MODELO_DE_FOTO_POR_PROVEEDOR: Readonly<Record<ProveedorDeWite, string>> = Object.freeze({
+  seedance: 'seedream-5-0-lite-260128',
+  wavespeed: 'gemini-3.1-flash-image',
+});
+export const MODELO_DE_FOTO_POR_DEFECTO = MODELO_DE_FOTO_POR_PROVEEDOR[PROVEEDOR_POR_DEFECTO];
+/** Quién sirve cada modelo de foto, para pedirlo por su nombre al motor (nunca cae en otro proveedor a escondidas). */
+export const proveedorDelModeloDeFoto = (modelId: string): string | null =>
+  /seedream/.test(modelId) ? 'seedream' : /^flux/.test(modelId) ? 'flux' : /^gemini/.test(modelId) ? 'gemini' : null;
+
+/** Lo que se transforma: un vídeo de hasta 15 s o una foto. */
+export const TIPOS_DE_WITE = ['video', 'foto'] as const;
+export type TipoDeWite = (typeof TIPOS_DE_WITE)[number];
+/** Formatos y tamaño de la foto original (lo mismo dicen las reglas de Storage). */
+export const FORMATO_DE_FOTO = /^image\/(jpeg|png|webp|heic|heif)$/;
+export const BYTES_MAXIMOS_DE_FOTO = 20 * 1024 * 1024;
 
 /** Los dos modos que ve la persona. «cara» solo cambia el rostro; «completo», a la persona entera. */
 export const MODOS_DE_WITE = ['cara', 'completo'] as const;
@@ -140,12 +170,13 @@ export type ModoDeWite = (typeof MODOS_DE_WITE)[number];
 /** Qué modos sabe hacer cada proveedor. Pedir uno que no sabe es un rechazo, nunca un cambio silencioso de modo. */
 export const MODOS_POR_PROVEEDOR: Readonly<Record<ProveedorDeWite, readonly ModoDeWite[]>> = Object.freeze({
   wavespeed: ['cara', 'completo'],
-  seedance: ['completo'],
+  /* Seedance edita por instrucción: «cara» y «completo» son el mismo render con distinto texto (prompts.ts). */
+  seedance: ['cara', 'completo'],
 });
 
 /** Falla cerrada: sin documento, con forma rara o sin `abierto === true`, cerrada. `cuentas` ausente = todas. */
 export const leerPuertaDeWite = (doc: unknown): PuertaDeWite => {
-  const cerrada: PuertaDeWite = { abierta: false, cuentas: null, modelo: MODELO_POR_DEFECTO, proveedor: PROVEEDOR_POR_DEFECTO, activosDePersonaReal: {} };
+  const cerrada: PuertaDeWite = { abierta: false, cuentas: null, modelo: MODELO_POR_DEFECTO, proveedor: PROVEEDOR_POR_DEFECTO, modeloDeFoto: MODELO_DE_FOTO_POR_DEFECTO, activosDePersonaReal: {} };
   if (!doc || typeof doc !== 'object') return cerrada;
   const d = doc as Record<string, unknown>;
   if (d.abierto !== true) return cerrada;
@@ -154,9 +185,10 @@ export const leerPuertaDeWite = (doc: unknown): PuertaDeWite => {
   const activosDePersonaReal = leerActivos(d.activosDePersonaReal);
   /* Un proveedor desconocido tampoco: el de por defecto. */
   const proveedor = PROVEEDORES_DE_WITE.includes(d.proveedor as ProveedorDeWite) ? (d.proveedor as ProveedorDeWite) : PROVEEDOR_POR_DEFECTO;
-  if (d.cuentas === undefined) return { abierta: true, cuentas: null, modelo, proveedor, activosDePersonaReal };
+  const modeloDeFoto = (MODELOS_DE_FOTO as readonly string[]).includes(d.modeloDeFoto as string) ? (d.modeloDeFoto as string) : MODELO_DE_FOTO_POR_PROVEEDOR[proveedor];
+  if (d.cuentas === undefined) return { abierta: true, cuentas: null, modelo, proveedor, modeloDeFoto, activosDePersonaReal };
   if (!Array.isArray(d.cuentas) || !d.cuentas.every((c) => typeof c === 'string')) return cerrada;
-  return { abierta: true, cuentas: d.cuentas as string[], modelo, proveedor, activosDePersonaReal };
+  return { abierta: true, cuentas: d.cuentas as string[], modelo, proveedor, modeloDeFoto, activosDePersonaReal };
 };
 export const puertaAbiertaPara = (p: PuertaDeWite, accountId: string): boolean => p.abierta && (p.cuentas === null || p.cuentas.includes(accountId));
 
@@ -173,6 +205,8 @@ export const BYTES_MAXIMOS = 200 * 1024 * 1024;
 export const CARPETA_DE_ORIGINALES = 'identity-sources';
 
 export interface PeticionDeWite {
+  /** «video» (lo de siempre) o «foto». Sin decirlo, vídeo. */
+  tipo: TipoDeWite;
   requestId: string;
   sourceUrl: string;
   sourceDurationSec: number;
@@ -190,7 +224,7 @@ export interface PeticionDeWite {
 
 export type MotivoDeRechazo =
   | 'bad_request' | 'needs_video' | 'too_short' | 'too_long' | 'bad_subject' | 'needs_consent' | 'character_voice_unavailable' | 'resolution_unavailable'
-  | 'mode_unavailable';
+  | 'mode_unavailable' | 'needs_photo';
 
 export type Validada = { ok: true; peticion: PeticionDeWite } | { ok: false; motivo: MotivoDeRechazo };
 
@@ -202,11 +236,17 @@ export const validarPeticion = (crudo: unknown): Validada => {
   const d = crudo as Record<string, unknown>;
   if (typeof d.requestId !== 'string' || !REQUEST_ID.test(d.requestId)) return { ok: false, motivo: 'bad_request' };
   if (typeof d.characterId !== 'string' || !d.characterId || d.characterId.length > 128 || /[/\s]/.test(d.characterId)) return { ok: false, motivo: 'bad_request' };
-  if (typeof d.sourceUrl !== 'string' || !d.sourceUrl || d.sourceUrl.length > 2000) return { ok: false, motivo: 'needs_video' };
-  const segundos = Number(d.sourceDurationSec);
-  if (!Number.isFinite(segundos) || segundos <= 0) return { ok: false, motivo: 'needs_video' };
-  if (segundos < DURACION_MINIMA_SEC) return { ok: false, motivo: 'too_short' };
-  if (segundos > DURACION_MAXIMA_SEC + 0.5) return { ok: false, motivo: 'too_long' };
+  const tipo = d.tipo === undefined ? 'video' : d.tipo;
+  if (!TIPOS_DE_WITE.includes(tipo as TipoDeWite)) return { ok: false, motivo: 'bad_request' };
+  const foto = tipo === 'foto';
+  if (typeof d.sourceUrl !== 'string' || !d.sourceUrl || d.sourceUrl.length > 2000) return { ok: false, motivo: foto ? 'needs_photo' : 'needs_video' };
+  /* Una foto no tiene duración: lo de los segundos solo vale para el vídeo. */
+  const segundos = foto ? 0 : Number(d.sourceDurationSec);
+  if (!foto) {
+    if (!Number.isFinite(segundos) || segundos <= 0) return { ok: false, motivo: 'needs_video' };
+    if (segundos < DURACION_MINIMA_SEC) return { ok: false, motivo: 'too_short' };
+    if (segundos > DURACION_MAXIMA_SEC + 0.5) return { ok: false, motivo: 'too_long' };
+  }
   if (!SUJETOS.includes(d.sujeto as SujetoDeWite)) return { ok: false, motivo: 'bad_subject' };
   const audio = d.audio === undefined ? 'original' : d.audio;
   if (audio !== 'original' && audio !== 'personaje') return { ok: false, motivo: 'bad_request' };
@@ -220,6 +260,7 @@ export const validarPeticion = (crudo: unknown): Validada => {
   return {
     ok: true,
     peticion: {
+      tipo: tipo as TipoDeWite,
       requestId: d.requestId,
       sourceUrl: d.sourceUrl,
       sourceDurationSec: Math.round(segundos * 10) / 10,
@@ -267,3 +308,44 @@ export const revisarResultado = (r: ResultadoParaRevisar, duracionOriginalSec: n
   if (typeof r.durationSec === 'number' && Math.abs(r.durationSec - duracionOriginalSec) > 1.5) avisos.push('duracion_distinta');
   return { ok: !!r.url && !r.demo, demo: !!r.demo, avisos };
 };
+
+/* ── «Entra en la escena» y «Animar» (2026-11-26) ─────────────────────────── */
+
+/**
+ * La petición de «Entra en la escena»: un selfie de la persona (en su carpeta de originales), una escena del catálogo
+ * cerrado y, si quiere, una figura histórica. Su consentimiento: es ella la de la foto.
+ */
+export interface PeticionDeEscena {
+  tipo: 'escena';
+  requestId: string;
+  sourceUrl: string;
+  escenaId: string;
+  figuraId: string | null;
+  consentimiento: { soyLaPersonaTransformada: true; losDemasNoSeModifican: true };
+}
+export type EscenaValidada = { ok: true; peticion: PeticionDeEscena } | { ok: false; motivo: MotivoDeRechazo | 'bad_scene' | 'bad_figure' };
+
+/** Solo forma; que la escena y la figura existan y estén permitidas lo dice `wite/escenas.ts`. */
+export const validarEscena = (crudo: unknown, existeEscena: (id: string) => boolean, existeFigura: (id: string) => boolean): EscenaValidada => {
+  if (!crudo || typeof crudo !== 'object') return { ok: false, motivo: 'bad_request' };
+  const d = crudo as Record<string, unknown>;
+  if (typeof d.requestId !== 'string' || !REQUEST_ID.test(d.requestId)) return { ok: false, motivo: 'bad_request' };
+  if (typeof d.sourceUrl !== 'string' || !d.sourceUrl || d.sourceUrl.length > 2000) return { ok: false, motivo: 'needs_photo' };
+  if (typeof d.escenaId !== 'string' || !existeEscena(d.escenaId)) return { ok: false, motivo: 'bad_scene' };
+  const figuraId = d.figuraId === undefined || d.figuraId === null || d.figuraId === '' ? null : d.figuraId;
+  if (figuraId !== null && (typeof figuraId !== 'string' || !existeFigura(figuraId))) return { ok: false, motivo: 'bad_figure' };
+  const c = (d.consentimiento || {}) as Record<string, unknown>;
+  if (c.soyLaPersonaTransformada !== true) return { ok: false, motivo: 'needs_consent' };
+  return {
+    ok: true,
+    peticion: {
+      tipo: 'escena', requestId: d.requestId, sourceUrl: d.sourceUrl, escenaId: d.escenaId, figuraId: figuraId as string | null,
+      consentimiento: { soyLaPersonaTransformada: true, losDemasNoSeModifican: true },
+    },
+  };
+};
+
+/** «Animar»: los segundos del clip que sale de una foto. Corto a propósito (lo más barato que sigue luciendo). */
+export const SEGUNDOS_DE_ANIMACION = 5;
+/** Se anima solo una foto de WITE (transformada o de una escena) ya terminada, real y de la propia cuenta. */
+export const TIPOS_ANIMABLES = ['foto', 'escena'] as const;

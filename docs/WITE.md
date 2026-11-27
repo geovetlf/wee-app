@@ -69,9 +69,117 @@ La persona elige en el paso de ajustes qué cambia. Por defecto se marca «Solo 
   una muestra; la reserva (10 y 40 Credits) se devolvió entera y la muestra no se puede publicar. Falta el canario con
   la clave real (gasto autorizado: hasta 2 USD).
 
-Lo que **no** se creó: ninguna Function nueva, ningún secreto montado de más, ningún router ni cola paralelos, ninguna
-biblioteca de personajes, ningún sistema de Credits ni Media Core paralelo, nada en el Core Runtime (regla 10). La app no
-habla con ningún proveedor.
+### 2.2 «Transforma tu foto» (decisión del dueño, 2026-11-26)
+
+Al publicar, la persona tiene dos entradas a mano: **Transforma tu foto** y **Transforma tu video**. Las dos están
+tras el flag `TRANSFORMAR_IDENTIDAD_EN_WEELS` y la puerta del servidor.
+
+- **Misma pantalla y mismo flujo.** `TransformarIdentidad` con `tipo: 'foto'` en la ruta.
+  - Los pasos son foto, personaje, ajustes y confirmar.
+  - En foto no hay audio ni segundos.
+  - El resultado va al compositor como publicación con foto, reutilizando su material (`assetId`): no se vuelve a subir.
+- **Mismo servidor.** `atenderTransformacion` con `tipo: 'foto'`:
+  - el mismo trabajo `identityTransformJobs`;
+  - el mismo consentimiento, el mismo personaje y la misma puerta;
+  - el original en `identity-sources`: jpeg/png/webp/heic de hasta 20 MB, en las reglas y en el servidor.
+- **Quién lo hace:** el WEË AI ENGINE con `image.edit`, que recibe la foto y el retrato del personaje, más una
+  instrucción cerrada (`promptDeSustitucionEnFoto`). No hace falta ningún proveedor nuevo. El modelo lo dice
+  `aiSettings/identityTransform.modeloDeFoto`:
+
+  | Modelo | Coste por foto | Credits |
+  |---|---|---|
+  | `flux-2-klein-9b` | 0,019 USD | 3 |
+  | `gemini-3.1-flash-image` (Nano Banana 2, por defecto) | 0,067 USD | 10 |
+  | `gemini-3-pro-image` (Nano Banana Pro) | 0,134 USD | 18 |
+
+- **Precio:** `priceImage` (la tarifa oficial de imagen de todo Weë), reservado antes y cobrado por lo que costó,
+  nunca más. Si falla, se devuelve entero.
+- **Verificado en el emulador (2026-11-26):** cotiza 10 Credits. Sin clave de Gemini, el motor entrega una muestra que
+  no se cobra y no se puede publicar.
+- **Lo antiguo:** el intercambio de cara de HideTok (`takePhotoWithFaceSwap` → `avatarReplacement`) sigue en el código,
+  sin ningún botón. Llama a Gemini por fuera del motor y no tiene ni consentimiento ni revisión. No se reutiliza; su
+  retirada queda pendiente de decisión.
+
+### 2.3 «Entra en la escena» y «Animar» (decisión del dueño, 2026-11-26)
+
+Una sola experiencia en dos pasos.
+1. La persona pone **su selfie**: su cara, con su consentimiento.
+2. Elige una **escena genérica de Weë** (Día de la Independencia del Perú, Machu Picchu inca, un rodaje de acción, un
+   concierto en una azotea de los 60…) y, si quiere, una **figura histórica fallecida hace más de 100 años**
+   (Pachacútec, Túpac Amaru II, Miguel Grau, San Martín, Bolívar, Lincoln, Napoleón, Julio César, Cleopatra, Leonardo,
+   Juana de Arco, Shakespeare, Mozart).
+3. Weë crea la foto; después, con **«Animar»**, la convierte en un clip de 5 s.
+
+- **Catálogo cerrado.** Vive en el servidor (`functions/src/wite/escenas.ts`), con el año de muerte de cada figura.
+  - `wite.test.mjs` rechaza cualquier figura con menos de 100 años, vivos y herederos conocidos (Einstein, Frida,
+    Lennon, Cantinflas…), y cualquier escena con películas, marcas o famosos.
+  - La app (`constants/entraEnLaEscena.ts`) solo pinta los mismos ids.
+  - La instrucción (`promptDeEscena`) la escribe Weë: conserva la cara de la persona y prohíbe texto, marcas y
+    contenido sexual, violento, político u ofensivo.
+- **La foto:** `tipo: 'escena'` en WITE. Mismo motor (`image.edit`), mismo modelo de la puerta (`modeloDeFoto`) y
+  mismo trabajo, cobro y revisión que «Transforma tu foto», por la función común `ejecutarImagen`.
+- **«Animar»:** acciones `cotizarAnimacion` y `animar`. Es un trabajo nuevo (`tipo: 'animacion'`, con `fuenteJobId`).
+  - Solo se anima una foto de WITE terminada, real (no muestra) y de la propia cuenta.
+  - Va por el motor con `video.image_to_video`, pedido **por su nombre** a WaveSpeed (MiniMax H3, 480p, 5 s):
+    0,02 USD/s cobrado hoy (0,04 de lista), servicio `ai_identity_animate` (10 Credits).
+  - No usa Seedance porque la foto lleva la cara real de la persona y Seedance la rechazaría.
+- **Pantalla:** `EntraEnLaEscenaScreen` (ruta `EntraEnLaEscena`, `/weeai/escena`).
+  - **Vive en WeëAI → Herramientas, no en Weëls** (decisión del dueño, 2026-11-26): es creación, y el compositor de
+    Weëls se queda limpio, con solo «Transforma tu foto / tu video».
+  - Bandera propia `ENTRA_EN_LA_ESCENA_EN_WEEAI` (`constants/entraEnLaEscena.ts`, apagada).
+  - Lo que crea se publica igual, por el compositor.
+- **Verificado en el emulador (2026-11-26):** la foto cotiza 10 Credits y termina en muestra, sin cobro.
+  «Animar» cotiza 10 Credits, rechaza otra cuenta y termina en muestra, sin cobro.
+- **Pendiente:**
+  - La prueba real con claves: si Gemini acepta las figuras y la calidad de la animación.
+  - La revisión nativa de los 40 idiomas traducidos.
+  - Con sesión iniciada en la web, abrir `/weels/escena` pegando la URL lleva al Home. Desde el botón del compositor
+    abre bien.
+
+Lo que **no** se creó: ningún secreto montado de más, ningún router ni cola paralelos, ninguna biblioteca de personajes,
+ningún sistema de Credits ni Media Core paralelo, nada en el Core Runtime (regla 10). La app no habla con ningún
+proveedor. La única Function nueva es `witeVerificacion` (§2.4), sin desplegar.
+
+### 2.4 BytePlus empresarial: todo WITE con BytePlus (decisión del dueño, 2026-11-26)
+
+El dueño trabaja con la cuenta de empresa de BytePlus, así que **el proveedor por defecto de WITE pasa a ser BytePlus**
+(`aiSettings/identityTransform.proveedor`, por defecto `seedance`). WaveSpeed queda dormido como respaldo explícito.
+
+| Paso | Con BytePlus | Llave |
+|---|---|---|
+| Transforma tu foto / Entra en la escena | Seedream 5.0 lite (`image.edit`, la foto + el retrato en `image` como LISTA) | `ARK_API_KEY` |
+| Transforma tu vídeo, «cara» y «completo» | Seedance edición; el modo es la instrucción (`promptDeSustitucionDeIdentidad(…, modo)`) | `ARK_API_KEY` |
+| Animar | Seedance imagen→vídeo, 5 s a 480p, la misma petición cotizada y enviada, solo Seedance | `ARK_API_KEY` |
+| Verificar a la persona y subir su vídeo como `asset://` | Biblioteca de activos de ModelArk (Advanced Creation Rights) | **`BYTEPLUS_ACCESS_KEY_ID` + `BYTEPLUS_SECRET_ACCESS_KEY`** |
+
+**Dos llaves distintas.** La biblioteca de activos no acepta la API Key: solo firma AK/SK (HMAC-SHA256, servicio `ark`,
+región `ap-southeast-1`), por eso va en su propio llavero dormido (`BYTEPLUS_ASSETS_SECRET_NAMES`, secrets.ts).
+
+**Verificación de persona real** (`wite/verificacion.ts`, adaptador `engine/providers/byteplusActivos.ts`):
+1. Al cotizar un vídeo, si la biblioteca está configurada y la persona no está verificada, WITE contesta
+   `face_not_verified` sin cobrar nada; la app enseña «Verifica tu cara (una sola vez)»
+   (`components/crear/VerificarCaraBytePlus.tsx`) con su consentimiento expreso (casilla vacía por defecto).
+2. `iniciarVerificacion` → `CreateVisualValidateSession` → la app abre la página de BytePlus (inglés o chino: BytePlus no
+   tiene español). Del token se guarda solo su huella.
+3. BytePlus devuelve el navegador a `witeVerificacion` (HTTP, página sin texto). El servidor llama a
+   `GetVisualValidateResult` y guarda el grupo `LivenessFace` en `realPersonVerifications/{cuenta}` (la lee su dueño, no
+   la escribe nadie desde la app). La app se entera escuchando ese documento.
+4. En cada vídeo, ANTES de la puerta del vídeo: el original va a SU grupo (`CreateAsset` → `Active`, BytePlus comprueba
+   que la cara coincide) y el retrato del personaje a un grupo virtual `AIGC` (una vez por retrato). Si BytePlus no los
+   acepta: `face_not_accepted`, sin reservar Credits.
+5. `retirarVerificacion` borra sus grupos en BytePlus y su verificación en Weë.
+
+**Para encenderlo (falta solo poner las llaves):**
+- En el emulador: el dueño pone `ARK_API_KEY`, `BYTEPLUS_ACCESS_KEY_ID` y `BYTEPLUS_SECRET_ACCESS_KEY` en
+  `integrada/functions/.env.local`; se reinician los emuladores. Foto, escena y animar se pueden probar de verdad ahí
+  (las imágenes viajan incrustadas). El vídeo con activos NO: BytePlus necesita descargar el vídeo por una URL pública, y
+  la del emulador es local.
+- En get-wee: crear los dos secretos AK/SK, declararlos con `defineSecret`, montarlos en `generateVideo` y
+  `witeVerificacion`, añadirlos a `secretos-declarados.test.mjs` y desplegar por el workflow, con autorización.
+- La cuenta necesita Advanced Creation Rights (Entry gratis: 50 activos, 3 por minuto; Advanced 1.400 USD/mes).
+
+**Pendiente de comprobar con las llaves reales:** que la firma coincida (la documentación remite al SDK para el orden de
+los HMAC), que Seedance edite un vídeo-activo como fuente, y que el retrato del Perfil Weë pase como personaje virtual.
 
 ## 3. Archivos
 

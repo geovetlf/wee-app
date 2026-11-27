@@ -26,17 +26,22 @@ import { env, fetchJson, NotConfiguredError, objetoDelStorageDeWee, persistRemot
  * Tarifas publicadas (2026-11-26), por segundo de vídeo de ENTRADA redondeado hacia arriba:
  *   wavespeed-ai/video-face-swap   0,01 USD/s, mínimo 3 s           (solo la cara)
  *   wavespeed-ai/wan-2.2/animate   0,04 USD/s a 480p · 0,08 a 720p, mínimo 3 s (la persona entera, modo replace)
+ *   wavespeed-ai/minimax-h3/image-to-video   0,02 USD/s a 480p cobrado (0,04 de lista) — «Animar» la foto de
+ *                                            «Entra en la escena» (5 s, con sonido ambiente propio del modelo)
  */
 const KEY = 'WAVESPEED_API_KEY';
 const base = () => env('WAVESPEED_BASE_URL') || 'https://api.wavespeed.ai';
 
 export const MODELO_CARA = 'wavespeed-ai/video-face-swap';
 export const MODELO_COMPLETO = 'wavespeed-ai/wan-2.2/animate';
+export const MODELO_ANIMAR = 'wavespeed-ai/minimax-h3/image-to-video';
 
 /** USD por segundo de entrada, por modelo y resolución. Fuente: las páginas de cada modelo (2026-11-26). */
 export const TARIFAS_WAVESPEED: Readonly<Record<string, Readonly<Record<string, number>>>> = Object.freeze({
   [MODELO_CARA]: Object.freeze({ fuente: 0.01 }),
   [MODELO_COMPLETO]: Object.freeze({ '480p': 0.04, '720p': 0.08 }),
+  /* Lo que WaveSpeed cobra hoy (su lista dice 0,04): si sube, se cambia aquí y la reserva lo refleja. */
+  [MODELO_ANIMAR]: Object.freeze({ '480p': 0.02 }),
 });
 /** Lo mínimo que cobra WaveSpeed por tarea en los dos modelos. */
 export const SEGUNDOS_MINIMOS_COBRADOS = 3;
@@ -61,6 +66,11 @@ export const wavespeedModels: ModelSpec[] = [
     id: MODELO_COMPLETO, provider: 'wavespeed', capabilities: ['video.reference'], quality: 4, speed: 3,
     cost: { unit: 'second', usd: 0.04 }, maxDurationSec: 15, tags: ['wite', 'sustitución completa', 'wan 2.2 animate'],
     note: 'Modo replace: sustituye a la persona entera conservando movimiento, escena y luz.', verified: false,
+  },
+  {
+    id: MODELO_ANIMAR, provider: 'wavespeed', capabilities: ['video.image_to_video'], quality: 3, speed: 4,
+    cost: { unit: 'second', usd: 0.02 }, maxDurationSec: 15, tags: ['wite', 'animar foto', 'minimax h3'],
+    note: 'Anima una foto en un clip corto a 480p, con sonido ambiente.', verified: false,
   },
 ];
 
@@ -91,10 +101,12 @@ const subir = async (apiKey: string, archivo: { bytes: Buffer; tipo: string; nom
 };
 
 /** El cuerpo de la tarea, por modelo. Exportado para las pruebas: lo que sale de aquí es lo que se paga. */
-export const cuerpoDeLaTarea = (modelo: string, video: string, imagen: string, resolucion: string): Record<string, unknown> =>
-  modelo === MODELO_CARA
-    ? { video, face_image: imagen, target_index: 0, target_gender: 'all' }
-    : { video, image: imagen, mode: 'replace', resolution: resolucion === '720p' ? '720p' : '480p', seed: -1 };
+export const cuerpoDeLaTarea = (modelo: string, video: string, imagen: string, resolucion: string, extra: { prompt?: string; duracionSec?: number } = {}): Record<string, unknown> =>
+  modelo === MODELO_ANIMAR
+    ? { image: imagen, prompt: extra.prompt ?? '', resolution: '480p', duration: Math.max(3, Math.min(15, Math.round(extra.duracionSec ?? 5))), enable_prompt_expansion: false }
+    : modelo === MODELO_CARA
+      ? { video, face_image: imagen, target_index: 0, target_gender: 'all' }
+      : { video, image: imagen, mode: 'replace', resolution: resolucion === '720p' ? '720p' : '480p', seed: -1 };
 
 export const wavespeedAdapter: ProviderAdapter = {
   id: 'wavespeed',
@@ -113,15 +125,16 @@ export const wavespeedAdapter: ProviderAdapter = {
     if (!Number.isFinite(duracionSec) || duracionSec <= 0) throw new ProviderError('wavespeed: falta la duración medida del vídeo', 'wavespeed', undefined, false);
     const costUSD = costeDeWaveSpeed(model.id, duracionSec, resolucion);
 
-    /* Las dos entradas, desde el Storage de Weë a WaveSpeed. */
+    /* Las entradas, desde el Storage de Weë a WaveSpeed. «Animar» solo lleva la imagen. */
+    const animar = model.id === MODELO_ANIMAR;
     const [video, imagen] = await Promise.all([
-      leerDelStorageDeWee(input.video, 'video').then((a) => subir(apiKey, a)),
+      animar ? Promise.resolve('') : leerDelStorageDeWee(input.video, 'video').then((a) => subir(apiKey, a)),
       leerDelStorageDeWee(input.image, 'imagen').then((a) => subir(apiKey, a)),
     ]);
 
     /* UNA tarea. Si este POST falla a medias no se repite: podría estar ya cobrada (lo dice su documentación). */
     const tarea = await fetchJson<{ data?: { id?: string } }>(`${base()}/api/v3/${model.id}`, {
-      provider: 'wavespeed', headers: { Authorization: `Bearer ${apiKey}` }, body: cuerpoDeLaTarea(model.id, video, imagen, resolucion), timeoutMs: 60_000,
+      provider: 'wavespeed', headers: { Authorization: `Bearer ${apiKey}` }, body: cuerpoDeLaTarea(model.id, video, imagen, resolucion, { prompt: typeof input.prompt === 'string' ? input.prompt : undefined, duracionSec }), timeoutMs: 60_000,
     }).catch((error) => {
       throw error instanceof ProviderError ? new ProviderError(error.message, 'wavespeed', error.status, false) : error;
     });
@@ -143,7 +156,7 @@ export const wavespeedAdapter: ProviderAdapter = {
     }, { intervalMs: 4_000, timeoutMs: Math.max(30_000, request.timeoutMs - (Date.now() - start)), provider: 'wavespeed' });
 
     /* El resultado caduca en WaveSpeed (7 días): se copia ya al Storage de Weë. Solo llega aquí una dirección https. */
-    const url = await persistRemoteFile(ctx.userId, salida, 'wavespeed', `wavespeed-${model.id === MODELO_CARA ? 'cara' : 'completo'}`);
+    const url = await persistRemoteFile(ctx.userId, salida, 'wavespeed', `wavespeed-${animar ? 'animar' : model.id === MODELO_CARA ? 'cara' : 'completo'}`);
 
     return {
       output: { kind: 'video', url, durationSec: duracionSec },
