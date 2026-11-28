@@ -788,7 +788,8 @@ console.log('\n── H · Legacy, F1-A y productions: intactos ──');
    * alter egos (account-identity.ts 304/10, identity.ts 33/5) y el contrato D1 de Filmmaker (model-capability.ts, 364/0).
    * Y F1-A/productions, solo los ocho archivos del porte de Filmmaker (2026-11-18).
    */
-  const CORE_DEL_PR50 = ['304\t10\tfunctions/src/core/account-identity.ts', '33\t5\tfunctions/src/core/identity.ts', '364\t0\tfunctions/src/core/model-capability.ts',
+  /* + moderación (2026-11-28, decisión del dueño): 14 motivos de reporte y «No quiero ver esto» en el contrato, 12/2. */
+  const CORE_DEL_PR50 = ['304\t10\tfunctions/src/core/account-identity.ts', '33\t5\tfunctions/src/core/identity.ts', '364\t0\tfunctions/src/core/model-capability.ts', '12\t2\tfunctions/src/core/moderation.ts',
     ...['332\t13\tauthority', '0\t3\tbudget', '10\t4\tcapability', '42\t11\tcontext-engine', '12\t26\tdecision-engine', '3\t0\tdecision',
       '6\t0\tdecomposition-engine', '0\t3\tdecomposition', '6\t5\tfeedback', '16\t9\tindex', '146\t17\tintegration-cycle', '33\t18\tintegration', '4\t2\tlearning',
       '3\t2\tobjective', '7\t5\toptimization-engine', '7\t7\tparallelization-engine', '2\t2\tscoring', '2\t1\tstrategy', '2\t0\tvalue', '40\t8\tverification-engine',

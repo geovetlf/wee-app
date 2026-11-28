@@ -791,6 +791,8 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
     'functions/src/core/account-identity.ts', 'functions/src/core/identity.ts', 'functions/src/identity/alterEgos.ts', 'functions/src/identity/compatibilidad.ts',
     'functions/src/identity/cuentas.ts', 'functions/src/social/econtact.ts',
     /* Porte de filmmaker/core (2026-11-18; Filmmaker ARCHIVADO el 2026-11-23, sus puertas cerradas): contrato D1 y el taller. */
+    /* Moderación (2026-11-28): los 14 motivos de reporte del contrato. */
+    'functions/src/core/moderation.ts',
     'functions/src/core/model-capability.ts', 'functions/src/engine/capacidadesDeVideo.ts', 'functions/src/engine/preferenciasDeModelo.ts',
     'functions/src/engine/providers/seedance-capacidades.ts',
     ...['cancelacionDeToma', 'composicion', 'directorDeFilmmaker', 'entradasDePlano', 'estadoDeToma', 'fallos', 'ffmpeg', 'lotes', 'poster', 'produccionEnBrain',
@@ -914,7 +916,8 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
     '6\t0\tdecomposition-engine', '0\t3\tdecomposition', '6\t5\tfeedback', '16\t9\tindex', '146\t17\tintegration-cycle', '33\t18\tintegration', '4\t2\tlearning',
     '3\t2\tobjective', '7\t5\toptimization-engine', '7\t7\tparallelization-engine', '2\t2\tscoring', '2\t1\tstrategy', '2\t0\tvalue', '40\t8\tverification-engine',
     '17\t3\tverification'].map((l) => l.replace(/\t([\w-]+)$/, '\tfunctions/src/core/algorithm/$1.ts')).join('\n');
-  const CORE_DEL_PR50 = `304\t10\tfunctions/src/core/account-identity.ts\n33\t5\tfunctions/src/core/identity.ts\n364\t0\tfunctions/src/core/model-capability.ts\n${CORE_DEL_ALGORITMO}`;
+  /* + moderación (2026-11-28, decisión del dueño): 14 motivos de reporte en el contrato, 12/2. */
+  const CORE_DEL_PR50 = `304\t10\tfunctions/src/core/account-identity.ts\n33\t5\tfunctions/src/core/identity.ts\n364\t0\tfunctions/src/core/model-capability.ts\n12\t2\tfunctions/src/core/moderation.ts\n${CORE_DEL_ALGORITMO}`;
   const CORE_DE_LA_MISION_FAL_Y_DEL_ALGORITMO = CORE_DE_LA_MISION_FAL
     .replace('12\t0\tfunctions/src/core/contracts.ts', '66\t1\tfunctions/src/core/contracts.ts').replace('2\t0\tfunctions/src/core/index.ts', '12\t8\tfunctions/src/core/index.ts');
   const FILMMAKER_DEL_PORTE = ['filmmaker/modelo', 'filmmaker/operaciones', 'filmmaker/requisitos', 'filmmaker/validacion', 'productions/index',
