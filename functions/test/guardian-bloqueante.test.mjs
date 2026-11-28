@@ -507,6 +507,25 @@ fs.writeFileSync(path.join(c3.r.dir, 'functions/test/b.test.mjs/dentro.txt'), 'x
 const ambiguo = comoGitHub({ GUARDIAN_RAIZ: c3.r.dir, GUARDIAN_BASE: c3.b });
 check('53) registro: si en el sitio de la suite hay una carpeta (estado que el Guardian no sabe juzgar) sale 3 (FALLO), nunca 0',
   falloInterno(ambiguo, 'estado ambiguo'), fin(ambiguo));
+/* G4b · registro: una suite ARCHIVADA por decisión del dueño (docs/ARCHIVO.md) no es huérfana, pero solo con el doble
+   registro (test:archivado + `archivadas` de ops/guardian/dominios.json con motivo, desde, donde y vuelve). */
+const conArchivado = (archivado) => JSON.stringify({ scripts: { test: 'node test/a.test.mjs', 'test:archivado': archivado } }, null, 2);
+const mapaArchivo = (entrada) => JSON.stringify({ dominios: [{ id: 'x', archivadas: entrada ? [entrada] : [] }] }, null, 2);
+const ENTRADA_OK = { suite: 'b', motivo: 'experiencia archivada por el dueño', desde: '2026-11-23', donde: 'npm --prefix functions run test:archivado', vuelve: 'devolverla a scripts.test al retomarla' };
+const archivar = ({ pkgArchivado, entrada }) => {
+  const c = nuevaCadena();
+  c.r.escribir('functions/package.json', conArchivado(pkgArchivado));
+  c.r.escribir('ops/guardian/dominios.json', mapaArchivo(entrada));
+  return comoGitHub({ GUARDIAN_RAIZ: c.r.dir, GUARDIAN_BASE: c.b });
+};
+const archOk = archivar({ pkgArchivado: 'node test/b.test.mjs', entrada: ENTRADA_OK });
+check('53b) registro: la suite sale de la cadena, sigue en test:archivado y está registrada en archivadas (motivo, desde, donde, vuelve) → PASA (0) como archivada (IMPORTANT)',
+  pasaSin(archOk, 'registro:') && /test\/b\.test\.mjs se archiva/.test(archOk.stdout), fin(archOk));
+const archSinMapa = archivar({ pkgArchivado: 'node test/b.test.mjs', entrada: null });
+const archSinPkg = archivar({ pkgArchivado: '', entrada: ENTRADA_OK });
+const archSinVuelta = archivar({ pkgArchivado: 'node test/b.test.mjs', entrada: { ...ENTRADA_OK, vuelve: '' } });
+check('53c) …y con un solo registro (solo test:archivado, solo archivadas, o la entrada sin «vuelve») sigue BLOQUEANDO (1) con registro:cadena:test/b.test.mjs',
+  [archSinMapa, archSinPkg, archSinVuelta].every((x) => bloqueaPor(x, 'registro:cadena:test/b.test.mjs')), `${fin(archSinMapa)} | ${fin(archSinPkg)} | ${fin(archSinVuelta)}`);
 
 /* ── H. Las evasiones conocidas de la CI que aún pasaban: la puerta sigue ESCRITA pero ya no puede correr o fallar ──
    Todas son variantes de registro:ci:* (no hay categoría nueva) y se miden con la política propia («neutralizadores» y

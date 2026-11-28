@@ -1057,12 +1057,31 @@ const registros = (ctx, base, rutas, h) => {
     const fuentes = [{ archivo: PKG, json: 'scripts.test' }, { archivo: 'functions/test/_cadena.mjs', ref: 'suitesDeLaCadena' }];
     if (cadenaHoy.error) h.poner({ id: 'registro:cadena', nivel: 'CRITICAL', tipo: 'registro', titulo: 'La cadena de npm test ya no se entiende', detalle: cadenaHoy.error, rutas: [PKG], fuentes });
     else if (cadenaBase.suites) {
+      /* Una suite ARCHIVADA por decisión del dueño (docs/ARCHIVO.md) no es una huérfana: alguien la sigue ejecutando.
+         Cuenta como archivada SOLO con el doble registro que ya exige functions/test/ci-workflow.test.mjs: está en
+         `scripts["test:archivado"]` Y figura en `archivadas` de ops/guardian/dominios.json con motivo, fecha (`desde`),
+         `donde` = test:archivado y cómo vuelve. Cualquier otra salida de la cadena con el archivo vivo sigue siendo CRITICAL. */
+      const MAPA = 'ops/guardian/dominios.json';
+      const archivadas = (() => {
+        let enPkg = [];
+        let registradas = new Set();
+        try { enPkg = suitesDeLaCadena(JSON.parse(ctx.leer(PKG) || '{}').scripts?.['test:archivado']); } catch { enPkg = []; }
+        try {
+          registradas = new Set((JSON.parse(ctx.leer(MAPA) || '{}').dominios || []).flatMap((d) => d.archivadas || [])
+            .filter((a) => a && a.suite && a.motivo && a.desde && a.vuelve && /test:archivado/.test(a.donde || ''))
+            .map((a) => `test/${a.suite}.test.mjs`));
+        } catch { registradas = new Set(); }
+        return new Set(enPkg.filter((s) => registradas.has(s)));
+      })();
       for (const s of cadenaBase.suites.filter((x) => !cadenaHoy.suites.includes(x))) {
         const sigue = sigueEnElArbol(ctx, `functions/${s}`);
+        const archivada = sigue && archivadas.has(s);
         h.poner({
-          id: `registro:cadena:${s}`, nivel: sigue ? 'CRITICAL' : 'IMPORTANT', tipo: 'registro',
-          titulo: sigue ? `${s} sale de la cadena de npm test y sigue existiendo: nadie la ejecutaría` : `${s} se retira (sale de la cadena y su archivo ya no está)`,
-          rutas: [PKG, `functions/${s}`], fuentes: [...fuentes, fuenteRegla('tests/suite-huerfana')],
+          id: `registro:cadena:${s}`, nivel: sigue && !archivada ? 'CRITICAL' : 'IMPORTANT', tipo: 'registro',
+          titulo: archivada ? `${s} se archiva (sale de la cadena, sigue en test:archivado y registrada en archivadas de ${MAPA})`
+            : sigue ? `${s} sale de la cadena de npm test y sigue existiendo: nadie la ejecutaría` : `${s} se retira (sale de la cadena y su archivo ya no está)`,
+          rutas: archivada ? [PKG, `functions/${s}`, MAPA] : [PKG, `functions/${s}`],
+          fuentes: [...fuentes, fuenteRegla('tests/suite-huerfana'), ...(archivada ? [{ archivo: PKG, json: 'scripts.test:archivado' }, { archivo: MAPA, json: 'dominios[].archivadas' }] : [])],
         });
       }
     }

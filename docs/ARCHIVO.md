@@ -25,6 +25,11 @@ APIs de BytePlus por debajo. Filmmaker y Music NO se borran: quedan **dormidos d
 Suites apartadas: `filmmaker-modelo`, `filmmaker-ui`, `filmmaker-servicio`, `filmmaker-requisito-servidor`,
 `f1d-cliente`, `f1d-generacion`, `productions-runtime`, `gran-motor-g-filmmaker`, `music`.
 
+Cada suite apartada tiene un doble registro: está en `scripts["test:archivado"]` y en `archivadas` de
+`ops/guardian/dominios.json` (motivo, `desde`, `donde`, `vuelve`). Con los dos, el Build Guardian (`registro:cadena`)
+la cuenta como ARCHIVADA (IMPORTANT, no bloquea); sin alguno de ellos, sacarla de `scripts.test` sigue siendo un
+CRITICAL que bloquea la CI (`ops/harness/guardian.mjs`, fijado en `functions/test/guardian-bloqueante.test.mjs` 53b/53c).
+
 ### Para retomarlo
 1. Comparar la rama de trabajo con `archivo/filmmaker-music-2026-11-23` (lo que cambió alrededor mientras dormía).
 2. Poner `FILMMAKER_EN_LA_APP = true` y volver a exportar las cuatro funciones.
