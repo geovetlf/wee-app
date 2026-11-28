@@ -42,7 +42,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Deel een tekst, een prompt of een idee…',
   placeholderDefault: 'Schrijf iets…',
   postTextLabel: 'Tekst van het bericht',
-  weelHint: 'Weël: video van maximaal {{segundos}} seconden. Wordt buiten Weë gedeeld met een klein watermerk.',
+  weelHint: 'Weël: video van maximaal {{segundos}} seconden. Buiten Weë deel je hem met de link.',
   you: 'Jij',
   shareWithCommunity: 'Deel met de Weë-community',
   profileReal: 'Echt profiel',

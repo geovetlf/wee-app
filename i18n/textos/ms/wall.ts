@@ -8,7 +8,7 @@
  * botones van en verbo base («Simpan», «Padam», «Kongsi»). Las formas `_one`
  * y `_other` son idénticas porque Intl solo tiene «other» en malayo. «Prompt»
  * se queda como préstamo. El texto que se comparte fuera conserva la firma
- * «Weë · WORLD OF EXPRESSION & EVOLUTION» byte a byte.
+ * «Weë · WORLD EXPRESSIVE ENTITY» byte a byte.
  */
 export const wall: typeof import('../es/wall').wall = {
   repostedBy: '{{nombre}} menyiarkan semula',
@@ -71,7 +71,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'komen',
   commentImageFailed: 'Imej tidak dapat dimuat naik. Cuba lagi.',
   commentSendFailed: 'Komen tidak dapat dihantar. Cuba lagi.',
-  shareText: '{{contenido}}\n\nDicipta di Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nDicipta di Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Lihat siaran ini di Weë',
   commentsWithCount: 'Komen ({{total}})',
   agreeWithComment: 'Setuju dengan komen ini',

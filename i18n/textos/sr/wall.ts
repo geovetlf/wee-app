@@ -71,7 +71,7 @@ export const wall: ConPlurales<typeof import('../es/wall').wall> = {
   statComments: 'коментара',
   commentImageFailed: 'Слика није могла да се отпреми. Покушај поново.',
   commentSendFailed: 'Коментар није могао да се пошаље. Покушај поново.',
-  shareText: '{{contenido}}\n\nНаправљено на Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nНаправљено на Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Погледај ову објаву на Weë',
   commentsWithCount: 'Коментари ({{total}})',
   agreeWithComment: 'Слажем се с овим коментаром',

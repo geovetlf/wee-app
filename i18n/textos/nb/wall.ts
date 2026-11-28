@@ -70,7 +70,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'kommentarer',
   commentImageFailed: 'Kunne ikke laste opp bildet. Prøv igjen.',
   commentSendFailed: 'Kunne ikke sende kommentaren. Prøv igjen.',
-  shareText: '{{contenido}}\n\nLaget på Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nLaget på Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Se dette innlegget på Weë',
   commentsWithCount: 'Kommentarer ({{total}})',
   agreeWithComment: 'Enig i denne kommentaren',

@@ -36,4 +36,5 @@ export const common: typeof import('../es/common').common = {
   postsCount_one: '{{cantidad}} julkaisu',
   postsCount_other: '{{cantidad}} julkaisua',
   someone: 'Joku',
+  labelValue: '{{etiqueta}}: {{valor}}',
 };

@@ -66,7 +66,7 @@ export const boost: typeof import('../es/boost').boost = {
   pageNotAvailable: 'Sayfa öne çıkarma henüz kullanılamıyor. Şimdilik gönderilerini öne çıkarabilirsin.',
   statusActive: 'Aktif · gösteriliyor',
   statusSettling: 'Kapanıyor · harcama hesaplanıyor',
-  statusEnded: 'Bitti',
+  statusEnded: 'Sona erdi',
   reasonCompleted: 'Süresi doldu',
   reasonCancelled: 'Sen bitirdin',
   reasonPostUnavailable: 'Gönderi artık kullanılamıyor',

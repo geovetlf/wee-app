@@ -43,4 +43,5 @@ export const common: typeof import('../es/common').common = {
   postsCount_one: '{{cantidad}} saqqummiussaq',
   postsCount_other: '{{cantidad}} saqqummiussat',
   someone: 'Arlaat',
+  labelValue: '{{etiqueta}}: {{valor}}',
 };

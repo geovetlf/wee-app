@@ -406,4 +406,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'Şablonlar',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Şunları da yapabilirsin…',
+  verTodo: 'Tümünü gör',
+  sorpresaReceta: 'Fotoğraftan tarifler',
+  sorpresaViaje: 'Seyahatimi planla',
+  sorpresaAvatar: 'Weë Profilinin avatarı',
 };

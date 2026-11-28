@@ -117,7 +117,7 @@ export const home: typeof import('../es/home').home = {
   you: 'Ikaw',
   guestTitle: 'Malayang ipahayag ang sarili mo.',
   guestHint: 'Mag-post bilang ikaw o bilang iyong mga alter ego, at ipakita ang iyong obra sa WeëPages.',
-  premiere: 'Premiere',
+  premiere: 'Unang pagpapalabas',
   presentedBy: 'Handog ni {{nombre}}',
   viewPage: 'Tingnan ang WeëPage',
   wallEmptyTitleWork: 'Naghihintay ang Ẅall ng unang obra',

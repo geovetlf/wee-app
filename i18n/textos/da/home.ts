@@ -111,7 +111,7 @@ export const home: typeof import('../es/home').home = {
   feedCreativity: 'Kreativitet',
   /* Prueba aparte del Home con más impacto (2026-11-24, screens/HomeImpactoScreen.tsx). Sin revisión nativa. */
   nowOnWee: 'Nu på Weë',
-  you: 'Dig',
+  you: 'Du',
   guestTitle: 'Vær fri til at udtrykke dig.',
   guestHint: 'Del som dig selv eller som dine alter egoer, og vis dit værk på WeëPages.',
   premiere: 'Premiere',

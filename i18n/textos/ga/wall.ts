@@ -6,7 +6,7 @@
  * Tuteo. Los contadores llevan las cinco formas de Intl con la mutación en la
  * palabra («vóta / vhóta / vhóta / vóta / vóta»; «uair / uair / huaire /
  * n-uaire / uair»). «Lá» no muta y es singular tras todo numeral. Weë, Weëls,
- * WeeTalk y WORLD OF EXPRESSION & EVOLUTION son marca y no se tocan.
+ * WeeTalk y WORLD EXPRESSIVE ENTITY son marca y no se tocan.
  */
 import { ConPlurales } from './plurales';
 
@@ -80,7 +80,7 @@ export const wall: ConPlurales<typeof import('../es/wall').wall> = {
   statComments: 'tráchtanna',
   commentImageFailed: 'Níorbh fhéidir an íomhá a uaslódáil. Bain triail eile as.',
   commentSendFailed: 'Níorbh fhéidir an trácht a sheoladh. Bain triail eile as.',
-  shareText: '{{contenido}}\n\nCruthaithe ar Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nCruthaithe ar Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Féach ar an bpostáil seo ar Weë',
   commentsWithCount: 'Tráchtanna ({{total}})',
   agreeWithComment: 'Aontaím leis an trácht seo',

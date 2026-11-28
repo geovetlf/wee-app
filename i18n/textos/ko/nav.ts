@@ -33,4 +33,5 @@ export const nav: typeof import('../es/nav').nav = {
   weeAi: 'WeëAI',
   messages: '메시지',
   myWee: '내 Weë',
+  holdForFaces: '길게 눌러 얼굴 바꾸기',
 };

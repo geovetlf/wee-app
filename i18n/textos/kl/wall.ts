@@ -71,7 +71,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'oqaaseqaatit',
   commentImageFailed: 'Assip ikkunnera iluatsinngilaq. Misileqqiguk.',
   commentSendFailed: 'Oqaaseqaatip nassiunnera iluatsinngilaq. Misileqqiguk.',
-  shareText: '{{contenido}}\n\nPilersinneqarpoq: Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nPilersinneqarpoq: Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Saqqummiussaq una takuuk · Weë',
   commentsWithCount: 'Oqaaseqaatit ({{total}})',
   agreeWithComment: 'Oqaaseqaat una isumaqatigaara',

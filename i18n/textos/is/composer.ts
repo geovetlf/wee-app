@@ -51,7 +51,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Deildu texta, fyrirmælum eða hugmynd…',
   placeholderDefault: 'Skrifaðu eitthvað…',
   postTextLabel: 'Texti færslunnar',
-  weelHint: 'Weël: myndband sem er í mesta lagi {{segundos}} sekúndur. Því er deilt utan Weë með litlu vatnsmerki.',
+  weelHint: 'Weël: myndband allt að {{segundos}} sekúndum. Utan Weë er því deilt með tenglinum.',
   you: 'Þú',
   shareWithCommunity: 'Deildu með samfélaginu í Weë',
   profileReal: 'Raunprófíll',

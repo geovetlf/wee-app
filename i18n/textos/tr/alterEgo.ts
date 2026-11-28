@@ -18,7 +18,7 @@ export const alterEgo: typeof import('../es/alterEgo').alterEgo = {
   remaining_other: '{{contador}} kaldı',
   limitReached: 'Zaten en fazla sayıda alter egon var ({{maximo}}).',
   seeAll: 'Tümünü gör ({{total}})',
-  seeLess: 'Daha az gör',
+  seeLess: 'Daha az göster',
   manage: '{{nombre}} yönet',
   firstTitle: 'İlk alter egonu oluştur',
   firstBody: 'Kendi kimliği olan karakterlerin ve eserlerin. Sen göstermedikçe kimse onların senin olduğunu bilmez.',

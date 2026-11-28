@@ -70,7 +70,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'មតិ',
   commentImageFailed: 'មិនអាច​បង្ហោះ​ឡើង​រូបភាព​បានទេ។ សូម​ព្យាយាម​ម្តងទៀត។',
   commentSendFailed: 'មិនអាច​ផ្ញើ​មតិ​បានទេ។ សូម​ព្យាយាម​ម្តងទៀត។',
-  shareText: '{{contenido}}\n\nបង្កើត​នៅលើ Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nបង្កើត​នៅលើ Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'មើល​សារបង្ហោះ​នេះ​នៅលើ Weë',
   commentsWithCount: 'មតិ ({{total}})',
   agreeWithComment: 'យល់ស្រប​ជាមួយ​មតិ​នេះ',

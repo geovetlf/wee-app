@@ -47,7 +47,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Partilha um texto, um prompt ou uma ideia…',
   placeholderDefault: 'Escreve alguma coisa…',
   postTextLabel: 'Texto da publicação',
-  weelHint: 'Weël: vídeo de até {{segundos}} segundos. Podes partilhá-lo fora de Weë, com uma pequena marca de água.',
+  weelHint: 'Weël: vídeo até {{segundos}} segundos. Fora do Weë, partilha-se com a ligação.',
   you: 'Tu',
   shareWithCommunity: 'Partilha com a comunidade de Weë',
   profileReal: 'Perfil real',

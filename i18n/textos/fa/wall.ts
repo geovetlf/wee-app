@@ -67,7 +67,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'نظر',
   commentImageFailed: 'تصویر بارگذاری نشد. دوباره تلاش کنید.',
   commentSendFailed: 'نظر ارسال نشد. دوباره تلاش کنید.',
-  shareText: '{{contenido}}\n\nساخته‌شده در Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nساخته‌شده در Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'این پست را در Weë ببینید',
   commentsWithCount: 'نظرها ({{total}})',
   agreeWithComment: 'موافق با این نظر',

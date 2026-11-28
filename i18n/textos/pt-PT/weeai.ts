@@ -374,4 +374,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'Modelos',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Também podes…',
+  verTodo: 'Ver tudo',
+  sorpresaReceta: 'Receitas a partir de uma foto',
+  sorpresaViaje: 'Organiza a minha viagem',
+  sorpresaAvatar: 'Avatar do teu Perfil Weë',
 };

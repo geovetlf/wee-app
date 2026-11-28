@@ -23,4 +23,5 @@ export const nav: typeof import('../es/nav').nav = {
   weeAi: 'WeëAI',
   messages: 'Μηνύματα',
   myWee: 'Το Weë μου',
+  holdForFaces: 'Πάτα παρατεταμένα για αλλαγή προσώπου',
 };

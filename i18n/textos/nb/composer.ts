@@ -65,7 +65,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Del en tekst, en prompt eller en idé…',
   placeholderDefault: 'Skriv noe…',
   postTextLabel: 'Teksten i innlegget',
-  weelHint: 'Weël: video på opptil {{segundos}} sekunder. Kan deles utenfor Weë med et lite vannmerke.',
+  weelHint: 'Weël: video på opptil {{segundos}} sekunder. Utenfor Weë deles den med lenken.',
   you: 'Du',
   shareWithCommunity: 'Del med fellesskapet på Weë',
   profileReal: 'Ekte profil',

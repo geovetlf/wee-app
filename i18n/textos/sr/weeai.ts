@@ -375,4 +375,9 @@ export const weeai: ConPlurales<typeof import('../es/weeai').weeai> = {
   portadaPlantillas: 'Шаблони',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Можеш и…',
+  verTodo: 'Види све',
+  sorpresaReceta: 'Рецепти из фотографије',
+  sorpresaViaje: 'Испланирај моје путовање',
+  sorpresaAvatar: 'Аватар твог Weë профила',
 };

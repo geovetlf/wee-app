@@ -79,7 +79,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'yorum',
   commentImageFailed: 'Görsel yüklenemedi. Yeniden dene.',
   commentSendFailed: 'Yorum gönderilemedi. Yeniden dene.',
-  shareText: '{{contenido}}\n\nWeë\'de oluşturuldu · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nWeë\'de oluşturuldu · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Weë\'deki bu gönderiye göz at',
   commentsWithCount: 'Yorumlar ({{total}})',
   agreeWithComment: 'Bu yoruma katılıyorum',

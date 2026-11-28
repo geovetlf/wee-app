@@ -17,7 +17,7 @@
  * Weë ang pipili ng AI», «kung may pumalya, ibabalik ang mga ito» y «pribado hanggang magpasya kang i-post»
  * (con «ang mga ito» porque aquí son varias creaciones).
  *
- * `a1` sigue a `settings.aboutBody` («Ang Weë (WORLD OF EXPRESSION & EVOLUTION) ang social network para sa mga taong lumilikha
+ * `a1` sigue a `settings.aboutBody` («Ang Weë (WORLD EXPRESSIVE ENTITY) ang social network para sa mga taong lumilikha
  * gamit ang Artificial Intelligence») y escribe «Artificial Intelligence» entero porque el español lo escribe entero;
  * «motor» es «makina». Las temáticas de comunidad de `a7` (Cine & Animación…) aún no tienen claves —viven en
  * `constants/communityCategories.ts`—: aquí van en filipino, en mayúscula de frase y con «at» en lugar de «&» (los
@@ -39,20 +39,20 @@ export const help: typeof import('../es/help').help = {
   legalTitle: 'Mga tuntunin at privacy',
   legalBody: 'Sa iyo ang data mo. Ginagamit lang ng Weë ang email at profile mo para gumana ang app: para makapag-sign in ka at maipakita ang mga post mo, ang Credits mo at ang mga likha mo. Hindi namin ibinebenta ang impormasyon mo.',
   legalPending: 'Ilalabas namin sa wee.zone ang kumpletong tuntunin at patakaran sa privacy bago ang opisyal na paglulunsad. Ginagawa pa ang Weë: may ilang feature na gumagamit ng pansubok na data, at malinaw naming sinasabi iyon kung saan ito nangyayari.',
-  footer: 'Weë · WORLD OF EXPRESSION & EVOLUTION · bersyon 1.0.0',
+  footer: 'Weë · WORLD EXPRESSIVE ENTITY · bersyon 1.0.0',
   q1: 'Ano ang Weë?',
-  a1: 'Ang Weë (WORLD OF EXPRESSION & EVOLUTION) ang social network para sa mga taong lumilikha gamit ang Artificial Intelligence: dito ka tumutuklas, natututo, lumilikha, nagbabahagi at kumokonekta. Ang AI ang makina; ang komunidad ang puso.',
+  a1: 'Ang Weë (WORLD EXPRESSIVE ENTITY) ang social network para sa mga taong lumilikha gamit ang Artificial Intelligence: dito ka tumutuklas, natututo, lumilikha, nagbabahagi at kumokonekta. Ang AI ang makina; ang komunidad ang puso.',
   q2: 'Ano ang pagkakaiba ng Tunay na profile at ng Weë profile?',
   a2: 'Ang Tunay na profile mo ang pang-araw-araw mong pagkakakilanlan, at puti ang itsura ng app kapag ito ang gamit mo. Ang Weë profile mo ang pagkakakilanlan mo sa paglikha gamit ang AI: may sarili itong avatar at pangalan na ginagamit mo sa pag-post ng mga likha mo, at sa profile na ito, nagiging madilim ang app para lagi mong alam kung aling profile ang ginagamit mo. Puwede kang magpalipat-lipat sa dalawa gamit ang menu ☰ o ang button sa itaas ng screen.',
   q3: 'Paano gumagana ang Weë AI?',
   a3_one: 'Sabihin sa Weë sa sarili mong salita ang gusto mong makamit. Tatanungin ka ng Weë ng ilang simpleng tanong (puwede mong laging isagot ang “Hindi ko alam”), saka ito maghahanda ng plano at gagawa ng resulta. Ikaw ang pipili ng resulta; ang Weë ang pipili ng AI. May {{contador}} espesyalista ang Weë AI: {{lista}}.',
   a3_other: 'Sabihin sa Weë sa sarili mong salita ang gusto mong makamit. Tatanungin ka ng Weë ng ilang simpleng tanong (puwede mong laging isagot ang “Hindi ko alam”), saka ito maghahanda ng plano at gagawa ng resulta. Ikaw ang pipili ng resulta; ang Weë ang pipili ng AI. May {{contador}} na espesyalista ang Weë AI: {{lista}}.',
   q4: 'Ano ang Credits?',
-  a4: 'Gumagamit ng Credits ang bawat likha sa Weë AI. Bago gumawa, makikita mo kung magkano ang magagastos, at kung may pumalya, ibabalik ang mga ito. Habang binubuo namin ang Weë AI, pansubok ang mga presyo at libre ang mga top-up: darating ang mga pinal na presyo kasabay ng mga totoong AI.',
+  a4: 'Gumagamit ng Credits ang bawat likha sa Weë AI. Bago lumikha, makikita mo kung magkano, at kung may pumalya, ibinabalik ang mga ito.',
   q5: 'Para saan ang mga proyekto?',
   a5: 'Pinagsasama-sama ng isang proyekto ang mga likha ng iba’t ibang espesyalista: halimbawa, ang logo, ang mga larawan, ang ad, ang video at ang musika para sa “Restaurant ko”. I-save ang bawat resulta sa tamang proyekto gamit ang “I-save sa isang proyekto”.',
   q6: 'Ano ang Weëls?',
-  a6: 'Mga video na hanggang 15 segundo para ipakita ang mga ginagawa mo. Puwede mong ibahagi ang mga ito sa labas ng Weë, at may maliit na watermark ng Weë ang mga ito. Para gumawa ng isa, i-tap ang button na + at piliin ang “Weël”.',
+  a6: 'Mga video na hanggang 30 segundo para ipakita ang nilikha mo. Sa labas ng Weë, ibinabahagi ang mga ito gamit ang link. Gawin ang mga ito sa + at piliin ang “Weël”.',
   q7: 'Ano ang mga komunidad?',
   a7: 'Mga grupo ng taong may iisang interes: Pelikula at animation, Sining at pagkamalikhain, Negosyo at entrepreneurship, Teknolohiya at AI, at marami pa. Sumali sa mga gusto mo at mag-post doon.',
   q8: 'Ano ang WeeTalk?',

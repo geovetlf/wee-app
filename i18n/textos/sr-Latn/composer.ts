@@ -49,7 +49,7 @@ export const composer: ConPlurales<typeof import('../es/composer').composer> = {
   placeholderText: 'Podeli tekst, prompt ili ideju…',
   placeholderDefault: 'Napiši nešto…',
   postTextLabel: 'Tekst objave',
-  weelHint: 'Weël: video do {{segundos}} sekundi. Deli se i van aplikacije Weë, uz mali vodeni žig.',
+  weelHint: 'Weël: video do {{segundos}} sekundi. Van Weë se deli preko linka.',
   you: 'Ti',
   shareWithCommunity: 'Podeli sa Weë zajednicom',
   profileReal: 'Pravi profil',

@@ -70,7 +70,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: '件のコメント',
   commentImageFailed: '画像をアップロードできませんでした。もう一度お試しください。',
   commentSendFailed: 'コメントを送信できませんでした。もう一度お試しください。',
-  shareText: '{{contenido}}\n\nWeëで作成 · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nWeëで作成 · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Weëでこの投稿をチェック',
   commentsWithCount: 'コメント（{{total}}）',
   agreeWithComment: 'このコメントに賛成',

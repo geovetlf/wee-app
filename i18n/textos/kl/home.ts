@@ -103,7 +103,7 @@ export const home: typeof import('../es/home').home = {
   guestTitle: 'Nammineerlutit imminut saqqummiutigit.',
   guestHint: 'Illit nammineq imaluunniit alter ego-tit atorlugit saqqummiussigit, suliatillu WeëPages-imi takutillugit.',
   premiere: 'Saqqummiineq siulleq',
-  presentedBy: '{{nombre}}-mit saqqummiunneqartoq',
+  presentedBy: 'Saqqummiussisoq: {{nombre}}',
   viewPage: 'WeëPage takuuk',
   wallEmptyTitleWork: 'Ẅall suliamik siullermik utaqqivoq',
   wallEmptyHintFaces: 'Illit pigisannik alter ego-nnilluunniit pigisaanik saqqummiussigit.',

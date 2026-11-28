@@ -44,7 +44,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Μοιράσου ένα κείμενο, ένα prompt ή μια ιδέα…',
   placeholderDefault: 'Γράψε κάτι…',
   postTextLabel: 'Κείμενο της ανάρτησης',
-  weelHint: 'Weël: βίντεο έως {{segundos}} δευτερόλεπτα. Κοινοποιείται εκτός Weë με ένα μικρό υδατογράφημα.',
+  weelHint: 'Weël: βίντεο έως {{segundos}} δευτερόλεπτα. Εκτός Weë κοινοποιείται με τον σύνδεσμό του.',
   you: 'Εσύ',
   shareWithCommunity: 'Μοιράσου το με την κοινότητα του Weë',
   profileReal: 'Πραγματικό προφίλ',

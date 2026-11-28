@@ -49,7 +49,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'ចែករំលែក​អត្ថបទ Prompt ឬ គំនិត​មួយ…',
   placeholderDefault: 'សរសេរ​អ្វីមួយ…',
   postTextLabel: 'អត្ថបទ​នៃ​សារបង្ហោះ',
-  weelHint: 'Weël៖ វីដេអូ​រហូតដល់ {{segundos}} វិនាទី។ ចែករំលែក​បាន​ក្រៅ Weë ដោយ​មាន​សញ្ញា​សម្គាល់​តូច​មួយ។',
+  weelHint: 'Weël៖ វីដេអូរហូតដល់ {{segundos}} វិនាទី។ នៅក្រៅ Weë ចែករំលែកដោយតំណរបស់វា។',
   you: 'អ្នក',
   shareWithCommunity: 'ចែករំលែក​ជាមួយ​សហគមន៍ Weë',
   profileReal: 'ប្រវត្តិរូប​ពិត',

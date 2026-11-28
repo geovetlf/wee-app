@@ -364,4 +364,9 @@ export const weeai = {
   portadaPlantillas: 'Plantillas',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'También puedes…',
+  verTodo: 'Ver todo',
+  sorpresaReceta: 'Recetas desde una foto',
+  sorpresaViaje: 'Arma mi viaje',
+  sorpresaAvatar: 'Avatar de tu Perfil Weë',
 };

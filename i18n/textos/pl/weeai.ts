@@ -377,4 +377,9 @@ export const weeai: ConPlurales<typeof import('../es/weeai').weeai> = {
   portadaPlantillas: 'Szablony',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Możesz też…',
+  verTodo: 'Zobacz wszystko',
+  sorpresaReceta: 'Przepisy ze zdjęcia',
+  sorpresaViaje: 'Zaplanuj moją podróż',
+  sorpresaAvatar: 'Awatar Twojego Profilu Weë',
 };

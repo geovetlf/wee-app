@@ -368,4 +368,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'ទម្រង់គំរូ',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'អ្នកក៏អាច…',
+  verTodo: 'មើលទាំងអស់',
+  sorpresaReceta: 'រូបមន្តម្ហូបពីរូបថត',
+  sorpresaViaje: 'រៀបចំដំណើររបស់ខ្ញុំ',
+  sorpresaAvatar: 'រូបតំណាងនៃប្រវត្តិរូប Weë របស់អ្នក',
 };

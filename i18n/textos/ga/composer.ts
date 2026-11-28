@@ -46,7 +46,7 @@ export const composer: ConPlurales<typeof import('../es/composer').composer> = {
   placeholderText: 'Roinn téacs, prompt nó smaoineamh…',
   placeholderDefault: 'Scríobh rud éigin…',
   postTextLabel: 'Téacs na postála',
-  weelHint: 'Weël: físeán suas le {{segundos}} soicind. Roinntear lasmuigh de Weë é le comhartha uisce beag.',
+  weelHint: 'Weël: físeán suas le {{segundos}} soicind. Lasmuigh de Weë, roinntear é lena nasc.',
   you: 'Tusa',
   shareWithCommunity: 'Roinn le pobal Weë',
   profileReal: 'Fíorphróifíl',

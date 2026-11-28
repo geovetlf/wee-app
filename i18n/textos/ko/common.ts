@@ -39,4 +39,5 @@ export const common: typeof import('../es/common').common = {
   postsCount_one: '게시물 {{cantidad}}개',
   postsCount_other: '게시물 {{cantidad}}개',
   someone: '사용자',
+  labelValue: '{{etiqueta}}: {{valor}}',
 };

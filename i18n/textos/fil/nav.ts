@@ -23,7 +23,7 @@ export const nav: typeof import('../es/nav').nav = {
   create: 'Gumawa',
   talk: 'WeeTalk',
   notifications: 'Mga notification',
-  notificationsUnread: 'Mga abiso, may mga hindi ka pa nababasa',
+  notificationsUnread: 'Mga notification, may mga hindi ka pa nababasa',
   current: 'kasalukuyang seksyon',
   goTo: 'Pumunta sa {{nombre}}',
   weeNavigation: 'Navigation ng Weë',
@@ -39,4 +39,5 @@ export const nav: typeof import('../es/nav').nav = {
   weeAi: 'WeëAI',
   messages: 'Mga mensahe',
   myWee: 'Aking Weë',
+  holdForFaces: 'Pindutin nang matagal para magpalit ng mukha',
 };

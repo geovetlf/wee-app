@@ -86,7 +86,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'कोई टेक्स्ट, प्रॉम्प्ट या आइडिया शेयर करें…',
   placeholderDefault: 'कुछ लिखें…',
   postTextLabel: 'पोस्ट का टेक्स्ट',
-  weelHint: 'Weël: {{segundos}} सेकंड तक का वीडियो. Weë से बाहर शेयर करने पर इस पर छोटा-सा वॉटरमार्क लगता है.',
+  weelHint: 'Weël: {{segundos}} सेकंड तक का वीडियो. Weë के बाहर इसे लिंक से शेयर किया जाता है.',
   you: 'आप',
   shareWithCommunity: 'Weë कम्यूनिटी के साथ शेयर करें',
   profileReal: 'असली प्रोफ़ाइल',

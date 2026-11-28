@@ -384,4 +384,9 @@ export const weeai: ConPlurales<typeof import('../es/weeai').weeai> = {
   portadaPlantillas: 'Шаблоны',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Ещё можно…',
+  verTodo: 'Смотреть всё',
+  sorpresaReceta: 'Рецепты по фото',
+  sorpresaViaje: 'Спланируйте мою поездку',
+  sorpresaAvatar: 'Аватар вашего профиля Weë',
 };

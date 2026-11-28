@@ -59,7 +59,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: '分享一段文字、一个提示词或一个想法…',
   placeholderDefault: '写点什么…',
   postTextLabel: '动态正文',
-  weelHint: 'Weël：最长 {{segundos}} 秒的视频。分享到 Weë 之外时会带上一个小小的水印。',
+  weelHint: 'Weël：最长 {{segundos}} 秒的视频。在 Weë 之外通过链接分享。',
   you: '我',
   shareWithCommunity: '分享给 Weë 社区',
   profileReal: '真实主页',

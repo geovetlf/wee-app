@@ -65,7 +65,7 @@ export const wall = {
   statComments: 'comentarios',
   commentImageFailed: 'No se pudo subir la imagen. Inténtalo de nuevo.',
   commentSendFailed: 'No se pudo enviar el comentario. Inténtalo de nuevo.',
-  shareText: '{{contenido}}\n\nCreado en Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nCreado en Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Mira esta publicación en Weë',
   commentsWithCount: 'Comentarios ({{total}})',
   agreeWithComment: 'De acuerdo con este comentario',

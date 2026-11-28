@@ -92,7 +92,7 @@ export const weeai: typeof import('../es/weeai').weeai = {
   uploadYourPhoto: 'Ladda upp fotot du vill arbeta med',
   uploadHint: 'Från galleriet eller med kameran',
   uploadFormats: 'JPG, PNG eller WEBP (högst 10 MB)',
-  uploadingPhoto: 'Laddar upp fotot…',
+  uploadingPhoto: 'Laddar upp ditt foto…',
   photoReady: 'Fotot är klart. Berätta vad vi ska göra med det.',
   photoHelps: 'Ett foto hjälper mig att behålla hur platsen faktiskt ser ut.',
   uploadToWork: 'Ladda upp ett foto så att Weë kan arbeta med det.',
@@ -323,7 +323,7 @@ export const weeai: typeof import('../es/weeai').weeai = {
   modelSoon: 'Kommer snart',
   modelNote: 'Än så länge är det bara en preferens: Weë bestämmer fortfarande.',
   /* Seguir navegando, atribución de la plantilla, otra foto y «nada gastado» (relevo, 2026-11-15). SIN REVISIÓN NATIVA. */
-  keepBrowsing: 'Fortsätt surfa',
+  keepBrowsing: 'Fortsätt bläddra',
   templateBy: 'Mall av {{autor}}',
   tryOtherPhoto: 'Prova med ett annat foto eller en annan idé',
   notChargedYet: 'Inget har spenderats än. Om du lämnar nu är dina Credits orörda.',
@@ -417,4 +417,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'Mallar',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Du kan också…',
+  verTodo: 'Se allt',
+  sorpresaReceta: 'Recept från ett foto',
+  sorpresaViaje: 'Planera min resa',
+  sorpresaAvatar: 'Avatar för din Weë-profil',
 };

@@ -21,7 +21,7 @@
  * porque es un rótulo de diseño: «SÅDAN LAVEDE JEG DET» (glosario § 9.4).
  * «Proceso:» es «Fremgangsmåde:», que es como se dice en danés «cómo se hizo».
  * `publishedOnWee` firma el texto que sale al compartir («- Slået op på Weë»);
- * «WORLD OF EXPRESSION & EVOLUTION» es el nombre largo de la marca y no se traduce.
+ * «WORLD EXPRESSIVE ENTITY» es el nombre largo de la marca y no se traduce.
  */
 export const wall: typeof import('../es/wall').wall = {
   repostedBy: '{{nombre}} delte igen',
@@ -84,7 +84,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'kommentarer',
   commentImageFailed: 'Billedet kunne ikke uploades. Prøv igen.',
   commentSendFailed: 'Kommentaren kunne ikke sendes. Prøv igen.',
-  shareText: '{{contenido}}\n\nSkabt på Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nSkabt på Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Se dette opslag på Weë',
   commentsWithCount: 'Kommentarer ({{total}})',
   agreeWithComment: 'Enig i kommentaren',

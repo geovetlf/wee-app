@@ -11,7 +11,7 @@
  * se escriben exactamente como en sus módulos: „Ne znam“, „Kopiraj prompt“,
  * „Kako sam ovo uradio“, „Sačuvaj u projekat“. `a3` lleva one / few / other con
  * {{contador}} («specijalistu / specijaliste / specijalista»). Los nombres de
- * Weë, wee.zone y WORLD OF EXPRESSION & EVOLUTION quedan en latino.
+ * Weë, wee.zone y WORLD EXPRESSIVE ENTITY quedan en latino.
  */
 import { ConPlurales } from '../ru/plurales';
 
@@ -25,9 +25,9 @@ export const help: ConPlurales<typeof import('../es/help').help> = {
   legalTitle: 'Uslovi i privatnost',
   legalBody: 'Tvoji podaci su tvoji. Weë koristi tvoj imejl i profil samo da bi aplikacija radila: prijava, prikaz tvojih objava, tvojih Credits i tvojih kreacija. Ne prodajemo tvoje podatke.',
   legalPending: 'Potpuni uslovi i politika privatnosti biće objavljeni na wee.zone pre lansiranja. Weë je u izgradnji: neke funkcije koriste probne podatke i to jasno kažemo tamo gde se dešava.',
-  footer: 'Weë · WORLD OF EXPRESSION & EVOLUTION · verzija 1.0.0',
+  footer: 'Weë · WORLD EXPRESSIVE ENTITY · verzija 1.0.0',
   q1: 'Šta je Weë?',
-  a1: 'Weë (WORLD OF EXPRESSION & EVOLUTION) je društvena mreža ljudi koji stvaraju uz pomoć veštačke inteligencije: ovde otkrivaš, učiš, stvaraš, deliš i povezuješ se. AI je motor; zajednica je srce.',
+  a1: 'Weë (WORLD EXPRESSIVE ENTITY) je društvena mreža ljudi koji stvaraju uz pomoć veštačke inteligencije: ovde otkrivaš, učiš, stvaraš, deliš i povezuješ se. AI je motor; zajednica je srce.',
   q2: 'Koja je razlika između Pravog profila i Weë profila?',
   a2: 'Tvoj Pravi profil je tvoj uobičajeni identitet i s njim je aplikacija bela. Tvoj Weë profil je tvoj identitet za stvaranje uz AI: sopstveni avatar i ime za objavljivanje tvojih kreacija, a s njim aplikacija postaje tamna da uvek znaš kojim profilom učestvuješ. Menjaš ih iz menija ☰ ili dugmetom u zaglavlju.',
   q3: 'Kako radi Weë AI?',
@@ -35,11 +35,11 @@ export const help: ConPlurales<typeof import('../es/help').help> = {
   a3_few: 'Reci Weë svojim rečima šta želiš da postigneš. Weë ti postavlja nekoliko jednostavnih pitanja (uvek možeš da odgovoriš „Ne znam“), priprema plan i stvara rezultat. Ti biraš rezultat; Weë bira AI. Weë AI ima {{contador}} specijaliste: {{lista}}.',
   a3_other: 'Reci Weë svojim rečima šta želiš da postigneš. Weë ti postavlja nekoliko jednostavnih pitanja (uvek možeš da odgovoriš „Ne znam“), priprema plan i stvara rezultat. Ti biraš rezultat; Weë bira AI. Weë AI ima {{contador}} specijalista: {{lista}}.',
   q4: 'Šta su Credits?',
-  a4: 'Svaka kreacija u Weë AI troši Credits. Pre stvaranja vidiš koliko će koštati, a ako nešto ne uspe, vraćaju se. Dok gradimo Weë AI, cene su probne i dopune ništa ne koštaju: konačne cene stižu s pravim AI modelima.',
+  a4: 'Svako stvaranje uz Weë AI troši Credits. Pre stvaranja vidiš koliko košta, a ako nešto ne uspe, vraćaju ti se.',
   q5: 'Čemu služe projekti?',
   a5: 'Projekat okuplja kreacije različitih specijalista: na primer logo, fotografije, oglas, video i muziku za „Moj restoran“. Sačuvaj svaki rezultat u svoj projekat preko „Sačuvaj u projekat“.',
   q6: 'Šta su Weëls?',
-  a6: 'Video-snimci do 15 sekundi za prikaz onoga što stvaraš. Mogu da se dele van aplikacije Weë i imaju mali Weë vodeni žig. Praviš ih dugmetom + uz izbor „Weël“.',
+  a6: 'Videi do 30 sekundi da pokažeš šta stvaraš. Van Weë se dele preko linka. Praviš ih dugmetom + birajući „Weël“.',
   q7: 'Šta su zajednice?',
   a7: 'Grupe ljudi s istim interesovanjem: Film i animacija, Umetnost i kreativnost, Biznis i preduzetništvo, Tehnologija i veštačka inteligencija i još mnogo toga. Pridruži se onima koje te zanimaju i objavljuj u njima.',
   q8: 'Šta je WeeTalk?',

@@ -409,4 +409,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'Mga template',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Puwede mo ring…',
+  verTodo: 'Tingnan lahat',
+  sorpresaReceta: 'Mga recipe mula sa larawan',
+  sorpresaViaje: 'Planuhin ang biyahe ko',
+  sorpresaAvatar: 'Avatar ng iyong Weë Profile',
 };

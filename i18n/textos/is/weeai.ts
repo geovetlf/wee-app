@@ -372,4 +372,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'Sniðmát',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Þú getur líka…',
+  verTodo: 'Sjá allt',
+  sorpresaReceta: 'Uppskriftir út frá mynd',
+  sorpresaViaje: 'Skipuleggðu ferðina mína',
+  sorpresaAvatar: 'Avatar Weë-prófílsins þíns',
 };

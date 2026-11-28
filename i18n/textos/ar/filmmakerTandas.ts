@@ -115,9 +115,9 @@ export const filmmakerTandas: ConPlurales<typeof import('../es/filmmakerTandas')
   exB2: 'دفتر قديم ينتظر مفتوحًا على الطاولة.',
   exB3: 'من الأعلى يبدو البحر بلا نهاية.',
   /* Claves nuevas (Universo y Capítulos). PROVISIONAL en inglés, SIN traducir. */
-  frameVoiceSound: 'Voice and sound',
-  frameMore: 'More',
-  cameraNone: 'Still',
-  soundSoon: 'Music and sound effects: soon.',
-  moreSoon: 'Soon: {{lista}}.',
+  frameVoiceSound: 'الصوت والمؤثرات الصوتية',
+  frameMore: 'المزيد',
+  cameraNone: 'ثابتة',
+  soundSoon: 'الموسيقى والمؤثرات الصوتية: قريبًا.',
+  moreSoon: 'قريبًا: {{lista}}.',
 };

@@ -27,7 +27,6 @@ export const filmmakerProd = {
   batchWorking: 'Requesting the frames in order…',
   batchDone: 'Done: follow each frame below.',
   batchStopped: 'It stopped at the first failure; what already started keeps going.',
-  cancelTake: 'Cancel',
   joinDaily: 'You can join up to {{n}} films per day.',
   uniBuildClosed: 'Coming soon: Weë will build your universe from your idea and document. For now, add your characters.',
   cntCharacters_one: '{{contador}} character',

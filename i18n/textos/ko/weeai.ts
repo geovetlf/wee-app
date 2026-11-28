@@ -378,4 +378,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: '템플릿',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: '이것도 할 수 있어요…',
+  verTodo: '모두 보기',
+  sorpresaReceta: '사진으로 레시피',
+  sorpresaViaje: '여행 계획 세우기',
+  sorpresaAvatar: 'Weë 프로필 아바타',
 };

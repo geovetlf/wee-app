@@ -29,7 +29,7 @@ export const travel: typeof import('../es/travel').travel = {
   tabActive: '進行中',
   tabSaved: '保存済み',
   tabPast: '過去',
-  tabDrafts: '下書き一覧',
+  tabDrafts: '下書き',
   tabShared: '共有された旅',
   noTripsTitle: 'ここにはまだ旅がありません',
   noTripsText: '最初の旅を作ると、Weëが一歩ずつ計画をお手伝いします。',

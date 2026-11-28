@@ -34,7 +34,7 @@ export const cuenta: typeof import('../es/cuenta').cuenta = {
   reauthButton: 'ログアウトしてログインし直す',
   errorTitle: '完了できませんでした',
   errorBody: '途中で問題が発生しました。もう一度お試しください。中断したところから再開します。',
-  retry: 'もう一度お試しください',
+  retry: 'もう一度試す',
   /* ── Desactivar (2026-11-22) ── */
   settingsRowHintDesactivar: '無効化され、30日後にすべて消去されます',
   introDesactivar: 'アカウントは今すぐ無効化され、30日以内に戻らなければ、すべてが完全に消去されます。',

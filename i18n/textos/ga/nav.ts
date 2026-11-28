@@ -25,4 +25,5 @@ export const nav: typeof import('../es/nav').nav = {
   weeAi: 'WeëAI',
   messages: 'Teachtaireachtaí',
   myWee: 'Mo Weë',
+  holdForFaces: 'Coinnigh brúite chun aghaidh a athrú',
 };

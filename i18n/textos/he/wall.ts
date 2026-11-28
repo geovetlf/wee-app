@@ -81,7 +81,7 @@ export const wall: ConPlurales<typeof import('../es/wall').wall> = {
   statComments: 'תגובות',
   commentImageFailed: 'לא הצלחנו להעלות את התמונה. כדאי לנסות שוב.',
   commentSendFailed: 'לא הצלחנו לשלוח את התגובה. כדאי לנסות שוב.',
-  shareText: '{{contenido}}\n\nנוצר ב-Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nנוצר ב-Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'כדאי לראות את הפוסט הזה ב-Weë',
   commentsWithCount: 'תגובות ({{total}})',
   agreeWithComment: 'הסכמה עם התגובה הזאת',

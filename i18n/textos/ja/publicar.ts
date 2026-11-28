@@ -28,7 +28,7 @@ export const publicar: typeof import('../es/publicar').publicar = {
   formatoPublicacion: '投稿',
   formatoCuadradaWall: '正方形・Ẅall',
   formatoCuadradoWall: '正方形・Ẅall',
-  formatoVertical: '縦型',
+  formatoVertical: '縦長',
   formatoVerticalDesc: '全画面',
   formatoWeel: 'Weëls',
   formatoWeelDesc: '縦型・最大{{segundos}}秒',
@@ -125,7 +125,7 @@ export const publicar: typeof import('../es/publicar').publicar = {
   errorPublicar: '投稿できませんでした。もう一度お試しください。',
   cerrar: '閉じる',
 
-  queCambiar: '何を変えますか？',
+  queCambiar: '何を変えたいですか？',
   cambioPlaceholder: '例：レザージャケットを着せて、夕焼けの光にして',
   subeTuFoto: '写真をアップロード',
   subeTuFotoHint: '写真を選んで、変えたいことをWeëに伝えてください',

@@ -102,7 +102,7 @@ export const character = {
   sectionVoice: 'Dens stemme',
   sectionLimits: 'Dens grænser',
   unsaved: 'Ændringer, der ikke er gemt',
-  statusPausedShort: 'Sat på pause',
+  statusPausedShort: 'På pause',
   statusLine: 'Status: {{estado}}',
   remainingLabel: 'Tid tilbage',
   actionsLabel: 'Handlinger i dag',

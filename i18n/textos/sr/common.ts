@@ -42,4 +42,5 @@ export const common: ConPlurales<typeof import('../es/common').common> = {
   postsCount_few: '{{cantidad}} објаве',
   postsCount_other: '{{cantidad}} објава',
   someone: 'Неко',
+  labelValue: '{{etiqueta}}: {{valor}}',
 };

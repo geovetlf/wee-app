@@ -311,7 +311,7 @@ export const weeai: typeof import('../es/weeai').weeai = {
   keyItem: 'मुख्य तत्व',
   generateVideo: 'वीडियो बनाएँ',
   generate: 'जनरेट करें',
-  testPrice: 'परीक्षण मूल्य',
+  testPrice: 'टेस्ट कीमत',
   previewNote: 'यह एक मॉकअप है: इसमें एआई नहीं चलता और कुछ खर्च नहीं होता.',
   noTemplates: 'अभी कोई टेम्पलेट नहीं है',
   templatesError: 'टेम्पलेट लोड नहीं हो सके',
@@ -414,8 +414,13 @@ export const weeai: typeof import('../es/weeai').weeai = {
   /* Portada de WeëAI v2 (2026-11-17). SIN REVISIÓN NATIVA. */
   portadaEtiqueta: 'क्रिएटिव स्टूडियो',
   portadaTitulo: 'बिना सीमा के रचो',
-  portadaSub: 'कल्पना करो, बताओ और अपने विचारों को AI से बदलो',
+  portadaSub: 'कल्पना करें, बताएँ और अपने आइडिया को AI से बदलें',
   portadaPlantillas: 'टेम्पलेट',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'आप यह भी कर सकते हैं…',
+  verTodo: 'सब देखें',
+  sorpresaReceta: 'एक फ़ोटो से रेसिपी',
+  sorpresaViaje: 'मेरी यात्रा की योजना बनाएँ',
+  sorpresaAvatar: 'आपके Weë प्रोफ़ाइल का अवतार',
 };

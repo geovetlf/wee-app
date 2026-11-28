@@ -382,4 +382,9 @@ export const weeai: ConPlurales<typeof import('../es/weeai').weeai> = {
   portadaPlantillas: 'Teimpléid',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Is féidir leat freisin…',
+  verTodo: 'Féach ar fad',
+  sorpresaReceta: 'Oidis ó ghrianghraf',
+  sorpresaViaje: 'Pleanáil mo thuras',
+  sorpresaAvatar: 'Abhatár do Phróifíl Weë',
 };

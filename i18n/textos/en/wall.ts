@@ -65,7 +65,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'comments',
   commentImageFailed: 'Couldn\'t upload the image. Try again.',
   commentSendFailed: 'Couldn\'t send the comment. Try again.',
-  shareText: '{{contenido}}\n\nCreated on Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nCreated on Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Take a look at this post on Weë',
   commentsWithCount: 'Comments ({{total}})',
   agreeWithComment: 'Agree with this comment',

@@ -83,7 +83,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: '留言',
   commentImageFailed: '無法上傳圖片，請再試一次。',
   commentSendFailed: '無法送出留言，請再試一次。',
-  shareText: '{{contenido}}\n\n創作於 Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\n創作於 Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: '來 Weë 看看這則貼文',
   commentsWithCount: '留言（{{total}}）',
   agreeWithComment: '贊同這則留言',

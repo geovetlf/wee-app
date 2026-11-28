@@ -71,7 +71,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'komentar',
   commentImageFailed: 'Gambar tidak dapat diunggah. Coba lagi.',
   commentSendFailed: 'Komentar tidak dapat dikirim. Coba lagi.',
-  shareText: '{{contenido}}\n\nDibuat di Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nDibuat di Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Lihat postingan ini di Weë',
   commentsWithCount: 'Komentar ({{total}})',
   agreeWithComment: 'Setuju dengan komentar ini',

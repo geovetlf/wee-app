@@ -370,4 +370,9 @@ export const weeai: ConPlurales<typeof import('../es/weeai').weeai> = {
   portadaPlantillas: 'Șabloane',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Mai poți…',
+  verTodo: 'Vezi tot',
+  sorpresaReceta: 'Rețete dintr-o fotografie',
+  sorpresaViaje: 'Planifică-mi călătoria',
+  sorpresaAvatar: 'Avatarul Profilului tău Weë',
 };

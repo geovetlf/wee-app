@@ -58,7 +58,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Bagikan teks, prompt, atau ide…',
   placeholderDefault: 'Tulis sesuatu…',
   postTextLabel: 'Teks postingan',
-  weelHint: 'Weël: video hingga {{segundos}} detik. Dibagikan ke luar Weë dengan watermark kecil.',
+  weelHint: 'Weël: video hingga {{segundos}} detik. Di luar Weë dibagikan lewat tautannya.',
   you: 'Anda',
   shareWithCommunity: 'Bagikan dengan komunitas Weë',
   profileReal: 'Profil Asli',

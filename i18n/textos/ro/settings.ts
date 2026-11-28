@@ -38,7 +38,7 @@ export const settings: ConPlurales<typeof import('../es/settings').settings> = {
   aboutHint: 'Ce este Weë și ce versiune folosești',
   helpHint: 'Întrebări frecvente și contact',
   signOutHint: 'Ieși din contul tău',
-  aboutBody: 'Weë (WORLD OF EXPRESSION & EVOLUTION) este rețeaua socială a oamenilor care creează cu Inteligență Artificială.\n\nVersiunea 1.0.0 · © {{anio}} Weë. Toate drepturile rezervate.\n\nDate geografice: GeoNames (geonames.org), CC BY 4.0.',
+  aboutBody: 'Weë (World Expressive Entity) este rețeaua socială în care ai două identități ca să te exprimi, să creezi și să te conectezi.\n\nVersiunea 1.0.0 · © {{anio}} Weë. Toate drepturile rezervate.\n\nDate geografice: GeoNames (geonames.org), CC BY 4.0.',
   location: 'Locație',
   locationLine: '{{estado}} Locația ta exactă nu este afișată niciodată public.',
   locationOff: 'Dezactivată. Permite-i aplicației Weë să folosească locația ta aproximativă pentru a-ți sugera locuri din apropiere și zona ta când adaugi o locație la o postare. Locația ta exactă nu este afișată niciodată public.',

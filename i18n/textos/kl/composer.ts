@@ -49,7 +49,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Allagaq, peqqussut isumassarsiarluunniit siammarteruk…',
   placeholderDefault: 'Arlaannik allagit…',
   postTextLabel: 'Saqqummiussap allagaa',
-  weelHint: 'Weël: video {{segundos}} sekundinut killilik. Weë avataanut siammarterneqarsinnaavoq, ilisarnaammik mikisumik ilallugu.',
+  weelHint: 'Weël: video annerpaamik {{segundos}} sekundinik sivisussuseqarsinnaavoq. Weë-p avataani attaveqaatimigut avitseqatigiissutigineqartarpoq.',
   you: 'Illit',
   shareWithCommunity: 'Peqatigiiffimmut siammarteruk — Weë',
   profileReal: 'Profili piviusoq',

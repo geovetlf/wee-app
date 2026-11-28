@@ -361,4 +361,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'Sablonok',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Ezt is megteheted…',
+  verTodo: 'Összes',
+  sorpresaReceta: 'Receptek fotóból',
+  sorpresaViaje: 'Tervezd meg az utam',
+  sorpresaAvatar: 'A Weë-profilod avatarja',
 };

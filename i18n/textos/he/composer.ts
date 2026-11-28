@@ -57,7 +57,7 @@ export const composer: ConPlurales<typeof import('../es/composer').composer> = {
   placeholderText: 'שתפו טקסט, פרומפט או רעיון…',
   placeholderDefault: 'כתבו משהו…',
   postTextLabel: 'טקסט הפוסט',
-  weelHint: 'Weël: סרטון של עד {{segundos}} שניות. אפשר לשתף אותו מחוץ ל-Weë עם סימן מים קטן.',
+  weelHint: 'Weël: סרטון של עד {{segundos}} שניות. מחוץ ל-Weë משתפים אותו בקישור.',
   you: 'אני',
   shareWithCommunity: 'שתפו עם קהילת Weë',
   profileReal: 'פרופיל אמיתי',

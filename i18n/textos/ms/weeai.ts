@@ -367,4 +367,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'Templat',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Anda juga boleh…',
+  verTodo: 'Lihat semua',
+  sorpresaReceta: 'Resipi daripada foto',
+  sorpresaViaje: 'Rancang perjalanan saya',
+  sorpresaAvatar: 'Avatar Profil Weë anda',
 };

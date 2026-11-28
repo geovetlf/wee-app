@@ -8852,7 +8852,11 @@
     "revisor": "Auditoría de calidad 2026-10-30 (agente de IA)",
     "tipo": "agente",
     "fecha": "2026-10-30",
-    "nota": ""
+    "nota": "",
+    "obsoleta": {
+      "fecha": "2026-11-27",
+      "motivo": "La duración de los Weëls dejó de ir fija en el texto: «hasta 15 s» pasó a weels.upToSeconds con el número por hueco; la clave ya no existe en ningún catálogo."
+    }
   },
   {
     "clave": "weels.noneYetHint",

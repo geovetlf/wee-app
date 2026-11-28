@@ -58,7 +58,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'テキストやプロンプト、アイデアを投稿…',
   placeholderDefault: '投稿内容を入力…',
   postTextLabel: '投稿本文',
-  weelHint: 'Weëls：最大{{segundos}}秒の動画です。Weëの外にも共有でき、その際は小さなウォーターマークが入ります。',
+  weelHint: 'Weël：最長{{segundos}}秒の動画。Weëの外ではリンクで共有されます。',
   you: 'あなた',
   shareWithCommunity: 'Weëのコミュニティに投稿',
   profileReal: 'リアルプロフィール',

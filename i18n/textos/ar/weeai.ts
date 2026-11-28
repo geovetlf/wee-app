@@ -383,4 +383,9 @@ export const weeai: ConPlurales<typeof import('../es/weeai').weeai> = {
   portadaPlantillas: 'القوالب',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'يمكنك أيضًا…',
+  verTodo: 'عرض الكل',
+  sorpresaReceta: 'وصفات من صورة',
+  sorpresaViaje: 'خطّط رحلتي',
+  sorpresaAvatar: 'الصورة الرمزية لملفك في Weë',
 };

@@ -42,7 +42,7 @@ export const composer = {
   placeholderText: 'Comparte un texto, un prompt o una idea…',
   placeholderDefault: 'Escribe algo…',
   postTextLabel: 'Texto de la publicación',
-  weelHint: 'Weël: video de hasta {{segundos}} segundos. Se comparte fuera de Weë con un pequeño watermark.',
+  weelHint: 'Weël: video de hasta {{segundos}} segundos. Fuera de Weë se comparte con su enlace.',
   you: 'Tú',
   shareWithCommunity: 'Comparte con la comunidad de Weë',
   profileReal: 'Perfil real',

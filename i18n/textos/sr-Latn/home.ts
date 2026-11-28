@@ -104,7 +104,7 @@ export const home: ConPlurales<typeof import('../es/home').home> = {
   nowOnWee: 'Sada na Weëu',
   you: 'Ti',
   guestTitle: 'Slobodno se izrazi.',
-  guestHint: 'Objavljuj kao ti ili kao tvoji alter egi i pokaži svoje delo na WeëPagesu.',
+  guestHint: 'Objavljuj kao ti ili kao tvoji alter egi i pokaži svoje delo na WeëPages.',
   premiere: 'Premijera',
   presentedBy: 'Predstavlja {{nombre}}',
   viewPage: 'Pogledaj WeëPage',

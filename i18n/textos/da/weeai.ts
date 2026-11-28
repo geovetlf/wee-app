@@ -410,4 +410,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'Skabeloner',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Du kan også…',
+  verTodo: 'Se alt',
+  sorpresaReceta: 'Opskrifter fra et foto',
+  sorpresaViaje: 'Planlæg min rejse',
+  sorpresaAvatar: 'Avatar til din Weë-profil',
 };

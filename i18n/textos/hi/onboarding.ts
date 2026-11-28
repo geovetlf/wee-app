@@ -76,7 +76,7 @@ export const onboarding: typeof import('../es/onboarding').onboarding = {
   birthDay: 'दिन',
   birthMonth: 'महीना',
   birthYear: 'साल',
-  stepOf: 'चरण {{paso}}/{{total}}',
+  stepOf: 'चरण {{paso}} / {{total}}',
   customiseProfileHint: 'कोई अवतार चुनें और विवरण जोड़ें (ज़रूरी नहीं)',
   bioLabel: 'विवरण (ज़रूरी नहीं)',
   weeNameCounter: '{{usados}}/{{maximo}} · कम से कम {{minimo}} वर्ण',

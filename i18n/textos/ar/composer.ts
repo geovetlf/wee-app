@@ -52,7 +52,7 @@ export const composer: ConPlurales<typeof import('../es/composer').composer> = {
   placeholderText: 'شارك نصًا أو موجّهًا (prompt) أو فكرة…',
   placeholderDefault: 'اكتب شيئًا…',
   postTextLabel: 'نص المنشور',
-  weelHint: 'Weël: فيديو لا يتجاوز {{segundos}} ثانية. يمكن مشاركته خارج Weë مع علامة مائية صغيرة.',
+  weelHint: 'Weël: فيديو حتى {{segundos}} ثانية. خارج Weë تتم مشاركته برابطه.',
   you: 'أنت',
   shareWithCommunity: 'شارك مع مجتمع Weë',
   profileReal: 'الملف الحقيقي',

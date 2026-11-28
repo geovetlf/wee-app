@@ -78,7 +78,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: '评论',
   commentImageFailed: '没能上传图片，请重试。',
   commentSendFailed: '没能发送评论，请重试。',
-  shareText: '{{contenido}}\n\n创作于 Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\n创作于 Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: '来 Weë 看看这条动态',
   commentsWithCount: '评论（{{total}}）',
   agreeWithComment: '赞同这条评论',

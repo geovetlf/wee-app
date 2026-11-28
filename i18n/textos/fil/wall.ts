@@ -25,7 +25,7 @@
  *
  * «CÓMO LO HICE» es un rótulo de diseño en mayúsculas: «PAANO KO GINAWA».
  * `publishedOnWee` firma el texto que sale al compartir («- Na-post sa Weë») y
- * «WORLD OF EXPRESSION & EVOLUTION» es el nombre largo de la marca: no se traduce.
+ * «WORLD EXPRESSIVE ENTITY» es el nombre largo de la marca: no se traduce.
  * «Lista de cambios y compras» (en Weë AI, lo que hay que cambiar y lo que hay
  * que comprar) es «Mga pagbabago at bibilhin»: «bibilhin» es «lo que se va a
  * comprar», la palabra de «listahan ng bibilhin».
@@ -91,7 +91,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'komento',
   commentImageFailed: 'Hindi ma-upload ang larawan. Subukan ulit.',
   commentSendFailed: 'Hindi maipadala ang komento. Subukan ulit.',
-  shareText: '{{contenido}}\n\nGinawa sa Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nGinawa sa Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Tingnan ang post na ito sa Weë',
   commentsWithCount: 'Mga komento ({{total}})',
   agreeWithComment: 'Sang-ayon sa komentong ito',

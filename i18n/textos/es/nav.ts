@@ -32,4 +32,5 @@ export const nav = {
   weeAi: 'WeëAI',
   messages: 'Mensajes',
   myWee: 'Mi Weë',
+  holdForFaces: 'Mantén pulsado para cambiar de cara',
 };

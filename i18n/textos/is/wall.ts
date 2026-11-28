@@ -69,7 +69,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'athugasemdir',
   commentImageFailed: 'Ekki tókst að hlaða upp myndinni. Reyndu aftur.',
   commentSendFailed: 'Ekki tókst að senda athugasemdina. Reyndu aftur.',
-  shareText: '{{contenido}}\n\nGert í Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nGert í Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Skoðaðu þessa færslu í Weë',
   commentsWithCount: 'Athugasemdir ({{total}})',
   agreeWithComment: 'Sammála þessari athugasemd',

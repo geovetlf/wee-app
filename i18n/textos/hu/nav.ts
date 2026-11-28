@@ -23,4 +23,5 @@ export const nav: typeof import('../es/nav').nav = {
   weeAi: 'WeëAI',
   messages: 'Üzenetek',
   myWee: 'Saját Weë',
+  holdForFaces: 'Tartsd lenyomva az arcváltáshoz',
 };

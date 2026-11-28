@@ -74,7 +74,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Magbahagi ng text, prompt o ideya…',
   placeholderDefault: 'Magsulat ng kahit ano…',
   postTextLabel: 'Text ng post',
-  weelHint: 'Weël: video na hanggang {{segundos}} segundo. Kapag ibinahagi ito sa labas ng Weë, may maliit itong watermark.',
+  weelHint: 'Weël: video na hanggang {{segundos}} segundo. Sa labas ng Weë, ibinabahagi ito gamit ang link nito.',
   you: 'Ikaw',
   shareWithCommunity: 'Ibahagi sa komunidad ng Weë',
   profileReal: 'Tunay na profile',

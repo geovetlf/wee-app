@@ -70,7 +70,7 @@ export const wall: ConPlurales<typeof import('../es/wall').wall> = {
   statComments: 'comentarii',
   commentImageFailed: 'Imaginea nu a putut fi încărcată. Încearcă din nou.',
   commentSendFailed: 'Comentariul nu a putut fi trimis. Încearcă din nou.',
-  shareText: '{{contenido}}\n\nCreat pe Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nCreat pe Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Vezi această postare pe Weë',
   commentsWithCount: 'Comentarii ({{total}})',
   agreeWithComment: 'De acord cu acest comentariu',

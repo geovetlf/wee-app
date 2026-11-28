@@ -51,7 +51,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: '글이나 프롬프트, 아이디어를 나눠보세요…',
   placeholderDefault: '무엇이든 적어보세요…',
   postTextLabel: '게시물 텍스트',
-  weelHint: 'Weël: 최대 {{segundos}}초 비디오. 작은 워터마크와 함께 Weë 밖에서도 공유할 수 있어요.',
+  weelHint: 'Weël: 최대 {{segundos}}초 동영상. Weë 밖에서는 링크로 공유돼요.',
   you: '나',
   shareWithCommunity: 'Weë 커뮤니티와 나눠보세요',
   profileReal: '실제 프로필',

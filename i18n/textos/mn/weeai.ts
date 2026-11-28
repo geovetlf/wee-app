@@ -357,4 +357,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'Загварууд',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Мөн та…',
+  verTodo: 'Бүгдийг харах',
+  sorpresaReceta: 'Зурагнаас жор',
+  sorpresaViaje: 'Аяллаа төлөвлөх',
+  sorpresaAvatar: 'Таны Weë профайлын аватар',
 };

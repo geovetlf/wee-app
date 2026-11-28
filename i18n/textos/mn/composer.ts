@@ -43,7 +43,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Текст, промпт эсвэл санаагаа хуваалцаарай…',
   placeholderDefault: 'Ямар нэг зүйл бичнэ үү…',
   postTextLabel: 'Нийтлэлийн текст',
-  weelHint: 'Weël: {{segundos}} секунд хүртэлх видео. Weë аппаас гадуур жижиг усан тэмдэгтэй хуваалцагдана.',
+  weelHint: 'Weël: {{segundos}} хүртэл секундын видео. Weë-ээс гадна холбоосоор нь хуваалцдаг.',
   you: 'Та',
   shareWithCommunity: 'Weë нийгэмлэгтэй хуваалцаарай',
   profileReal: 'Бодит профайл',

@@ -42,7 +42,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Ossz meg egy szöveget, egy promptot vagy egy ötletet…',
   placeholderDefault: 'Írj valamit…',
   postTextLabel: 'A bejegyzés szövege',
-  weelHint: 'Weël: legfeljebb {{segundos}} másodperces videó. A Weë-n kívül is megosztható; ilyenkor egy kis vízjel kerül rá.',
+  weelHint: 'Weël: legfeljebb {{segundos}} másodperces videó. A Weën kívül a linkjével osztható meg.',
   you: 'Te',
   shareWithCommunity: 'Oszd meg a Weë közösségével',
   profileReal: 'Valódi profil',

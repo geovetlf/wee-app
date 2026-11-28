@@ -4,8 +4,8 @@
 export const filmmakerSonido: typeof import('../es/filmmakerSonido').filmmakerSonido = {
   title: 'Customize voice and sounds',
   subCharacter: 'All their scenes will use this voice. You can change it scene by scene.',
-  subScene: "This scene uses the character's voice. Change it here only if you want to.",
-  subShot: "This frame uses its scene's voice. Change it here only if you want to.",
+  subScene: 'This scene uses the character’s voice. Change it here only if you want to.',
+  subShot: 'This frame uses its scene’s voice. Change it here only if you want to.',
   forName: 'For {{nombre}}',
 
   layerVoice: 'Voice',

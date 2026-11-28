@@ -63,7 +63,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'hozzászólás',
   commentImageFailed: 'Nem sikerült feltölteni a képet. Próbáld újra.',
   commentSendFailed: 'Nem sikerült elküldeni a hozzászólást. Próbáld újra.',
-  shareText: '{{contenido}}\n\nKészült a Weë-n · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nKészült a Weë-n · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Nézd meg ezt a bejegyzést a Weë-n',
   commentsWithCount: 'Hozzászólások ({{total}})',
   agreeWithComment: 'Egyetértek ezzel a hozzászólással',

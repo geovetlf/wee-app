@@ -361,4 +361,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'Mallit',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Voit myös…',
+  verTodo: 'Näytä kaikki',
+  sorpresaReceta: 'Reseptit kuvasta',
+  sorpresaViaje: 'Suunnittele matkani',
+  sorpresaAvatar: 'Weë-profiilisi avatar',
 };

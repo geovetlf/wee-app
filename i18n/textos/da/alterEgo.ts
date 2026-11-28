@@ -18,7 +18,7 @@ export const alterEgo: typeof import('../es/alterEgo').alterEgo = {
   remaining_other: '{{contador}} tilbage',
   limitReached: 'Du har allerede det maksimale antal alter egoer ({{maximo}}).',
   seeAll: 'Se alle ({{total}})',
-  seeLess: 'Se færre',
+  seeLess: 'Vis mindre',
   manage: 'Administrer {{nombre}}',
   firstTitle: 'Opret dit første alter ego',
   firstBody: 'Dine karakterer og dine værker med deres egen identitet. Ingen ved, at de er dine, medmindre du viser det.',

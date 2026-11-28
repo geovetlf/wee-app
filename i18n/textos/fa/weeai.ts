@@ -366,4 +366,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'قالب‌ها',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'همچنین می‌توانی…',
+  verTodo: 'دیدن همه',
+  sorpresaReceta: 'دستور پخت از یک عکس',
+  sorpresaViaje: 'سفرم را برنامه‌ریزی کن',
+  sorpresaAvatar: 'آواتار پروفایل Weë تو',
 };

@@ -29,4 +29,5 @@ export const nav: typeof import('../es/nav').nav = {
   weeAi: 'WeëAI',
   messages: 'Messaggi',
   myWee: 'Il mio Weë',
+  holdForFaces: 'Tieni premuto per cambiare volto',
 };

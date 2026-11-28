@@ -154,7 +154,7 @@ export const character = {
   draftA11y: 'ड्राफ़्ट: {{texto}}',
   expiresIn: '{{tiempo}} में मियाद खत्म',
   approve: 'मंज़ूर करें',
-  reject: 'अस्वीकार करें',
+  reject: 'खारिज करें',
   approveHint: 'यह ठीक वैसे ही पोस्ट होगा जैसा लिखा है.',
   rejectHint: 'यह पोस्ट नहीं होगा.',
   stateApproved: 'मंज़ूर',

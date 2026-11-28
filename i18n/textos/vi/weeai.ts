@@ -360,4 +360,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: 'Mẫu',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: 'Bạn cũng có thể…',
+  verTodo: 'Xem tất cả',
+  sorpresaReceta: 'Công thức từ một bức ảnh',
+  sorpresaViaje: 'Lên kế hoạch chuyến đi',
+  sorpresaAvatar: 'Ảnh đại diện Hồ sơ Weë của bạn',
 };

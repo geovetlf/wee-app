@@ -13,7 +13,6 @@ export const filmmakerImagenes = {
   createFrames: 'Crear los cuadros',
   regenerate: 'Crear otra vez',
   retry: 'Intentar otra vez',
-  cancel: 'Cancelar',
   stateIdle: 'Sin crear',
   statePending: 'En cola',
   stateGenerating: 'Creando…',

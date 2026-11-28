@@ -72,7 +72,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: '分享一段文字、一個提示詞或一個想法…',
   placeholderDefault: '寫點什麼…',
   postTextLabel: '貼文內文',
-  weelHint: 'Weël：最長 {{segundos}} 秒的影片。分享到 Weë 以外時，會帶上一個小小的浮水印。',
+  weelHint: 'Weël：最長 {{segundos}} 秒的影片。在 Weë 之外透過連結分享。',
   you: '我',
   shareWithCommunity: '分享給 Weë 社群',
   profileReal: '真實個人檔案',

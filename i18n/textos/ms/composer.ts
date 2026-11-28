@@ -49,7 +49,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Kongsi teks, prompt atau idea…',
   placeholderDefault: 'Tulis sesuatu…',
   postTextLabel: 'Teks siaran',
-  weelHint: 'Weël: video sehingga {{segundos}} saat. Dikongsi di luar Weë dengan tera air kecil.',
+  weelHint: 'Weël: video sehingga {{segundos}} saat. Di luar Weë ia dikongsi melalui pautannya.',
   you: 'Anda',
   shareWithCommunity: 'Kongsi dengan komuniti Weë',
   profileReal: 'Profil sebenar',

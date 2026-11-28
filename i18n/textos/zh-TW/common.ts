@@ -53,4 +53,5 @@ export const common: typeof import('../es/common').common = {
   postsCount_one: '{{cantidad}} 則貼文',
   postsCount_other: '{{cantidad}} 則貼文',
   someone: '有人',
+  labelValue: '{{etiqueta}}：{{valor}}',
 };

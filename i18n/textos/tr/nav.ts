@@ -33,4 +33,5 @@ export const nav: typeof import('../es/nav').nav = {
   weeAi: 'WeëAI',
   messages: 'Mesajlar',
   myWee: 'Benim Weë',
+  holdForFaces: 'Yüz değiştirmek için basılı tut',
 };

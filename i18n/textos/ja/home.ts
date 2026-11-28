@@ -100,7 +100,7 @@ export const home: typeof import('../es/home').home = {
   guestTitle: '自由に、自分を表現しよう。',
   guestHint: '自分として、またはオルターエゴとして投稿し、作品をWeëPagesで見せましょう。',
   premiere: '初公開',
-  presentedBy: '{{nombre}} がお届け',
+  presentedBy: '{{nombre}}がお届け',
   viewPage: 'WeëPageを見る',
   wallEmptyTitleWork: 'Ẅallは最初の作品を待っています',
   wallEmptyHintFaces: 'あなた自身かオルターエゴの作品を投稿しましょう。',

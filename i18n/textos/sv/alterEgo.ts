@@ -18,7 +18,7 @@ export const alterEgo: typeof import('../es/alterEgo').alterEgo = {
   remaining_other: '{{contador}} kvar',
   limitReached: 'Du har redan högsta antalet alter egon ({{maximo}}).',
   seeAll: 'Visa alla ({{total}})',
-  seeLess: 'Visa färre',
+  seeLess: 'Visa mindre',
   manage: 'Hantera {{nombre}}',
   firstTitle: 'Skapa ditt första alter ego',
   firstBody: 'Dina karaktärer och dina verk, med egen identitet. Ingen vet att de är dina, om du inte visar det.',

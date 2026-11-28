@@ -62,7 +62,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'сэтгэгдэл',
   commentImageFailed: 'Зургийг байршуулж чадсангүй. Дахин оролдоно уу.',
   commentSendFailed: 'Сэтгэгдлийг илгээж чадсангүй. Дахин оролдоно уу.',
-  shareText: '{{contenido}}\n\nWeë дээр бүтээсэн · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nWeë дээр бүтээсэн · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Weë дээрх энэ нийтлэлийг үзээрэй',
   commentsWithCount: 'Сэтгэгдэл ({{total}})',
   agreeWithComment: 'Энэ сэтгэгдэлтэй санал нийлж байна',

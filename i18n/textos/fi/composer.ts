@@ -47,7 +47,7 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Jaa teksti, kehote tai idea…',
   placeholderDefault: 'Kirjoita jotain…',
   postTextLabel: 'Julkaisun teksti',
-  weelHint: 'Weël: enintään {{segundos}} sekunnin video. Sen voi jakaa Weë-sovelluksen ulkopuolelle pienellä vesileimalla.',
+  weelHint: 'Weël: enintään {{segundos}} sekunnin video. Weën ulkopuolelle se jaetaan linkillä.',
   you: 'Sinä',
   shareWithCommunity: 'Jaa Weë-yhteisön kanssa',
   profileReal: 'Oikea profiili',

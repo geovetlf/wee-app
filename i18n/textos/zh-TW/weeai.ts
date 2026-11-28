@@ -393,4 +393,9 @@ export const weeai: typeof import('../es/weeai').weeai = {
   portadaPlantillas: '範本',
   /* Marca: no se traduce (2026-11-17). */
   portadaFilmmaker: 'Filmmaker',
+  tambienPuedes: '你還可以…',
+  verTodo: '查看全部',
+  sorpresaReceta: '用照片產生食譜',
+  sorpresaViaje: '規劃我的旅行',
+  sorpresaAvatar: '你的 Weë 個人檔案頭像',
 };

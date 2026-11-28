@@ -258,7 +258,7 @@ export const studio: typeof import('../es/studio').studio = {
   dismiss: 'Forstået',
 
   /* ── Lo que todavía no está conectado ─────────────────────────────────── */
-  soon: 'Kommer snart',
+  soon: 'Snart',
   soonHint: 'Værktøjet har allerede sin plads, men det er ikke koblet til endnu.',
 
   /* ── WeëStudio: entradas, experiencias y controles (B3.11) ──────────── */

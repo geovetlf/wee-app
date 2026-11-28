@@ -467,4 +467,5 @@ export const filmmaker: typeof import('../es/filmmaker').filmmaker = {
   projResolution: 'Resolution',
   ideaKept: 'Your idea is still here.',
   stageOf: '{{etapa}} · {{n}} of {{total}}',
+  demoSampleIdea: 'A sample story to preview the screen',
 };

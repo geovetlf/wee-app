@@ -468,4 +468,5 @@ export const filmmaker = {
   projResolution: 'Resolución',
   ideaKept: 'Tu idea sigue aquí.',
   stageOf: '{{etapa}} · {{n}} de {{total}}',
+  demoSampleIdea: 'Una historia de ejemplo para ver la pantalla',
 };

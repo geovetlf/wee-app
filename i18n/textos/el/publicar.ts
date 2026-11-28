@@ -34,7 +34,7 @@ export const publicar: typeof import('../es/publicar').publicar = {
   estiloReal: 'Αληθινή φωτογραφία',
   estiloIlustracion: 'Εικονογράφηση',
   estiloCine: 'Κινηματογραφικό',
-  estiloAnime: 'Anime',
+  estiloAnime: 'Άνιμε',
   duracion: 'Διάρκεια',
   segundos: '{{segundos}} s',
   desdeUnaFoto: 'Από φωτογραφία',

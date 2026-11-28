@@ -66,7 +66,7 @@ export const boost: typeof import('../es/boost').boost = {
   pageNotAvailable: 'पेज बूस्ट करना अभी उपलब्ध नहीं है. फ़िलहाल आप अपनी पोस्ट बूस्ट कर सकते हैं.',
   statusActive: 'सक्रिय · दिखाया जा रहा है',
   statusSettling: 'बंद हो रहा है · खर्च की गणना हो रही है',
-  statusEnded: 'खत्म',
+  statusEnded: 'पूरी हुई',
   reasonCompleted: 'अवधि पूरी हो गई',
   reasonCancelled: 'आपने इसे खत्म किया',
   reasonPostUnavailable: 'पोस्ट अब उपलब्ध नहीं है',

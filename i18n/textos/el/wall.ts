@@ -66,7 +66,7 @@ export const wall: typeof import('../es/wall').wall = {
   statComments: 'σχόλια',
   commentImageFailed: 'Δεν ήταν δυνατή η μεταφόρτωση της εικόνας. Δοκίμασε ξανά.',
   commentSendFailed: 'Δεν ήταν δυνατή η αποστολή του σχολίου. Δοκίμασε ξανά.',
-  shareText: '{{contenido}}\n\nΔημιουργήθηκε στο Weë · WORLD OF EXPRESSION & EVOLUTION',
+  shareText: '{{contenido}}\n\nΔημιουργήθηκε στο Weë · WORLD EXPRESSIVE ENTITY',
   shareTextEmpty: 'Δες αυτή την ανάρτηση στο Weë',
   commentsWithCount: 'Σχόλια ({{total}})',
   agreeWithComment: 'Συμφωνώ με αυτό το σχόλιο',

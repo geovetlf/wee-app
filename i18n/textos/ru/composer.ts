@@ -49,7 +49,7 @@ export const composer: ConPlurales<typeof import('../es/composer').composer> = {
   placeholderText: 'Поделитесь текстом, промптом или идеей…',
   placeholderDefault: 'Напишите что-нибудь…',
   postTextLabel: 'Текст публикации',
-  weelHint: 'Weël: видео до {{segundos}} секунд. Им можно делиться за пределами Weë — с маленьким водяным знаком.',
+  weelHint: 'Weël: видео до {{segundos}} секунд. За пределами Weë им делятся по ссылке.',
   you: 'Вы',
   shareWithCommunity: 'Поделитесь с сообществом Weë',
   profileReal: 'Реальный профиль',
