@@ -115,6 +115,16 @@ const errorDeFicheros = (accion: string, estado: number): ProviderError =>
 type Fetch = typeof fetch;
 
 /**
+ * Los bytes del documento que la persona subió para que DeepSeek lo lea. Leer un archivo de entrada es cosa del
+ * adaptador (urls-del-storage E7): por eso vive aquí y no en `creator/documentos`, que solo lo pide. `readImage` aplica
+ * la regla de siempre —solo el Storage de Weë— y no sale a la red por HTTP. Quien llama ya comprobó que la dirección
+ * es de la propia cuenta (`direccionDeLaCuenta` / `assertAttachmentUrl`).
+ */
+export async function leerDocumentoDeEntrada(url: string): Promise<Buffer> {
+  return (await readImage(url, 'deepseek')).buffer;
+}
+
+/**
  * Sube un documento y devuelve su id cuando DeepSeek ya lo parseó. El contenido nunca se registra: solo el estado.
  * `fetchImpl` existe para las pruebas (simular el adaptador sin red).
  */

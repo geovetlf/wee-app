@@ -139,7 +139,7 @@ export const publicacionDeEntrada = (e: EntradaDeFeed, fuente: Fuente, ahora: nu
     userId: CUENTA_DE_MOTORES,
     pageId: fuente.seccion.pageId,
     content: e.titulo,
-    enlace: { url, fuente: fuente.medio, dominio: dominioDe(url), publicadoEn: e.fecha },
+    enlace: { url, fuente: fuente.medio, dominio: dominioDe(url), publicadoEn: e.fecha, imagen: e.imagen ?? null },
     /* `pais` = a quién se enseña: el país del medio si es nacional; null (todo el mundo) si es internacional. */
     motor: { seccion: fuente.seccion.id, fuenteId: fuente.id, idioma: fuente.idioma, pais: fuente.alcance === 'nacional' ? fuente.pais : null },
     tags: [fuente.seccion.id],

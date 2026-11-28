@@ -5,9 +5,9 @@ import { exigirCuentaWeeValida } from '../../identity/sesion';
 import { engine } from '../../engine';
 import type { RoutingPrefs } from '../../engine/types';
 import { EngineError, noDisponible, toEngineHttpsError } from '../../engine/errors';
-import { direccionDeLaCuenta, readImage, storageBucket } from '../../engine/http';
+import { direccionDeLaCuenta, storageBucket } from '../../engine/http';
 import { sanitizeForLog } from '../../engine/sanitize';
-import { borrarFicheroDeepseek, DEEPSEEK_TEXT_MODEL, subirFicheroDeepseek, techoDeLecturaDeDocumento } from '../../engine/providers/deepseek';
+import { borrarFicheroDeepseek, DEEPSEEK_TEXT_MODEL, leerDocumentoDeEntrada, subirFicheroDeepseek, techoDeLecturaDeDocumento } from '../../engine/providers/deepseek';
 import { creditEngine } from '../../credits/creditEngine';
 import { assertRequestId } from '../../credits/creditValidation';
 import { MULTIMODAL_RATE, usdToCredits } from '../../credits/aiPricing';
@@ -130,7 +130,7 @@ const dependencias = async (uid: string, data: Entrada, requestId: string | unde
     nombreDeArchivo: nombre,
     idioma,
     contexto: normalizarContexto(data.contexto),
-    leerArchivo: async () => (await readImage(url, 'deepseek')).buffer,
+    leerArchivo: () => leerDocumentoDeEntrada(url),
     precio: (plan) => {
       if (!(Number.isFinite(settings.creditsPerUsd) && settings.creditsPerUsd > 0)) throw new DocumentosCerrados();
       const usd = techoDeUsd(plan);

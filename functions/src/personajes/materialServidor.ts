@@ -54,8 +54,18 @@ async function esPersonaje(perfilId: string): Promise<string | null> {
 
 const borrarSinFallar = async (ruta: string) => { await bucket().file(ruta).delete({ ignoreNotFound: true }).catch(() => undefined); };
 
+/*
+ * El bucket de un disparador de Storage se resuelve al DEFINIRLO, no al ejecutarlo. En Firebase (despliegue y
+ * emulador) la CLI siempre fija FIREBASE_CONFIG y el disparador escucha el bucket del proyecto, como hasta ahora.
+ * Fuera de Firebase —el humo del despliegue (ops/despliegue/cli.mjs), la rotación de secretos, el inventario de
+ * capacidades y las pruebas cargan el compilado tal cual— no hay ninguno y firebase-functions lanzaría al cargar
+ * index.js entero. Solo en ese caso se nombra STORAGE_BUCKET o, sin él, un bucket que no existe y no se despliega.
+ */
+const BUCKET_FUERA_DE_FIREBASE = 'wee-sin-firebase-config.invalid';
+const bucketFueraDeFirebase = process.env.FIREBASE_CONFIG ? undefined : (process.env.STORAGE_BUCKET || '').trim() || BUCKET_FUERA_DE_FIREBASE;
+
 export const procesarMaterialDelPersonaje = onObjectFinalized(
-  { region: 'us-central1', memory: '1GiB', timeoutSeconds: 300 },
+  { region: 'us-central1', memory: '1GiB', timeoutSeconds: 300, ...(bucketFueraDeFirebase ? { bucket: bucketFueraDeFirebase } : {}) },
   async (event) => {
     const ruta = event.data.name || '';
     const sub = M.leerRutaDeSubida(ruta);

@@ -2,7 +2,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { fetchText } from '../engine/http';
 import { sanitizeForLog } from '../engine/sanitize';
-import { leerFeed } from './rss';
+import { imagenDeLaPagina, leerFeed } from './rss';
 import {
   COLECCION_FUENTES, ConfigDeMotores, DOC_GLOBAL, Fuente, idDePublicacion, leerConfig, leerFuente, publicacionDeEntrada, revisarEntrada,
 } from './modelo';
@@ -36,7 +36,14 @@ const publicadasHoy = async (ahora: number): Promise<Map<string, number>> => {
   return cuenta;
 };
 
-export const correrMotores = async (ahora: number = Date.now(), descargar: (url: string) => Promise<string> = (url) => fetchText(url, { provider: 'motores' })): Promise<ResumenDeCorrida> => {
+/** La página de una noticia, solo para leer su imagen de vista previa: corta y con plazo breve. */
+const descargarPagina = (url: string): Promise<string> => fetchText(url, { provider: 'motores', timeoutMs: 8_000 });
+
+export const correrMotores = async (
+  ahora: number = Date.now(),
+  descargar: (url: string) => Promise<string> = (url) => fetchText(url, { provider: 'motores' }),
+  pagina: (url: string) => Promise<string> = descargarPagina,
+): Promise<ResumenDeCorrida> => {
   const db = getFirestore();
   const cfg: ConfigDeMotores = leerConfig((await db.doc(DOC_GLOBAL).get()).data());
   const resumen: ResumenDeCorrida = { abierto: cfg.abierto, fuentes: 0, publicadas: 0, repetidas: 0, descartadas: {}, fallidas: 0 };
@@ -65,6 +72,10 @@ export const correrMotores = async (ahora: number = Date.now(), descargar: (url:
       if ((hoy.get(fuente.seccion.id) ?? 0) >= cfg.maxPorSeccionYDia) break;
       const motivo = revisarEntrada(entrada, fuente, cfg, ahora);
       if (motivo) { resumen.descartadas[motivo] = (resumen.descartadas[motivo] ?? 0) + 1; continue; }
+      /* Sin imagen en el feed: la de la vista previa de la noticia (og:image). Si falla, se publica sin imagen. */
+      if (!entrada.imagen) {
+        try { entrada.imagen = imagenDeLaPagina(await pagina(entrada.url)); } catch { entrada.imagen = null; }
+      }
       const { creadoEn, ...datos } = publicacionDeEntrada(entrada, fuente, ahora);
       try {
         await db.collection('posts').doc(idDePublicacion(entrada.url)).create({ ...datos, createdAt: Timestamp.fromMillis(creadoEn), updatedAt: Timestamp.fromMillis(creadoEn) });

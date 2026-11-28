@@ -86,8 +86,8 @@ export const preguntasDe = (template: { questions: TemplateQuestion[]; elegidas?
   ...(template.elegidas ?? []),
 ];
 
-/** Un Weël dura como mucho 15 s (regla del producto: CLAUDE.md, docs/UX.md). El modelo pone su propio límite después. */
-export const MAX_WEEL_SEC = 15;
+/** Un Weël dura como mucho 30 s (decisión del dueño, 2026-11-27: los Weëls pasan de 15 a 30 s, lo que permite Seedance 2.5; antes 15). El modelo pone su propio límite después. */
+export const MAX_WEEL_SEC = 30;
 
 /** Cómo entra cada estilo en el encargo: una frase, no la etiqueta del botón. `auto` no añade nada: decide Weë. */
 const FRASES_DE_ESTILO: Record<string, string> = {
