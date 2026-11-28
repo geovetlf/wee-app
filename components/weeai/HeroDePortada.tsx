@@ -7,6 +7,7 @@ import { useDireccion } from '../../hooks/useDireccion';
 import { PORTADA_WEEAI as P, textoPortada, ESPACIO_WEEAI as SPACING } from '../../constants/estiloWeeAi';
 import { uriDeLaEsfera } from './arteDePortada';
 import { emDeTexto } from './medidaDeTexto';
+import TextoEnMayusculas from '../TextoEnMayusculas';
 
 /** Donde queda el borde de la esfera (su punto más alto) dentro del hero, y lo que se reserva debajo para que ningún trazo roce el texto. */
 const BORDE_ARRIBA = 6;
@@ -82,7 +83,7 @@ export const HeroDePortada: React.FC<{ ancho: number; etiqueta?: string; titulo?
       </View>
       <View style={styles.texto}>
         <View style={styles.bloque} onLayout={(e: LayoutChangeEvent) => { const y = Math.round(e.nativeEvent.layout.y); setYDelTexto((antes) => (antes === null || Math.abs(antes - y) > 1 ? y : antes)); }}>
-        {conEtiqueta ? <Text style={[textoPortada(12, '500', { letterSpacing: 4 }), styles.etiqueta, dir.texto, { color: P.tintaSecundaria }]} numberOfLines={1}>{tEtiqueta}</Text> : null}
+        {conEtiqueta ? <TextoEnMayusculas style={[textoPortada(12, '500', { letterSpacing: 4 }), styles.etiqueta, dir.texto, { color: P.tintaSecundaria }]} numberOfLines={1}>{tEtiqueta}</TextoEnMayusculas> : null}
         <Text style={[textoPortada(titular, '600', { letterSpacing: -0.5, lineHeight: Math.round(titular * interlineado) }), styles.titular, { color: P.tinta }]} numberOfLines={2} accessibilityRole="header">{textoTitular}</Text>
         {conSub ? <Text style={[textoPortada(15, '400', { lineHeight: 22 }), styles.sub, { color: P.tintaSecundaria }]} numberOfLines={2}>{textoSub}</Text> : null}
         </View>
@@ -98,7 +99,7 @@ const styles = StyleSheet.create({
   bloque: { alignItems: 'center', maxWidth: '100%' },
   velo: { position: 'absolute', start: 0, end: 0 },
   texto: { flex: 1, minHeight: 0, paddingTop: ZONA_DEL_ARCO, paddingHorizontal: SPACING.lg, alignItems: 'center', justifyContent: 'center' },
-  etiqueta: { textAlign: 'center', textTransform: 'uppercase' },
+  etiqueta: { textAlign: 'center' },
   titular: { textAlign: 'center', marginTop: SPACING.xs },
   sub: { textAlign: 'center', marginTop: SPACING.sm, maxWidth: 380 },
 });

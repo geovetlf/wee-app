@@ -25,7 +25,6 @@ import { useUserProfile } from '../contexts/UserProfileContext';
 import { useUserById, updateUserCache } from '../hooks/useUserById';
 import { useEContact, mensajeDeEContact } from '../hooks/useEContact';
 import { postsService, Post, repostsService } from '../services/firestoreService';
-import { likesService } from '../services/likesService';
 import { perfilDesactivado } from '../utils/cuentaDesactivada';
 import { formatNumber } from '../utils/formatoCorto';
 import { MainStackParamList } from '../navigation/MainStackNavigator';
@@ -88,10 +87,9 @@ const UserProfileScreen: React.FC = () => {
 
   const [userPosts, setUserPosts] = useState<Post[]>([]);
   const [userReposts, setUserReposts] = useState<Post[]>([]);
-  const [userLikedPosts, setUserLikedPosts] = useState<Post[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [postsError, setPostsError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'posts' | 'reposts' | 'photos' | 'polls' | 'likes'>('posts');
+  const [activeTab, setActiveTab] = useState<'posts' | 'reposts' | 'photos' | 'polls'>('posts');
   const [showAvatarViewer, setShowAvatarViewer] = useState(false);
   const [showBannerViewer, setShowBannerViewer] = useState(false);
 
@@ -132,19 +130,14 @@ const UserProfileScreen: React.FC = () => {
           console.error('❌ Error cargando reposts:', e);
         }
 
-        console.log('❤️ Cargando liked posts...');
-        let likedPosts: Post[] = [];
-        try {
-          likedPosts = await likesService.getUserLikedPostsWithData(autor);
-          console.log('❤️ Liked posts encontrados:', likedPosts.length);
-        } catch (e) {
-          console.error('❌ Error cargando liked posts:', e);
-        }
-
+        /*
+         * LOS «ME GUSTA» DE OTRA PERSONA NO SE ENSEÑAN (PRIV-07A, decisión del dueño 2026-11-27). Lo que alguien apoya
+         * es suyo: leído desde fuera servía para unir un Perfil Weë con su Perfil Real. Las reglas ya no dejan leer los
+         * `likes` ni los `votes` ajenos, y este perfil no tiene esa pestaña.
+         */
         if (!vivo) return;
         setUserPosts(posts);
         setUserReposts(reposts);
-        setUserLikedPosts(likedPosts);
       } catch (error) {
         console.error('Error loading user posts:', error);
         if (!vivo) return;
@@ -219,7 +212,7 @@ const UserProfileScreen: React.FC = () => {
   };
 
   const handleComment = (postId: string) => {
-    const post = [...userPosts, ...userReposts, ...userLikedPosts].find(p => p.id === postId);
+    const post = [...userPosts, ...userReposts].find(p => p.id === postId);
     if (post) {
       navigation.navigate('PostDetail', { postId: post.id, post });
     }
@@ -254,15 +247,13 @@ const UserProfileScreen: React.FC = () => {
         return userPosts.filter(post => (post.imageUrls && post.imageUrls.length > 0) || post.videoUrl);
       case 'polls':
         return userPosts.filter(post => post.poll);
-      case 'likes':
-        return userLikedPosts;
       default:
         return userPosts;
     }
   };
 
   const renderTabButton = (
-    tab: 'posts' | 'reposts' | 'photos' | 'polls' | 'likes',
+    tab: 'posts' | 'reposts' | 'photos' | 'polls',
     icon: string,
     label: string
   ) => (
@@ -482,6 +473,8 @@ const UserProfileScreen: React.FC = () => {
             style={styles.backButton}
             onPress={() => navigation.goBack()}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}
           >
             <IconoDireccional name="arrow-back" size={24} color={theme.colors.text} />
           </TouchableOpacity>
@@ -552,6 +545,8 @@ const UserProfileScreen: React.FC = () => {
               style={styles.headerBtn}
               onPress={() => navigation.goBack()}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.back')}
             >
               <IconoDireccional name="arrow-back" size={22} color="#fff" />
             </TouchableOpacity>
@@ -704,7 +699,6 @@ const UserProfileScreen: React.FC = () => {
           {renderTabButton('reposts', 'repeat-outline', t('profile.tabReposts'))}
           {renderTabButton('photos', 'image-outline', t('profile.tabMedia'))}
           {renderTabButton('polls', 'stats-chart-outline', t('profile.tabPolls'))}
-          {renderTabButton('likes', 'heart-outline', t('profile.tabLikes'))}
         </View>
 
         {/* Posts filtrados */}

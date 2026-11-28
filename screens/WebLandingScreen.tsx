@@ -130,8 +130,8 @@ const WebLandingScreen: React.FC = () => {
 
   /* El muro, acotado por la pastilla puesta. Con «Para ti», entero. */
   /* Tus secciones (motores de contenido, 2026-11-27): más, normal o nada de cada sección de titulares. */
-  const { prefs: prefsDeSecciones, pais: paisDeTitulares } = usePreferenciasDeContenido();
-  const filteredPosts = useMemo(() => aplicarPreferencias(filterBySections(posts, seccionesDelFeed(feedFilter)), prefsDeSecciones, paisDeTitulares), [posts, feedFilter, prefsDeSecciones, paisDeTitulares]);
+  const { prefs: prefsDeSecciones, pais: paisDeTitulares, idioma: idiomaDeTitulares } = usePreferenciasDeContenido();
+  const filteredPosts = useMemo(() => aplicarPreferencias(filterBySections(posts, seccionesDelFeed(feedFilter)), prefsDeSecciones, paisDeTitulares, idiomaDeTitulares), [posts, feedFilter, prefsDeSecciones, paisDeTitulares, idiomaDeTitulares]);
 
   /*
    * ABRIR EL COMPOSITOR, SUBIENDO DOS NIVELES.

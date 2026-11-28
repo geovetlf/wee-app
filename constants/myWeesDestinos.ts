@@ -25,11 +25,10 @@ import type { Traductor } from '../i18n/traducir';
  * Historial). El catálogo de siempre, `constants/weeExperiences.ts`, conserva
  * su grafía hasta que se decida extenderla al resto de la app.
  */
-export const NOMBRE_VISIBLE_DE_EXPERIENCIA: Record<ExperienciaDeMyWees, string> = {
+export const NOMBRE_VISIBLE_DE_EXPERIENCIA: Readonly<Record<ExperienciaDeMyWees | 'studio', string>> = {
+  /* Sin WeëDesign ni WeëMusic: no existen en el lanzamiento (decisión del dueño, 2026-11-27). */
   studio: 'WeëStudio',
-  design: 'WeëDesign',
   chef: 'WeëChef',
-  music: 'WeëMusic',
   business: 'WeëFashion',
   travel: 'WeëTravel',
   brain: 'Weë Brain',

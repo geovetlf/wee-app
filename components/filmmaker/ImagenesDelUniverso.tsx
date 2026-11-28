@@ -38,7 +38,7 @@ export const ImagenesDelUniverso: React.FC<Props> = ({ imagenes: im, peticion })
       <View style={styles.bloque} testID="universo-imagenes" accessibilityLiveRegion="polite">
         <Text style={[textoPortada(14, '600'), dir.texto, { color: P.tinta }]}>{t('filmmakerImagenes.progress', { hechas: formato.numero(im.progreso.hechas), total: formato.numero(Math.max(im.progreso.total, im.progreso.hechas)) })}</Text>
         <Text style={[textoPortada(12, '400'), dir.texto, { color: P.tintaSecundaria }]}>{t('filmmakerImagenes.progressNote')}</Text>
-        <Boton texto={t('filmmakerImagenes.cancel')} onPress={() => { void im.cancelar(); }} testID="universo-imagenes-cancelar" />
+        <Boton texto={t('common.cancel')} onPress={() => { void im.cancelar(); }} testID="universo-imagenes-cancelar" />
       </View>
     );
   }
@@ -51,7 +51,7 @@ export const ImagenesDelUniverso: React.FC<Props> = ({ imagenes: im, peticion })
         {im.errorClave ? <Text style={[textoPortada(12, '500'), dir.texto, { color: P.tinta }]}>{t(im.errorClave)}</Text> : null}
         <View style={[styles.fila, dir.contenedor]}>
           <Boton texto={t('filmmakerProd.confirmCreate')} onPress={() => { void im.confirmar(); }} testID="universo-imagenes-confirmar" />
-          <Boton texto={t('filmmakerImagenes.cancel')} onPress={im.quitar} />
+          <Boton texto={t('common.cancel')} onPress={im.quitar} />
         </View>
       </View>
     );

@@ -10,7 +10,8 @@ import { useDireccion } from '../hooks/useDireccion';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
 import { scale } from '../utils/scale';
 
-export type CreateKind = 'post' | 'weel' | 'image' | 'video' | 'text' | 'question';
+/* `image`, `video`, `text` y `question` siguen siendo válidos (enlaces y flujos que ya los mandan); la hoja ya no los ofrece. */
+export type CreateKind = 'post' | 'weel' | 'image' | 'video' | 'text' | 'question' | 'poll';
 
 interface CreateSheetProps {
   visible: boolean;
@@ -22,24 +23,24 @@ interface CreateSheetProps {
 }
 
 /*
- * Las seis maneras de compartir. Guardan la CLAVE de su nombre, no el nombre:
- * esta lista se construye al cargar el archivo, fuera de React, y una frase
- * puesta aquí se quedaría con el idioma del arranque. El `kind` es el
- * identificador y no cambia nunca: con él viaja lo que se va a crear.
+ * LEY DE TESLER (leyes de UX §2.1, decisión del dueño del 2026-11-27): solo las maneras de compartir que CAMBIAN el
+ * resultado. Antes eran seis, y «Imagen», «Video» y «Texto» abrían el mismo compositor que «Publicación» con otro
+ * placeholder: una elección sin consecuencia. Quedan tres más «Crear con IA»:
+ *   · Publicación — texto, fotos o vídeo, el compositor de siempre;
+ *   · Weël — vertical, con su tope de duración y `isWeel`;
+ *   · Encuesta — el compositor con la encuesta ya montada (`poll`), la pregunta con opciones y votos.
+ * Guardan la CLAVE de su nombre, no el nombre (CLAUDE.md regla 8). El `kind` es el identificador y no cambia nunca.
+ * Los iconos no repiten los de WeëAI (galería/claqueta son CREAR con IA allí): similitud, §2.6.
  */
-/* Iconos de trazo, no emojis (2026-11-02): la misma familia que el resto de la app. */
 const OPTIONS: { kind: CreateKind; icono: NombreDeIcono; clave: string }[] = [
   { kind: 'post', icono: 'redactar', clave: 'composer.kindPost' },
   { kind: 'weel', icono: 'weels', clave: 'composer.kindWeel' },
-  { kind: 'image', icono: 'galeria', clave: 'composer.kindImage' },
-  { kind: 'video', icono: 'claqueta', clave: 'composer.kindVideo' },
-  { kind: 'text', icono: 'documento', clave: 'composer.kindText' },
-  { kind: 'question', icono: 'pregunta', clave: 'composer.kindQuestion' },
+  { kind: 'poll', icono: 'encuesta', clave: 'composer.poll' },
 ];
 
 /**
- * Hoja "Crear" del botón +: seis maneras de compartir, y un atajo a Weë Creator
- * por si el usuario necesita una herramienta de IA antes de publicar.
+ * Hoja "Crear" del botón +: tres maneras de compartir y «Crear con IA» (WeëAI)
+ * por si el usuario necesita crear algo con IA antes de publicar.
  */
 const CreateSheet: React.FC<CreateSheetProps> = ({ visible, onClose, onSelect, onOpenCreator }) => {
   const { theme } = useTheme();
@@ -90,17 +91,21 @@ const CreateSheet: React.FC<CreateSheetProps> = ({ visible, onClose, onSelect, o
             onPress={onOpenCreator}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel={t('composer.needAiTool')}
+            accessibilityLabel={t('composer.createWithAi')}
           >
             <RellenoDeDegradado colores={['rgba(255,194,26,0.20)', 'rgba(255,106,0,0.00)']} radio={BORDER_RADIUS.lg} diagonal espejo={dir.esRTL} />
             <IconoWee name="chispas" size={scale(24)} color="#FFC21A" />
             <View style={styles.creatorBody}>
-              <Text style={styles.creatorTitle} numberOfLines={1}>{t('composer.needAiTool')}</Text>
-              <Text style={styles.creatorText} numberOfLines={2}>{t('composer.needAiToolNote')}</Text>
+              {/*
+                Pico y final (§2.4): sin promesas que no existen. `composer.needAiToolNote` prometía «música», oculta en el
+                lanzamiento: la nota es ahora la de la portada de WeëAI (lo que de verdad hace) hasta que el diccionario la cambie.
+              */}
+              <Text style={styles.creatorTitle} numberOfLines={1}>{t('composer.createWithAi')}</Text>
+              <Text style={styles.creatorText} numberOfLines={2}>{t('publicar.heroSub')}</Text>
             </View>
             <View style={[styles.creatorButton, { backgroundColor: theme.colors.accent }]}>
               <RellenoDeMarca radio={BORDER_RADIUS.full} />
-              <Text style={styles.creatorButtonText} numberOfLines={1}>Weë AI {dir.flecha.siguiente}</Text>
+              <Text style={styles.creatorButtonText} numberOfLines={1}>{t('nav.weeAi')} {dir.flecha.siguiente}</Text>
             </View>
           </TouchableOpacity>
         </View>

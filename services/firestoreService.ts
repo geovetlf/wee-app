@@ -94,7 +94,7 @@ export interface Post {
    */
   assetIds?: (string | null)[];
   videoAssetId?: string;
-  isWeel?: boolean; // Weël: video corto (máx. 15 s) creado desde el botón +
+  isWeel?: boolean; // Weël: video corto (máx. 30 s) creado desde el botón +
   poll?: PostPoll; // Encuesta opcional
 
   // === Cómo lo hice (creaciones con IA) ===
@@ -113,7 +113,8 @@ export interface Post {
 
   // === Motores de contenido (2026-11-26, functions/src/motores) ===
   /** Titular con enlace a su fuente original. Solo lo escribe el servidor (firestore.rules). */
-  enlace?: { url: string; fuente: string; dominio: string | null; publicadoEn: number | null };
+  /** `imagen`: la imagen que el medio pone en su feed para esa noticia (https), enseñada desde su servidor. */
+  enlace?: { url: string; fuente: string; dominio: string | null; publicadoEn: number | null; imagen?: string | null };
   /** Lo publicó un motor de contenido de Weë (una cuenta oficial). Solo lo escribe el servidor. */
   motor?: { seccion: string; fuenteId: string; idioma: string; pais: string | null };
   /** La WeëPage que firma la publicación (las cuentas oficiales de los motores). Solo lo escribe el servidor. */

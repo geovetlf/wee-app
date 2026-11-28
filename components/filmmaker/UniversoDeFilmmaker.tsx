@@ -53,7 +53,7 @@ const CLAVE_DE_ORIGEN: Record<OrigenDeUniverso, string> = { usuario: 'filmmaker.
  */
 export const UniversoDeFilmmaker: React.FC<Props> = ({ universo, ancho, compacto, bajo = false, onAbrir, onAprobar, onEjemplo, onQuitarEjemplo, onContinuar, onAviso, seccion, onSeccion, imagenDeReferencia, onCambio, onSubirImagen, imagenes, peticionDeImagenes }) => {
   const t = useT();
-  const { formato } = useIdioma();
+  const { formato, locale } = useIdioma();
   const dir = useDireccion();
   const n = contar(universo);
   const def = SECCIONES_DEL_UNIVERSO.find((s) => s.id === seccion) ?? SECCIONES_DEL_UNIVERSO[0];
@@ -77,7 +77,7 @@ export const UniversoDeFilmmaker: React.FC<Props> = ({ universo, ancho, compacto
     <TouchableOpacity key={e.id} onPress={() => onAbrir(e)} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={etiquetaAccesible(e.nombre, e.linea || null, t('filmmaker.uniOpenSheet'))} style={{ width: lado }}>
       <View style={[styles.retrato, { height: Math.round(lado * 1.2) }]}>
         <LinearGradient colors={['#0A0D13', '#1B2029']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-        {imagenes?.porId[e.id]?.estado === 'lista' && imagenes.porId[e.id].url ? <Image source={{ uri: imagenes.porId[e.id].url }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : <Text style={[textoPortada(Math.round(lado * 0.36), '600'), { color: P.tintaSecundaria }]} accessibilityElementsHidden importantForAccessibility="no">{Array.from(e.nombre)[0]?.toUpperCase()}</Text>}
+        {imagenes?.porId[e.id]?.estado === 'lista' && imagenes.porId[e.id].url ? <Image source={{ uri: imagenes.porId[e.id].url }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : <Text style={[textoPortada(Math.round(lado * 0.36), '600'), { color: P.tintaSecundaria }]} accessibilityElementsHidden importantForAccessibility="no">{Array.from(e.nombre)[0]?.toLocaleUpperCase(locale)}</Text>}
         <View style={[styles.tipo, dir.esRTL ? { start: 8 } : { end: 8 }]}><IconoWee name={def.icono} size={12} color={P.tintaSecundaria} /></View>
       </View>
       <Text style={[textoPortada(14, '600'), dir.texto, { color: P.tinta, marginTop: 6 }]} numberOfLines={1}>{e.nombre}</Text>

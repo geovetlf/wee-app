@@ -45,7 +45,8 @@ import PreferenciasDeContenidoScreen from '../screens/PreferenciasDeContenidoScr
 import PlantillasWeeAiScreen from '../screens/PlantillasWeeAiScreen';
 import HerramientasWeeAiScreen from '../screens/HerramientasWeeAiScreen';
 import FilmmakerCrearScreen from '../screens/FilmmakerCrearScreen';
-import { FILMMAKER_EN_LA_APP } from '../constants/studioExperiences';
+import { FILMMAKER_EN_LA_APP, MUNDO_3D_EN_LA_APP } from '../constants/studioExperiences';
+import { WEE_DESIGN_EN_LA_APP, TRAVEL_DEMO_EN_LA_APP } from '../constants/weeAiLanzamiento';
 import FilmmakerTandasScreen from '../screens/FilmmakerTandasScreen';
 import SavedPostsScreen from '../screens/SavedPostsScreen';
 import WeePagesScreen from '../screens/WeePagesScreen';
@@ -150,7 +151,8 @@ export type MainStackParamList = {
    * de App.tsx lo descarta— y entonces el flujo abre la primera experiencia.
    */
   CreatorFlow: ContextoDeExperiencia;
-  Specialist: { id: string };
+  /* `goal`: lo que la persona ya escribió en la caja de la portada de WeëAI; solo lo usa el chat de Weë Brain para dejarlo en su caja (nunca se envía solo). */
+  Specialist: { id: string; goal?: string; modo?: string };
   /* WeëTravel: las pantallas de sus seis módulos (screens/travel/TravelScreen.tsx), apiladas con push. */
   Travel: ParametrosDeTravel;
   /* WeëStudio tiene ruta propia: es un sitio, no una ficha de especialista. */
@@ -274,7 +276,7 @@ const CreateWrapper = () => {
 const MainStackNavigator: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
   const { theme } = useTheme();
-  const { userProfile, loading: profileLoading } = useUserProfile();
+  const { userProfile, realProfile, switchIdentity, loading: profileLoading } = useUserProfile();
   const barra = useBarraInferior();
   const insets = useSafeAreaInsets();
   const [isInitialLoad, setIsInitialLoad] = React.useState(true);
@@ -284,6 +286,18 @@ const MainStackNavigator: React.FC = () => {
       setIsInitialLoad(false);
     }
   }, [authLoading, isInitialLoad]);
+
+  /*
+   * El registro se escribe en la cara ACTIVA (updateProfile). Si una cuenta sin
+   * registro terminado tiene puesta su cara Weë, se vuelve al Perfil Real antes
+   * de enseñarlo: la edad y el país son de la cuenta, no del alter ego.
+   */
+  React.useEffect(() => {
+    const sinPais = !(typeof realProfile?.country === 'string' && realProfile.country !== '');
+    if (user && realProfile && userProfile && userProfile.id !== realProfile.id && sinPais) {
+      switchIdentity('real');
+    }
+  }, [user, realProfile, userProfile, switchIdentity]);
 
   if (authLoading || isInitialLoad) {
     return (
@@ -302,11 +316,22 @@ const MainStackNavigator: React.FC = () => {
     return <ActivarCuentaScreen />;
   }
 
-  const hasValidDisplayName = userProfile?.displayName &&
-    userProfile.displayName !== user?.email?.split('@')[0] &&
-    userProfile.displayName !== 'Usuario Anónimo';
+  /*
+   * ¿TERMINÓ EL REGISTRO? Se mira el PERFIL REAL, nunca la cara activa, y no
+   * basta con el nombre: quien entra con Google (o con Apple la primera vez)
+   * trae el nombre del proveedor y antes se saltaba el registro sin declarar
+   * edad (18+) ni país. Sin país el servidor responde ACCOUNT_REQUIRED a todo
+   * lo que crea o cobra (functions/src/identity/sesion.ts), así que el país
+   * —que solo se pone aquí y las reglas dejan fijo— es la señal de registro
+   * terminado. La fecha de nacimiento se guarda en el mismo paso.
+   */
+  const perfilDelRegistro = realProfile ?? userProfile;
+  const hasValidDisplayName = perfilDelRegistro?.displayName &&
+    perfilDelRegistro.displayName !== user?.email?.split('@')[0] &&
+    perfilDelRegistro.displayName !== 'Usuario Anónimo';
+  const tienePais = typeof perfilDelRegistro?.country === 'string' && perfilDelRegistro.country !== '';
 
-  const needsOnboarding = user && userProfile && !hasValidDisplayName;
+  const needsOnboarding = user && perfilDelRegistro && (!hasValidDisplayName || !tienePais);
 
   if (needsOnboarding) {
     return <OnboardingScreen />;
@@ -445,16 +470,22 @@ const MainStackNavigator: React.FC = () => {
       <Stack.Screen name="EContact" component={EContactScreen} />
       <Stack.Screen name="CreatorFlow" component={CreatorFlowScreen} />
       <Stack.Screen name="Specialist" component={SpecialistScreen} />
-      <Stack.Screen name="Travel" component={TravelScreen} />
+      {/* Las pantallas DEMO de WeëTravel, cerradas (decisión del dueño, 2026-11-27): Travel es una función sorpresa y lo alcanzable es su conversación real. */}
+      {TRAVEL_DEMO_EN_LA_APP && <Stack.Screen name="Travel" component={TravelScreen} />}
       <Stack.Screen name="Studio" component={StudioScreen} />
       {/*
         Solo en la web: la app móvil no cambia. Lo de debajo se aparta: sin esto, lo
         social de la versión app seguiría al alcance del teclado detrás de creator.
       */}
       {VERSION_PROFESIONAL_EN_LA_WEB && <Stack.Screen name="EspacioProfesional" component={EspacioProfesionalNavigator} options={{ detachPreviousScreen: true }} />}
-      <Stack.Screen name="Production" component={ProductionScreen} />
-      <Stack.Screen name="Mundo3D" component={Mundo3DScreen} />
-      <Stack.Screen name="Design" component={DesignScreen} />
+      {/*
+        Alcance de WeëAI en el lanzamiento (decisión del dueño, 2026-11-27): Filmmaker deja de existir como producto y
+        Weë Design no existe. Sin su puerta, la producción, el mundo 3D y la pantalla de Design no tienen ruta: no se
+        abren ni desde el Studio antiguo ni escribiendo la dirección.
+      */}
+      {FILMMAKER_EN_LA_APP && <Stack.Screen name="Production" component={ProductionScreen} />}
+      {MUNDO_3D_EN_LA_APP && <Stack.Screen name="Mundo3D" component={Mundo3DScreen} />}
+      {WEE_DESIGN_EN_LA_APP && <Stack.Screen name="Design" component={DesignScreen} />}
       <Stack.Screen name="WriterEditor" component={WriterEditorScreen} />
       <Stack.Screen name="Projects" component={ProjectsScreen} />
       <Stack.Screen name="MisCreaciones" component={MisCreacionesScreen} />

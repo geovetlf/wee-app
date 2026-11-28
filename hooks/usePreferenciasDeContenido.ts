@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useUserProfile } from '../contexts/UserProfileContext';
+import { useIdioma } from '../contexts/IdiomaContext';
 import { NivelDeSeccion, PreferenciasDeContenido, leerPaisElegido, leerPreferencias } from '../utils/preferenciasDeContenido';
 import { paisDelAparato, paisEfectivo } from '../utils/paisDeContenido';
 
@@ -15,6 +17,11 @@ export const usePreferenciasDeContenido = () => {
   const [prefs, setPrefs] = useState<PreferenciasDeContenido>({});
   const [paisElegido, setPaisElegido] = useState<string | null>(null);
   const [delAparato] = useState<string | null>(() => paisDelAparato());
+  /* El país que la persona declaró al registrarse: el último recurso si el aparato no trae región. */
+  const { realProfile } = useUserProfile();
+  const delRegistro = typeof realProfile?.country === 'string' ? realProfile.country : null;
+  /* El idioma de Weë de la persona (el que eligió o el del aparato): los titulares ajenos a su país, en ese idioma. */
+  const { locale } = useIdioma();
 
   useEffect(() => {
     if (!cuenta || !db) { setPrefs({}); setPaisElegido(null); return; }
@@ -34,5 +41,5 @@ export const usePreferenciasDeContenido = () => {
     await setDoc(doc(db, 'users', cuenta, 'preferencias', 'contenido'), { pais: pais ?? null, updatedAt: Date.now() }, { merge: true });
   }, [cuenta]);
 
-  return { prefs, cambiar, conSesion: !!cuenta, pais: paisEfectivo(paisElegido, delAparato), paisElegido, delAparato, cambiarPais };
+  return { prefs, cambiar, conSesion: !!cuenta, pais: paisEfectivo(paisElegido, delAparato, delRegistro), idioma: locale, paisElegido, delAparato, cambiarPais };
 };

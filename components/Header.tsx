@@ -19,6 +19,8 @@ import { scale } from '../utils/scale';
 import { DireccionDelGesto, maquinaDeLaPildora } from '../utils/gestoHorizontal';
 import { RellenoDeMarca } from './GradienteDeMarca';
 import AvatarDisplay from './avatars/AvatarDisplay';
+import { MARCA } from '../constants/marca';
+import { useResponsive } from '../hooks/useResponsive';
 import { useCampanita, useAvisosDeLosPersonajes, avisoSinLeer } from '../hooks/useCampanita';
 import HojaDeAlterEgos from './HojaDeAlterEgos';
 
@@ -136,6 +138,13 @@ const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, 
   const otraCaraConAvisos = Object.entries(avisosDeLosPersonajes).some(([id, aviso]) => id !== userProfile?.uid && avisoSinLeer(aviso));
   /* El punto rojo de la campanita (decisión del dueño, 2026-11-23). */
   const campanitaEncendida = useCampanita();
+  /*
+   * ESCRITORIO SIN DUPLICADOS (coordinación UX, 2026-11-28; propuesta C5, captura d1440-02). A partir de 1024 la barra
+   * lateral ya es el menú, lleva el logo y tu cara, y la columna derecha lleva el buscador: en la portada la cabecera
+   * central deja solo la campana. En el móvil no cambia nada.
+   */
+  const { isDesktop } = useResponsive();
+  const portadaDeEscritorio = !!portada && isDesktop;
   /* El ancho manda sobre cuánto puede ocupar la marca: se recalcula al girar. */
   const { width: anchoDePantalla } = useWindowDimensions();
   const conSelectorDeIdentidad = !!user && hasWeeProfile;
@@ -412,7 +421,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, 
                   <IconoDireccional name="arrow-back" size={scale(23)} color={textColor} />
                 )}
               </TouchableOpacity>
-            ) : onMenuPress ? (
+            ) : onMenuPress && !portadaDeEscritorio ? (
               <TouchableOpacity onPress={onMenuPress} activeOpacity={0.7} style={styles.menuButton} accessibilityRole="button" accessibilityLabel={t('home.openMenu')}>
                 {isWeb ? (
                   <Text style={{ fontSize: 20, color: textColor }}>☰</Text>
@@ -426,7 +435,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, 
             {isWeb && <SelectorDeVersion puesta="app" corta />}
 
             {/* Logo, cuando comparte línea con los controles (todo menos el Home) */}
-            {!conMarca && (
+            {!conMarca && !portadaDeEscritorio && (
               <TouchableOpacity onPress={handleLogoPress} activeOpacity={0.7} style={[styles.logoContainer, portada && styles.logoDePortada]} accessibilityRole="button" accessibilityLabel={t('home.logoHome')}>
                 <Image
                   source={(transparent || activeProfileType === 'hidi') ? require('../assets/images/weelogo-dark.png') : require('../assets/images/weelogo.png')}
@@ -467,25 +476,31 @@ const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, 
             */}
             {portada && (
               <>
+                {!portadaDeEscritorio && (
                 <TouchableOpacity onPress={onSearchPress} activeOpacity={0.7} style={styles.botonDePortada} accessibilityRole="button" accessibilityLabel={t('home.search')}>
                   <Ionicons name="search-outline" size={scale(22)} color={textColor} />
                 </TouchableOpacity>
+                )}
                 {user && (
                   <TouchableOpacity onPress={onNotificationsPress} activeOpacity={0.7} style={styles.botonDePortada} accessibilityRole="button" accessibilityLabel={campanitaEncendida ? t('nav.notificationsUnread') : t('nav.notifications')}>
                     <Ionicons name="notifications-outline" size={scale(22)} color={textColor} />
-                    {campanitaEncendida ? <View style={[styles.puntoDeCampanita, { borderColor: theme.colors.background }]} /> : null}
+                    {/* El punto de no leídas, en el violeta de interacción (dueño, 2026-11-28: referencia de cabecera). */}
+                    {campanitaEncendida ? <View style={[styles.puntoDeCampanita, { borderColor: theme.colors.background, backgroundColor: theme.colors.interaction }]} /> : null}
                   </TouchableOpacity>
                 )}
-                {user && (
+                {user && !portadaDeEscritorio && (
                   <TouchableOpacity onPress={onProfilePress} activeOpacity={0.7} style={styles.botonDePortada} accessibilityRole="button" accessibilityLabel={t('nav.myProfile')}>
+                    {/* Tú, con el aro dorado de la marca (dueño, 2026-11-28): se distingue de la lupa y la campana sin rellenarlas. */}
+                    <View style={[styles.aroDelAvatar, { borderColor: MARCA.primario }]}>
                     <AvatarDisplay
-                      size={scale(30)}
+                      size={scale(28)}
                       avatarType={userProfile?.avatarType || 'predefined'}
                       avatarId={userProfile?.avatarId || 'male'}
                       photoURL={typeof userProfile?.photoURL === 'string' ? userProfile.photoURL : undefined}
                       photoURLThumbnail={typeof userProfile?.photoURLThumbnail === 'string' ? userProfile.photoURLThumbnail : undefined}
                       backgroundColor={theme.colors.accent}
                     />
+                    </View>
                   </TouchableOpacity>
                 )}
               </>
@@ -753,6 +768,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: scale(20),
+  },
+  aroDelAvatar: {
+    borderWidth: 2,
+    borderRadius: scale(17),
+    padding: 1,
   },
   /* El punto rojo: arriba a la derecha de la campana, con un aro del color del fondo para que se lea en los dos temas. */
   puntoDeCampanita: {

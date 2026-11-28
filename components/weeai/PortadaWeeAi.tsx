@@ -7,6 +7,7 @@ import { IconoWee } from '../icons/IconoWee';
 import { CabeceraDePortada } from './CabeceraDePortada';
 import { HeroDePortada } from './HeroDePortada';
 import { PuertasDePortada, PuertaDePortada, ALTO_DE_PUERTA, HUECO_DE_PUERTAS } from './PuertasDePortada';
+import { SorpresasDeWeeAi, ALTO_DE_SORPRESAS } from './SorpresasDeWeeAi';
 import CajaDePrompt, { AccionDeLaCaja } from '../creator/CajaDePrompt';
 import { CajaAnclada } from '../creator/CajaQueCrece';
 import { useIdioma } from '../../contexts/IdiomaContext';
@@ -43,6 +44,11 @@ const ALTO_DE_PUERTAS_EN_FILA = 170;
  * hay alguno; de retos de comunidad no hay datos todavía y no se inventan).
  *
  * El saldo y la compra viven en la cabecera (`CreditsPill`): aquí no hay precios ni lógica de Credits.
+ *
+ * ALCANCE DEL LANZAMIENTO (decisión del dueño, 2026-11-27, constants/weeAiLanzamiento.ts): bajo las tres puertas, una fila
+ * de chips discretos con las funciones sorpresa (Chef, Travel, Moda, avatar) y «Ver todos» → Herramientas. Y la caja sin
+ * tipo abre el chat de Weë Brain con lo escrito ya puesto: ese chat deriva al especialista que toca (regla 10, la misma
+ * inteligencia), enseña el precio antes de enviar y no envía a ciegas. Music, Design y Filmmaker no aparecen.
  */
 export const PortadaWeeAi: React.FC = () => {
   const { t, formato } = useIdioma();
@@ -64,7 +70,8 @@ export const PortadaWeeAi: React.FC = () => {
     if (!goal) return;
     setTexto('');
     if (tipo) crear(tipo, goal);
-    else navigation.navigate('CreatorFlow', { experienceId: 'brain', goal });
+    /* Sin marca: el chat de Weë Brain, que deriva (la plantilla `brain` del flujo guiado no lo hacía). Lo escrito llega a su caja. */
+    else navigation.navigate('Specialist', { id: 'brain', goal });
   });
 
   /* El «+»: una foto de la galería → «Editar mi foto». La foto viaja en memoria, nunca en la ruta. */
@@ -105,7 +112,7 @@ export const PortadaWeeAi: React.FC = () => {
   const altoDePuertas = isDesktop ? ALTO_DE_PUERTAS_EN_FILA : puertas.length * ALTO_DE_PUERTA + (puertas.length - 1) * HUECO_DE_PUERTAS;
   const topeDeLaCaja = Math.max(
     130,
-    alto - (isDesktop ? 0 : ALTO_DE_CABECERA) - altoDePuertas - (conDiscretos ? ALTO_DE_DISCRETOS : 0) - HOLGURA_SOBRE_LA_BARRA - AIRE * 2 - ALTO_MINIMO_DEL_HERO,
+    alto - (isDesktop ? 0 : ALTO_DE_CABECERA) - altoDePuertas - ALTO_DE_SORPRESAS - (conDiscretos ? ALTO_DE_DISCRETOS : 0) - HOLGURA_SOBRE_LA_BARRA - AIRE * 2 - ALTO_MINIMO_DEL_HERO,
   );
 
   return (
@@ -131,6 +138,8 @@ export const PortadaWeeAi: React.FC = () => {
       </View>
       <View style={[styles.bloque, { paddingBottom: conDiscretos ? 0 : HOLGURA_SOBRE_LA_BARRA }]}>
         <PuertasDePortada puertas={puertas} enFila={isDesktop} />
+        {/* «También puedes…»: las funciones sorpresa, a la vista y sin competir con las puertas (2026-11-27). */}
+        <SorpresasDeWeeAi />
       </View>
       {conDiscretos ? (
         <View style={[styles.bloque, styles.discretos, dir.contenedor, { paddingBottom: HOLGURA_SOBRE_LA_BARRA }]}>

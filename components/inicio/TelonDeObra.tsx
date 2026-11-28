@@ -10,13 +10,14 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import IconoDireccional from '../IconoDireccional';
 import { useT } from '../../contexts/IdiomaContext';
 import { pagesService, WeePage } from '../../services/pagesService';
 import { usersService } from '../../services/firestoreService';
 import { tipoDePagina } from '../../constants/pageTypes';
 import { useFuenteDeObra } from '../../hooks/useFuenteDeObra';
 import { MARCA } from '../../constants/marca';
+import TextoEnMayusculas from '../TextoEnMayusculas';
 
 const TelonDeObra: React.FC<{ onAbrir: (pageId: string) => void }> = ({ onAbrir }) => {
   const t = useT();
@@ -56,7 +57,7 @@ const TelonDeObra: React.FC<{ onAbrir: (pageId: string) => void }> = ({ onAbrir 
       <LinearGradient colors={['rgba(5,5,5,0.15)', 'rgba(5,5,5,0.35)', 'rgba(5,5,5,0.88)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
       <LinearGradient colors={MARCA.degradado.colores} locations={MARCA.degradado.posiciones} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.filete} />
       <View style={s.pie}>
-        <Text style={s.etiqueta}>{t('home.premiere')} · {t(tipo.claveTitulo)}</Text>
+        <TextoEnMayusculas style={s.etiqueta}>{`${t('home.premiere')} · ${t(tipo.claveTitulo)}`}</TextoEnMayusculas>
         <Text style={[s.titulo, obra(30, '500')]} numberOfLines={2}>{pagina.name}</Text>
         <View style={s.fila}>
           {presenta ? (
@@ -67,7 +68,7 @@ const TelonDeObra: React.FC<{ onAbrir: (pageId: string) => void }> = ({ onAbrir 
           ) : <View style={{ flex: 1 }} />}
           <View style={s.boton}>
             <Text style={s.botonTexto}>{t('home.viewPage')}</Text>
-            <Ionicons name="chevron-forward" size={14} color="#FFFFFF" />
+            <IconoDireccional name="chevron-forward" size={14} color="#FFFFFF" />
           </View>
         </View>
       </View>
@@ -79,7 +80,7 @@ const s = StyleSheet.create({
   cartel: { marginHorizontal: 16, marginTop: 12, marginBottom: 4, height: 220, borderRadius: 18, overflow: 'hidden', backgroundColor: '#0A0A0A', justifyContent: 'flex-end' },
   filete: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },
   pie: { padding: 16, gap: 6 },
-  etiqueta: { color: 'rgba(255,255,255,0.78)', fontSize: 11, fontWeight: '600', letterSpacing: 1.6, textTransform: 'uppercase' },
+  etiqueta: { color: 'rgba(255,255,255,0.78)', fontSize: 11, fontWeight: '600', letterSpacing: 1.6 },
   titulo: { color: '#FFFFFF' },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   presenta: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },

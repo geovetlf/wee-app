@@ -19,6 +19,7 @@ import { PALETA_WEEPAGE as P, RADIO_WEEPAGE, interfazWeePage } from '../constant
 import { RellenoDeMarca } from '../components/GradienteDeMarca';
 import { useDireccion } from '../hooks/useDireccion';
 import ReportSheet from '../components/ReportSheet';
+import { FILMMAKER_EN_LA_APP } from '../constants/studioExperiences';
 
 /*
  * UNA WEË PAGE, VISTA DESDE FUERA — la plantilla negra de museo (boceto aprobado por el dueño, 2026-11-23).
@@ -134,7 +135,8 @@ const WeePageScreen: React.FC = () => {
               alPulsarPresentador={presenterRef ? () => navigation.navigate('UserProfile', { userId: presenterRef }) : undefined}
               alAbrirEscena={setEscena}
               alIrA={(y) => desplazable.current?.scrollTo({ y, animated: true })}
-              extraEscenas={esMia && (
+              /* «Añadir escena» abría la producción de Filmmaker, que no existe en el lanzamiento (2026-11-27): sin su puerta, no se pinta. */
+              extraEscenas={FILMMAKER_EN_LA_APP && esMia && (
                 <TouchableOpacity onPress={() => navigation.navigate('Production', {})} accessibilityRole="button" style={s.escenaNueva}>
                   <Ionicons name="add-circle-outline" size={28} color={P.tinta} />
                   <Text style={[interfazWeePage(14, '600'), { color: P.tinta, textAlign: 'center' }]}>{t('pages.addScene')}</Text>

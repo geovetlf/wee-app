@@ -102,7 +102,8 @@ export const useComentarios = (post: Post | null) => {
         try {
           const respuesta = await fetch(imagen);
           const blob = await respuesta.blob();
-          imageUrl = await uploadCommentImage(blob, user.uid);
+          /* A la carpeta de la cara que comenta, no a la de la cuenta: la URL es pública (PRIV-07A, 2026-11-27). */
+          imageUrl = await uploadCommentImage(blob, userProfile?.uid || user.uid);
         } catch (errorDeSubida) {
           console.error('Error uploading comment image:', errorDeSubida);
           notify(t('common.error'), t('wall.commentImageFailed'));

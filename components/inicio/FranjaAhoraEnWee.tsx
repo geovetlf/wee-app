@@ -16,6 +16,7 @@ import { useIdioma } from '../../contexts/IdiomaContext';
 import { useUserById } from '../../hooks/useUserById';
 import { MARCA } from '../../constants/marca';
 import type { Post } from '../../services/firestoreService';
+import TextoEnMayusculas from '../TextoEnMayusculas';
 
 const LADO = 60;
 const ARO = 3;
@@ -90,7 +91,7 @@ const FranjaAhoraEnWee: React.FC<Props> = ({ posts, propias, yo, onPost, onCrear
   const autores = autoresDeLaFranja(posts, propias);
   return (
     <View style={[s.franja, { backgroundColor: theme.colors.background, borderBottomColor: theme.colors.border }]}>
-      <Text style={[s.titulo, { color: theme.colors.textSecondary }]}>{t('home.nowOnWee')}</Text>
+      <TextoEnMayusculas style={[s.titulo, { color: theme.colors.textSecondary }]}>{t('home.nowOnWee')}</TextoEnMayusculas>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.fila}>
         {yo ? (
           <Pressable onPress={onCrear} accessibilityRole="button" accessibilityLabel={t('home.you')} style={(e: any) => [s.celda, e.pressed && { opacity: 0.7 }, Platform.OS === 'web' && ({ cursor: 'pointer' } as object)] as any}>
@@ -116,7 +117,7 @@ const FranjaAhoraEnWee: React.FC<Props> = ({ posts, propias, yo, onPost, onCrear
 
 const s = StyleSheet.create({
   franja: { paddingTop: 6, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  titulo: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase', paddingHorizontal: 16, marginBottom: 8 },
+  titulo: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, paddingHorizontal: 16, marginBottom: 8 },
   fila: { paddingHorizontal: 12, gap: 6 },
   celda: { width: LADO + 14, alignItems: 'center' },
   aro: { padding: ARO },

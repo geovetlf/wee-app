@@ -34,6 +34,7 @@ import Header from '../components/Header';
 import DrawerMenu from '../components/DrawerMenu';
 import AvatarDisplay from '../components/avatars/AvatarDisplay';
 import BienvenidaDeInvitado from '../components/inicio/BienvenidaDeInvitado';
+import TextoEnMayusculas from '../components/TextoEnMayusculas';
 
 const isWeb = Platform.OS === 'web';
 const portadaDe = (p: Post): string | undefined => p.imageUrlsThumbnails?.[0] || p.imageUrls?.[0] || p.imageUrl;
@@ -156,7 +157,7 @@ const HomeUniversosScreen: React.FC = () => {
                 <Image source={{ uri: p.coverURL }} style={StyleSheet.absoluteFill} contentFit="cover" />
                 <LinearGradient colors={['rgba(5,5,5,0)', 'rgba(5,5,5,0.25)', 'rgba(5,5,5,0.9)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
                 <View style={s.universoPie}>
-                  <Text style={s.universoTipo} numberOfLines={1}>{t(tipoDePagina(p.type).claveTitulo)}</Text>
+                  <TextoEnMayusculas style={s.universoTipo} numberOfLines={1}>{t(tipoDePagina(p.type).claveTitulo)}</TextoEnMayusculas>
                   <Text style={[s.universoNombre, obra(19, '500')]} numberOfLines={2}>{p.name}</Text>
                   <Text style={s.universoDato}>{t('pages.followers', { contador: p.followersCount || 0, cantidad: formatNumber(p.followersCount || 0, locale) })}</Text>
                 </View>
@@ -227,7 +228,7 @@ const s = StyleSheet.create({
   carrusel: { paddingHorizontal: 16, gap: 12 },
   universo: { width: 168, height: 236, borderRadius: 16, overflow: 'hidden', backgroundColor: '#0A0A0A', justifyContent: 'flex-end' },
   universoPie: { padding: 12, gap: 3 },
-  universoTipo: { color: 'rgba(255,255,255,0.75)', fontSize: 10, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase' },
+  universoTipo: { color: 'rgba(255,255,255,0.75)', fontSize: 10, fontWeight: '600', letterSpacing: 1.2 },
   universoNombre: { color: '#FFFFFF' },
   universoDato: { color: 'rgba(255,255,255,0.8)', fontSize: 12 },
   mosaico: { flexDirection: 'row', paddingHorizontal: 12, gap: 8 },

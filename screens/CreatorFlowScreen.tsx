@@ -20,6 +20,7 @@ import { uploadCreatorImage } from '../services/creatorUploads';
 import { documentsService } from '../services/documentsService';
 import { WEE_EXPERIENCES, EXPERIENCE_AREA, experienceLabel, getExperienceById } from '../constants/weeExperiences';
 import { ContextoDeExperiencia } from '../constants/weeWorkspaces';
+import { estaRetirada } from '../constants/weeAiLanzamiento';
 import type { MainStackParamList } from '../navigation/MainStackNavigator';
 import { claveDelValor, filtrarCreativo } from '../constants/camaraCinematica';
 import FichaDeContexto from '../components/creator/FichaDeContexto';
@@ -906,4 +907,20 @@ const styles = StyleSheet.create({
  * Weë AI es de la cuenta, no de un perfil: el taller se ve claro con el Perfil
  * Real y con el Perfil Weë. Lo de fuera —el cajón incluido— no se toca.
  */
-export default enTemaOscuro(CreatorFlowScreen);
+/*
+ * ALCANCE DEL LANZAMIENTO (decisión del dueño, 2026-11-27): una experiencia retirada (Weë Music) no abre su flujo
+ * guiado aunque alguien llegue con su id; vuelve a la portada de WeëAI. Va por fuera para no cambiar el orden de los
+ * hooks del flujo. El id `design` NO se corta aquí: por dentro es el de «Imagen» y sus trabajos se siguen abriendo.
+ */
+const FlujoDentroDelAlcance: React.FC = () => {
+  const navigation = useNavigation<any>();
+  const route = useRoute<RouteProp<MainStackParamList, 'CreatorFlow'>>();
+  const experienceId = route.params?.experienceId;
+  const retirada = !!experienceId && experienceId !== 'design' && estaRetirada(experienceId);
+  useEffect(() => {
+    if (retirada) navigation.replace('WeeCreator');
+  }, [retirada, navigation]);
+  return retirada ? null : <CreatorFlowScreen />;
+};
+
+export default enTemaOscuro(FlujoDentroDelAlcance);

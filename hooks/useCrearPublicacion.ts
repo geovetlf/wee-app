@@ -9,6 +9,8 @@ import { creditsShortfall } from '../services/creditsService';
 import { uploadCreatorImage } from '../services/creatorUploads';
 import { projectsService } from '../services/projectsService';
 import { postsService } from '../services/firestoreService';
+import { uploadPostImageFromUri, uploadPostVideoFromUri } from '../services/storageService';
+import { hayQueRehospedar } from '../utils/medioDeLaCara';
 import { notificationService } from '../services/notificationService';
 import { MURO_GENERAL } from '../utils/sectionFeed';
 import {
@@ -298,13 +300,27 @@ export const useCrearPublicacion = (params: ParametrosDeCreacion) => {
     const texto = opciones.texto.trim();
     const esVideo = resultado.tipo === 'video';
     const ideaVisible = opciones.mostrarIdea ? idea.trim().slice(0, 500) : '';
+    /*
+     * PRIV-07A (2026-11-27): lo que genera Weë AI vive en la carpeta de la CUENTA y su URL lo dice. Con un Perfil Weë
+     * se vuelve a subir a la carpeta pública de ESA cara antes de publicar (`utils/medioDeLaCara.ts`); si no se puede,
+     * no se publica con esa cara: antes eso que dejar el uid de la cuenta en una publicación del alter ego.
+     */
+    let url = resultado.url;
+    if (hayQueRehospedar(url, quien.uid, user.uid)) {
+      try {
+        url = esVideo ? await uploadPostVideoFromUri(url, quien.uid) : (await uploadPostImageFromUri(url, quien.uid)).fullSize;
+      } catch {
+        setAviso(t('publicar.errorPublicar'));
+        return null;
+      }
+    }
     const postData: any = {
       userId: quien.uid,
       content: texto,
-      imageUrls: esVideo ? [] : [resultado.url],
-      imageUrlsThumbnails: esVideo ? [] : [resultado.url],
+      imageUrls: esVideo ? [] : [url],
+      imageUrlsThumbnails: esVideo ? [] : [url],
       ...(esVideo ? {} : { imageAspectRatios: [opciones.proporcion || (eleccion.formatoImagen === 'vertical' ? 9 / 16 : 1)] }),
-      ...(esVideo ? { videoUrl: resultado.url } : {}),
+      ...(esVideo ? { videoUrl: url } : {}),
       ...(esVideo && opciones.comoWeel && esWeelPosible ? { isWeel: true } : {}),
       ...(esVideo && resultado.assetId ? { videoAssetId: resultado.assetId } : {}),
       ...(!esVideo && resultado.assetId ? { assetIds: [resultado.assetId] } : {}),
@@ -330,7 +346,7 @@ export const useCrearPublicacion = (params: ParametrosDeCreacion) => {
       ).catch(() => null);
     }
     return postId ? String(postId) : null;
-  }, [user, resultado, caras, cara, idea, eleccion, esWeelPosible, estiloDe, alterEgos, realProfile]);
+  }, [user, resultado, caras, cara, idea, eleccion, esWeelPosible, estiloDe, alterEgos, realProfile, t]);
 
   return {
     t, idea, setIdea, estiloDe, quitarEstilo: () => setEstiloDe(undefined),

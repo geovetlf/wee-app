@@ -62,8 +62,16 @@ export const FUNCIONES_DE_MYWEES = [
 ] as const;
 export type FuncionDeMyWees = (typeof FUNCIONES_DE_MYWEES)[number];
 
-/** Las experiencias que se pueden añadir: las seis, y Weë Brain. Los ids son los del catálogo y no se renombran. */
-export const EXPERIENCIAS_DE_MYWEES = ['studio', 'design', 'chef', 'music', 'business', 'travel', 'brain'] as const;
+/**
+ * Las experiencias que se pueden añadir. Los ids son los del catálogo y no se renombran.
+ *
+ * ALCANCE DEL LANZAMIENTO (decisión del dueño, 2026-11-27, constants/weeAiLanzamiento.ts): Weë Music y Weë Design no
+ * existen y el Studio antiguo (`studio` → la pantalla con Filmmaker) no se ofrece: Video corto vive en la portada de
+ * WeëAI. Un acceso que alguien ya tuviera guardado a una de ellas deja de leerse (regla 2: lo que no se entiende no se
+ * pinta) y no abre nada cerrado. Chef y Travel son funciones sorpresa, a la vista: se pueden añadir (Travel abre su
+ * conversación real, no la demo). Lo vigila `functions/test/weeai-lanzamiento.test.mjs`.
+ */
+export const EXPERIENCIAS_DE_MYWEES = ['chef', 'business', 'travel', 'brain'] as const;
 export type ExperienciaDeMyWees = (typeof EXPERIENCIAS_DE_MYWEES)[number];
 
 export interface AccesoDeMyWees {

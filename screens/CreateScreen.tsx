@@ -22,7 +22,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { useUserProfile } from '../contexts/UserProfileContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { postsService } from '../services/firestoreService';
-import { uploadPostImage, uploadPostVideoFromUri } from '../services/storageService';
+import { uploadPostImage, uploadPostImageFromUri, uploadPostVideoFromUri } from '../services/storageService';
+import { hayQueRehospedar } from '../utils/medioDeLaCara';
+import { MAX_WEEL_SEC } from '../utils/publicacionDeWeeAi';
 import { PostPlace, etiquetaDeLugar } from '../data/places';
 import { MURO_GENERAL } from '../utils/sectionFeed';
 import { nombreDeComunidad } from '../utils/comunidadesDeWee';
@@ -418,7 +420,9 @@ const CreateScreen: React.FC = () => {
    * real: no se recorta, no se convierte y no interviene ninguna IA.
    */
   const isWeel = presetKind === 'weel';
-  const maxVideoDurationSeconds = 15;
+  /* Weëls y vídeos de hasta 30 s (decisión del dueño, 2026-11-27: los Weëls pasan de 15 a 30 s, lo que permite Seedance 2.5; antes 15). */
+  /* Un solo límite para los Weëls, el mismo en la app y en el servidor (decisión del dueño, 2026-11-27: 30 s). */
+  const maxVideoDurationSeconds = MAX_WEEL_SEC;
   const notifyVideoTooLong = (seconds: number) => {
     const title = t(isWeel ? 'composer.weelTooLong' : 'composer.videoTooLong');
     /* Segundos o minutos, y con la forma que le toque a cada número. */
@@ -718,7 +722,11 @@ const CreateScreen: React.FC = () => {
            * Antes un vídeo generado ni siquiera llegaba aquí; ahora llega y no
            * se copia (Fase 11).
            */
-          if (media.assetId) {
+          /*
+           * PRIV-07A (2026-11-27): salvo con un Perfil Weë, si la dirección del material lleva la carpeta de la cuenta
+           * (`utils/medioDeLaCara.ts`). Entonces se sube a la carpeta de esa cara, como cualquier vídeo nuevo.
+           */
+          if (media.assetId && !hayQueRehospedar(media.uri, userProfile?.uid, user.uid)) {
             videoUrl = media.uri;
             videoAssetId = media.assetId;
           } else {
@@ -750,8 +758,12 @@ const CreateScreen: React.FC = () => {
                * mismo píxel. Con id, se referencia (Fase 11).
                */
               if (media.assetId) {
-                imageUrls.push(media.uri);
-                thumbnailUrls.push(media.uri);
+                /* PRIV-07A: con un Perfil Weë, lo que vive en la carpeta de la cuenta se sube a la de la cara. */
+                const propia = hayQueRehospedar(media.uri, userProfile?.uid, user.uid)
+                  ? (await uploadPostImageFromUri(media.uri, userProfile!.uid)).fullSize
+                  : media.uri;
+                imageUrls.push(propia);
+                thumbnailUrls.push(propia);
                 assetIds.push(media.assetId);
                 continue;
               }
@@ -931,11 +943,6 @@ const CreateScreen: React.FC = () => {
       <Text style={[styles.textoContador, { color: isTextOverLimit ? theme.colors.error : theme.colors.textSecondary }]}>
         {postText.length}/{maxTextLength}
       </Text>
-      {isWeel && (
-        <Text style={[styles.kindHint, { color: theme.colors.textSecondary }]}>
-          {t('composer.weelHint', { segundos: maxVideoDurationSeconds })}
-        </Text>
-      )}
       {/* «Haz tu Weël sobre esto»: de qué titular habla este Weël (el titular es del medio y no se traduce). */}
       {respondeA ? (
         <Text style={[styles.kindHint, { color: theme.colors.text }]} numberOfLines={2}>
@@ -1549,7 +1556,8 @@ const CreateScreen: React.FC = () => {
         </TouchableOpacity>
 
         {/* Título de UNA palabra; el único botón principal vive abajo (no se duplica arriba). */}
-        <Text style={[styles.headerTitulo, { color: tinta }]} numberOfLines={1}>{t('composer.kindPost')}</Text>
+        {/* Similitud (leyes de UX §2.6, 2026-11-27): el título dice lo que se está creando —Publicación, Weël o Encuesta—, no siempre «Publicación». */}
+        <Text style={[styles.headerTitulo, { color: tinta }]} numberOfLines={1}>{t(isWeel ? 'composer.kindWeel' : abreEncuesta ? 'composer.poll' : 'composer.kindPost')}</Text>
 
         {/* Hueco del ancho del cierre para que el título quede centrado de verdad. */}
         <View style={styles.cerrar} />
@@ -1593,6 +1601,16 @@ const CreateScreen: React.FC = () => {
             {/* La píldora «Public» se retiró por decisión del dueño (2026-11-05): toda publicación sigue siendo pública. */}
           </View>
 
+          {/*
+            PROXIMIDAD (leyes de UX §2.3, decisión del dueño del 2026-11-27): la regla del Weël es AYUDA, no entrada: va fuera del
+            campo, bajo el título que dice el tipo. Y sin promesas que no existen (§2.4): `composer.weelHint` prometía un
+            watermark que Weë no pone; se dice solo el formato y el tope (clave provisional `publicar.formatoWeelDesc`).
+          */}
+          {isWeel ? (
+            <Text style={[styles.kindHint, { color: theme.colors.textSecondary }]}>
+              {t('publicar.formatoWeelDesc', { segundos: maxVideoDurationSeconds })}
+            </Text>
+          ) : null}
           {renderTextInput()}
           {renderLugar()}
           {renderMediaPreview()}

@@ -3,14 +3,16 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme, enTemaOscuro } from '../contexts/ThemeContext';
 import { useIdioma } from '../contexts/IdiomaContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { useBrainChat } from '../hooks/useBrainChat';
 import { SpecialistAction } from '../constants/specialists';
 import { useEspecialista } from '../hooks/useEspecialista';
-import { experienceLabel, getExperienceById, WeeExperience } from '../constants/weeExperiences';
+import { getExperienceById, WeeExperience } from '../constants/weeExperiences';
+import { estaRetirada, rotuloDeExperiencia } from '../constants/weeAiLanzamiento';
+import { tipoDeExperiencia } from '../utils/publicacionDeWeeAi';
 import { BrainMessage } from '../services/brainService';
 import CreatorShell from '../components/creator/CreatorShell';
 import { useEnEspacioProfesional } from '../contexts/EspacioProfesionalContext';
@@ -113,7 +115,16 @@ const BrainChatScreen: React.FC = () => {
   const chat = useBrainChat();
 
   const wallet = useWallet();
-  const [draft, setDraft] = useState('');
+  /*
+   * LO QUE YA SE ESCRIBIÓ EN LA PORTADA DE WEËAI (2026-11-27). La caja sin tipo de la portada trae aquí lo escrito
+   * (`Specialist { id: 'brain', goal }`): se deja en la caja, NO se envía solo —sin precio a la vista no se envía nada—.
+   */
+  const route = useRoute<any>();
+  const objetivoDeLaPortada: string = typeof route.params?.goal === 'string' ? route.params.goal : '';
+  const [draft, setDraft] = useState(objetivoDeLaPortada);
+  useEffect(() => {
+    if (objetivoDeLaPortada) setDraft(objetivoDeLaPortada);
+  }, [objetivoDeLaPortada]);
   const [attachment, setAttachment] = useState<string | null>(null);
   const [webSearch, setWebSearch] = useState(false);
   const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
@@ -156,7 +167,8 @@ const BrainChatScreen: React.FC = () => {
   const suggestion: WeeExperience | null = useMemo(() => {
     if (!lastWee?.suggestedExperience || suggestionDismissed === lastWee.key) return null;
     const exp = getExperienceById(lastWee.suggestedExperience);
-    return exp && exp.id !== 'brain' ? exp : null;
+    /* Una retirada del lanzamiento (Weë Music, 2026-11-27) no se ofrece aunque llegue en una respuesta vieja. */
+    return exp && exp.id !== 'brain' && !estaRetirada(exp.id) ? exp : null;
   }, [lastWee, suggestionDismissed]);
 
   const lastUserText = [...bubbles].reverse().find((b) => b.role === 'user')?.text || '';
@@ -221,8 +233,15 @@ const BrainChatScreen: React.FC = () => {
     }
   };
 
+  /*
+   * Imagen, Video corto y Editar mi foto son las tres acciones de WeëAI (decisión del dueño, 2026-11-27): si Weë Brain
+   * deriva a una de ellas, se abre su pantalla de crear con la idea ya escrita —no el flujo con el nombre de Weë Design,
+   * que no existe en el lanzamiento—. Lo demás (Chef, Travel, Moda…) va a su conversación guiada de siempre.
+   */
   const goToSpecialist = (exp: WeeExperience) => {
-    navigation.navigate('CreatorFlow', { experienceId: exp.id, goal: lastUserText || undefined });
+    const tipo = tipoDeExperiencia(exp.id);
+    if (tipo) navigation.navigate('CrearPublicacion', { tipo, ...(lastUserText ? { idea: lastUserText } : {}) });
+    else navigation.navigate('CreatorFlow', { experienceId: exp.id, goal: lastUserText || undefined });
   };
 
   /*
@@ -495,10 +514,10 @@ const BrainChatScreen: React.FC = () => {
                   "Hogar & Diseño", no "Weë Home" (fase 2E-56).
                 */}
                 <Text style={[styles.bubbleText, { color: theme.colors.text }]}>
-                  {t('weeai.brainBetterFit', { emoji: suggestion.emoji, especialista: experienceLabel(suggestion, t) })}
+                  {t('weeai.brainBetterFit', { emoji: suggestion.emoji, especialista: rotuloDeExperiencia(suggestion, t) })}
                 </Text>
                 <View style={styles.chipRow}>
-                  <Chip label={t('weeai.goToSpecialist', { especialista: experienceLabel(suggestion, t) })} icon="arrow-forward-outline" active onPress={() => goToSpecialist(suggestion)} />
+                  <Chip label={t('weeai.goToSpecialist', { especialista: rotuloDeExperiencia(suggestion, t) })} icon="arrow-forward-outline" active onPress={() => goToSpecialist(suggestion)} />
                   <Chip label={t('weeai.stayHere')} onPress={() => setSuggestionDismissed(lastWee?.key || null)} />
                 </View>
               </View>

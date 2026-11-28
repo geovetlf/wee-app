@@ -61,7 +61,7 @@ type Estado = 'listo' | 'borrando' | 'reautenticar' | 'error';
 
 const EliminarCuentaScreen: React.FC = () => {
   const { t, formato, locale } = useIdioma();
-  const { espejo } = useDireccion();
+  const dir = useDireccion();
   const { balance } = useWallet();
   const { theme } = useTheme();
   /* El rojo como TEXTO: en el tema oscuro #DC2626 no llega a 4,5:1 y se usa #F87171 (el botón relleno sigue en #DC2626 con texto blanco). */
@@ -127,7 +127,7 @@ const EliminarCuentaScreen: React.FC = () => {
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
         >
-          <Ionicons name="arrow-back" size={24} color={theme.colors.text} style={espejo} />
+          <Ionicons name="arrow-back" size={24} color={theme.colors.text} style={dir.espejo} />
         </TouchableOpacity>
         <Text style={[styles.titulo, { color: theme.colors.text }]} accessibilityRole="header">
           {t('cuenta.title')}

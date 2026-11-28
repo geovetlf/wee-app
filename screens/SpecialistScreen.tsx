@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform, BackHandler } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import IconoDireccional from '../components/IconoDireccional';
@@ -13,6 +13,7 @@ import { SpecialistAction, SpecialistExample } from '../constants/specialists';
 import { useEspecialista } from '../hooks/useEspecialista';
 import { creatorService, CreatorJob, claveDelEstado } from '../services/creatorService';
 import CreatorShell from '../components/creator/CreatorShell';
+import { destinoDeSeccionCerrada } from '../constants/weeAiLanzamiento';
 import BrainChatScreen from './BrainChatScreen';
 import StudioScreen from './StudioScreen';
 import DesignScreen from './DesignScreen';
@@ -100,6 +101,17 @@ const SpecialistScreen: React.FC = () => {
       return () => sub.remove();
     }, [herramientasAbiertas])
   );
+
+  /*
+   * ALCANCE DEL LANZAMIENTO (decisión del dueño, 2026-11-27): Weë Music y Weë Design no existen, y de Weë Travel solo
+   * se alcanza su conversación real, no la portada de la demo. Quien llega aquí por la dirección (/weeai/seccion/music),
+   * por un acceso viejo o por un enlace antiguo se va a donde toca, sin pintar nada de lo cerrado.
+   */
+  const cerrada = destinoDeSeccionCerrada(id);
+  useEffect(() => {
+    if (cerrada) navigation.replace(cerrada.ruta, cerrada.params);
+  }, [cerrada?.ruta, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (cerrada) return null;
 
   if (!spec) {
     navigation.navigate('WeeCreator');

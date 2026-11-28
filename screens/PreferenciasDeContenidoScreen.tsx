@@ -8,7 +8,10 @@ import { useResponsive } from '../hooks/useResponsive';
 import { useDireccion } from '../hooks/useDireccion';
 import { usePreferenciasDeContenido } from '../hooks/usePreferenciasDeContenido';
 import IconoDireccional from '../components/IconoDireccional';
-import { SECCIONES_VISIBLES } from '../constants/motoresDeContenido';
+import EspacioDeEscritura from '../components/EspacioDeEscritura';
+import { RellenoDeMarca } from '../components/GradienteDeMarca';
+import { MARCA } from '../constants/marca';
+import { SECCIONES_VISIBLES, GRUPOS_DE_SECCIONES, SeccionVisible } from '../constants/motoresDeContenido';
 import { NIVELES, NivelDeSeccion, nivelDe } from '../utils/preferenciasDeContenido';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
 import { scale } from '../utils/scale';
@@ -41,7 +44,7 @@ const PreferenciasDeContenidoScreen: React.FC = () => {
   const tinta = theme.colors.text;
 
   return (
-    <View style={[styles.contenedor, { backgroundColor: theme.colors.background }]}>
+    <EspacioDeEscritura style={[styles.contenedor, { backgroundColor: theme.colors.background }]}>
       <View style={[styles.cabecera, dir.contenedor, { paddingTop: isDesktop ? SPACING.md : insets.top + SPACING.sm }]}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.atras} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('common.back')}>
           <IconoDireccional name="arrow-back" size={scale(24)} color={tinta} />
@@ -84,7 +87,11 @@ const PreferenciasDeContenidoScreen: React.FC = () => {
             </View>
           ) : null}
         </View>
-        {SECCIONES_VISIBLES.map((s) => {
+        {/* Región común (leyes de UX §2.12, 2026-11-27): seis grupos con su cabecera en vez de 32 filas seguidas. */}
+        {GRUPOS_DE_SECCIONES.map((g) => (
+          <View key={g.id} style={styles.grupo}>
+            <Text style={[styles.grupoTitulo, { color: theme.colors.textSecondary }, dir.texto]} accessibilityRole="header">{t(g.clave)}</Text>
+            {g.secciones.map((id) => SECCIONES_VISIBLES.find((x) => x.id === id)).filter((s): s is SeccionVisible => !!s).map((s) => {
           const nivel = nivelDe(prefs, s.id);
           const nombre = t('weels.motorCuenta', { seccion: t(s.clave) });
           return (
@@ -102,9 +109,10 @@ const PreferenciasDeContenidoScreen: React.FC = () => {
                       accessibilityRole="radio"
                       accessibilityLabel={t(CLAVE_DEL_NIVEL[n])}
                       accessibilityState={{ checked: puesta, disabled: !conSesion }}
-                      style={[styles.opcion, { borderColor: puesta ? '#F5B731' : theme.colors.border, backgroundColor: puesta ? '#F5B731' : 'transparent' }]}
+                      style={[styles.opcion, { borderColor: puesta ? MARCA.primario : theme.colors.border, backgroundColor: puesta ? MARCA.primario : 'transparent' }]}
                     >
-                      <Text style={[styles.opcionTexto, { color: puesta ? '#0A0A0A' : tinta }]} numberOfLines={1}>{t(CLAVE_DEL_NIVEL[n])}</Text>
+                      {puesta && <RellenoDeMarca radio={BORDER_RADIUS.full} />}
+                      <Text style={[styles.opcionTexto, { color: puesta ? MARCA.sobrePrimario : tinta }]} numberOfLines={1}>{t(CLAVE_DEL_NIVEL[n])}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -112,8 +120,10 @@ const PreferenciasDeContenidoScreen: React.FC = () => {
             </View>
           );
         })}
+          </View>
+        ))}
       </ScrollView>
-    </View>
+    </EspacioDeEscritura>
   );
 };
 
@@ -136,6 +146,8 @@ const styles = StyleSheet.create({
   opciones: { flexDirection: 'row', gap: SPACING.xs },
   opcion: { paddingHorizontal: SPACING.sm, minHeight: 36, borderRadius: BORDER_RADIUS.full, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   opcionTexto: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
+  grupo: { marginTop: SPACING.md },
+  grupoTitulo: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold, letterSpacing: 0.6, marginBottom: SPACING.xs },
 });
 
 export default PreferenciasDeContenidoScreen;

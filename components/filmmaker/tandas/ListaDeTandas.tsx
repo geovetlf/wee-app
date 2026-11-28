@@ -63,7 +63,7 @@ export const ListaDeTandas: React.FC<Props> = ({ estado, ancho, compacto, selecc
               {e !== 'none' && e !== 'review' ? <PastillaDeEstado estado={e} /> : null}
               <View style={[styles.editar, dir.contenedor]}>
                 <Text style={[textoPortada(13, '600'), { color: P.tinta }]}>{t('filmmakerTandas.options')}</Text>
-                <Ionicons name={dir.esRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={P.tinta} />
+                <Ionicons name="chevron-forward" size={16} color={P.tinta} style={dir.espejo} />
               </View>
             </View>
           </View>

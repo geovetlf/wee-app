@@ -22,7 +22,8 @@ import CabeceraDeSeccion from '../components/creator/CabeceraDeSeccion';
 import { CreacionRapida, HeroDelStudio, MasHerramientas, TarjetaFilmmaker } from '../components/studio/PortadaStudio';
 import { ControlesElegidos } from '../components/studio/StudioControles';
 import { AreaDeStudio } from '../constants/studioTools';
-import { ENTRADAS_DE_EXPLORAR, EntradaDeStudio, abreElMundo3D, abreLaProduccion, entradaPorId } from '../constants/studioExperiences';
+import { ENTRADAS_DE_EXPLORAR, EntradaDeStudio, FILMMAKER_EN_LA_APP, abreElMundo3D, abreLaProduccion, entradaPorId } from '../constants/studioExperiences';
+import { WEE_DESIGN_EN_LA_APP } from '../constants/weeAiLanzamiento';
 import { Adjunto, ContextoDeExperiencia } from '../constants/weeWorkspaces';
 import { contextoDeCreacion, duracionEnElTexto } from '../utils/contextoDeCreacion';
 import { destinoDeIntencion } from '../utils/destinoDeIntencion';
@@ -422,7 +423,8 @@ const StudioScreen: React.FC = () => {
             ) : (
               <View style={styles.portada}>
                 <CabeceraDeSeccion soloIdentidad nombre="Studio" lema={t('studio.slogan')} />
-                <HeroDelStudio onFilmmaker={() => navigation.navigate('Production', {})} onAbrir={(entrada) => setPanel(entrada)} />
+                {/* Filmmaker fuera del lanzamiento (2026-11-27): sin su puerta, ni la ficha ni la tarjeta (QA-07). */}
+                <HeroDelStudio onFilmmaker={FILMMAKER_EN_LA_APP ? () => navigation.navigate('Production', {}) : undefined} onAbrir={(entrada) => setPanel(entrada)} />
               </View>
             )}
 
@@ -505,9 +507,9 @@ const StudioScreen: React.FC = () => {
             ) : (
               <>
                 <CreacionRapida onAbrir={(entrada) => setPanel(entrada)} />
-                <TarjetaFilmmaker onAbrir={() => navigation.navigate('Production', {})} />
+                {FILMMAKER_EN_LA_APP ? <TarjetaFilmmaker onAbrir={() => navigation.navigate('Production', {})} /> : null}
                 <MasHerramientas
-                  onDesign={() => navigation.navigate('Specialist', { id: 'design' })}
+                  onDesign={WEE_DESIGN_EN_LA_APP ? () => navigation.navigate('Specialist', { id: 'design' }) : undefined}
                   onProyectos={() => navigation.navigate('Projects')}
                   otras={ENTRADAS_DE_EXPLORAR.filter((e) => e.id !== 'more').map((e) => ({
                     id: e.id,

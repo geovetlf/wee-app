@@ -30,7 +30,7 @@ import { postsService, Post, repostsService } from '../services/firestoreService
 import { voteService } from '../services/voteService';
 import { formatNumber } from '../utils/formatoCorto';
 import { ProfileStackParamList } from '../navigation/ProfileStackNavigator';
-import DrawerMenu from '../components/DrawerMenu';
+import IconoDireccional from '../components/IconoDireccional';
 import AvatarPicker, { isDiceBearUrl } from '../components/avatars/AvatarPicker';
 import AvatarDisplay from '../components/avatars/AvatarDisplay';
 import PostCard from '../components/PostCard';
@@ -51,7 +51,7 @@ const ProfileScreen: React.FC = () => {
   const { theme, setThemeMode } = useTheme();
   /* Monocromo (2026-11-16): el estado activo se dice con tinta, no con dorado; el degradado queda para la acción principal. */
   const tinta = theme.dark ? '#FAFAFA' : '#0A0A0A';
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { userProfile, loading: profileLoading, error: profileError, updateProfile, hasWeeProfile, activeProfileType, switchIdentity } = useUserProfile();
   const navigation = useNavigation<ProfileScreenNavigationProp>();
   /*
@@ -80,7 +80,6 @@ const ProfileScreen: React.FC = () => {
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
   const currentScrollPosition = useRef(0);
-  const [drawerVisible, setDrawerVisible] = useState(false);
   const [showEditDropdown, setShowEditDropdown] = useState(false);
 
   useEffect(() => {
@@ -259,24 +258,13 @@ const ProfileScreen: React.FC = () => {
     });
   }, [userPosts, navigation]);
 
-  /*
-   * ESTA FUNCIÓN VA AQUÍ, NO MÁS ABAJO.
-   *
-   * La usa el botón "Volver al Login" del estado de error, y ese estado sale por
-   * un `return` temprano que está debajo. Declarada después, cuando se pulsaba
-   * el botón la constante todavía no existía y saltaba "Cannot access
-   * 'handleLogout' before initialization": el botón no hacía nada.
-   *
-   * Solo se ha movido de sitio: hace exactamente lo mismo que hacía.
-   */
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (error) {
-      console.error('Error logging out:', error);
-      notify(t('common.error'), t('profile.signOutFailed'));
-    }
+  /* Atrás: a donde venías; si no hay historia (se entró por un enlace), al Wäll. Va aquí, antes de
+   * los `return` tempranos, porque también la usa el estado de error. */
+  const volver = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else (navigation as any).navigate('Home', { screen: 'Landing' });
   };
+
 
   if (profileLoading) {
     return (
@@ -301,10 +289,12 @@ const ProfileScreen: React.FC = () => {
         </Text>
         <TouchableOpacity 
           style={[styles.retryButton, { backgroundColor: theme.colors.accent }]}
-          onPress={() => handleLogout()}
+          onPress={volver}
+          accessibilityRole="button"
         >
+          {/* QA-26: un error al cargar TU perfil no te saca de Weë. Antes el único botón cerraba la sesión («Volver al Login»). */}
           <RellenoDeMarca radio={8} />
-          <Text style={styles.retryButtonText}>{t('profile.backToLogin')}</Text>
+          <Text style={styles.retryButtonText}>{t('common.back')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -384,7 +374,9 @@ const ProfileScreen: React.FC = () => {
           console.log('📍 URI:', avatarData.uri);
 
           // Subir la imagen a Firebase Storage (ahora retorna fullSize y thumbnail)
-          const { fullSize, thumbnail } = await uploadProfileImageFromUri(avatarData.uri, user.uid);
+          // A la carpeta de la cara que se edita (`updateProfile` cambia el perfil ACTIVO): la URL es pública y
+          // con la de la cuenta delataba quién está detrás de un Perfil Weë (PRIV-07A, 2026-11-27).
+          const { fullSize, thumbnail } = await uploadProfileImageFromUri(avatarData.uri, userProfile?.uid || user.uid);
 
           console.log('✅ Imagen subida exitosamente');
           console.log('📎 Full size URL:', fullSize?.substring(0, 50));
@@ -468,7 +460,7 @@ const ProfileScreen: React.FC = () => {
       if (result.canceled || !result.assets[0]) return;
 
       setUploadingBanner(true);
-      const { fullSize } = await uploadBannerImageFromUri(result.assets[0].uri, user.uid);
+      const { fullSize } = await uploadBannerImageFromUri(result.assets[0].uri, userProfile?.uid || user.uid); // PRIV-07A: carpeta de la cara
       await updateProfile({ bannerURL: fullSize });
     } catch (error) {
       console.error('Error uploading banner:', error);
@@ -513,11 +505,15 @@ const ProfileScreen: React.FC = () => {
     <TouchableOpacity
       style={[
         styles.tabButton,
-              ]}
+        /* La pestaña puesta lleva su raya, no solo otro color (coordinación UX, 2026-11-28: el puesto tiene que verse). */
+        { borderBottomColor: activeTab === tab ? tinta : 'transparent' },
+      ]}
       onPress={() => setActiveTab(tab)}
       activeOpacity={0.7}
+      accessibilityState={{ selected: activeTab === tab }}
     >
       <Text
+        numberOfLines={1}
         style={[
           styles.tabLabel,
           {
@@ -712,22 +708,23 @@ const ProfileScreen: React.FC = () => {
             </View>
           )}
 
-          {/* Header flotante sobre el banner */}
+          {/*
+            VOLVER, NO ☰ (decisión del dueño, 2026-11-28; mapa en _coordinacion-ux-2026-11-28/INFORME.md).
+            El perfil no es una pestaña de la barra —la última pestaña CAMBIA de cara—: se entra desde la cabecera del
+            Home, desde el ☰ o desde la barra lateral, así que es una pantalla de segundo nivel y lleva la flecha atrás,
+            igual que el perfil de otra persona (UserProfileScreen). El ⚙ ya no se repite aquí arriba: Configuración
+            está una sola vez, junto a «Editar perfil» y «Compartir» (ley de carga cognitiva).
+          */}
           <View style={[styles.floatingHeader, { paddingTop: insets.top + 8 }]}>
             <TouchableOpacity
               style={[styles.floatingHeaderBtn, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
-              onPress={() => setDrawerVisible(true)}
+              onPress={volver}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.back')}
+              hitSlop={8}
             >
-              <IconoDeTrazo name="menu" size={22} color="#fff" />
+              <IconoDireccional name="arrow-back" size={22} color="#fff" />
             </TouchableOpacity>
-            <View style={styles.floatingHeaderRight}>
-              <TouchableOpacity
-                style={[styles.floatingHeaderBtn, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
-                onPress={handleSettingsPress}
-              >
-                <IconoDeTrazo name="settings-outline" size={20} color="#fff" />
-              </TouchableOpacity>
-            </View>
           </View>
         </TouchableOpacity>
 
@@ -847,7 +844,7 @@ const ProfileScreen: React.FC = () => {
               onPress={handleEditProfile}
               activeOpacity={0.8}
             >
-              <Text style={[styles.editButtonText, { color: theme.colors.text }]}>{t('profile.editProfile')}</Text>
+              <Text style={[styles.editButtonText, { color: theme.colors.text }]} numberOfLines={1}>{t('profile.editProfile')}</Text>
               <IconoDeTrazo name="chevron-down" size={16} color={theme.colors.text} />
             </TouchableOpacity>
             <TouchableOpacity
@@ -862,6 +859,8 @@ const ProfileScreen: React.FC = () => {
               style={[styles.settingsIconButton, { backgroundColor: theme.colors.surface, borderColor: 'transparent' }]}
               onPress={handleSettingsPress}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={t('menu.settings')}
             >
               <IconoDeTrazo name="settings-outline" size={20} color={theme.colors.text} />
             </TouchableOpacity>
@@ -1009,7 +1008,6 @@ const ProfileScreen: React.FC = () => {
       )}
 
       {/* Drawer menu */}
-      <DrawerMenu visible={drawerVisible} onClose={() => setDrawerVisible(false)} />
     </View>
   );
 };
@@ -1188,20 +1186,23 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    minWidth: 0,
   },
+  /* Una línea: a 320 «Editar perfil» se partía en dos y descuadraba la fila (coordinación UX, 2026-11-28). */
   editButtonText: {
     fontSize: 14,
     fontWeight: '600',
+    flexShrink: 1,
   },
   shareButton: {
     flexDirection: 'row',
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1239,14 +1240,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginTop: 8,
   },
+  /* Ancho según la palabra (flexBasis auto) y el sobrante repartido: «Publicaciones» no se corta y «Likes» no sobra. */
   tabButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+    borderBottomWidth: 2,
   },
+  /* 13 y una línea: «Publicaciones» entra entera a 320 sin salirse por el borde. */
   tabLabel: {
-    fontSize: 14,
+    fontSize: 13,
   },
   postsSection: {
     marginTop: 0,

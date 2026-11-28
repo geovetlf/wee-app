@@ -87,7 +87,12 @@ export const PORTADA_DE_WEEAI = {
  * Para revisarla en el entorno de pruebas se enciende al arrancar la web o Metro:
  *     EXPO_PUBLIC_WEEMUSIC_UI=1
  */
-export const MUSICA_EN_LA_UI: boolean = process.env.EXPO_PUBLIC_WEEMUSIC_UI === '1';
+/*
+ * 2026-11-27 — RETIRADA (decisión del dueño): Weë Music no existe en el lanzamiento, «ni escondido». La bandera ya no se
+ * enciende con EXPO_PUBLIC_WEEMUSIC_UI: queda en `false` fijo y nadie la lee (Herramientas ya no tiene fila de Music).
+ * Ver constants/weeAiLanzamiento.ts.
+ */
+export const MUSICA_EN_LA_UI: boolean = false;
 
 /**
  * Todas, sin excepción. Es la lista con la que se resuelve un identificador:

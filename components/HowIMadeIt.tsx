@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native
 import { IconoDeTrazo } from './icons/IconoDeTrazo';
 import { useTheme } from '../contexts/ThemeContext';
 import { useIdioma } from '../contexts/IdiomaContext';
-import { claveDelTipo, herramientaVisible, nombraUnaExperiencia } from '../utils/publicacionDeWeeAi';
+import { claveDelTipo, claveDeCapacidad, herramientaVisible, nombraUnaExperiencia } from '../utils/publicacionDeWeeAi';
 import { sinEspaciadoSiSeUne } from '../i18n/caja';
 import { Post } from '../services/firestoreService';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
@@ -27,7 +27,9 @@ const HowIMadeIt: React.FC<HowIMadeItProps> = ({ post }) => {
 
   /* Lo guardado no se toca; el nombre de una sección de Weë se pinta con su grafía de hoy (utils/sectionFeed.ts). */
   /* Ningún nombre de experiencia a la vista (decisión del dueño, 2026-11-23): lo guardado se pinta como «WeëAI · <qué se hizo>». */
-  const herramienta = herramientaVisible(post.aiTools, post.weeAi ? t(claveDelTipo(post.weeAi.tipo)) : undefined);
+  /* Y si salió de una función sorpresa, la capacidad: «WeëAI · Recetas» (leyes de UX §2.14, 2026-11-27). */
+  const capacidad = post.weeAi ? claveDelTipo(post.weeAi.tipo) : claveDeCapacidad(post.aiTools);
+  const herramienta = herramientaVisible(post.aiTools, capacidad ? t(capacidad) : undefined);
   const tools = herramienta ? [herramienta] : [];
   const prompt = (post.aiPrompt || '').trim();
   /* Un «Cómo lo hice» antiguo que la app escribió con el nombre de la experiencia no se enseña (el dato se queda guardado). */

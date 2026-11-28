@@ -17,8 +17,8 @@ export type EstiloDeImagen = 'auto' | 'real' | 'ilustracion' | 'cine' | 'anime';
 /** 'auto' es «Que Weë elija»: la duración automática del motor de video. */
 export type Duracion = 'auto' | number;
 
-/** Un Weël dura como mucho 15 s (regla del producto: CLAUDE.md, docs/UX.md; el servidor aplica la misma, `MAX_WEEL_SEC`). */
-export const MAX_WEEL_SEC = 15;
+/** Un Weël dura como mucho 30 s (decisión del dueño, 2026-11-27: los Weëls pasan de 15 a 30 s, lo que permite Seedance 2.5; antes 15); el servidor aplica la misma, `MAX_WEEL_SEC`. */
+export const MAX_WEEL_SEC = 30;
 
 /** Qué experiencia de Weë Brain atiende cada cosa. Solo cambia el contexto: es la misma inteligencia (CLAUDE.md §10). */
 export const EXPERIENCIA_DE: Record<TipoDeCreacion, 'design' | 'studio' | 'photo'> = { imagen: 'design', video: 'studio', editar: 'photo' };
@@ -34,7 +34,7 @@ export const ESTILOS: readonly { id: EstiloDeImagen; clave: string }[] = [
 /**
  * LO QUE PERMITE EL MODELO, sin cifras escritas aquí: el mínimo y el máximo de los modelos de video INTEGRADOS del espejo
  * del cliente (`constants/filmmakerModelos.ts`, que `functions/test/filmmaker-especificaciones.test.mjs` compara con la
- * fuente única del servidor, `seedance-capacidades.ts`). Un Weël, además, no pasa de 15 s.
+ * fuente única del servidor, `seedance-capacidades.ts`). Un Weël, además, no pasa de 30 s.
  */
 export const limitesDeDuracion = (weel: boolean): { min: number; max: number } | null => {
   const rangos = MODELOS_DE_FILMMAKER
@@ -109,3 +109,26 @@ export const nombraUnaExperiencia = (texto: string): boolean => NOMBRES_DE_EXPER
 /** Lo que se pinta como herramienta: «WeëAI» y, si se conoce, qué se hizo (ya traducido por quien llama). */
 export const herramientaVisible = (aiTools: string[] | undefined, funcion?: string): string | null =>
   (aiTools || []).some(Boolean) || funcion ? [HERRAMIENTA_WEEAI, funcion].filter(Boolean).join(' · ') : null;
+
+/*
+ * «CÓMO LO HICE» NOMBRA LA CAPACIDAD (leyes de UX §2.14, decisión del dueño del 2026-11-27). Una publicación que salió de
+ * una función sorpresa (Chef, Travel, Moda) lleva en `aiTools` la firma antigua de su experiencia —«WeëChef»…—, que NO se
+ * enseña (arriba). En su lugar se dice QUÉ se hizo, como con Imagen o Video corto: «WeëAI · Recetas», «WeëAI · Viajes»,
+ * «WeëAI · Moda». Solo claves: quien pinta resuelve con `t()`. Los datos guardados no cambian.
+ * Claves provisionales (las de las secciones de los titulares y el filtro de Moda) hasta las de la capacidad
+ * («Receta desde una foto», «Arma tu viaje»): lista de claves del informe _leyes-ux-2026-11-27.
+ */
+const CAPACIDAD_POR_FIRMA: readonly (readonly [RegExp, string])[] = [
+  [/\bWe[eë]\s?(AI\s+)?Chef\b/i, 'weels.motorSeccion_recetas'],
+  [/\bWe[eë]\s?(AI\s+)?Travel\b/i, 'weels.motorSeccion_viajes'],
+  [/\bWe[eë]\s?(AI\s+)?Fashion\b/i, 'weeai.filterFashion'],
+];
+
+/** La clave de la capacidad de WeëAI que firmó una publicación por su experiencia, o `undefined` si no es una función sorpresa. */
+export const claveDeCapacidad = (aiTools: string[] | undefined): string | undefined => {
+  for (const herramienta of aiTools || []) {
+    const fila = CAPACIDAD_POR_FIRMA.find(([firma]) => firma.test(herramienta || ''));
+    if (fila) return fila[1];
+  }
+  return undefined;
+};

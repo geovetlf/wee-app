@@ -202,6 +202,8 @@ const PostCard: React.FC<PostCardProps> = ({
   // Si es un repost, cargar el post original y el autor del repost
   // Si no es un repost, usar el post actual
   const isRepost = post.isRepost === true;
+  /* Un titular de un motor de contenido: cuerpo propio, misma fila de acciones (ver abajo). */
+  const esTitular = !!(post.motor && post.enlace);
   /* Los medios que no cargaron. Quitar una entrada es volver a intentarlo. */
   const [mediosRotos, setMediosRotos] = useState<Record<string, true>>({});
   const marcarRoto = useCallback((url: string) => setMediosRotos((m) => ({ ...m, [url]: true })), []);
@@ -228,6 +230,10 @@ const PostCard: React.FC<PostCardProps> = ({
    * que se podía estar de acuerdo dos veces con la misma publicación cambiando
    * de perfil, y el voto propio desaparecía al mirarlo desde la otra pantalla,
    * que ya usaba la cuenta. Es la misma unidad que las encuestas.
+   *
+   * Y POR ESO EL VOTO ES PRIVADO (PRIV-07A, 2026-11-27): bajo el uid de la cuenta, un voto dado desde el Perfil Weë
+   * unía las dos caras si cualquiera podía leerlo. `firestore.rules` solo deja leer a cada cual su propio voto
+   * (`leoMiVoto`); lo que ven los demás son los contadores de la publicación.
    */
   const { stats: voteStats, voteAgree, toggleVote, isLoading: isVoting } = useVote({
     postId: post.id!,
@@ -1354,7 +1360,14 @@ const PostCard: React.FC<PostCardProps> = ({
         </View>
       )}
 
+      {/*
+        TITULAR DE UN MOTOR (dueño, 2026-11-27): su cuerpo es la tarjeta del titular (imagen, titular, medio, «Haz tu
+        Weël») y DEBAJO la misma fila de reacciones, comentarios, guardar y compartir que cualquier publicación.
+      */}
+      {esTitular ? <TarjetaDeTitular post={post} incrustada /> : null}
+
       {/* Post original (o contenedor del repost) */}
+      {!esTitular && (<>
       {/*
         LA CAJA DEL REPOST NO EXISTE EN UN MURO.
         Fuera del muro la publicación ya es una tarjeta, así que enmarcar dentro
@@ -1511,6 +1524,7 @@ const PostCard: React.FC<PostCardProps> = ({
           </TouchableOpacity>
         ) : null}
       </View>
+      </>)}
 
       {/*
         LA FILA DE ACCIONES: CINCO, NO SIETE.
@@ -2106,13 +2120,10 @@ const styles = StyleSheet.create({
  * surta efecto, quien la monta le pasa funciones estables (`useCallback`).
  */
 /*
- * Motores de contenido (2026-11-26): un titular de una cuenta oficial de Weë no es una publicación de una persona —no
- * tiene autor que cargar, ni reacciones de persona—: se pinta con su propia tarjeta, que abre la fuente e invita a hacer
- * un Weël sobre él. Se decide AQUÍ, fuera de PostCard, para no alterar el orden de sus hooks.
+ * Motores de contenido: un titular de una cuenta oficial de Weë se pinta DENTRO de PostCard (`esTitular`), con la
+ * tarjeta del titular como cuerpo y la fila de reacciones de siempre debajo (decisión del dueño, 2026-11-27: «tiene que
+ * haber para reaccionar, para comentar, todos los botones de abajo»). Antes se pintaba aparte y sin reacciones.
  */
-const PublicacionOTitular: React.FC<PostCardProps> = (props) => {
-  if (props.post.motor && props.post.enlace) return <TarjetaDeTitular post={props.post} enMuro={props.variante === 'muro'} />;
-  return <PostCard {...props} />;
-};
+const PublicacionOTitular: React.FC<PostCardProps> = (props) => <PostCard {...props} />;
 
 export default React.memo(PublicacionOTitular);

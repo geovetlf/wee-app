@@ -28,6 +28,12 @@ interface Props {
   inspiradoEn?: string;
   onPublicar: (o: OpcionesDePublicar) => Promise<boolean>;
   onCerrar: () => void;
+  /**
+   * Cómo empieza «Mostrar mi idea» (efecto por defecto, leyes de UX §2.13, decisión del dueño del 2026-11-27). Encendido
+   * por defecto —la idea es lo que viaja con «Recrear este estilo»—; «Editar mi foto» lo pasa apagado porque esa idea
+   * puede describir a una persona real.
+   */
+  mostrarIdeaInicial?: boolean;
 }
 
 /**
@@ -35,17 +41,19 @@ interface Props {
  * —sin datos técnicos: ni modelos, ni proveedores, ni prompts internos—, con el interruptor «Mostrar mi idea» (esa idea
  * es la que viaja con «Recrear este estilo»). Publicar es gratis: no toca Credits.
  */
-const HojaDePublicar: React.FC<Props> = ({ visible, titulo, caras, cara, onCara, lineaDeComo, idea, inspiradoEn, onPublicar, onCerrar }) => {
+const HojaDePublicar: React.FC<Props> = ({ visible, titulo, caras, cara, onCara, lineaDeComo, idea, inspiradoEn, onPublicar, onCerrar, mostrarIdeaInicial = true }) => {
   const t = useT();
   const dir = useDireccion();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
   const [texto, setTexto] = useState('');
-  const [mostrarIdea, setMostrarIdea] = useState(true);
+  const [mostrarIdea, setMostrarIdea] = useState(mostrarIdeaInicial);
   const [publicando, setPublicando] = useState(false);
   const [fallo, setFallo] = useState(false);
 
-  useEffect(() => { if (visible) { setFallo(false); setPublicando(false); } }, [visible]);
+  // Al abrir, el interruptor vuelve a su valor inicial: nunca arrastra lo elegido para otra creación.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) { setFallo(false); setPublicando(false); setMostrarIdea(mostrarIdeaInicial); } }, [visible]);
 
   const publicar = async () => {
     setPublicando(true);

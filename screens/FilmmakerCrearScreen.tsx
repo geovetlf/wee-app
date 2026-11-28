@@ -190,7 +190,9 @@ const FilmmakerCrearScreen: React.FC = () => {
   useEffect(() => {
     if (!abrirId || !user || reabierta.current === abrirId) return;
     reabierta.current = abrirId;
+    let vivo = true;
     void filmmakerService.getProduction(abrirId).then((r) => {
+      if (!vivo) return;
       if (!r.ok) { setAviso(fraseDelFallo(r.fallo, t)); return; }
       const p = r.valor;
       const tipoLeido = tipoDeLaProduccion(p.production);
@@ -203,6 +205,7 @@ const FilmmakerCrearScreen: React.FC = () => {
       setTandas(tandasDesdeLaProduccion(p.production));
       setCapa(p.production.scenes.length ? 'tandas' : 'universo');
     });
+    return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abrirId, user]);
 
@@ -213,7 +216,7 @@ const FilmmakerCrearScreen: React.FC = () => {
     const tipoDemo = (tipoId ?? 'short') as TipoDeTaller;
     setTipoId(tipoDemo); setEstilo(estilo ?? 'anime'); setProduccionId('demo');
     const ideaPrevia = fraseDe(idea) || texto.trim();
-    setIdea((i) => poner(cambiarDeTipo(i, tipoDemo), 'idea', ideaPrevia || 'Una historia de ejemplo para ver la pantalla'));
+    setIdea((i) => poner(cambiarDeTipo(i, tipoDemo), 'idea', ideaPrevia || t('filmmaker.demoSampleIdea')));
     setTexto('');
     /* Un personaje «tuyo» de muestra para que «Continuar» quede habilitado y se pueda recorrer el flujo; el resto son los ejemplos rotulados. */
     const deLaPersona = personajes(refs.referencias).length;

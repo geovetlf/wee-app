@@ -192,9 +192,7 @@ export const ListaDeCaras: React.FC<ListaProps> = ({ plegable = false, onCambiad
               <Text style={[styles.crearTexto, dir.texto, { color: theme.colors.text }]} numberOfLines={1}>{t('alterEgo.create')}</Text>
               <Text style={[styles.quedan, { color: theme.colors.textSecondary }]} numberOfLines={1}>{t('alterEgo.remaining', { contador: quedan })}</Text>
             </Pressable>
-          ) : (
-            <Text style={[styles.lleno, dir.texto, { color: theme.colors.textSecondary }]}>{t('alterEgo.limitReached', { maximo: MAXIMO_DE_ALTER_EGOS })}</Text>
-          )}
+          ) : null /* Sin «Ya tienes el máximo de alter egos (1)»: con uno por cuenta no informa de nada (dueño, 2026-11-28). */}
         </>
       )}
     </View>

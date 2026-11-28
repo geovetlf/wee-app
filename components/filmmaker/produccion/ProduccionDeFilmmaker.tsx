@@ -77,7 +77,7 @@ const FilaDeToma: React.FC<{ cuadro: CuadroDeStoryboard; numero: number; escenaI
       {f === 'sin_unidad' ? null
         : f === 'no_disponible' ? nota(t(fase.porque === 'sin_guardar' ? 'filmmaker.takeNeedsSaving' : fase.porque === 'archivada' ? 'filmmaker.takeArchived' : 'filmmaker.takeNeedsReady'))
         : f === 'consultando' ? nota(t('filmmaker.takeChecking'))
-        : f === 'en_proceso' || f === 'terminando' ? (<>{nota(t(f === 'en_proceso' ? 'filmmaker.takeWorking' : 'filmmaker.takeLinking'), true)}{f === 'en_proceso' && guardada ? boton(t('filmmakerProd.cancelTake'), () => { void videoService.cancelTake({ productionId: guardada.productionId, sceneId: escenaId, unitId: idDePlano(cuadro.id), revision: guardada.revision, requirement: null, take: fase.toma }).then(onCambio); }) : null}</>)
+        : f === 'en_proceso' || f === 'terminando' ? (<>{nota(t(f === 'en_proceso' ? 'filmmaker.takeWorking' : 'filmmaker.takeLinking'), true)}{f === 'en_proceso' && guardada ? boton(t('common.cancel'), () => { void videoService.cancelTake({ productionId: guardada.productionId, sceneId: escenaId, unitId: idDePlano(cuadro.id), revision: guardada.revision, requirement: null, take: fase.toma }).then(onCambio); }) : null}</>)
         : f === 'error' ? (<>{nota(fraseDelRechazoDeToma(fase.rechazo, t, formato))}{boton(t('common.retry'), toma.reintentar)}</>)
         : eligiendo ? (
           <View style={{ gap: 8 }}>

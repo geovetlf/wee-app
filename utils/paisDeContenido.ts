@@ -19,6 +19,15 @@ export const paisDelAparato = (locales: readonly string[] = localesDelAparato())
   return null;
 };
 
-/** El país que manda: el elegido por la persona; si no eligió, el de su aparato. */
-export const paisEfectivo = (elegido: string | null | undefined, delAparato: string | null): string | null =>
-  (elegido && FORMA_DE_PAIS.test(elegido) ? elegido : null) ?? delAparato;
+const valido = (p: string | null | undefined): string | null => (p && FORMA_DE_PAIS.test(p) ? p : null);
+
+/**
+ * El país que manda: el elegido por la persona; si no eligió, el de la región de su aparato; y si el aparato no trae
+ * región (`es-419`, `es`), el que declaró al registrarse. Ninguno de los tres sale del GPS ni de la IP.
+ */
+export const paisEfectivo = (elegido: string | null | undefined, delAparato: string | null, delRegistro: string | null = null): string | null =>
+  valido(elegido) ?? valido(delAparato) ?? valido(delRegistro);
+
+/** El idioma base de un locale ('pt-BR' → 'pt', 'zh-TW' → 'zh'): el que se compara con el de cada fuente. */
+export const idiomaBase = (locale: string | null | undefined): string =>
+  String(locale || '').toLocaleLowerCase('en-US').split(/[-_]/)[0];

@@ -11,8 +11,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { useDireccion } from '../hooks/useDireccion';
 import { creatorService, CreatorJob, claveDelEstado } from '../services/creatorService';
 import { textoDeObjetivo } from '../i18n/servidor';
-import { getExperienceById, experienceLabel } from '../constants/weeExperiences';
-import { nombreVisibleDeExperiencia } from '../constants/myWeesDestinos';
+import { getExperienceById } from '../constants/weeExperiences';
+import { rotuloDeExperiencia } from '../constants/weeAiLanzamiento';
+import { esTrabajoParaPublicar, tipoDeExperiencia } from '../utils/publicacionDeWeeAi';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
 import { scale } from '../utils/scale';
 import { useEstiloWeeAi } from '../hooks/useEstiloWeeAi';
@@ -90,12 +91,17 @@ const HistorialScreen: React.FC = () => {
     }, [cargar]),
   );
 
-  const abrir = (job: CreatorJob) => navigation.navigate('CreatorFlow', { experienceId: job.experienceId, jobId: job.id });
+  /* Lo creado para publicar (Imagen, Video corto, Editar mi foto) se abre en su pantalla, como en un proyecto (ProjectScreen); lo demás, en su flujo. */
+  const abrir = (job: CreatorJob) => {
+    const tipo = tipoDeExperiencia(job.experienceId);
+    if (tipo && esTrabajoParaPublicar(job.answers)) navigation.navigate('CrearPublicacion', { tipo, jobId: job.id });
+    else navigation.navigate('CreatorFlow', { experienceId: job.experienceId, jobId: job.id });
+  };
 
   const fila = ({ item: job }: { item: CreatorJob }) => {
     const exp = getExperienceById(job.experienceId);
-    /* El nombre con el que la experiencia se presenta hoy; las seis y Weë Brain, con su grafía visible. */
-    const experiencia = exp ? nombreVisibleDeExperiencia(exp.id, experienceLabel(exp, t)) : 'Weë';
+    /* El nombre con el que se presenta hoy (2026-11-27): «Imagen», «Video corto», «Editar mi foto» para las tres acciones de WeëAI; nunca «WeëDesign» ni «WeëMusic». */
+    const experiencia = exp ? rotuloDeExperiencia(exp, t) : 'Weë';
     const cuando = fechaDe(job.createdAt);
     const estado = t(claveDelEstado[job.status]) ?? job.status;
     const objetivo = textoDeObjetivo(t, job.experienceId, job.goal);

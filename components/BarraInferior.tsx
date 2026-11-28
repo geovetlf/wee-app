@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { View, Text, StyleSheet, TouchableOpacity, Platform, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -83,6 +84,15 @@ export const DESTINOS: Destino[] = [
 /** El lado del círculo dorado de Crear. Sobresale un poco de la barra, sin cambiarle el alto. */
 const LADO_DE_CREAR = scale(46);
 
+/**
+ * LA PISTA DE LA PULSACIÓN LARGA, UNA SOLA VEZ (leyes de UX §2.10, decisión del dueño del 2026-11-27). Mantener pulsada la
+ * pestaña de la cara abre la hoja con todas las caras, y un gesto oculto no se descubre solo. La primera vez que hay más de
+ * una cara se enseña un globo pequeño encima de la pestaña; se va al tocarlo, al usar el gesto o a los pocos segundos, y
+ * no vuelve (se recuerda en el aparato). Es una preferencia de vista, no un dato de la cuenta.
+ */
+export const CLAVE_PISTA_MANTENER = 'wee.pista.mantenerCara.v1';
+const PISTA_SEGUNDOS = 7;
+
 /** Lo que ocupa la barra por encima de la zona segura. Lo necesita quien reserve sitio. */
 export const ALTO_BARRA = scale(52);
 
@@ -110,6 +120,22 @@ const BarraInferior: React.FC<BarraInferiorProps> = ({ puesto, onSelect, sinLeer
   const { theme } = useTheme();
   const { scrollProgress, isTransparent } = useTabBar();
   const insets = useSafeAreaInsets();
+  const conGesto = hasWeeProfile && !!onMantener;
+  const [pista, setPista] = useState(false);
+  useEffect(() => {
+    if (!conGesto) return;
+    let vivo = true;
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    AsyncStorage.getItem(CLAVE_PISTA_MANTENER)
+      .then((visto) => {
+        if (!vivo || visto) return;
+        setPista(true);
+        AsyncStorage.setItem(CLAVE_PISTA_MANTENER, '1').catch(() => undefined);
+        reloj = setTimeout(() => { if (vivo) setPista(false); }, PISTA_SEGUNDOS * 1000);
+      })
+      .catch(() => undefined);
+    return () => { vivo = false; if (reloj) clearTimeout(reloj); };
+  }, [conGesto]);
 
   /*
    * SOBRE LOS ẄELLS, LA BARRA SE APARTA.
@@ -151,14 +177,19 @@ const BarraInferior: React.FC<BarraInferiorProps> = ({ puesto, onSelect, sinLeer
         ]}
       />
       {DESTINOS.map((destino) => {
-        const activo = destino.id === puesto;
+        /*
+          LA PESTAÑA DE LA CARA ES UN INTERRUPTOR, NO UN SITIO (coordinación UX, 2026-11-28). Estando en tu perfil se
+          encendía, y como su rótulo nombra la OTRA cara («Jay Reeds»), parecía que estabas en el perfil de Jay Reeds.
+          Nunca se pinta como «estás aquí»; tu perfil lo dice su propia pantalla, con su flecha atrás.
+        */
+        const activo = destino.id !== 'Profile' && destino.id === puesto;
         const color = colorTexto(activo);
         return (
           <TouchableOpacity
             key={destino.id}
             style={styles.destino}
             onPress={() => onSelect(destino.id)}
-            onLongPress={destino.id === 'Profile' && hasWeeProfile && onMantener ? () => onMantener(destino.id) : undefined}
+            onLongPress={destino.id === 'Profile' && conGesto && onMantener ? () => { setPista(false); onMantener(destino.id); } : undefined}
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityState={{ selected: activo }}
@@ -204,6 +235,17 @@ const BarraInferior: React.FC<BarraInferiorProps> = ({ puesto, onSelect, sinLeer
           </TouchableOpacity>
         );
       })}
+      {pista ? (
+        <TouchableOpacity
+          onPress={() => setPista(false)}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLiveRegion="polite"
+          style={[styles.pista, { backgroundColor: theme.colors.text }]}
+        >
+          <Text style={[styles.pistaTexto, { color: theme.colors.background }]} numberOfLines={2}>{t('nav.holdForFaces')}</Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 };
@@ -255,6 +297,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: scale(4),
+  },
+  /* El globo de la pista: sobre la última pestaña (la de la cara), del lado del final para que siga a la pestaña en RTL. */
+  pista: {
+    position: 'absolute',
+    bottom: ALTO_BARRA + scale(6),
+    end: scale(8),
+    maxWidth: scale(220),
+    paddingHorizontal: scale(12),
+    paddingVertical: scale(8),
+    borderRadius: scale(12),
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  pistaTexto: {
+    fontSize: scale(13),
+    fontWeight: FONT_WEIGHT.medium,
   },
   avisoTexto: {
     color: '#1F2937',

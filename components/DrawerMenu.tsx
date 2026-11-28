@@ -50,13 +50,12 @@ import { useNombreDelIdioma } from '../hooks/useNombreDelIdioma';
 import { useDireccion } from '../hooks/useDireccion';
 import { useAuth } from '../contexts/AuthContext';
 import { useUserProfile } from '../contexts/UserProfileContext';
-import AvatarDisplay from './avatars/AvatarDisplay';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
 import { scale } from '../utils/scale';
 import { useWallet } from '../hooks/useWallet';
 import { Image } from 'expo-image';
-import { MENU_ITEM, MenuItemId, WEE_MENU } from '../constants/weeMenu';
-import { ListaDeCaras } from './HojaDeAlterEgos';
+import { MENU_ITEM, MenuItemId, MENU_DEL_CAJON } from '../constants/weeMenu';
+import CabeceraDeCaras from './CabeceraDeCaras';
 import { useAvisosDeLosPersonajes, avisoSinLeer } from '../hooks/useCampanita';
 import { RellenoDeMarca, RellenoDeDegradado } from './GradienteDeMarca';
 import { ARTE_WEEAI } from '../constants/marca';
@@ -79,19 +78,20 @@ interface DrawerMenuProps {
 }
 
 /**
- * El único menú ☰ de Weë (rediseño del 2026-11-15).
+ * El único menú ☰ de Weë (coordinación UX, decisión del dueño 2026-11-28; antes, rediseño del 2026-11-15).
  *
  *   logo Weë · ✕
- *   quién soy  ›
- *   Tus caras: Perfil Real · alter egos · + Crear alter ego   ← rediseño «Tu mundo» (2026-11-23)
- *   Tu mundo · <cara puesta>: Ficha (solo alter ego) · Por revisar · WeëPages · ËContact/ẄContact
- *   ┌ WeëAI · lema                    → ┐ ← abre el centro creativo
- *   Inicio / Ẅall · Weëls · Explorar · Comunidades · Proyectos · WeëPages
- *   ┌ MyWeës · descripción · [Personalizar] ┐
- *   Guardados · Historial · Credits · Configuración
- *   Ayuda y soporte
+ *   [foto] Geovet · Perfil Real · @geovet  ›   ← la cara puesta, UNA vez (CabeceraDeCaras)
+ *   (·) Cambiar a Jay Reeds              ⇄    ← la otra cara, compacta
+ *   Inicio / Ẅall                              ← lo primero, no en medio
+ *   ── Tú: (Ficha · Por revisar, con el alter ego) · WeëPages · ËContact · Guardados · ┌ MyWeës ┐
+ *   ── Crear: WeëAI · Proyectos · Historial · Credits
+ *   ── Ajustes: Configuración · Idioma · Ayuda y soporte
  *   Términos · Privacidad
  *   Cerrar sesión
+ *
+ * Weëls, Explorar y Comunidades ya no son filas del cajón: son la barra inferior y las pestañas del Home (en
+ * escritorio siguen en la barra lateral, que no tiene esas otras puertas).
  *
  * El orden de las filas sale de `WEE_MENU` (constants/weeMenu.ts): el cajón y
  * la barra lateral pintan la misma lista.
@@ -313,18 +313,16 @@ const DrawerMenu: React.FC<DrawerMenuProps> = ({ visible, onClose }) => {
     settings: goSettings,
     language: goLanguage,
     help: goHelp,
+    econtact: goAgenda,
+    creator: goWeeAi,
   };
 
   if (!visible) return null;
 
-  /* El nombre de la persona NO se traduce. Lo que se traduce es el respaldo. */
-  const displayName = userProfile?.displayName || user?.displayName || t('common.guest');
   const isWee = activeProfileType === 'hidi';
   const avisoPuesto = isWee && userProfile?.uid ? avisosDeLosPersonajes[userProfile.uid] : null;
   const pendientesPuesto = (avisoPuesto as { pendientes?: unknown } | null)?.pendientes;
   const porRevisar = avisoSinLeer(avisoPuesto) ? Math.max(1, typeof pendientesPuesto === 'number' ? pendientesPuesto : 1) : 0;
-  /* El @usuario, solo si la persona tiene uno. No se inventa a partir del nombre ni del correo. */
-  const usuario = user && typeof userProfile?.username === 'string' && userProfile.username.trim() ? `@${userProfile.username.trim().replace(/^@/, '')}` : '';
 
   /*
    * EL COLOR DE LOS DIBUJOS DEL CAJÓN, DECIDIDO UNA VEZ.
@@ -508,89 +506,21 @@ const DrawerMenu: React.FC<DrawerMenuProps> = ({ visible, onClose }) => {
             </TouchableOpacity>
           </View>
 
-          {/* Cabecera: quién soy. Abre Mi Weë (el perfil), donde está la agenda del perfil activo. */}
-          <TouchableOpacity
-            style={styles.userHeader}
-            onPress={() => (user ? after(() => navigateTab('Profile')) : requireLogin())}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={user ? `${displayName}. ${t('nav.myProfile')}` : t('menu.tapToSignIn')}
-          >
-            {user ? (
-              <AvatarDisplay
-                size={scale(48)}
-                cuadrado={isWee}
-                avatarType={userProfile?.avatarType || 'predefined'}
-                avatarId={userProfile?.avatarId || 'male'}
-                photoURL={typeof userProfile?.photoURL === 'string' ? userProfile.photoURL : undefined}
-                photoURLThumbnail={typeof userProfile?.photoURLThumbnail === 'string' ? userProfile.photoURLThumbnail : undefined}
-                backgroundColor={theme.colors.accent}
-              />
-            ) : (
-              <View style={[styles.avatarPlaceholder, { backgroundColor: theme.colors.surface }]}>
-                <Ionicons name="person-circle-outline" size={scale(36)} color={theme.colors.textSecondary} />
-              </View>
-            )}
-            <View style={styles.userInfo}>
-              <Text style={[styles.userName, { color: theme.colors.text }]} numberOfLines={1}>
-                {displayName}
-              </Text>
-              {/*
-                Debajo del nombre: el @usuario si la persona tiene uno; si no, qué
-                perfil está activo. No hay insignia de verificación: hoy ese dato
-                no llega aquí, y no se pinta una que no se puede respaldar.
-              */}
-              <Text style={[styles.userMeta, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                {!user ? t('menu.tapToSignIn') : usuario ? usuario : isWee ? t('menu.activeWee') : t('menu.activeReal')}
-              </Text>
-            </View>
-            <IconoDireccional name="chevron-forward" size={scale(18)} color={theme.colors.textSecondary} />
-          </TouchableOpacity>
-
           {/*
-            «TUS CARAS»: el Perfil Real y los alter egos, la misma lista que la hoja
-            de la cabecera (`HojaDeAlterEgos`). Con más de cuatro alter egos se
-            pliega. Sin sesión no se pinta: no hay identidad entre la que elegir.
+            LA CARA PUESTA, UNA VEZ, Y EL CAMBIO A LA OTRA (dueño, 2026-11-28: «se ve 2 veces el perfil real, 2 veces la
+            foto»). Tocar la cara puesta abre su perfil; la línea de debajo cambia a la otra cara (o invita a crearla).
           */}
-          {user && (
-            <View style={styles.selector}>
-              <Text style={[styles.rotulo, { color: theme.colors.textSecondary }]} accessibilityRole="header" numberOfLines={1}>{t('alterEgo.yourFaces')}</Text>
-              <ListaDeCaras plegable onCambiada={closeDrawer} antesDeIr={after} />
-            </View>
-          )}
-
-          {/*
-            «TU MUNDO» ES DE LA CARA PUESTA. Con un alter ego: su ficha (privada, solo
-            tú), lo que tiene por revisar, las WeëPages y su ẄContact. Con el Perfil
-            Real: las WeëPages y su ËContact. Credits, Configuración y Ayuda son de la
-            cuenta y siguen abajo.
-          */}
-          {user && (
-            <View style={styles.mundo}>
-              <Text style={[styles.rotulo, { color: theme.colors.textSecondary }]} accessibilityRole="header" numberOfLines={1}>{t('alterEgo.yourWorld', { nombre: displayName })}</Text>
-              {isWee && renderRow('perfilWee', t('character.entry'), goSheet, {
-                right: <Text style={[styles.chapaPrivada, { color: theme.colors.textSecondary, borderColor: theme.colors.border }]} numberOfLines={1}>{t('alterEgo.private')}</Text>,
-              })}
-              {isWee && porRevisar > 0 && renderRow('alerta', t('alterEgo.toReview'), goSheet, {
-                right: <View style={styles.contador}><Text style={styles.contadorTexto}>{formatearNumero(porRevisar, locale)}</Text></View>,
-                etiqueta: t('alterEgo.toReviewCount', { contador: porRevisar }),
-              })}
-              {fila('pages', goPages)}
-              {renderRow('econtact', nombreDeLaAgenda, goAgenda)}
-            </View>
-          )}
-
-          {/*
-            WeëAI, una fila más (propuesta de Home 0+, 2026-11-23): Weë es una red de creadores y
-            sus alter egos, y WeëAI es una herramienta. Ya no es una tarjeta destacada.
-          */}
-          {fila('creator', goWeeAi)}
+          <CabeceraDeCaras
+            onPerfil={() => (user ? after(() => navigateTab('Profile')) : requireLogin())}
+            onCambiada={closeDrawer}
+            antesDeIr={after}
+          />
 
           {/*
             LAS FILAS, EN EL ORDEN DEL CATÁLOGO. `WEE_MENU` dice qué hay y en
             qué orden; aquí solo se decide cómo se pinta cada grupo.
           */}
-          {WEE_MENU.map((grupo, i) => (
+          {MENU_DEL_CAJON.map((grupo, i) => (
             <View key={grupo.items.join('-')}>
               {grupo.divisor && renderDivisor()}
               {grupo.destacado ? (
@@ -649,10 +579,26 @@ const DrawerMenu: React.FC<DrawerMenuProps> = ({ visible, onClose }) => {
                 </View>
               ) : (
                 <View style={i === 0 ? styles.primerGrupo : undefined}>
-                  {/* WeëPages vive en «Tu mundo» cuando hay sesión: no se repite aquí. */}
-                  {grupo.items.filter((id) => !(user && id === 'pages')).map((id) =>
+                  {/*
+                    «TÚ» EMPIEZA POR LO DE LA CARA PUESTA: con un alter ego, su ficha (privada, solo tú) y lo que tiene
+                    por revisar. Con el Perfil Real no hay nada que añadir.
+                  */}
+                  {user && isWee && grupo.items.includes('pages') ? (
+                    <>
+                      {renderRow('perfilWee', t('character.entry'), goSheet, {
+                        right: <Text style={[styles.chapaPrivada, { color: theme.colors.textSecondary, borderColor: theme.colors.border }]} numberOfLines={1}>{t('alterEgo.private')}</Text>,
+                      })}
+                      {porRevisar > 0 && renderRow('alerta', t('alterEgo.toReview'), goSheet, {
+                        right: <View style={styles.contador}><Text style={styles.contadorTexto}>{formatearNumero(porRevisar, locale)}</Text></View>,
+                        etiqueta: t('alterEgo.toReviewCount', { contador: porRevisar }),
+                      })}
+                    </>
+                  ) : null}
+                  {grupo.items.map((id) =>
                     fila(id, ACCION[id] ?? closeDrawer, {
                       active: id === 'home' && enHome,
+                      /* La agenda se llama según la cara puesta: ËContact con el Real, ẄContact con el Weë. */
+                      label: id === 'econtact' ? nombreDeLaAgenda : undefined,
                       /* Credits: el saldo, a la derecha, con el degradado de marca. Se lee de `useWallet`; aquí no se toca ningún Credit. */
                       right: id === 'credits' && user ? (
                         <View style={[styles.creditsBadge, { backgroundColor: theme.colors.accent }]}>

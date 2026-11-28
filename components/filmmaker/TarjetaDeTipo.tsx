@@ -70,7 +70,7 @@ export const TarjetaDeTipo: React.FC<{ tipo: ContenidoDeTarjeta; ancho: number |
         <Image source={{ uri: uriDeTextura(textura ?? TEXTURA_DE_TIPO[tipo.id as TipoDeProyecto['id']], P.iconoModulo) }} style={[StyleSheet.absoluteFill, { opacity: real ? 0 : tonos ? 0.28 : 0.9 }]} contentFit="cover" transition={0} accessible={false} pointerEvents="none" />
         <Image
           source={imagen ?? IMAGEN_DE_TIPO[tipo.id as TipoDeProyecto['id']]}
-          style={[StyleSheet.absoluteFill, { opacity: real ? (abierta ? 1 : 0.4) : 0 }, rtl && styles.espejo]}
+          style={[StyleSheet.absoluteFill, { opacity: real ? (abierta ? 1 : 0.4) : 0 }, dir.espejo]}
           contentFit="cover"
           contentPosition="right"
           transition={250}
@@ -95,7 +95,6 @@ export const TarjetaDeTipo: React.FC<{ tipo: ContenidoDeTarjeta; ancho: number |
 
 const styles = StyleSheet.create({
   /* En RTL el texto va a la derecha: la imagen se ESPEJA para que su zona nítida quede a la izquierda (el degradado oscuro ya se invierte). */
-  espejo: { transform: [{ scaleX: -1 }] },
   marco: { justifyContent: 'center' },
   halo: { position: 'absolute', top: -3, bottom: -3, start: -3, end: -3, borderRadius: 27, borderWidth: 3 },
   haloExterior: { position: 'absolute', top: -7, bottom: -7, start: -7, end: -7, borderRadius: 31, borderWidth: 5 },

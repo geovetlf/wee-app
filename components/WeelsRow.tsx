@@ -8,13 +8,14 @@ import { useTheme } from '../contexts/ThemeContext';
 import { Post } from '../services/firestoreService';
 import { cloudinaryVideoThumb } from '../services/cloudinaryService';
 import { formatNumber } from '../utils/formatoCorto';
+import { MAX_WEEL_SEC } from '../utils/publicacionDeWeeAi';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
 import { scale } from '../utils/scale';
 import { MARCA } from '../constants/marca';
 import { RellenoDeMarca } from './GradienteDeMarca';
 
 interface WeelsRowProps {
-  /** Weëls reales (videos ≤ 15 s). Si no hay, se muestran ejemplos y la invitación a crear el primero. */
+  /** Weëls reales (videos ≤ MAX_WEEL_SEC, 30 s). Si no hay, se muestran ejemplos y la invitación a crear el primero. */
   posts: Post[];
   onOpenWeels: () => void;
   onCreateWeel: () => void;
@@ -142,7 +143,7 @@ const WeelsRow: React.FC<WeelsRowProps> = ({ posts, onOpenWeels, onCreateWeel, c
             {hasPosts ? t('weels.create') : t('weels.createFirst')}
           </Text>
           {/* En 68 puntos de ancho, "hasta 15 s" es una tercera línea que aprieta. */}
-          {!compacta && <Text style={styles.createSub}>{t('weels.upTo15s')}</Text>}
+          {!compacta && <Text style={styles.createSub}>{t('weels.upToSeconds', { segundos: MAX_WEEL_SEC })}</Text>}
         </TouchableOpacity>
 
         {hasPosts

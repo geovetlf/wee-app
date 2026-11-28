@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import IconoDireccional from './IconoDireccional';
 import { useDireccion } from '../hooks/useDireccion';
 import { useNavigation, useNavigationState } from '@react-navigation/native';
 import { useTheme } from '../contexts/ThemeContext';
@@ -10,10 +9,9 @@ import { useIdioma, useT } from '../contexts/IdiomaContext';
 import { useNombreDelIdioma } from '../hooks/useNombreDelIdioma';
 import { useAuth } from '../contexts/AuthContext';
 import { useUserProfile } from '../contexts/UserProfileContext';
-import AvatarDisplay from './avatars/AvatarDisplay';
 import CreateSheet, { CreateKind } from './CreateSheet';
 import { MENU_ITEM, MenuItemId, WEE_MENU } from '../constants/weeMenu';
-import { ListaDeCaras } from './HojaDeAlterEgos';
+import CabeceraDeCaras from './CabeceraDeCaras';
 import { useIdentidadActiva } from '../hooks/useEContact';
 import { abrirPortadaDeWeeAi } from '../navigation/refNavegacion';
 import { IconoWee } from './icons/IconoWee';
@@ -103,14 +101,14 @@ const SidebarItem: React.FC<SidebarItemProps> = ({ icono, label, active, onPress
 };
 
 /**
- * Barra lateral de escritorio: el mismo menú que el ☰ en móvil (rediseño del 2026-11-15).
+ * Barra lateral de escritorio: el mismo menú que el ☰ (coordinación UX, decisión del dueño 2026-11-28).
  *
- *   logo · quién soy · Tus caras (Real + alter egos) · Tu mundo (ficha, WeëPages, agenda) · tarjeta WeëAI
- *   Inicio / Ẅall · Weëls · Explorar · Comunidades · Proyectos · WeëPages
- *   MyWeës
- *   Guardados · Historial · Credits · Configuración
- *   Ayuda y soporte
- *   Mensajes (solo aquí: en el móvil lo da la barra inferior) · Crear
+ *   logo · la cara puesta UNA vez + cambio a la otra (CabeceraDeCaras) · [+ Crear] arriba, sin desplazar (QA-25)
+ *   Inicio / Ẅall · Weëls · Explorar · Comunidades · Mensajes   ← la navegación fija (el escritorio no tiene barra inferior)
+ *   ── Tú: (Ficha, con el alter ego) · WeëPages · ẄContact · Guardados · MyWeës
+ *   ── Crear: WeëAI · Proyectos · Historial · Credits
+ *   ── Ajustes: Configuración · Idioma · Ayuda y soporte
+ *   Cerrar sesión
  *
  * Las filas y su orden salen de `WEE_MENU`, el mismo catálogo que pinta el cajón.
  */
@@ -121,7 +119,7 @@ const Sidebar: React.FC = () => {
   const { theme } = useTheme();
   const navigation = useNavigation<any>();
   const { user, logout } = useAuth();
-  const { userProfile, activeProfileType } = useUserProfile();
+  const { activeProfileType } = useUserProfile();
   const { nombreLista: nombreDeLaAgenda } = useIdentidadActiva();
   // El mismo saldo que lee el cajón: una sola fuente, dos sitios donde se ve.
   const { balance } = useWallet();
@@ -161,6 +159,8 @@ const Sidebar: React.FC = () => {
     communities: { onPress: () => goHome('ExploreCommunities') },
     projects: { onPress: conCuenta('Projects'), active: isActive('Projects') || isActive('Project') },
     pages: { onPress: conCuenta('WeePages'), active: isActive('WeePages') || isActive('WeePage') },
+    econtact: { onPress: conCuenta('EContact'), active: isActive('EContact') },
+    creator: { onPress: () => { if (!abrirPortadaDeWeeAi()) navigation.navigate('WeeCreator'); }, active: isActive('WeeCreator') },
     mywees: { onPress: conCuenta('MyWees'), active: isActive('MyWees') },
     saved: { onPress: conCuenta('SavedPosts'), active: isActive('SavedPosts') },
     history: { onPress: conCuenta('Historial'), active: isActive('Historial') },
@@ -198,86 +198,44 @@ const Sidebar: React.FC = () => {
           <Image source={theme.dark ? require('../assets/images/weelogo-dark.png') : require('../assets/images/weelogo.png')} style={styles.logo} contentFit="contain" />
         </TouchableOpacity>
 
-        {/*
-          Quién soy, arriba del todo: la misma cabecera de cuenta que el cajón.
-          Antes esto estaba al final de la barra y con otro texto ("Ver mi
-          perfil"), así que escritorio y móvil no se parecían en lo primero que
-          se mira.
-        */}
+        {/* La cara puesta, UNA vez, y el cambio a la otra: la misma cabecera que el ☰ (dueño, 2026-11-28). */}
+        <CabeceraDeCaras onPerfil={() => (user ? goTab('Profile') : requireLogin())} enSuPerfil={isActive('Profile')} />
+
+        {/* Crear: la misma hoja que el botón +. Arriba, a la vista sin desplazar (QA-25, propuesta C5). */}
         <TouchableOpacity
-          style={[styles.cuenta, { borderBottomColor: theme.colors.border }, isWeb && ({ cursor: 'pointer' } as any)]}
-          onPress={() => (user ? goTab('Profile') : requireLogin())}
-          activeOpacity={0.7}
-          accessibilityLabel={t(user ? 'nav.myProfile' : 'menu.signIn')}
+          style={[styles.createButton, { backgroundColor: theme.colors.accent }, isWeb && ({ cursor: 'pointer' } as any)]}
+          onPress={handleCreate}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={t('nav.create')}
         >
-          {user && userProfile ? (
-            <AvatarDisplay
-              size={44}
-              cuadrado={esWee}
-              avatarType={userProfile.avatarType || 'predefined'}
-              avatarId={userProfile.avatarId || 'male'}
-              photoURL={typeof userProfile.photoURL === 'string' ? userProfile.photoURL : undefined}
-              photoURLThumbnail={typeof userProfile.photoURLThumbnail === 'string' ? userProfile.photoURLThumbnail : undefined}
-              backgroundColor={theme.colors.accent}
-            />
-          ) : (
-            <View style={[styles.avatarVacio, { backgroundColor: theme.colors.surface }]}>
-              <Ionicons name="person-circle-outline" size={32} color={theme.colors.textSecondary} />
-            </View>
-          )}
-          <View style={styles.cuentaTextos}>
-            <Text style={[styles.cuentaNombre, { color: theme.colors.text }]} numberOfLines={1}>
-              {userProfile?.displayName || user?.displayName || t('common.guest')}
-            </Text>
-            <Text style={[styles.cuentaEstado, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-              {!user ? t('menu.tapToSignIn') : activeProfileType === 'hidi' ? t('menu.activeWee') : t('menu.activeReal')}
-            </Text>
-          </View>
-          <IconoDireccional name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+          <RellenoDeMarca radio={BORDER_RADIUS.full} />
+          <Ionicons name="add" size={22} color="#1F2937" />
+          <Text style={styles.createButtonText}>{t('nav.create')}</Text>
         </TouchableOpacity>
 
-        {/* «Tus caras», como en el cajón. Sin sesión no se pinta. */}
-        {user && (
-          <View style={styles.bloque}>
-            <Text style={[styles.rotulo, { color: theme.colors.textSecondary }]} accessibilityRole="header" numberOfLines={1}>{t('alterEgo.yourFaces')}</Text>
-            <ListaDeCaras />
-          </View>
-        )}
-
-        {/* «Tu mundo · <cara puesta>»: la ficha (solo alter ego), las WeëPages y la agenda de la cara puesta. */}
-        {user && (
-          <View style={styles.bloque}>
-            <Text style={[styles.rotulo, { color: theme.colors.textSecondary }]} accessibilityRole="header" numberOfLines={1}>
-              {t('alterEgo.yourWorld', { nombre: userProfile?.displayName || user.displayName || t('common.guest') })}
-            </Text>
-            {esWee && (
-              <SidebarItem
-                icono="perfilWee"
-                label={t('character.entry')}
-                active={isActive('CharacterSheet')}
-                onPress={conCuenta('CharacterSheet')}
-                right={<Text style={[styles.idiomaNombre, { color: theme.colors.textSecondary }]} numberOfLines={1}>{t('alterEgo.private')}</Text>}
-              />
-            )}
-            <Opcion id="pages" onPress={conCuenta('WeePages')} active={isActive('WeePages') || isActive('WeePage')} />
-            <SidebarItem icono="econtact" label={nombreDeLaAgenda} active={isActive('EContact')} onPress={conCuenta('EContact')} />
-          </View>
-        )}
-
-        {/* WeëAI, una fila más (propuesta de Home 0+, 2026-11-23): es una herramienta, no la portada. */}
-        <Opcion id="creator" onPress={() => { if (!abrirPortadaDeWeeAi()) navigation.navigate('WeeCreator'); }} active={isActive('WeeCreator')} />
 
         {/* Menú: las mismas filas y el mismo orden que el cajón, del mismo catálogo. */}
         <View style={styles.nav}>
           {WEE_MENU.map((grupo) => (
             <View key={grupo.items.join('-')} style={styles.nav}>
               {grupo.divisor && <View style={[styles.divisor, { backgroundColor: theme.colors.border }]} />}
-              {/* WeëPages vive en «Tu mundo» cuando hay sesión: no se repite aquí. */}
-              {grupo.items.filter((id) => !(user && id === 'pages')).map((id) => {
+              {/* «Tú» empieza por la ficha del alter ego puesto (privada, solo tú). */}
+              {user && esWee && grupo.items.includes('pages') ? (
+                <SidebarItem
+                  icono="perfilWee"
+                  label={t('character.entry')}
+                  active={isActive('CharacterSheet')}
+                  onPress={conCuenta('CharacterSheet')}
+                  right={<Text style={[styles.idiomaNombre, { color: theme.colors.textSecondary }]} numberOfLines={1}>{t('alterEgo.private')}</Text>}
+                />
+              ) : null}
+              {grupo.items.map((id) => {
                 const opcion = (
                   <Opcion
                     key={id}
                     id={id}
+                    label={id === 'econtact' ? nombreDeLaAgenda : undefined}
                     active={FILA[id]?.active}
                     onPress={FILA[id]?.onPress ?? (() => {})}
                     right={
@@ -315,31 +273,18 @@ const Sidebar: React.FC = () => {
                   </View>
                 );
               })}
+              {/*
+                MENSAJES SOLO EXISTE AQUÍ, y no es una discrepancia: en el móvil lo da la barra inferior, y el escritorio no
+                tiene esa barra. Va con la navegación fija (Inicio · Weëls · Explorar · Comunidades), a la vista (QA-25).
+              */}
+              {grupo.soloBarraLateral ? (
+                <SidebarItem icono={MENU_ITEM.weetalk.icono} label={t('nav.messages')} active={isActive('Inbox')} onPress={() => (user ? goTab('Inbox') : requireLogin())} />
+              ) : null}
             </View>
           ))}
 
-          {/*
-            MENSAJES SOLO EXISTE AQUÍ, y no es una discrepancia: en el móvil lo da
-            la barra inferior, y el escritorio no tiene esa barra. Es WeeTalk, la
-            bandeja de siempre. Mi Weë es la cabecera de cuenta de arriba; WeëAI,
-            su tarjeta; Crear, el botón de abajo.
-          */}
-          <View style={[styles.divisor, { backgroundColor: theme.colors.border }]} />
-          <SidebarItem icono={MENU_ITEM.weetalk.icono} label={t('nav.messages')} active={isActive('Inbox')} onPress={() => (user ? goTab('Inbox') : requireLogin())} />
         </View>
 
-        {/* Crear: la misma hoja que el botón + */}
-        <TouchableOpacity
-          style={[styles.createButton, { backgroundColor: theme.colors.accent }, isWeb && ({ cursor: 'pointer' } as any)]}
-          onPress={handleCreate}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel={t('nav.create')}
-        >
-          <RellenoDeMarca radio={BORDER_RADIUS.full} />
-          <Ionicons name="add" size={22} color="#1F2937" />
-          <Text style={styles.createButtonText}>{t('nav.create')}</Text>
-        </TouchableOpacity>
 
         {/* Pie: lo mismo que cierra el cajón del ☰ */}
         <View style={[styles.pie, { borderTopColor: theme.colors.border }]}>

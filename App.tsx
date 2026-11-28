@@ -71,6 +71,7 @@ import { almacen } from './i18n/carga';
 import { localeDeEmergencia } from './i18n/emergencia';
 import { FILMMAKER_EN_LA_APP } from './constants/studioExperiences';
 import { MUNDO_3D_EN_LA_APP } from './constants/studioExperiences';
+import { WEE_DESIGN_EN_LA_APP, TRAVEL_DEMO_EN_LA_APP } from './constants/weeAiLanzamiento';
 import { VERSION_PROFESIONAL_EN_LA_WEB } from './constants/espacioProfesional';
 import { MARCA } from './constants/marca';
 // SplashScreen de React removido - el splash nativo de Android es suficiente
@@ -263,7 +264,7 @@ const linking: any = {
           Settings: 'ajustes',
           Wallet: 'billetera',
           /* WeëTravel dentro de creator: la misma ruta y la misma lectura de la dirección, en su marco (/creator/travel/<pantalla>/<id>). */
-          Travel: { path: 'travel/:pantalla/:id?', parse: { pantalla: (v: string) => (esPantallaDeTravel(v) ? v : 'descubrir'), id: (v: string) => (/^[A-Za-z0-9_,-]{1,80}$/.test(v) ? v : undefined) } },
+          ...(TRAVEL_DEMO_EN_LA_APP ? { Travel: { path: 'travel/:pantalla/:id?', parse: { pantalla: (v: string) => (esPantallaDeTravel(v) ? v : 'descubrir'), id: (v: string) => (/^[A-Za-z0-9_,-]{1,80}$/.test(v) ? v : undefined) } } } : {}),
         },
       } }),
       /* Con la puerta de Filmmaker cerrada (constants/studioExperiences.ts), la producción no tiene enlace. */
@@ -287,15 +288,16 @@ const linking: any = {
       } } : {}),
       /* Con la puerta de «Crear mundo 3D» cerrada, tampoco tiene enlace. Ni la foto (es local) ni las palabras de la persona viajan en la dirección. */
       ...(MUNDO_3D_EN_LA_APP ? { Mundo3D: { path: 'studio/mundo-3d', stringify: { imageUri: nuncaEnLaUrl, descripcion: nuncaEnLaUrl } } } : {}),
-      Design: 'design',
+      /* Weë Design no existe en el lanzamiento (decisión del dueño, 2026-11-27): sin pantalla, tampoco tiene dirección. */
+      ...(WEE_DESIGN_EN_LA_APP ? { Design: 'design' } : {}),
       /*
        * LA MIGRACIÓN DE LA DEMO YC (2026-11-03). Sin dirección propia, React Navigation escribía /Specialist?id=… o /Wall
        * y al recargar no sabía leerlos: se volvía al Inicio. Cada ruta tiene ahora la suya; los alias mantienen vivas las
        * que ya se escribieron. Nada privado viaja en la dirección.
        */
       Specialist: { path: 'weeai/seccion/:id', alias: ['Specialist'] },
-      /* WeëTravel: /travel/<pantalla>/<id>. Solo identificadores de los datos DEMO viajan en la dirección. */
-      Travel: { path: 'travel/:pantalla/:id?', parse: { pantalla: (v: string) => (esPantallaDeTravel(v) ? v : 'descubrir'), id: (v: string) => (/^[A-Za-z0-9_,-]{1,80}$/.test(v) ? v : undefined) } },
+      /* WeëTravel: /travel/<pantalla>/<id>. Solo identificadores de los datos DEMO viajan en la dirección. Cerradas en el lanzamiento (2026-11-27): Travel es una función sorpresa y se alcanza su conversación real. */
+      ...(TRAVEL_DEMO_EN_LA_APP ? { Travel: { path: 'travel/:pantalla/:id?', parse: { pantalla: (v: string) => (esPantallaDeTravel(v) ? v : 'descubrir'), id: (v: string) => (/^[A-Za-z0-9_,-]{1,80}$/.test(v) ? v : undefined) } } } : {}),
       Wall: { path: 'wall', alias: ['Wall'] },
       Boost: { path: 'boost/:tipo/:id', alias: ['Boost'] },
       /* Boost: historial y detalle de las promociones de la cuenta (docs/BOOST.md). Solo el id opaco de la campaña viaja. */

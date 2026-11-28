@@ -8,6 +8,9 @@ import { CLAVE_DE_ESTADO } from '../../../constants/filmmakerTandas';
 import { EstadoDeTanda, partirTiempo } from '../../../utils/tandasDeFilmmaker';
 import { etiquetaAccesible } from '../../../utils/ideaDeFilmmaker';
 
+/* Las flechas del botón se reflejan en RTL con el espejo de useDireccion (sin importar IconoDireccional, que arrastra la familia de iconos). */
+const DIRECCIONAL = /^arrow-(?:back|forward)(?:-outline)?$/;
+
 /** Aislantes de dirección: «0:00–0:06» se lee de izquierda a derecha también en árabe, hebreo o persa, con los dígitos del idioma. */
 const LRI = String.fromCharCode(0x2066);
 const PDI = String.fromCharCode(0x2069);
@@ -68,7 +71,7 @@ export const BotonContorno: React.FC<{ texto: string; onPress: () => void; icono
   const dir = useDireccion();
   return (
     <TouchableOpacity testID={testID} onPress={onPress} disabled={apagado} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={texto} accessibilityState={{ disabled: !!apagado }} style={[styles.contorno, peligro && { borderColor: P.bordeLuz }, apagado && { opacity: 0.5 }, dir.contenedor]}>
-      {icono ? <Ionicons name={icono} size={16} color={P.tinta} /> : null}
+      {icono ? <Ionicons name={icono} size={16} color={P.tinta} style={DIRECCIONAL.test(icono) ? dir.espejo : undefined} /> : null}
       <Text style={[textoPortada(14, '600'), { color: P.tinta, flexShrink: 1 }]} numberOfLines={1}>{texto}</Text>
     </TouchableOpacity>
   );

@@ -45,7 +45,7 @@ const RetirarAlterEgoScreen: React.FC = () => {
   const route = useRoute<any>();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
-  const { espejo } = useDireccion();
+  const dir = useDireccion();
   const [nombreEscrito, setNombreEscrito] = useState('');
   const [estado, setEstado] = useState<Estado>('listo');
 
@@ -97,7 +97,7 @@ const RetirarAlterEgoScreen: React.FC = () => {
     <View style={[styles.contenedor, { backgroundColor: theme.colors.background }]}>
       <View style={[styles.cabecera, { borderBottomColor: theme.colors.border, paddingTop: isDesktop ? 12 : insets.top + 8 }]}>
         <TouchableOpacity style={styles.atras} onPress={() => navigation.goBack()} disabled={borrando} accessibilityRole="button" accessibilityLabel={t('common.back')}>
-          <Ionicons name="arrow-back" size={24} color={theme.colors.text} style={espejo} />
+          <Ionicons name="arrow-back" size={24} color={theme.colors.text} style={dir.espejo} />
         </TouchableOpacity>
         <Text style={[styles.titulo, { color: theme.colors.text }]} accessibilityRole="header" numberOfLines={1}>{t('alterEgo.deleteTitle')}</Text>
         <View style={styles.atras} />

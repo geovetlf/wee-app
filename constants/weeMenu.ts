@@ -19,7 +19,9 @@
  * Las experiencias de Weë AI tampoco están aquí: ya tenían su fuente única
  * en `constants/weeExperiences.ts`, y esa manda.
  *
- * ─── EL ORDEN DEL REDISEÑO (decisión del dueño, 2026-11-15) ──────────────────
+ * ─── EL ORDEN VIGENTE: ver `WEE_MENU` (coordinación UX, 2026-11-28) ─────────────
+ *
+ * Lo de abajo es el orden del 2026-11-15, que se conserva como historia:
  *
  *   Inicio / Ẅall · Weëls · Explorar · Comunidades · Proyectos · WeëPages
  *   MyWeës
@@ -157,6 +159,13 @@ export interface MenuSection {
   /** true si el grupo empieza con una línea que lo separa del anterior. */
   divisor?: boolean;
   /**
+   * true en el grupo que solo pinta la barra lateral de escritorio. En el móvil esas opciones ya están en la barra
+   * inferior (Weëls) y en las pestañas del Home (Weëls · Explorar · Comunidades): repetirlas en el ☰ era la misma puerta
+   * tres veces (ley de Hick; coordinación UX, 2026-11-28). El escritorio no tiene barra inferior y su barra lateral es la
+   * navegación fija, así que allí sí van.
+   */
+  soloBarraLateral?: boolean;
+  /**
    * true en el grupo que se pinta como TARJETA destacada y no como fila: MyWeës,
    * con su descripción breve y su botón «Personalizar». Sus accesos no se
    * despliegan en el menú: viven en su pantalla.
@@ -165,22 +174,32 @@ export interface MenuSection {
 }
 
 /**
- * El orden del menú: las doce entradas, en cuatro grupos.
+ * El orden del menú (coordinación UX, decisión del dueño 2026-11-28; sustituye al orden del 2026-11-15).
  *
- *  1. A dónde ir: Inicio / Ẅall, Weëls, Explorar, Comunidades, Proyectos, WeëPages.
- *  2. MyWeës, destacada.
- *  3. Lo tuyo: Guardados, Historial, Credits, Configuración.
- *  4. Ayuda y soporte.
+ * El dueño: «Inicio / Wäll está en medio de la lista; no puede ir ahí». Ahora el ☰ tiene tres bloques, como pedía la
+ * propuesta de arquitectura (B9), y el Home va el PRIMERO (posición serial: lo primero se recuerda y se encuentra):
  *
- * Encima van la cabecera de cuenta, el selector de identidad y la tarjeta de
- * WeëAI; debajo, el pie legal y cerrar sesión. Eso lo pinta cada componente.
+ *  0. Inicio / Ẅall — volver a la portada desde cualquier sitio que tenga ☰ (Home, Mensajes).
+ *     (Weëls · Explorar · Comunidades: solo en la barra lateral; en el móvil ya son la barra inferior y las pestañas.)
+ *  1. Tú: WeëPages · ËContact/ẄContact · Guardados, y MyWeës destacada. (Con el Perfil Weë puesto, antes la ficha y
+ *     «Por revisar», que pinta cada componente.)
+ *  2. Crear: WeëAI · Proyectos · Historial · Credits — todo lo de WeëAI junto (región común, similitud).
+ *  3. Ajustes: Configuración · Idioma · Ayuda y soporte.
+ *
+ * Encima va la cabecera de caras (`components/CabeceraDeCaras.tsx`): la cara puesta UNA vez y el cambio a la otra.
+ * Debajo, el pie legal y cerrar sesión. Eso lo pinta cada componente.
  */
 export const WEE_MENU: MenuSection[] = [
-  { items: ['home', 'weels', 'explore', 'communities', 'projects', 'pages'] },
+  { items: ['home'] },
+  { items: ['weels', 'explore', 'communities'], soloBarraLateral: true },
+  { items: ['pages', 'econtact', 'saved'], divisor: true },
   { items: ['mywees'], destacado: true },
-  { items: ['saved', 'history', 'credits', 'settings', 'language'], divisor: true },
-  { items: ['help'], divisor: true },
+  { items: ['creator', 'projects', 'history', 'credits'], divisor: true },
+  { items: ['settings', 'language', 'help'], divisor: true },
 ];
+
+/** Los grupos que pinta el cajón del ☰ (todo menos lo que solo va en la barra lateral). */
+export const MENU_DEL_CAJON: MenuSection[] = WEE_MENU.filter((g) => !g.soloBarraLateral);
 
 /** Todas las opciones, en el orden en que se ven. Sirve para comprobarlo. */
 export const MENU_ORDER: MenuItemId[] = WEE_MENU.flatMap((s) => s.items);

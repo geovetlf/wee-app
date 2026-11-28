@@ -114,7 +114,8 @@ export const BotonSecundario: React.FC<{ texto: string; icono?: NombreDeIcono; o
 };
 
 /** La tarjeta del precio: «Costará · Solo se cobra si sale bien» y la cifra del servidor (o que se está calculando). */
-export const TarjetaDePrecio: React.FC<{ titulo: string; nota: string; cifra: string | null; calculando: boolean; error?: string; prueba?: string }> = ({ titulo, nota, cifra, calculando, error, prueba }) => {
+/* `saldo` (leyes de UX §2.3, proximidad): «Tienes M Credits» bajo la cifra, en el mismo bloque, para comparar sin buscar. */
+export const TarjetaDePrecio: React.FC<{ titulo: string; nota: string; cifra: string | null; calculando: boolean; error?: string; prueba?: string; saldo?: string }> = ({ titulo, nota, cifra, calculando, error, prueba, saldo }) => {
   const dir = useDireccion();
   return (
     <View style={[styles.precio, dir.contenedor]} accessibilityRole="summary" accessibilityLiveRegion="polite">
@@ -124,6 +125,7 @@ export const TarjetaDePrecio: React.FC<{ titulo: string; nota: string; cifra: st
       </View>
       <View style={styles.precioDerecha}>
         {calculando ? <ActivityIndicator color={P.tintaSecundaria} accessibilityLabel={nota} /> : cifra ? <Text style={[textoPortada(20, '600'), NUMEROS_TABULARES, { color: P.tinta }]} numberOfLines={1}>{cifra}</Text> : <Text style={[textoPortada(20, '600'), { color: P.tintaDeshabilitada }]}>—</Text>}
+        {saldo ? <Text style={[textoPortada(12, '500'), NUMEROS_TABULARES, { color: P.tintaSecundaria }]} numberOfLines={1}>{saldo}</Text> : null}
         {prueba ? <View style={styles.prueba}><Text style={[textoPortada(11, '600'), { color: P.tintaSecundaria }]} numberOfLines={1}>{prueba}</Text></View> : null}
       </View>
     </View>

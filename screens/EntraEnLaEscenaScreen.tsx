@@ -288,7 +288,7 @@ const EntraEnLaEscenaScreen: React.FC = () => {
   );
 
   const fila = (etiqueta: string, valor: string, a: Paso, imagen?: string | null) => (
-    <TouchableOpacity onPress={() => setFase(a)} accessibilityRole="button" accessibilityLabel={`${etiqueta}: ${valor}`} style={[styles.filaResumen, dir.contenedor]}>
+    <TouchableOpacity onPress={() => setFase(a)} accessibilityRole="button" accessibilityLabel={t('common.labelValue', { etiqueta, valor })} style={[styles.filaResumen, dir.contenedor]}>
       {imagen ? <Image source={{ uri: imagen }} style={styles.miniatura} contentFit="cover" /> : null}
       <View style={styles.encoge}>
         <Text style={[styles.notaPeque, dir.texto]}>{etiqueta}</Text>

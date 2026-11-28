@@ -15,6 +15,7 @@ import HojaDePublicar from '../components/crear/HojaDePublicar';
 import { Rotulo, TarjetaDeFormato, Chip, FilaDeChips, BotonPrincipal, BotonSecundario, TarjetaDePrecio, SelectorDeCara, Aviso } from '../components/crear/PiezasDeCrear';
 import { useCrearPublicacion, ParametrosDeCreacion } from '../hooks/useCrearPublicacion';
 import { descargarCreacion } from '../services/assetDownload';
+import { compartirFueraDeWee } from '../utils/compartirFuera';
 import { tomarFotoPendiente } from '../utils/fotoPendiente';
 import { ESTILOS, MAX_WEEL_SEC, claveDelTipo, duracionesDisponibles } from '../utils/publicacionDeWeeAi';
 import { PORTADA_WEEAI as P, textoPortada, ESPACIO_WEEAI as SP, NUMEROS_TABULARES } from '../constants/estiloWeeAi';
@@ -38,12 +39,18 @@ const CrearPublicacionScreen: React.FC = () => {
   /* La foto del «+» de la portada llega en memoria, no en la ruta (`utils/fotoPendiente.ts`). */
   const [fotoDelMas] = useState(tomarFotoPendiente);
   const params: ParametrosDeCreacion = { tipo: 'imagen', ...(route.params || {}), ...(fotoDelMas ? { fotoUri: fotoDelMas } : {}) };
-  const { formato } = useIdioma();
+  const { formato, idioma } = useIdioma();
   const dir = useDireccion();
   const { isDesktop } = useResponsive();
   const c = useCrearPublicacion(params);
   const { t, tipo, eleccion, setEleccion, precio, fase, resultado } = c;
   const [hoja, setHoja] = useState<null | 'weel' | 'wall'>(null);
+  /*
+   * PICO Y FINAL (leyes de UX §2.4, decisión del dueño del 2026-11-27): «Compartir fuera» deja de estar cerrado «pronto».
+   * Lo que se comparte es el ENLACE de la publicación, como en PostCard (`utils/compartirFuera.ts`), así que primero se
+   * publica —la misma hoja de siempre— y, en cuanto existe la publicación, se abre la hoja del sistema con su enlace.
+   */
+  const [compartirAlPublicar, setCompartirAlPublicar] = useState(false);
   const [vista, setVista] = useState<'despues' | 'antes'>('despues');
   const [aviso, setAviso] = useState<string | null>(null);
   const [proporcion, setProporcion] = useState<number | undefined>(undefined);
@@ -72,6 +79,13 @@ const CrearPublicacionScreen: React.FC = () => {
 
   const cifra = precio.estado === 'listo' && precio.credits != null ? t('publicar.precio', { credits: n(precio.credits) }) : null;
   const textoCrear = c.estiloDe ? t('publicar.crearMiVersion') : t(tipo === 'imagen' ? 'publicar.crearImagen' : tipo === 'editar' ? 'publicar.editarFoto' : 'publicar.crearVideo');
+  /*
+   * QA-11 · EL PRECIO EN EL CONTROL QUE COBRA (leyes de UX §2.3): con la cifra del servidor, el botón dice lo que cuesta.
+   * Clave provisional `studio.worldCreateFor` («Crear por {{credits}} Credits») hasta que exista `publicar.crearHasta`
+   * (lista de claves del informe _leyes-ux-2026-11-27). La app no calcula nada: la cifra es la de `creatorQuote`.
+   */
+  const textoBotonCrear = precio.estado === 'listo' && precio.credits != null && !c.estiloDe ? t('studio.worldCreateFor', { credits: n(precio.credits) }) : textoCrear;
+  const saldo = c.balance != null ? t('publicar.tienes', { credits: n(c.balance) }) : undefined;
 
   /* ═════════════════════ ELEGIR ═════════════════════ */
   const renderEligiendo = () => (
@@ -97,6 +111,8 @@ const CrearPublicacionScreen: React.FC = () => {
             </TouchableOpacity>
           )}
           {c.foto.error ? <Aviso texto={c.foto.error} /> : null}
+          {/* Proximidad (§2.3): el permiso de la foto va junto a la foto, no apilado en el pie. */}
+          <Aviso texto={t('publicar.avisoPermiso')} />
         </View>
       ) : null}
 
@@ -110,13 +126,19 @@ const CrearPublicacionScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
       ) : null}
+      {/* Proximidad (§2.3): el aviso de mención va junto a la chapa del estilo, no apilado en el pie. */}
+      {c.estiloDe ? <Aviso texto={t('publicar.seMencionara', { nombre: c.estiloDe.nombre })} /> : null}
+      {/*
+        QA-11: la flecha de la caja NO crea (ni cobra). Retira el teclado —lo hace la propia caja— y deja a la vista el precio,
+        el saldo y el botón del pie, que es el único control que crea y lleva la cifra escrita.
+      */}
       <CajaDePrompt
         portada
         enviarDiscreto
         valor={c.idea}
         onCambiar={c.setIdea}
-        onEnviar={c.crear}
-        etiquetaEnviar={textoCrear}
+        onEnviar={() => undefined}
+        etiquetaEnviar={t('common.done')}
         placeholder={tipo === 'editar' ? t('publicar.cambioPlaceholder') : t(tipo === 'imagen' ? 'publicar.ideaImagen' : 'publicar.ideaVideo')}
       />
 
@@ -124,7 +146,7 @@ const CrearPublicacionScreen: React.FC = () => {
         <View style={styles.bloque}>
           <FilaDeChips>
             {['publicar.sugQuitarFondo', 'publicar.sugLuzEstudio', 'publicar.sugOtraRopa', 'publicar.sugIlustracion'].map((k) => (
-              <Chip key={k} texto={t(k)} onPress={() => c.setIdea((x) => (x.trim() ? `${x.trim()}, ${t(k).toLowerCase()}` : t(k)))} />
+              <Chip key={k} texto={t(k)} onPress={() => c.setIdea((x) => (x.trim() ? `${x.trim()}, ${t(k).toLocaleLowerCase(idioma)}` : t(k)))} />
             ))}
           </FilaDeChips>
         </View>
@@ -179,8 +201,8 @@ const CrearPublicacionScreen: React.FC = () => {
         </>
       ) : null}
 
-      <View style={styles.bloque}>
-        {c.sinSaldo ? (
+      {c.sinSaldo ? (
+        <View style={styles.bloque}>
           <View style={styles.falta} accessibilityLiveRegion="polite">
             <Text style={[textoPortada(15, '600'), dir.texto, { color: P.tinta }]}>{t('publicar.teFaltanCredits')}</Text>
             <View style={[styles.lineaFalta, dir.contenedor]}><Text style={[textoPortada(15, '400'), { color: P.tinta }]}>{t('publicar.estoCuesta')}</Text><Text style={[textoPortada(15, '600'), NUMEROS_TABULARES, { color: P.tinta }]}>{cifra}</Text></View>
@@ -189,17 +211,8 @@ const CrearPublicacionScreen: React.FC = () => {
             <Text style={[textoPortada(13, '400', { lineHeight: 19 }), dir.texto, { color: P.tintaSecundaria }]}>{t('publicar.sinSaldoHint')}</Text>
             {precio.prueba ? <View style={[styles.prueba, dir.contenedor]}><Text style={[textoPortada(11, '600'), { color: P.tintaSecundaria }]}>{t('publicar.precioDePrueba')}</Text></View> : null}
           </View>
-        ) : (
-          <TarjetaDePrecio
-            titulo={t('publicar.costara')}
-            nota={tipo === 'video' ? t('publicar.masLargoMasCredits') : t('publicar.soloSiSaleBien')}
-            cifra={cifra}
-            calculando={precio.estado === 'calculando'}
-            error={precio.estado === 'error' ? t('publicar.precioNoDisponible') : undefined}
-            prueba={precio.prueba ? t('publicar.precioDePrueba') : undefined}
-          />
-        )}
-      </View>
+        </View>
+      ) : null}
     </>
   );
 
@@ -216,12 +229,24 @@ const CrearPublicacionScreen: React.FC = () => {
           <BotonSecundario plano texto={t('publicar.guardarComoBorrador')} icono="marcador" onPress={() => void c.guardarEnBorradores()} />
         </>
       ) : (
-        <BotonPrincipal texto={textoCrear} icono="chispas" onPress={c.crear} deshabilitado={!c.puedeCrear && !(c.job?.status === 'planned')} />
+        <>
+          {/*
+            PROXIMIDAD (leyes de UX §2.3, decisión del dueño del 2026-11-27): lo que se compara —«Costará N» y «Tienes M»— va
+            en UN bloque, pegado al botón que cobra, en 360 y en 1440. Antes el precio iba en el cuerpo y el saldo en el pie.
+          */}
+          <TarjetaDePrecio
+            titulo={t('publicar.costara')}
+            nota={tipo === 'video' ? t('publicar.masLargoMasCredits') : t('publicar.soloSiSaleBien')}
+            cifra={cifra}
+            saldo={saldo}
+            calculando={precio.estado === 'calculando'}
+            error={precio.estado === 'error' ? t('publicar.precioNoDisponible') : undefined}
+            prueba={precio.prueba ? t('publicar.precioDePrueba') : undefined}
+          />
+          <BotonPrincipal texto={textoBotonCrear} icono="chispas" onPress={c.crear} deshabilitado={!c.puedeCrear && !(c.job?.status === 'planned')} />
+        </>
       )}
       {c.aviso ? <Aviso texto={c.aviso} tono="ok" /> : null}
-      {c.estiloDe ? <Aviso texto={t('publicar.seMencionara', { nombre: c.estiloDe.nombre })} /> : null}
-      {tipo === 'editar' ? <Aviso texto={t('publicar.avisoPermiso')} /> : null}
-      {c.balance != null && !c.sinSaldo ? <Aviso texto={t('publicar.tienes', { credits: n(c.balance) })} /> : null}
     </View>
   );
 
@@ -322,8 +347,8 @@ const CrearPublicacionScreen: React.FC = () => {
         {accionPrincipal === 'weel'
           ? <BotonSecundario texto={t('publicar.enElWall')} icono="casa" onPress={() => setHoja('wall')} deshabilitado={resultado.demo} />
           : <BotonSecundario texto={t('publicar.descargar')} icono="chevronAbajo" onPress={descargar} deshabilitado={resultado.demo} />}
-        {/* Compartir fuera lleva la marca de agua de Weë, y esa marca todavía no existe en ningún sitio: cerrado con su motivo. */}
-        <BotonSecundario texto={t('publicar.compartirFuera')} icono="compartir" onPress={() => {}} deshabilitado etiqueta={t('publicar.compartirFueraPronto')} />
+        {/* Pico y final (§2.4): se comparte el ENLACE, como en PostCard. Primero se publica (la hoja de siempre) y luego se abre la hoja del sistema. */}
+        <BotonSecundario texto={t('publicar.compartirFuera')} icono="compartir" onPress={() => { setCompartirAlPublicar(true); setHoja(accionPrincipal); }} deshabilitado={resultado.demo} />
       </View>
       <BotonSecundario plano texto={t('publicar.guardarEnBorradores')} icono="marcador" onPress={() => void c.guardarEnBorradores()} />
       {c.aviso || aviso ? <Aviso texto={(c.aviso || aviso) as string} tono="ok" /> : null}
@@ -356,18 +381,22 @@ const CrearPublicacionScreen: React.FC = () => {
       <View style={[styles.columna, isDesktop ? styles.columnaEscritorio : null]}>{contenido}</View>
       <HojaDePublicar
         visible={!!hoja}
-        titulo={t(hoja === 'weel' ? 'publicar.publicarComoWeel' : 'publicar.publicarEnWall')}
+        titulo={compartirAlPublicar ? t('publicar.compartirFuera') : t(hoja === 'weel' ? 'publicar.publicarComoWeel' : 'publicar.publicarEnWall')}
         caras={c.caras}
         cara={c.cara}
         onCara={c.setCara}
         lineaDeComo={lineaDeComo}
         idea={c.idea}
+        /* Efecto por defecto (§2.13): en «Editar mi foto» la idea puede llevar datos personales; no se enseña salvo que se elija. */
+        mostrarIdeaInicial={tipo !== 'editar'}
         inspiradoEn={c.estiloDe ? t('publicar.inspiradoEn', { nombre: c.estiloDe.nombre }) : undefined}
-        onCerrar={() => setHoja(null)}
+        onCerrar={() => { setHoja(null); setCompartirAlPublicar(false); }}
         onPublicar={async (o) => {
           const postId = await c.publicar({ comoWeel: hoja === 'weel', texto: o.texto, mostrarIdea: o.mostrarIdea, proporcion });
           if (!postId) return false;
           setHoja(null);
+          /* Cerrar la hoja del sistema sin elegir nada no es un fallo (utils/compartirFuera.ts): se sigue a la publicación. */
+          if (compartirAlPublicar) { setCompartirAlPublicar(false); await compartirFueraDeWee(postId, t('common.share'), idioma); }
           navigation.navigate('PostDetail', { postId });
           return true;
         }}

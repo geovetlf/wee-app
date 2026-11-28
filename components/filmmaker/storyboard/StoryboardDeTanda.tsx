@@ -94,7 +94,7 @@ export const StoryboardDeTanda: React.FC<Props> = ({ tanda, posicion, ancho, com
     <View style={styles.raiz}>
       <View style={styles.fijo}>
         <View style={[styles.cabeza, dir.contenedor]}>
-          {onVolver ? <TouchableOpacity onPress={onVolver} accessibilityRole="button" accessibilityLabel={t('filmmakerTandas.backToChapters')} style={styles.volver}><Ionicons name={dir.esRTL ? 'chevron-forward' : 'chevron-back'} size={22} color={P.tinta} /></TouchableOpacity> : null}
+          {onVolver ? <TouchableOpacity onPress={onVolver} accessibilityRole="button" accessibilityLabel={t('filmmakerTandas.backToChapters')} style={styles.volver}><Ionicons name="chevron-back" size={22} color={P.tinta} style={dir.espejo} /></TouchableOpacity> : null}
           <Text style={[textoPortada(compacto ? 18 : 22, '600'), dir.texto, { color: P.tinta, flex: 1 }]} accessibilityRole="header" numberOfLines={2}>{titulo}</Text>
           {estado !== 'none' && estado !== 'review' && estado !== 'approved' ? <PastillaDeEstado estado={estado} /> : null}
           <TouchableOpacity testID="editar-capitulo" onPress={onEditar} accessibilityRole="button" accessibilityLabel={t('filmmakerTandas.options')} style={styles.editarCap}><Ionicons name="options-outline" size={22} color={P.tinta} /></TouchableOpacity>

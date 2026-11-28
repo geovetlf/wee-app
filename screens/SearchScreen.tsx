@@ -233,16 +233,24 @@ const SearchScreen: React.FC = () => {
         borderBottomColor: 'transparent',
         paddingTop: insets.top + 8,
       }]}>
-        {/* Fila superior con título y botón cerrar */}
-        <View style={styles.headerTop}>
-          <Text style={[styles.headerTitle, { color: theme.colors.text }]}>{t('search.title')}</Text>
+        {/*
+          ATRÁS A LA IZQUIERDA Y EL MISMO NOMBRE QUE LA PUERTA (coordinación UX, 2026-11-28). Se llega desde la pestaña
+          «Explorar» del Home, desde la lupa y desde la barra lateral: es una pantalla de segundo nivel como Configuración,
+          así que lleva la flecha atrás donde la llevan todas (antes, un ✕ a la derecha) y se llama «Explorar», como la
+          pestaña que la abre (antes «Buscar»: dos nombres para un sitio, ley de similitud). La caja sigue diciendo «Buscar…».
+        */}
+        <View style={[styles.headerTop, { justifyContent: 'flex-start', gap: 8 }]}>
           <TouchableOpacity
             onPress={handleClose}
-            style={[styles.closeButton, { backgroundColor: theme.colors.surface }]}
+            style={styles.closeButton}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}
+            hitSlop={8}
           >
-            <IconoDeTrazo name="close" size={24} color={theme.colors.text} />
+            <IconoDireccional name="arrow-back" size={24} color={theme.colors.text} />
           </TouchableOpacity>
+          <Text style={[styles.headerTitle, { color: theme.colors.text }]} accessibilityRole="header">{t('menu.explore')}</Text>
         </View>
 
         {/* Campo de búsqueda */}

@@ -26,6 +26,7 @@ import { DocumentSnapshot } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { useUserProfile } from '../contexts/UserProfileContext';
 import { useUserById } from '../hooks/useUserById';
+import { referenciaPublicaDe } from '../utils/identidadPublica';
 import { useVote } from '../hooks/useVote';
 import { Post, postsService } from '../services/firestoreService';
 import { MainStackParamList } from '../navigation/MainStackNavigator';
@@ -91,6 +92,15 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
   const { user } = useAuth();
   const { userProfile: activeProfile } = useUserProfile();
   const { userProfile: postAuthor } = useUserById(post.userId);
+  /*
+   * EL AUTOR SE PUEDE TOCAR (QA-16, coordinación UX 2026-11-28). Abre el perfil de la CARA que publicó por su referencia
+   * pública (nunca la cuenta), igual que PostCard; mientras el perfil no ha llegado, por el identificador de siempre.
+   */
+  const navegacionDelWeel = useNavigation<any>();
+  const abrirAutor = () => {
+    const referencia = referenciaPublicaDe(postAuthor) ?? post.userId;
+    if (referencia) navegacionDelWeel.navigate('UserProfile', { userId: referencia });
+  };
   const videoRef = useRef<Video>(null);
   const [isPaused, setIsPaused] = useState(false);
   /* Denunciar un Weël (2026-11-27): la misma hoja única de toda la app (`ReportSheet`), solo con sesión y nunca el propio. */
@@ -339,7 +349,8 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
           {/* Left: user info + description */}
           <View style={styles.bottomLeft}>
             {/* Username row */}
-            <View style={styles.userRow}>
+            <TouchableOpacity style={styles.userRow} onPress={abrirAutor} activeOpacity={0.75} accessibilityRole="button"
+              accessibilityLabel={postAuthor?.displayName || t('common.user')}>
               {postAuthor && (
                 <AvatarDisplay
                   size={scale(32)}
@@ -357,7 +368,7 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
               <Text style={styles.timeAgo}>
                 {getRelativeTime(post.createdAt.toDate(), locale)}
               </Text>
-            </View>
+            </TouchableOpacity>
 
             {/* Description */}
             {post.content ? (
@@ -510,7 +521,7 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
     void cargarPrimeraPagina();
   }, [pedida, cargarPrimeraPagina]));
 
-  /* Crear es una acción aparte: el compositor en modo Weël (vídeo de hasta 15 s), o entrar si no hay sesión. */
+  /* Crear es una acción aparte: el compositor en modo Weël (vídeo de hasta 30 s), o entrar si no hay sesión. */
   const crearWeel = useCallback(() => {
     (navigation as any).navigate(user ? 'Create' : 'Login', user ? { kind: 'weel' } : undefined);
   }, [navigation, user]);

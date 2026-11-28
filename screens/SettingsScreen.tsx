@@ -43,7 +43,9 @@ const SettingsScreen: React.FC = () => {
   /* El rojo de «Eliminar cuenta»: #DC2626 no llega a 4,5:1 sobre el tema oscuro; #F87171 sí. */
   const rojoDePeligro = theme.dark ? '#F87171' : '#DC2626';
   const { user, logout } = useAuth();
-  const { userProfile, realProfile } = useUserProfile();
+  const { userProfile, realProfile, alterEgos = [] } = useUserProfile();
+  /* El único alter ego de la cuenta (dueño, 2026-11-27: uno por cuenta). Borrarlo vive aquí, en la Zona de peligro. */
+  const alterEgo = alterEgos[0];
   const navigation = useNavigation<SettingsNavigationProp>();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
@@ -236,12 +238,18 @@ const SettingsScreen: React.FC = () => {
           entra y el país. Siempre los del Perfil Real —son de la persona y de su cuenta—, aunque esté puesto
           el Perfil Weë. Solo se leen; se cambian donde siempre.
         */}
-        {!!user && (
-          <View style={styles.section}>
-            <TextoEnMayusculas style={[styles.sectionTitle, { color: theme.colors.textSecondary }]}>
-              {t('settings.sectionAccount')}
-            </TextoEnMayusculas>
-            <View style={[styles.card, styles.cuenta, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
+        {/*
+          REGIÓN COMÚN (leyes de UX §2.12, decisión del dueño del 2026-11-27): seis regiones con su cabecera —Cuenta,
+          Contenido, Preferencias, Privacidad, Información y Zona de peligro—, cada una de pocas filas. Antes «Cuenta» salía
+          dos veces (los datos arriba y «Cerrar sesión» abajo, cinco grupos más allá) y las notificaciones eran un grupo de
+          una sola fila: ahora cerrar sesión vive con la cuenta y las notificaciones con las preferencias.
+        */}
+        <View style={styles.section}>
+          <TextoEnMayusculas style={[styles.sectionTitle, { color: theme.colors.textSecondary }]}>
+            {t('settings.sectionAccount')}
+          </TextoEnMayusculas>
+          {!!user && (
+            <View style={[styles.card, styles.cuenta, styles.cuentaConSesion, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
               <Text style={[styles.cuentaNombre, { color: theme.colors.text }]} numberOfLines={2}>
                 {realProfile?.displayName || '—'}
               </Text>
@@ -255,8 +263,33 @@ const SettingsScreen: React.FC = () => {
                 </View>
               ))}
             </View>
+          )}
+
+          <View style={[styles.card, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
+            <TouchableOpacity
+              style={[styles.settingItem, {
+                backgroundColor: 'transparent',
+                borderBottomWidth: 0,
+              }]}
+              onPress={handleLogout}
+              activeOpacity={0.7}
+            >
+              <View style={styles.settingLeft}>
+                <View style={styles.iconContainer}>
+                  <IconoDireccional name="log-out-outline" size={20} color={theme.colors.text} />
+                </View>
+                <View style={styles.settingText}>
+                  <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
+                    {t('settings.signOut')}
+                  </Text>
+                  <Text style={[styles.settingSubtitle, { color: theme.colors.textSecondary }]}>
+                    {t('settings.signOutHint')}
+                  </Text>
+                </View>
+              </View>
+            </TouchableOpacity>
           </View>
-        )}
+        </View>
 
         {/* Contenido */}
         <View style={styles.section}>
@@ -307,6 +340,23 @@ const SettingsScreen: React.FC = () => {
                 ?? disponibles.find((i) => i.codigo === idioma)?.nombreNativo
                 ?? t('settings.languageSubtitle'),
               () => (navigation as any).navigate('Idioma')
+            )}
+
+            {/* Las notificaciones son una preferencia: dentro de este grupo, no en uno propio de una sola fila (§2.12). */}
+            {renderSettingItem(
+              'notifications',
+              t('settings.pushNotifications'),
+              t('settings.pushNotificationsHint'),
+              undefined,
+              <Interruptor
+                value={notificationsEnabled}
+                onValueChange={setNotificationsEnabled}
+                trackColor={{ false: theme.colors.border, true: theme.colors.text }}
+                thumbColor={notificationsEnabled ? theme.colors.background : theme.colors.textSecondary}
+                /* En la web el pulgar encendido se pinta con activeThumbColor (react-native-web); sin él sale su verde azulado. */
+                {...({ activeThumbColor: theme.colors.background } as object)}
+              />,
+              false
             )}
           </View>
         </View>
@@ -360,31 +410,6 @@ const SettingsScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Notificaciones */}
-        <View style={styles.section}>
-          <TextoEnMayusculas style={[styles.sectionTitle, { color: theme.colors.textSecondary }]}>
-            {t('settings.sectionNotifications')}
-          </TextoEnMayusculas>
-          
-          <View style={[styles.card, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-            {renderSettingItem(
-              'notifications',
-              t('settings.pushNotifications'),
-              t('settings.pushNotificationsHint'),
-              undefined,
-              <Interruptor
-                value={notificationsEnabled}
-                onValueChange={setNotificationsEnabled}
-                trackColor={{ false: theme.colors.border, true: theme.colors.text }}
-                thumbColor={notificationsEnabled ? theme.colors.background : theme.colors.textSecondary}
-                /* En la web el pulgar encendido se pinta con activeThumbColor (react-native-web); sin él sale su verde azulado. */
-                {...({ activeThumbColor: theme.colors.background } as object)}
-              />,
-              false
-            )}
-          </View>
-        </View>
-
         {/* Información */}
         <View style={styles.section}>
           <TextoEnMayusculas style={[styles.sectionTitle, { color: theme.colors.textSecondary }]}>
@@ -416,38 +441,6 @@ const SettingsScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Cuenta */}
-        <View style={styles.section}>
-          <TextoEnMayusculas style={[styles.sectionTitle, { color: theme.colors.textSecondary }]}>
-            {t('settings.sectionAccount')}
-          </TextoEnMayusculas>
-
-          <View style={[styles.card, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-            <TouchableOpacity
-              style={[styles.settingItem, {
-                backgroundColor: 'transparent',
-                borderBottomWidth: 0,
-              }]}
-              onPress={handleLogout}
-              activeOpacity={0.7}
-            >
-              <View style={styles.settingLeft}>
-                <View style={styles.iconContainer}>
-                  <IconoDireccional name="log-out-outline" size={20} color={theme.colors.text} />
-                </View>
-                <View style={styles.settingText}>
-                  <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
-                    {t('settings.signOut')}
-                  </Text>
-                  <Text style={[styles.settingSubtitle, { color: theme.colors.textSecondary }]}>
-                    {t('settings.signOutHint')}
-                  </Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          </View>
-        </View>
-
         {/*
           Zona de peligro: eliminar la cuenta. Al final y sobria; el rojo solo
           en la acción que destruye («Cerrar sesión», arriba, va en el color de
@@ -459,6 +452,30 @@ const SettingsScreen: React.FC = () => {
           </Text>
 
           <View style={[styles.card, { backgroundColor: theme.colors.card }]}>
+            {/*
+              BORRAR EL ALTER EGO (coordinación UX, 2026-11-28). Antes solo se llegaba por un ⚙ diminuto en la lista de
+              caras del ☰; el ☰ ya no repite las caras, y borrar una identidad es de la Zona de peligro, no del menú.
+              Misma pantalla y misma confirmación de siempre (RetirarAlterEgo).
+            */}
+            {alterEgo?.uid ? (
+              <TouchableOpacity
+                style={[styles.settingItem, { backgroundColor: 'transparent', borderBottomColor: theme.colors.border }]}
+                onPress={() => (navigation as any).navigate('RetirarAlterEgo', { perfilId: alterEgo.uid })}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+              >
+                <View style={styles.settingLeft}>
+                  <View style={[styles.iconContainer, { backgroundColor: theme.colors.surface }]}>
+                    <Ionicons name="person-remove-outline" size={20} color={rojoDePeligro} />
+                  </View>
+                  <View style={styles.settingText}>
+                    <Text style={[styles.settingTitle, { color: rojoDePeligro }]}>{t('alterEgo.deleteTitle')}</Text>
+                    <Text style={[styles.settingSubtitle, { color: theme.colors.textSecondary }]} numberOfLines={1}>{alterEgo.displayName || t('menu.weeProfile')}</Text>
+                  </View>
+                </View>
+                <IconoDireccional name="chevron-forward" size={20} color={theme.colors.textSecondary} style={styles.arrow} />
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity
               style={[styles.settingItem, {
                 backgroundColor: 'transparent',
@@ -481,7 +498,7 @@ const SettingsScreen: React.FC = () => {
                   </Text>
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} style={styles.arrow} />
+              <IconoDireccional name="chevron-forward" size={20} color={theme.colors.textSecondary} style={styles.arrow} />
             </TouchableOpacity>
           </View>
         </View>
@@ -492,7 +509,7 @@ const SettingsScreen: React.FC = () => {
             Weë v1.0.0
           </Text>
           <Text style={[styles.versionSubtext, { color: theme.colors.textSecondary }]}>
-            WORLD OF EXPRESSION & EVOLUTION
+            WORLD EXPRESSIVE ENTITY
           </Text>
         </View>
       </ScrollView>
@@ -546,6 +563,10 @@ const styles = StyleSheet.create({
   cuenta: {
     paddingHorizontal: 16,
     paddingTop: 18,
+  },
+  /* Los datos y «Cerrar sesión» son dos tarjetas de la misma región: un respiro entre ellas, sin cabecera nueva. */
+  cuentaConSesion: {
+    marginBottom: 10,
   },
   cuentaNombre: {
     fontSize: 22,

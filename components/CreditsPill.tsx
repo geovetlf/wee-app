@@ -92,6 +92,11 @@ const CreditsPill: React.FC<CreditsPillProps> = ({ compact = false, light = fals
   /* En la cabecera compacta de un teléfono estrecho (< 360) la pila de monedas no cabe junto al título (Weë Brain a 320): se queda la marca ẄC. */
   const { width: anchoDePantalla } = useWindowDimensions();
   const conMonedas = !compact || anchoDePantalla >= 360;
+  /*
+   * RECONOCER, NO RECORDAR (leyes de UX §2.10, decisión del dueño del 2026-11-27): «ẄC» solo se lee «WC». En pantallas
+   * anchas la cápsula sobria escribe también «Credits» al lado, como la de siempre; en el teléfono manda el espacio.
+   */
+  const conNombre = anchoDePantalla >= 768;
 
   if (!user) return null;
 
@@ -111,9 +116,11 @@ const CreditsPill: React.FC<CreditsPillProps> = ({ compact = false, light = fals
         accessibilityLabel={t('credits.youHaveLabel', { saldo: value })}
         style={[styles.pill, styles.sobria]}
       >
-        {conMonedas && <IconoWee name="capas" size={scale(18)} color={PORTADA_WEEAI.tinta} />}
+        {/* Similitud (§2.6): el icono de los Credits es el de los Credits (`credits`, el del menú), no `capas`, que es MyWeës. */}
+        {conMonedas && <IconoWee name="credits" size={scale(18)} color={PORTADA_WEEAI.tinta} />}
         <MarcaDeCredits color={PORTADA_WEEAI.tinta} />
         <Text style={[styles.value, { color: PORTADA_WEEAI.tinta }]} numberOfLines={1}>{value}</Text>
+        {conNombre && <Text style={[styles.label, { color: PORTADA_WEEAI.tintaSecundaria }]} numberOfLines={1}>{t('menu.credits')}</Text>}
       </TouchableOpacity>
     );
   }
@@ -150,7 +157,7 @@ const CreditsPill: React.FC<CreditsPillProps> = ({ compact = false, light = fals
       <View style={styles.textRow}>
         <Text style={[styles.value, { color: light ? 'white' : MARCA.sobrePrimario }]}>{value}</Text>
         {!compact && (
-          <Text style={[styles.label, { color: light ? 'rgba(255,255,255,0.85)' : 'rgba(31, 41, 55, 0.78)' }]}>Credits</Text>
+          <Text style={[styles.label, { color: light ? 'rgba(255,255,255,0.85)' : 'rgba(31, 41, 55, 0.78)' }]}>{t('menu.credits')}</Text>
         )}
       </View>
     </TouchableOpacity>

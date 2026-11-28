@@ -1,5 +1,6 @@
 import type { Post } from '../services/firestoreService';
 import { SECCIONES_VISIBLES } from '../constants/motoresDeContenido';
+import { idiomaBase } from './paisDeContenido';
 
 /**
  * PREFERENCIAS DE SECCIONES (decisión del dueño, 2026-11-27: los titulares no se moderan; «lo que sí pueden elegir son
@@ -42,11 +43,44 @@ export const leerPaisElegido = (d: unknown): string | null => {
  *     internacionales (`motor.pais` null) se ven en todas partes; sin país conocido, se ven todos;
  *   · «ninguna»: sus titulares no se ven;
  *   · «más»: sus titulares suben hasta SUBIDA_MAXIMA puestos (sin saltarse a otro titular «más»);
+ *   · titulares EN SU IDIOMA (decisión del dueño, 2026-11-27: «que a cada país le aparezcan las publicaciones
+ *     automáticas en su idioma»): los nacionales de MI país se ven siempre (sus medios ya escriben en la lengua del
+ *     país); los demás —internacionales, o nacionales cuando no se sabe el país— solo en MI idioma de Weë. Si en esta
+ *     página no hay ninguno en mi idioma, se ven los de inglés; si tampoco, todos (nunca se queda vacío por el idioma);
  *   · lo que publica la gente queda tal cual y en su orden.
  */
-export const aplicarPreferencias = (posts: readonly Post[], prefs: PreferenciasDeContenido, miPais: string | null = null): Post[] => {
+export const aplicarPreferencias = (
+  posts: readonly Post[],
+  prefs: PreferenciasDeContenido,
+  miPais: string | null = null,
+  miIdioma: string | null = null,
+): Post[] => {
   const deOtroPais = (p: Post): boolean => !!(p.motor && p.motor.pais && miPais && p.motor.pais !== miPais);
-  const visibles = posts.filter((p) => !(p.motor && (nivelDe(prefs, p.motor.seccion) === 'ninguna' || deOtroPais(p))));
+  const delMioPais = (p: Post): boolean => !!(p.motor && p.motor.pais && miPais && p.motor.pais === miPais);
+  const porZona = posts.filter((p) => !(p.motor && (nivelDe(prefs, p.motor.seccion) === 'ninguna' || deOtroPais(p))));
+  /*
+   * Qué idioma se acepta, SECCIÓN POR SECCIÓN, en lo que no es de mi país: el mío, si esa sección lo tiene; si no,
+   * inglés; si tampoco, cualquiera. Así ninguna sección se queda vacía (dueño, 2026-11-27: «lo que no se pueda, en
+   * inglés, pero que esté lleno»): un filipino ve sus titulares en filipino donde los hay y en inglés donde no.
+   */
+  const mio = idiomaBase(miIdioma);
+  const idiomasPorSeccion = new Map<string, Set<string>>();
+  for (const p of porZona) {
+    if (!p.motor || delMioPais(p)) continue;
+    const s = p.motor.seccion ?? '';
+    if (!idiomasPorSeccion.has(s)) idiomasPorSeccion.set(s, new Set());
+    idiomasPorSeccion.get(s)!.add(idiomaBase(p.motor.idioma));
+  }
+  const aceptadoEn = (seccion: string): string | null => {
+    const hay = idiomasPorSeccion.get(seccion);
+    if (!mio || !hay) return null;
+    return hay.has(mio) ? mio : hay.has('en') ? 'en' : null;
+  };
+  const visibles = porZona.filter((p) => {
+    if (!p.motor || delMioPais(p)) return true;
+    const aceptado = aceptadoEn(p.motor.seccion ?? '');
+    return aceptado === null || idiomaBase(p.motor.idioma) === aceptado;
+  });
   const salida = [...visibles];
   for (let i = 0; i < salida.length; i++) {
     const p = salida[i];

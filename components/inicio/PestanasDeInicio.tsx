@@ -5,7 +5,10 @@ import { NombreDeIcono } from '../icons/trazosDeWee';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useT } from '../../contexts/IdiomaContext';
 import { useDireccion } from '../../hooks/useDireccion';
-import { SPACING, FONT_WEIGHT } from '../../constants/design';
+import { useResponsive } from '../../hooks/useResponsive';
+import { SPACING, FONT_WEIGHT, BORDER_RADIUS } from '../../constants/design';
+import { RellenoDeMarca } from '../GradienteDeMarca';
+import { MARCA } from '../../constants/marca';
 import { scale } from '../../utils/scale';
 
 /**
@@ -28,7 +31,8 @@ export type AtajoDeInicio = 'wall' | 'weels' | 'explore' | 'communities';
 
 /** El catálogo guarda claves, no frases. */
 export const ATAJOS_DE_INICIO: { id: AtajoDeInicio; clave: string; icono: NombreDeIcono }[] = [
-  { id: 'wall', clave: 'home.tabWall', icono: 'capas' },
+  /* Ẅall = casita (dueño, 2026-11-27): `capas` es de MyWeës; un icono por concepto (ley de similitud). */
+  { id: 'wall', clave: 'home.tabWall', icono: 'casa' },
   { id: 'weels', clave: 'menu.weels', icono: 'weels' },
   { id: 'explore', clave: 'menu.explore', icono: 'brujula' },
   { id: 'communities', clave: 'menu.communities', icono: 'comunidades' },
@@ -44,6 +48,13 @@ const PestanasDeInicio: React.FC<Props> = ({ puesto = 'wall', onSelect }) => {
   const { theme } = useTheme();
   const t = useT();
   const dir = useDireccion();
+  /*
+   * EN ESCRITORIO NO SE PINTA (coordinación UX, 2026-11-28). A partir de 1024 la barra lateral fija ya tiene Inicio ·
+   * Weëls · Explorar · Comunidades · Mensajes, una debajo de otra: estas cuatro serían la misma puerta dos veces en la
+   * misma pantalla (carga cognitiva). En el móvil, donde no hay barra lateral, son la navegación del Home.
+   */
+  const { isDesktop } = useResponsive();
+  if (isDesktop) return null;
   return (
     <View
       style={[styles.banda, dir.contenedor, { backgroundColor: theme.colors.background }]}
@@ -52,14 +63,22 @@ const PestanasDeInicio: React.FC<Props> = ({ puesto = 'wall', onSelect }) => {
       accessibilityLabel={t('home.sectionsNav')}
     >
       {/*
-        FIJA (decisión del dueño, 2026-11-15) y SIMÉTRICA (2026-11-16): cuatro columnas de ancho idéntico, icono ENCIMA de la palabra, mismo tamaño de
-        letra en las cuatro (sin ajuste automático que encoja una sola) y SIN línea ni píldora: el puesto se dice solo con tinta (color principal y
-        peso 600 frente al gris secundario). Si una palabra no cabe en un idioma, termina en «…», igual en todas.
+        CONTROL SEGMENTADO (coordinación UX, decisión del dueño 2026-11-28, sobre su referencia de cabecera).
+        Antes el puesto se decía solo con tinta y «apenas se distinguía». Ahora las cuatro columnas idénticas (fija y
+        simétrica, como decidió el dueño el 2026-11-15/16) viven en UNA cápsula de superficie con sombra muy ligera, y
+        la puesta es una píldora con el degradado de marca y el texto OSCURO de siempre (#1F2937): blanco sobre naranja
+        no llega a AA. Mismo tamaño de letra en las cuatro y «…» si un idioma no cabe; 44 de alto por segmento (toque).
       */}
-      <View style={styles.fila}>
+      <View
+        style={[
+          styles.capsula,
+          { backgroundColor: theme.dark ? theme.colors.surface : theme.colors.card, borderColor: theme.colors.border },
+          !theme.dark && styles.sombra,
+        ]}
+      >
         {ATAJOS_DE_INICIO.map((p) => {
           const activo = p.id === puesto;
-          const color = activo ? theme.colors.text : theme.colors.textSecondary;
+          const color = activo ? MARCA.sobrePrimario : theme.colors.textSecondary;
           return (
             <TouchableOpacity
               key={p.id}
@@ -71,7 +90,8 @@ const PestanasDeInicio: React.FC<Props> = ({ puesto = 'wall', onSelect }) => {
               aria-current={activo ? 'page' : undefined}
               accessibilityLabel={activo ? `${t(p.clave)}, ${t('nav.current')}` : t(p.clave)}
             >
-              <IconoWee name={p.icono} size={scale(20)} color={color} />
+              {activo ? <RellenoDeMarca radio={BORDER_RADIUS.full} /> : null}
+              <IconoWee name={p.icono} size={scale(17)} color={color} />
               <Text style={[styles.texto, dir.texto, { color, fontWeight: activo ? FONT_WEIGHT.semibold : FONT_WEIGHT.medium }]} numberOfLines={1} ellipsizeMode="tail">
                 {t(p.clave)}
               </Text>
@@ -84,24 +104,36 @@ const PestanasDeInicio: React.FC<Props> = ({ puesto = 'wall', onSelect }) => {
 };
 
 const styles = StyleSheet.create({
-  /* Sin borde inferior: la separación es espacio, no una raya. */
+  /* La banda que sostiene la cápsula: 8 a los lados (medido: «Comunidades» pide 73 px y a 320 cada columna da 75) y poco arriba/abajo. */
   banda: {
+    paddingHorizontal: SPACING.sm,
     paddingTop: SPACING.xs,
-    paddingBottom: SPACING.xs,
+    paddingBottom: SPACING.sm,
   },
-  fila: {
+  capsula: {
     flexDirection: 'row',
-    paddingHorizontal: SPACING.xs,
+    padding: 2,
+    borderRadius: BORDER_RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  /* Cuatro columnas idénticas (flex 1, mismo relleno): icono arriba, palabra debajo, todo centrado y a la misma altura. */
+  /* Sombra MUY ligera (CLAUDE.md: sombras ligeras, mucho blanco). Solo en claro: en oscuro la separa la superficie. */
+  sombra: {
+    shadowColor: '#1F2937',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  /* Cuatro columnas idénticas (flex 1): icono arriba, palabra debajo, centrado. La píldora puesta llena su columna. */
   atajo: {
     flex: 1,
     minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: scale(4),
-    minHeight: 52,
-    paddingHorizontal: scale(2),
+    gap: scale(2),
+    minHeight: 44,
+    borderRadius: BORDER_RADIUS.full,
+    overflow: 'hidden',
   },
   /* El MISMO tamaño en las cuatro; 11 deja entrar «Comunidades» en 320 sin reducir ninguna. */
   texto: {

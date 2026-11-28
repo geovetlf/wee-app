@@ -8,7 +8,9 @@ import { useT } from '../../contexts/IdiomaContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useUserProfile } from '../../contexts/UserProfileContext';
 import { useDireccion } from '../../hooks/useDireccion';
-import { MUSICA_EN_LA_UI, PORTADA_DE_WEEAI, getExperienceById } from '../../constants/weeExperiences';
+import { PORTADA_DE_WEEAI } from '../../constants/weeExperiences';
+import { SORPRESAS_DE_WEEAI } from '../../constants/weeAiLanzamiento';
+import { useAbrirSorpresa } from './SorpresasDeWeeAi';
 import { FASHION_MODOS } from '../../constants/fashionModes';
 import { ENTRA_EN_LA_ESCENA_EN_WEEAI } from '../../constants/entraEnLaEscena';
 import { ESPACIO_WEEAI as SPACING, PORTADA_WEEAI as P, textoPortada } from '../../constants/estiloWeeAi';
@@ -20,7 +22,8 @@ const HAY_MODA = (PORTADA_DE_WEEAI.puertas as readonly string[]).includes(ID_DE_
 
 /**
  * LA LISTA DE HERRAMIENTAS DE WEËAI (la pantalla `Herramientas`, 2026-11-17): Weë Brain, Moda (grupo desplegable con los modos de Fashion),
- * WeëMusic tras su bandera y el avatar del Perfil Weë. Es la lista de siempre, sin cambios de lógica: antes vivía debajo de la portada y luego
+ * las funciones sorpresa de Chef y Travel y el avatar del Perfil Weë. Sin WeëMusic, ni siquiera tras una bandera: no existe en el
+ * lanzamiento (decisión del dueño, 2026-11-27); Chef y Travel abren lo mismo que sus chips de la portada (su conversación real). Es la lista de siempre, sin cambios de lógica: antes vivía debajo de la portada y luego
  * en una hoja inferior; ahora es el contenido de su propia pantalla.
  */
 export const ListaDeHerramientas: React.FC = () => {
@@ -30,6 +33,8 @@ export const ListaDeHerramientas: React.FC = () => {
   const { user } = useAuth();
   const { hasWeeProfile } = useUserProfile();
   const [moda, setModa] = useState(false);
+  const abrirSorpresa = useAbrirSorpresa();
+  const sorpresa = (id: string) => SORPRESAS_DE_WEEAI.find((s) => s.id === id);
 
   const conCuenta = (fn: () => void) => () => (user ? fn() : navigation.navigate('Login'));
   const irA = (id: string) => navigation.navigate('Specialist', { id });
@@ -62,8 +67,11 @@ export const ListaDeHerramientas: React.FC = () => {
           <IconoDireccional name="chevron-forward" size={scale(16)} color={P.tintaSecundaria} />
         </TouchableOpacity>
       )) : null}
-      {/* El nombre de WeëMusic es marca: sale de la experiencia, no se traduce. Detrás de la bandera MUSICA_EN_LA_UI (apagada por defecto). */}
-      {MUSICA_EN_LA_UI ? fila('music', 'notas', () => irA('music'), getExperienceById('music')?.name) : null}
+      {/* Las funciones sorpresa de Chef (receta desde la foto de la nevera) y Travel (te arma el viaje), 2026-11-27. */}
+      {(['chef', 'travel'] as const).map((id) => {
+        const s = sorpresa(id);
+        return s ? fila(s.clave, s.icono, () => abrirSorpresa(s)) : null;
+      })}
       {fila('weeai.avatarForWeeProfile', 'perfilWee', avatar)}
       {/* «Entra en la escena» (2026-11-26): es creación, así que vive aquí y no en el compositor de Weëls. Tras su bandera. */}
       {ENTRA_EN_LA_ESCENA_EN_WEEAI ? fila('weels.escTitle', 'chispas', conCuenta(() => navigation.navigate('EntraEnLaEscena'))) : null}

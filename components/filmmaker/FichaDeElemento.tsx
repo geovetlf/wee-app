@@ -71,7 +71,7 @@ export const FichaDeElemento: React.FC<{
               <Text style={[textoPortada(13, '500'), dir.texto, { color: P.tintaSecundaria }]}>{t('filmmaker.sheetVoiceLabel')}</Text>
               <TouchableOpacity onPress={() => setVocesAbierto(true)} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={etiquetaAccesible(t('filmmaker.sheetVoiceLabel'), nombreDeVoz)} style={[styles.selector, dir.contenedor]}>
                 <Text style={[textoPortada(15, '600'), dir.texto, { color: P.tinta, flex: 1 }]} numberOfLines={1}>{nombreDeVoz}</Text>
-                <Ionicons name={dir.esRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={P.tintaSecundaria} />
+                <Ionicons name="chevron-forward" size={16} color={P.tintaSecundaria} style={dir.espejo} />
               </TouchableOpacity>
             </View>
           ) : null}
