@@ -527,6 +527,17 @@ service cloud.firestore {
           && request.resource.data.createdAt is timestamp;
       }
 
+      // «No quiero ver esto» (services/ocultasService.ts, docs/MODERATION.md § 3): las publicaciones que la CUENTA no
+      // quiere ver. No es un reporte: nadie más lo sabe. Solo su dueño la lee y la escribe; cada documento es el id de
+      // la publicación (su id) y la fecha, nada más.
+      match /hiddenPosts/{postId} {
+        allow read, delete: if isAuthenticated() && request.auth.uid == userId;
+        allow create, update: if isAuthenticated() && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(['postId', 'createdAt'])
+          && request.resource.data.postId == postId
+          && request.resource.data.createdAt is timestamp;
+      }
+
       // "Mis documentos" de Weë Writer: solo el dueño
       match /writerDocuments/{docId} {
         allow read, write: if isAuthenticated() && request.auth.uid == userId;

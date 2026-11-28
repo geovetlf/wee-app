@@ -39,9 +39,11 @@ import { esVisibleEnWeels } from '../utils/visibilidadDeWeels';
 import { useAjusteVerticalWeb } from '../hooks/useAjusteVerticalWeb';
 import { MARCA } from '../constants/marca';
 import { RellenoDeMarca } from '../components/GradienteDeMarca';
-import ReportSheet from '../components/ReportSheet';
+import MenuDeSeguridad from '../components/MenuDeSeguridad';
 import { useBloqueados, useEsCaraPropia } from '../hooks/useBloqueados';
-import { confirmAction, notify } from '../utils/notify';
+import { useOcultas } from '../hooks/useOcultas';
+import { notify } from '../utils/notify';
+import { SPACING, FONT_SIZE, FONT_WEIGHT } from '../constants/design';
 
 /* Solo para el gesto de volver (umbral y recorrido); el tamaño de cada Weël NO sale de aquí. */
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -103,17 +105,19 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
   };
   const videoRef = useRef<Video>(null);
   const [isPaused, setIsPaused] = useState(false);
-  /* Denunciar un Weël (2026-11-27): la misma hoja única de toda la app (`ReportSheet`), solo con sesión y nunca el propio. */
-  const [denunciando, setDenunciando] = useState(false);
+  /*
+   * EL ⋯ DE UN WEËL (2026-11-28, antes eran una bandera y un círculo sueltos en la columna): abre el menú común
+   * (`MenuDeSeguridad`) con «No quiero ver esto», «Denunciar» —la hoja única de toda la app— y «Bloquear» —con
+   * confirmación—. Solo con sesión y nunca en lo propio (cualquier cara). Un titular de motor no se denuncia ni se
+   * bloquea (decisión del dueño): solo se puede ocultar.
+   */
+  const [opciones, setOpciones] = useState(false);
   const esCaraPropia = useEsCaraPropia();
   const esMio = activeProfile?.uid === post.userId || user?.uid === post.userId || esCaraPropia(post.userId);
-  /* Bloquear a quien lo firma (pauta 1.2 de Apple): con confirmación, y su Weël sale del visor para esta cuenta. */
-  const { bloquear } = useBloqueados();
-  const bloquearAutor = async () => {
-    const titulo = t('moderation.blockTitle', { nombre: postAuthor?.displayName || t('common.user') });
-    if (!(await confirmAction(titulo, t('moderation.blockBody'), t('moderation.block'), true, t))) return;
-    try { await bloquear(post.userId); } catch { notify(t('moderation.blockFailed')); }
-  };
+  const esTitular = !!(post.motor && post.enlace);
+  /* Recién ocultado en esta sesión: en su sitio, el aviso con «Deshacer» (y el vídeo se para). */
+  const { ocultaAhora, mostrar } = useOcultas();
+  const oculto = ocultaAhora(post.id);
   const [isBuffering, setIsBuffering] = useState(true);
   const [hasStartedPlaying, setHasStartedPlaying] = useState(false);
   /* Sube al reintentar: remonta el reproductor para que vuelva a pedir el archivo. */
@@ -257,7 +261,7 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
         /* En la web, expo-av deja el <video> a su tamaño natural si no se le dice otra cosa. */
         videoStyle={isWeb ? { width: '100%', height: '100%' } : undefined}
         resizeMode={ResizeMode.COVER}
-        shouldPlay={isActive}
+        shouldPlay={isActive && !oculto}
         isMuted={false}
         isLooping
         progressUpdateIntervalMillis={100}
@@ -427,23 +431,42 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
               </Text>
             </TouchableOpacity>
 
-            {/* Denunciar: lo que publica la gente se puede denunciar (los titulares de Weë no se moderan, por decisión del dueño). */}
+            {/* Más opciones: ocultar, denunciar y bloquear, en el mismo ⋯ que el resto de Weë. */}
             {user && !esMio && post.id ? (
-              <TouchableOpacity style={styles.sidebarBtn} accessibilityRole="button" accessibilityLabel={t('moderation.report')} onPress={() => setDenunciando(true)}>
-                <Ionicons name="flag-outline" size={scale(24)} color="white" />
-              </TouchableOpacity>
-            ) : null}
-            {user && !esMio ? (
-              <TouchableOpacity style={styles.sidebarBtn} accessibilityRole="button" accessibilityLabel={t('moderation.block')} onPress={() => { void bloquearAutor(); }}>
-                <Ionicons name="ban-outline" size={scale(24)} color="white" />
+              <TouchableOpacity style={styles.sidebarBtn} accessibilityRole="button" accessibilityLabel={t('wall.moreOptions')} onPress={() => setOpciones(true)}>
+                <Ionicons name="ellipsis-horizontal" size={scale(26)} color="white" />
               </TouchableOpacity>
             ) : null}
           </View>
         </View>
       </LinearGradient>
 
-      {denunciando && post.id ? (
-        <ReportSheet visible={denunciando} onClose={() => setDenunciando(false)} objetivo={{ type: 'POST', id: post.id }} surface="weels" />
+      {oculto && post.id ? (
+        /* Debajo de la barra de arriba: «atrás» y crear siguen a mano mientras se ve el aviso. */
+        <View style={[StyleSheet.absoluteFill, styles.avisoDeOculto, { top: insets.top + scale(64) }]} accessibilityLiveRegion="polite">
+          <Ionicons name="eye-off-outline" size={scale(32)} color="white" />
+          <Text style={styles.textoDeOculto}>{t('moderation.hiddenNotice')}</Text>
+          <TouchableOpacity
+            style={styles.botonDeshacer}
+            onPress={() => { mostrar(post.id!).catch(() => notify(t('moderation.hideFailed'))); }}
+            accessibilityRole="button"
+            accessibilityLabel={t('moderation.undoHide')}
+          >
+            <Text style={styles.textoDeshacer}>{t('moderation.undoHide')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {opciones && post.id ? (
+        <MenuDeSeguridad
+          visible={opciones}
+          onClose={() => setOpciones(false)}
+          denuncia={esTitular ? null : { type: 'POST', id: post.id }}
+          identidad={esTitular ? null : post.userId}
+          nombre={postAuthor?.displayName}
+          ocultar={post.id}
+          surface="weels"
+        />
       ) : null}
     </View>
   );
@@ -483,7 +506,12 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
   const [videoPosts, setVideoPosts] = useState<Post[]>(() => initialVideoPosts.filter(esVisibleEnWeels));
   /* Los Weëls de una identidad bloqueada por la cuenta no entran en el visor. */
   const { estaBloqueado } = useBloqueados();
-  const weelsVisibles = useMemo(() => videoPosts.filter((p) => !estaBloqueado(p.userId)), [videoPosts, estaBloqueado]);
+  /* Ni lo que la cuenta ocultó antes con «No quiero ver esto» (lo de esta sesión se queda, con su «Deshacer»). */
+  const { debeQuitarse } = useOcultas();
+  const weelsVisibles = useMemo(
+    () => videoPosts.filter((p) => !estaBloqueado(p.userId)).filter((p) => !debeQuitarse(p.id)),
+    [videoPosts, estaBloqueado, debeQuitarse],
+  );
   /*
    * EL FEED CARGA LO SUYO. Antes el visor solo enseñaba la lista que le pasaba quien lo abría, y quien lo abría, si no
    * tenía Weëls cargados, mandaba al compositor en vez de al feed. Ahora, sin lista de entrada, pide la primera página
@@ -764,6 +792,17 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
 };
 
 const styles = StyleSheet.create({
+  avisoDeOculto: {
+    zIndex: 20,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.xl,
+  },
+  textoDeOculto: { color: 'white', fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, textAlign: 'center' },
+  botonDeshacer: { minHeight: 44, paddingHorizontal: SPACING.lg, borderRadius: 22, borderWidth: 1, borderColor: 'white', justifyContent: 'center' },
+  textoDeshacer: { color: 'white', fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold },
   container: {
     flex: 1,
     backgroundColor: '#000',

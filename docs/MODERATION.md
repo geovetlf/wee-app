@@ -78,10 +78,38 @@ Hoy tienen resolutor —algo detrás que leer— `POST`, `COMMENT` y `ENTITY`. L
 se rechazan con `target_type_not_enabled`. Abrir una es escribir una función y
 una línea en `RESOLUTORES`; así entrarán WeeTalk, las comunidades y el material.
 
-Diez motivos: `SPAM`, `HARASSMENT`, `HATE`, `SEXUAL_CONTENT`, `VIOLENCE`, `SCAM`,
-`IMPERSONATION`, `ILLEGAL_CONTENT`, `SELF_HARM`, `OTHER`. Son **categorías internas**
-para ordenar señales, no tipos legales. La lista crece con una línea en el
-contrato y su texto en `i18n`.
+Catorce motivos: `SPAM`, `HARASSMENT`, `HATE`, `SEXUAL_CONTENT`, `VIOLENCE`, `SCAM`,
+`IMPERSONATION`, `ILLEGAL_CONTENT`, `SELF_HARM`, `OTHER` y, desde el 2026-11-28,
+`MINOR_SAFETY`, `INTELLECTUAL_PROPERTY`, `RESTRICTED_GOODS` y `FALSE_INFORMATION`.
+Son **categorías internas** para ordenar señales, no tipos legales. La lista crece
+con una línea al FINAL del contrato y su texto en `i18n`: ningún reporte guardado
+cambia de significado.
+
+La hoja no los enseña en el orden del contrato sino por **gravedad y claridad**
+(`MOTIVOS_DE_REPORTE` de `services/moderationService.ts`): un menor en riesgo,
+autolesiones, violencia, odio, acoso, contenido sexual, venta de artículos
+prohibidos, estafa, suplantación, información falsa, obra o marca ajena, contenido
+ilegal (lo que no está en la lista), spam y otro motivo. Tres motivos dicen qué pasa después al
+elegirlos (`moderation.hint*`): un menor o una persona en peligro ahora mismo →
+avisar también a emergencias o a las autoridades; obra o marca ajena → quien tiene
+los derechos puede pedir que se retire.
+
+Por qué dos motivos propios y no meterlos en otro cajón:
+
+- **`RESTRICTED_GOODS`** (venta de drogas, armas…): «contenido ilegal» obliga a la
+  persona a saber qué es legal en su país, y no lo sabe; «vende drogas o armas» lo
+  ve cualquiera. Además se atiende antes que lo demás de `ILLEGAL_CONTENT`, que se
+  queda para lo ilegal que no está en la lista.
+- **`FALSE_INFORMATION`**: `SCAM` es engañar para quitar dinero o datos, y su cola se
+  atiende con prisa; un bulo o un montaje hecho pasar por real no busca dinero. Juntos,
+  los bulos ahogarían las estafas. En una red de contenido hecho con IA, además, es la
+  señal que más va a crecer.
+
+**«No quiero ver esto» no es un motivo** ni un reporte: oculta la publicación solo
+para esa cuenta (`users/{uid}/hiddenPosts/{postId}`, `services/ocultasService.ts` +
+`hooks/useOcultas.ts`), sin avisar a nadie, con «Deshacer» en el mismo sitio. Está en
+el ⋯ de cualquier publicación ajena —también en los titulares de los motores, que
+no se denuncian ni se bloquean (decisión del dueño)—.
 
 ## 4. Estados
 

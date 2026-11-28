@@ -38,14 +38,14 @@ check('7) guardar es useBookmarks', /useBookmarks\(\)/.test(PIEZA));
 check('8) comentar abre la hoja única de ComentariosContext', /useComentariosDeLaPublicacion\(\)/.test(PIEZA) && /abrirComentarios\(visible\)/.test(PIEZA));
 /* Desde la pauta 1.2 de Apple el ⋯ abre MenuDeSeguridad (denunciar + bloquear), que monta la misma ReportSheet. */
 check('9) denunciar es ReportSheet sobre la publicación (vía MenuDeSeguridad, que también bloquea)',
-  /<MenuDeSeguridad[\s\S]*?denuncia=\{\{ type: 'POST', id: visible\.id! \}\}/.test(PIEZA) && /<ReportSheet/.test(leer('components/MenuDeSeguridad.tsx')));
+  /<MenuDeSeguridad[\s\S]*?denuncia=\{esTitular \? null : \{ type: 'POST', id: visible\.id! \}\}/.test(PIEZA) && /<ReportSheet/.test(leer('components/MenuDeSeguridad.tsx')));
 check('10) el perfil se abre por la referencia pública, no por el uid', /referenciaPublicaDe\(perfil\) \?\? uid/.test(PIEZA) && /navigate\('UserProfile'/.test(PIEZA));
 check('11) un repost enseña la original y quién la compartió', /postsService\.getById\(post\.originalPostId!\)/.test(PIEZA) && /wall\.repostedBy/.test(PIEZA));
 check('12) sin sesión, las acciones piden entrar en vez de fallar', /const conSesion = /.test(PIEZA) && /conSesion\(\(\) => abrirComentarios/.test(PIEZA));
 check('13) compartir un vídeo es el enlace público de siempre', /compartirFueraDeWee\(visible\.id!/.test(PIEZA));
 
 console.log('\n── D · Medios y rendimiento ──');
-check('14) solo se reproduce la publicación activa, y empieza en silencio', /shouldPlay=\{activa\}/.test(PIEZA) && /useState\(true\)[\s\S]{0,40}|const \[silencio, setSilencio\] = useState\(true\)/.test(PIEZA));
+check('14) solo se reproduce la publicación activa, y empieza en silencio', /shouldPlay=\{activa && !idOculta\}/.test(PIEZA) && /useState\(true\)[\s\S]{0,40}|const \[silencio, setSilencio\] = useState\(true\)/.test(PIEZA));
 check('15) un medio que no llega pinta MedioNoDisponible con reintentar', /<MedioNoDisponible[\s\S]*?alReintentar=/.test(PIEZA) && /onError=\{\(\) => setMedioRoto\(true\)\}/.test(PIEZA));
 check('16) las imágenes usan la miniatura de marcador y caché en disco', /placeholder=\{visible\.imageUrlsThumbnails/.test(PIEZA) && /cachePolicy="memory-disk"/.test(PIEZA));
 check('17) la lista monta poco: ventana corta y altura fija por publicación', /windowSize=\{3\}/.test(PANTALLA) && /getItemLayout=/.test(PANTALLA) && /pagingEnabled/.test(PANTALLA));

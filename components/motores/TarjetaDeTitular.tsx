@@ -6,6 +6,7 @@ import { useIdioma } from '../../contexts/IdiomaContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useDireccion } from '../../hooks/useDireccion';
 import { IconoWee } from '../icons/IconoWee';
+import { IconoDeTrazo } from '../icons/IconoDeTrazo';
 import { Post, postsService } from '../../services/firestoreService';
 import { seccionVisible, WEELS_SOBRE_ESTO, SUGERENCIA_DE_SECCION } from '../../constants/motoresDeContenido';
 import { SORPRESAS_DE_WEEAI } from '../../constants/weeAiLanzamiento';
@@ -29,7 +30,7 @@ import { MARCA } from '../../constants/marca';
  * `incrustada`: la pinta PostCard como cuerpo de la publicación, con su fila de reacciones debajo. Entonces la tarjeta
  * no lleva marco ni línea propia: el contenedor, el aire y el separador son los de PostCard.
  */
-export const TarjetaDeTitular: React.FC<{ post: Post; enMuro?: boolean; incrustada?: boolean }> = ({ post, enMuro, incrustada }) => {
+export const TarjetaDeTitular: React.FC<{ post: Post; enMuro?: boolean; incrustada?: boolean; onMasOpciones?: () => void }> = ({ post, enMuro, incrustada, onMasOpciones }) => {
   const { t } = useIdioma();
   const { theme } = useTheme();
   const dir = useDireccion();
@@ -93,6 +94,12 @@ export const TarjetaDeTitular: React.FC<{ post: Post; enMuro?: boolean; incrusta
         <TouchableOpacity onPress={() => { if (!navegarEnLaRaiz('PreferenciasDeContenido')) navigation.navigate('PreferenciasDeContenido'); }} accessibilityRole="button" accessibilityLabel={t('weels.motorPrefAjustar')} hitSlop={8} style={styles.ajustar}>
           <IconoWee name="engranaje" size={18} color={theme.colors.textSecondary} />
         </TouchableOpacity>
+        {/* El ⋯ de la publicación que la pinta (PostCard): en un titular solo ofrece «No quiero ver esto» (decisión del dueño). */}
+        {onMasOpciones ? (
+          <TouchableOpacity onPress={onMasOpciones} accessibilityRole="button" accessibilityLabel={t('wall.moreOptions')} hitSlop={8} style={styles.ajustar}>
+            <IconoDeTrazo name="ellipsis-vertical" size={20} color={theme.colors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <TouchableOpacity onPress={abrirFuente} activeOpacity={0.75} accessibilityRole="link" accessibilityHint={t('weels.motorAbrir', { medio: enlace?.fuente ?? '' })}>

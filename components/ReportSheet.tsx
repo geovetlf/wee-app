@@ -126,6 +126,7 @@ const ReportSheet: React.FC<ReportSheetProps> = ({ visible, onClose, objetivo, s
   /* Mientras se envía no se cierra: el resultado tiene que llegar a alguien. */
   const cerrar = useCallback(() => { if (paso !== 'enviando') onClose(); }, [paso, onClose]);
 
+  const pista = MOTIVOS_DE_REPORTE.find((m) => m.motivo === motivo)?.pista;
   const terminado = paso === 'recibido' || paso === 'duplicado';
   const ocupado = paso === 'enviando';
 
@@ -210,6 +211,14 @@ const ReportSheet: React.FC<ReportSheetProps> = ({ visible, onClose, objetivo, s
                   );
                 })}
               </ScrollView>
+
+              {/* Qué pasa después, solo en los motivos que lo necesitan (un menor o alguien en peligro, una obra ajena). */}
+              {!!pista && (
+                <View style={[styles.pista, sentido, { backgroundColor: theme.colors.surface }]} accessibilityLiveRegion="polite">
+                  <Ionicons name="information-circle-outline" size={scale(18)} color={theme.colors.textSecondary} />
+                  <Text style={[styles.subtitulo, styles.textoDeLaPista, sentidoDelTexto, { color: theme.colors.text }]}>{t(pista)}</Text>
+                </View>
+              )}
 
               {paso === 'fallo' && (
                 <View style={[styles.aviso, { borderColor: theme.colors.error }]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
@@ -318,6 +327,16 @@ const styles = StyleSheet.create({
   textoDelMotivo: {
     flex: 1,
     fontSize: FONT_SIZE.md,
+  },
+  pista: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
+    padding: SPACING.md,
+    borderRadius: BORDER_RADIUS.lg,
+  },
+  textoDeLaPista: {
+    flex: 1,
   },
   aviso: {
     flexDirection: 'row',

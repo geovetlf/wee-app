@@ -55,6 +55,7 @@ import AvatarDisplay from './avatars/AvatarDisplay';
 import ImageViewer from './ImageViewer';
 import ReportSheet from './ReportSheet';
 import { useBloqueados } from '../hooks/useBloqueados';
+import { useOcultas } from '../hooks/useOcultas';
 import Poll from './Poll';
 import TarjetaDeTitular from './motores/TarjetaDeTitular';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS, ICON_SIZE } from '../constants/design';
@@ -196,6 +197,8 @@ const PostCard: React.FC<PostCardProps> = ({
   const { userProfile: activeProfile, realProfile, weeProfile, alterEgos = [] } = useUserProfile();
   /* Bloquear (pauta 1.2 de Apple): la lista privada de la cuenta. Lo de una identidad bloqueada no se pinta. */
   const { estaBloqueado, bloquear } = useBloqueados();
+  /* «No quiero ver esto» (2026-11-28): la lista privada de publicaciones que la cuenta no quiere ver. No es denunciar. */
+  const { estaOculta, ocultaAhora, ocultar, mostrar } = useOcultas();
   const navigation = useNavigation<PostCardNavigationProp>();
   const isFocused = useIsFocused();
 
@@ -831,6 +834,17 @@ const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
+  /*
+   * «NO QUIERO VER ESTO». Oculta la publicación que se VE —en un repost, la original, así que se van las dos— solo para
+   * esta cuenta, sin denunciarla ni avisar a nadie. En su sitio queda al momento el aviso con «Deshacer».
+   */
+  const handleHidePost = async (postId: string | undefined) => {
+    setMenuVisible(false);
+    if (!user) { navigateToRegister(); return; }
+    if (!postId) return;
+    try { await ocultar(postId); } catch { notify(t('moderation.hideFailed')); }
+  };
+
   const handleTextPress = (text: string) => {
     if (text.startsWith('#')) {
       // TODO: Navegar a búsqueda con hashtag
@@ -1197,8 +1211,11 @@ const PostCard: React.FC<PostCardProps> = ({
    * igual; aquí solo se evita ofrecer un botón que no va a servir.
    */
   /* Ninguna cara propia se denuncia a sí misma: ni el Real ni CUALQUIERA de los alter egos de la cuenta. */
-  const puedeDenunciar = ![user?.uid, realProfile?.uid, weeProfile?.uid].filter(Boolean).includes(displayPost.userId)
+  const esAjena = ![user?.uid, realProfile?.uid, weeProfile?.uid].filter(Boolean).includes(displayPost.userId)
     && !alterEgos.some((a) => a.uid === displayPost.userId);
+  /* Los titulares de los motores no se denuncian ni se bloquean (decisión del dueño); sí se pueden ocultar. */
+  const puedeDenunciar = esAjena && !esTitular;
+  const puedeOcultar = esAjena && !isOwnPost && !!displayPost?.id;
   const displayAuthor = isRepost && originalPost ? postAuthor : postAuthor;
 
   // Si es un repost y todavía está cargando el original, mostrar loading
@@ -1236,6 +1253,33 @@ const PostCard: React.FC<PostCardProps> = ({
   }
 
   /*
+   * Lo que la cuenta no quiere ver: si lo acaba de ocultar, en su sitio queda el aviso con «Deshacer»; si lo ocultó
+   * antes, ya no se pinta. Se mira la publicación del muro y la que se ve (en un repost, la original).
+   */
+  const idOculta = [displayPost.id, post.id].find((id) => estaOculta(id));
+  if (idOculta) {
+    if (!ocultaAhora(idOculta)) return null;
+    return (
+      <View
+        style={[styles.container, styles.avisoDeOculta]}
+        accessibilityLiveRegion="polite"
+      >
+        <IconoDeTrazo name="eye-off-outline" size={20} color={theme.colors.textSecondary} />
+        <Text style={[styles.textoDeOculta, { color: theme.colors.text }]}>{t('moderation.hiddenNotice')}</Text>
+        <TouchableOpacity
+          onPress={() => { mostrar(idOculta).catch(() => notify(t('moderation.hideFailed'))); }}
+          style={styles.botonDeshacer}
+          accessibilityRole="button"
+          accessibilityLabel={t('moderation.undoHide')}
+          hitSlop={8}
+        >
+          <Text style={[styles.textoDeshacer, { color: theme.colors.text }]}>{t('moderation.undoHide')}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  /*
    * LO QUE HAY DENTRO DEL MENÚ DE LOS TRES PUNTOS.
    *
    * Se escribe una sola vez y lo usan las dos ramas de abajo: en la web el menú
@@ -1248,7 +1292,8 @@ const PostCard: React.FC<PostCardProps> = ({
   const separadorDelMenu = { borderBottomColor: theme.colors.border, borderBottomWidth: 0.5 };
   const opcionesDelMenu = (
     <>
-      {/* Republicar: lo mismo que hacía su botón, con la cuenta al lado. */}
+      {/* Republicar: lo mismo que hacía su botón, con la cuenta al lado. Un titular de motor no se republica desde aquí. */}
+      {!esTitular && (
       <TouchableOpacity
         style={[styles.menuOption, separadorDelMenu]}
         onPress={republicarDesdeElMenu}
@@ -1261,9 +1306,10 @@ const PostCard: React.FC<PostCardProps> = ({
           {repostsCount > 0 ? `  ·  ${formatNumber(repostsCount, locale)}` : ''}
         </Text>
       </TouchableOpacity>
+      )}
 
       {/* Enviar por WeeTalk, solo a quien no seas tú. */}
-      {puedeEnviarPorWeeTalk && (
+      {puedeEnviarPorWeeTalk && !esTitular && (
         <TouchableOpacity
           style={[styles.menuOption, separadorDelMenu]}
           onPress={enviarDesdeElMenu}
@@ -1291,6 +1337,20 @@ const PostCard: React.FC<PostCardProps> = ({
         <TouchableOpacity style={[styles.menuOption, puedeDenunciar && separadorDelMenu]} onPress={handleDeletePost}>
           <IconoDeTrazo name="trash-outline" size={20} color={tinta} />
           <Text style={[styles.menuOptionText, { color: tinta }]}>{t('wall.deletePost')}</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* No quiero ver esto: solo lo ajeno, también un titular. Ocultar no es denunciar: nadie lo sabe. */}
+      {puedeOcultar && (
+        <TouchableOpacity
+          style={[styles.menuOption, puedeDenunciar && separadorDelMenu]}
+          onPress={() => { void handleHidePost(displayPost.id); }}
+          accessibilityRole="button"
+          accessibilityLabel={t('moderation.hide')}
+          accessibilityHint={t('moderation.hideHint')}
+        >
+          <IconoDeTrazo name="eye-off-outline" size={20} color={theme.colors.textSecondary} />
+          <Text style={[styles.menuOptionText, { color: theme.colors.text }]}>{t('moderation.hide')}</Text>
         </TouchableOpacity>
       )}
 
@@ -1364,7 +1424,7 @@ const PostCard: React.FC<PostCardProps> = ({
         TITULAR DE UN MOTOR (dueño, 2026-11-27): su cuerpo es la tarjeta del titular (imagen, titular, medio, «Haz tu
         Weël») y DEBAJO la misma fila de reacciones, comentarios, guardar y compartir que cualquier publicación.
       */}
-      {esTitular ? <TarjetaDeTitular post={post} incrustada /> : null}
+      {esTitular ? <TarjetaDeTitular post={post} incrustada onMasOpciones={() => setMenuVisible(true)} /> : null}
 
       {/* Post original (o contenedor del repost) */}
       {!esTitular && (<>
@@ -1460,11 +1520,14 @@ const PostCard: React.FC<PostCardProps> = ({
           </View>
         </TouchableOpacity>
 
-        {/* Menú de opciones */}
+        {/* Menú de opciones: el ⋯ de toda publicación (ocultar, denunciar, bloquear, y lo propio si es tuya). */}
         <TouchableOpacity
           style={styles.menuButton}
           onPress={() => setMenuVisible(true)}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('wall.moreOptions')}
+          hitSlop={8}
         >
           <IconoDeTrazo name="ellipsis-vertical" size={20} color={theme.colors.textSecondary} />
         </TouchableOpacity>
@@ -1946,6 +2009,16 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 999,
   },
+  avisoDeOculta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+  },
+  textoDeOculta: { flex: 1, fontSize: FONT_SIZE.sm },
+  botonDeshacer: { minHeight: 44, justifyContent: 'center', paddingHorizontal: SPACING.sm },
+  textoDeshacer: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, textDecorationLine: 'underline' },
   menuDropdown: {
     position: 'absolute',
     top: scale(50),

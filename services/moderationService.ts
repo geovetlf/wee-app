@@ -22,24 +22,35 @@ export type ObjetivoDenunciable = 'POST' | 'COMMENT' | 'ENTITY';
 
 export type MotivoDeReporte =
   | 'SPAM' | 'HARASSMENT' | 'HATE' | 'SEXUAL_CONTENT' | 'VIOLENCE'
-  | 'SCAM' | 'IMPERSONATION' | 'ILLEGAL_CONTENT' | 'SELF_HARM' | 'OTHER';
+  | 'SCAM' | 'IMPERSONATION' | 'ILLEGAL_CONTENT' | 'SELF_HARM' | 'OTHER'
+  | 'MINOR_SAFETY' | 'INTELLECTUAL_PROPERTY' | 'RESTRICTED_GOODS' | 'FALSE_INFORMATION';
 
 /*
  * Los motivos guardan la CLAVE de su nombre, no el nombre: esta lista se
  * construye al cargar el archivo, fuera de React, y una frase puesta aquí se
  * quedaría con el idioma del arranque. `motivo` es el identificador que viaja
  * al servidor y no se traduce nunca.
+ *
+ * ORDEN DE LA HOJA (2026-11-28): por gravedad y claridad, no por antigüedad. Arriba
+ * lo que pone en peligro a una persona; abajo lo molesto. El contrato del servidor
+ * los guarda en el orden en que se fueron añadiendo; son los mismos (lo vigila
+ * `functions/test/moderation.test.mjs`). `pista`, si la hay, dice qué pasa después
+ * y se ve al elegir el motivo.
  */
-export const MOTIVOS_DE_REPORTE: readonly { motivo: MotivoDeReporte; clave: string }[] = Object.freeze([
-  { motivo: 'SPAM', clave: 'moderation.reasonSpam' },
-  { motivo: 'HARASSMENT', clave: 'moderation.reasonHarassment' },
-  { motivo: 'HATE', clave: 'moderation.reasonHate' },
-  { motivo: 'SEXUAL_CONTENT', clave: 'moderation.reasonSexual' },
+export const MOTIVOS_DE_REPORTE: readonly { motivo: MotivoDeReporte; clave: string; pista?: string }[] = Object.freeze([
+  { motivo: 'MINOR_SAFETY', clave: 'moderation.reasonMinor', pista: 'moderation.hintMinor' },
+  { motivo: 'SELF_HARM', clave: 'moderation.reasonSelfHarm', pista: 'moderation.hintSelfHarm' },
   { motivo: 'VIOLENCE', clave: 'moderation.reasonViolence' },
+  { motivo: 'HATE', clave: 'moderation.reasonHate' },
+  { motivo: 'HARASSMENT', clave: 'moderation.reasonHarassment' },
+  { motivo: 'SEXUAL_CONTENT', clave: 'moderation.reasonSexual' },
+  { motivo: 'RESTRICTED_GOODS', clave: 'moderation.reasonRestrictedGoods' },
   { motivo: 'SCAM', clave: 'moderation.reasonScam' },
   { motivo: 'IMPERSONATION', clave: 'moderation.reasonImpersonation' },
+  { motivo: 'FALSE_INFORMATION', clave: 'moderation.reasonFalseInfo' },
+  { motivo: 'INTELLECTUAL_PROPERTY', clave: 'moderation.reasonIntellectualProperty', pista: 'moderation.hintIntellectualProperty' },
   { motivo: 'ILLEGAL_CONTENT', clave: 'moderation.reasonIllegal' },
-  { motivo: 'SELF_HARM', clave: 'moderation.reasonSelfHarm' },
+  { motivo: 'SPAM', clave: 'moderation.reasonSpam' },
   { motivo: 'OTHER', clave: 'moderation.reasonOther' },
 ] as const);
 

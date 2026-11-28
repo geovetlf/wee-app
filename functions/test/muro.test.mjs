@@ -304,7 +304,7 @@ console.log('\n── El muro no es una pila de tarjetas ──');
   /* Desde el 2026-11-27 el titular va DENTRO de PostCard (incrustado): toma el envoltorio de PostCard y no recibe la variante. */
   check('14) el titular de un motor va incrustado en PostCard (su envoltorio es el de PostCard)',
     (tarjeta.match(/\benMuro=/g) || []).length === 0
-    && /<TarjetaDeTitular post=\{post\} incrustada \/>/.test(tarjeta));
+    && /<TarjetaDeTitular post=\{post\} incrustada( onMasOpciones=\{\(\) => setMenuVisible\(true\)\})? \/>/.test(tarjeta));
   check('14) nada se deja de pintar en un muro', !/enMuro && </.test(tarjeta) && !/!enMuro &&/.test(tarjeta) && !/enMuro \?\s*null/.test(tarjeta));
   /* Las acciones siguen siendo las mismas, y siguen fuera de cualquier caja. */
   check('14) las acciones siguen ahí, sin caja propia', /styles\.actions/.test(tarjeta) && /actions: \{\s*flexDirection: 'row',/.test(estilos) && !/actions: \{[\s\S]{0,160}(borderWidth|backgroundColor)/.test(estilos));

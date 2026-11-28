@@ -94,8 +94,8 @@ check('F4 · exportada, en el mapa de funciones y SIN desplegar', /export \{ mot
   const card = leer('components/PostCard.tsx');
   /* Desde el 2026-11-27 (dueño: «tiene que haber para reaccionar, para comentar»): DENTRO de PostCard, con su fila de acciones. */
   check('G2 · un titular de motor se pinta con su tarjeta como cuerpo de PostCard y CON la fila de reacciones debajo',
-    /const esTitular = !!\(post\.motor && post\.enlace\);/.test(card) && /\{esTitular \? <TarjetaDeTitular post=\{post\} incrustada \/> : null\}/.test(card)
-    && card.indexOf('<TarjetaDeTitular post={post} incrustada />') < card.indexOf('<View style={styles.actions}>')
+    /const esTitular = !!\(post\.motor && post\.enlace\);/.test(card) && /\{esTitular \? <TarjetaDeTitular post=\{post\} incrustada( onMasOpciones=\{\(\) => setMenuVisible\(true\)\})? \/> : null\}/.test(card)
+    && card.indexOf('<TarjetaDeTitular post={post} incrustada') < card.indexOf('<View style={styles.actions}>')
     && /export default React\.memo\(PublicacionOTitular\);/.test(card));
   const tdt = leer('components/motores/TarjetaDeTitular.tsx');
   /* 2026-11-27 (dueño): «Publica sobre esto» abre dos caminos —Weël o publicación— con el mismo respondeA. */
@@ -170,9 +170,11 @@ check('F4 · exportada, en el mapa de funciones y SIN desplegar', /export \{ mot
 /* ── J. Denunciar en los Weëls (2026-11-27): lo de la gente sí se denuncia; los titulares de Weë no se moderan ── */
 {
   const reels = leer('screens/ReelsScreen.tsx');
-  check('J1 · la pantalla de Weëls tiene «Denunciar» (la hoja única ReportSheet, tipo POST), solo con sesión y nunca en el propio',
-    /import ReportSheet from '\.\.\/components\/ReportSheet';/.test(reels) && /user && !esMio && post\.id \?/.test(reels)
-    && /objetivo=\{\{ type: 'POST', id: post\.id \}\} surface="weels"/.test(reels));
+  /* 2026-11-28: el ⋯ del Weël abre el menú común (MenuDeSeguridad → la hoja única ReportSheet), como en el resto de Weë. */
+  check('J1 · la pantalla de Weëls tiene «Denunciar» (menú común → hoja única ReportSheet, tipo POST), solo con sesión y nunca en el propio',
+    /import MenuDeSeguridad from '\.\.\/components\/MenuDeSeguridad';/.test(reels) && /user && !esMio && post\.id \?/.test(reels)
+    && /denuncia=\{esTitular \? null : \{ type: 'POST', id: post\.id \}\}/.test(reels) && /surface="weels"/.test(reels)
+    && /<ReportSheet/.test(leer('components/MenuDeSeguridad.tsx')));
   check('J2 · la tarjeta del titular NO lleva «Denunciar» (decisión del dueño: los titulares no se moderan)', !/ReportSheet/.test(leer('components/motores/TarjetaDeTitular.tsx')));
 }
 

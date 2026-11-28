@@ -24,6 +24,7 @@ import AvatarDisplay from '../avatars/AvatarDisplay';
 import MedioNoDisponible from '../media/MedioNoDisponible';
 import MenuDeSeguridad from '../MenuDeSeguridad';
 import { useEsCaraPropia } from '../../hooks/useBloqueados';
+import { useOcultas } from '../../hooks/useOcultas';
 import HowIMadeIt from '../HowIMadeIt';
 import Poll from '../Poll';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../../constants/design';
@@ -106,6 +107,11 @@ const PublicacionInmersiva: React.FC<Props> = ({ post, activa, alto, ancho, marg
   const [denunciando, setDenunciando] = useState(false);
   const esCaraPropia = useEsCaraPropia();
   const esPropia = esCaraPropia(visible.userId);
+  /* Un titular de motor no se denuncia ni se bloquea (decisión del dueño); sí se puede ocultar. */
+  const esTitular = !!(visible.motor && visible.enlace);
+  /* «No quiero ver esto» recién tocado: en su sitio, el aviso con «Deshacer» (y el vídeo se para). */
+  const { ocultaAhora, mostrar } = useOcultas();
+  const idOculta = [visible.id, post.id].find((id) => ocultaAhora(id));
   const [silencio, setSilencio] = useState(true);
   const [medioRoto, setMedioRoto] = useState(false);
   const [cargandoVideo, setCargandoVideo] = useState(true);
@@ -152,7 +158,7 @@ const PublicacionInmersiva: React.FC<Props> = ({ post, activa, alto, ancho, marg
             style={StyleSheet.absoluteFill}
             videoStyle={isWeb ? ({ width: '100%', height: '100%', objectFit: 'contain' } as any) : undefined}
             resizeMode={ResizeMode.CONTAIN}
-            shouldPlay={activa}
+            shouldPlay={activa && !idOculta}
             isLooping
             isMuted={silencio}
             onLoad={() => setCargandoVideo(false)}
@@ -298,11 +304,27 @@ const PublicacionInmersiva: React.FC<Props> = ({ post, activa, alto, ancho, marg
         <MenuDeSeguridad
           visible={denunciando}
           onClose={() => setDenunciando(false)}
-          denuncia={{ type: 'POST', id: visible.id! }}
-          identidad={visible.userId}
+          denuncia={esTitular ? null : { type: 'POST', id: visible.id! }}
+          identidad={esTitular ? null : visible.userId}
           nombre={autor?.displayName}
+          ocultar={visible.id}
           surface="wall_immersive"
         />
+      )}
+
+      {!!idOculta && (
+        <View style={[StyleSheet.absoluteFill, s.avisoDeOculta]} accessibilityLiveRegion="polite">
+          <Ionicons name="eye-off-outline" size={scale(32)} color="#FFFFFF" />
+          <Text style={s.textoDeOculta}>{t('moderation.hiddenNotice')}</Text>
+          <TouchableOpacity
+            style={s.botonDeshacer}
+            onPress={() => { mostrar(idOculta).catch(() => notify(t('moderation.hideFailed'))); }}
+            accessibilityRole="button"
+            accessibilityLabel={t('moderation.undoHide')}
+          >
+            <Text style={s.textoDeshacer}>{t('moderation.undoHide')}</Text>
+          </TouchableOpacity>
+        </View>
       )}
     </View>
   );
@@ -311,6 +333,17 @@ const PublicacionInmersiva: React.FC<Props> = ({ post, activa, alto, ancho, marg
 const sombraDeTexto = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 };
 
 const s = StyleSheet.create({
+  avisoDeOculta: {
+    zIndex: 30,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.xl,
+  },
+  textoDeOculta: { color: '#FFFFFF', fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, textAlign: 'center' },
+  botonDeshacer: { minHeight: 44, paddingHorizontal: SPACING.lg, borderRadius: BORDER_RADIUS.full, borderWidth: 1, borderColor: '#FFFFFF', justifyContent: 'center' },
+  textoDeshacer: { color: '#FFFFFF', fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold },
   pagina: { backgroundColor: '#000000', overflow: 'hidden' },
   centro: { position: 'absolute', top: '50%', left: 0, right: 0 },
   oscurecer: { backgroundColor: 'rgba(0,0,0,0.35)' },

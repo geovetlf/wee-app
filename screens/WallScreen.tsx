@@ -8,6 +8,7 @@ import { Post, postsService } from '../services/firestoreService';
 import { recogerSemilla } from '../utils/semillaDelMuro';
 import PublicacionInmersiva from '../components/wall/PublicacionInmersiva';
 import { useBloqueados } from '../hooks/useBloqueados';
+import { useOcultas } from '../hooks/useOcultas';
 import { ALTO_BARRA } from '../components/BarraInferior';
 import { useResponsive } from '../hooks/useResponsive';
 import { useAjusteVerticalWeb } from '../hooks/useAjusteVerticalWeb';
@@ -51,7 +52,12 @@ const WallScreen: React.FC = () => {
   const [activa, setActiva] = useState(semilla?.indice ?? 0);
   /* Lo de una identidad bloqueada por la cuenta no entra en el muro (pauta 1.2 de Apple). */
   const { estaBloqueado } = useBloqueados();
-  const postsVisibles = useMemo(() => posts.filter((p) => !estaBloqueado(p.userId)), [posts, estaBloqueado]);
+  /* Ni lo que la cuenta ocultó antes con «No quiero ver esto» (lo de esta sesión se queda, con su «Deshacer»). */
+  const { debeQuitarse } = useOcultas();
+  const postsVisibles = useMemo(
+    () => posts.filter((p) => !estaBloqueado(p.userId)).filter((p) => !debeQuitarse(p.id) && !debeQuitarse(p.originalPostId)),
+    [posts, estaBloqueado, debeQuitarse],
+  );
 
   const cargar = useCallback(async () => {
     setCargando(true);

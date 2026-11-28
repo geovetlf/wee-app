@@ -62,9 +62,14 @@ console.log('\n── A · Denunciar todo lo que publica la gente, con la hoja �
   check('10) PUBLICACIONES: el botón de siempre sigue y se suma «Bloquear» a quien la firma',
     /onPress=\{handleReportPost\}/.test(tarjeta) && /handleBlockAuthor\(displayPost\.userId, postAuthor\?\.displayName\)/.test(tarjeta) && /t\('moderation\.block'\)/.test(tarjeta));
   check('11) MURO INMERSIVO: el ⋯ ya no se ofrece en lo propio y sin sesión pide entrar',
-    /\{!esPropia && \(\s*<BotonDelRail icono="ellipsis-horizontal"[^>]*onPress=\{conSesion\(/.test(inmersiva) && /denuncia=\{\{ type: 'POST', id: visible\.id! \}\}/.test(inmersiva));
-  check('12) WEËLS: denunciar y bloquear, solo con sesión y nunca lo propio (cualquier cara)',
-    /objetivo=\{\{ type: 'POST', id: post\.id \}\}/.test(weels) && /user && !esMio \? \(\s*<TouchableOpacity[^>]*t\('moderation\.block'\)/.test(weels) && /esCaraPropia\(post\.userId\)/.test(weels));
+    /\{!esPropia && \(\s*<BotonDelRail icono="ellipsis-horizontal"[^>]*onPress=\{conSesion\(/.test(inmersiva) && /denuncia=\{esTitular \? null : \{ type: 'POST', id: visible\.id! \}\}/.test(inmersiva));
+  /* 2026-11-28: la bandera y el círculo sueltos de la columna pasan a ser el ⋯ de siempre, que abre el menú común. */
+  check('12) WEËLS: el ⋯ abre el menú común —denunciar el Weël y bloquear a quien lo firma—, solo con sesión y nunca lo propio (cualquier cara)',
+    /user && !esMio && post\.id \? \(\s*<TouchableOpacity[^>]*t\('wall\.moreOptions'\)[^>]*onPress=\{\(\) => setOpciones\(true\)\}/.test(weels)
+    && /<MenuDeSeguridad/.test(weels) && /denuncia=\{esTitular \? null : \{ type: 'POST', id: post\.id \}\}/.test(weels) && /identidad=\{esTitular \? null : post\.userId\}/.test(weels)
+    && /surface="weels"/.test(weels) && /esCaraPropia\(post\.userId\)/.test(weels));
+  check('12b) PUBLICACIONES: el ⋯ está en toda publicación y se anuncia al lector de pantalla',
+    /accessibilityLabel=\{t\('wall\.moreOptions'\)\}/.test(tarjeta) && /name="ellipsis-vertical"/.test(tarjeta));
   check('13) el cliente solo pide lo que el servidor atiende: POST, COMMENT y ENTITY', /export type ObjetivoDenunciable = 'POST' \| 'COMMENT' \| 'ENTITY';/.test(servicio));
 
   /* El servidor, ejecutado: ENTITY se resuelve por entidad, por perfil sin entidad y por WeëPage. */
@@ -165,6 +170,11 @@ console.log('\n── B · Bloquear: privado, de la cuenta, y lo bloqueado no se
   check('31) WeeTalk: la bandeja oculta la conversación y el chat oculta sus mensajes', /!estaBloqueado\(c\.participants\.find/.test(leer('screens/InboxScreen.tsx'))
     && /messages\.filter\(\(m\) => m\.senderId !== otherUserId\)/.test(leer('screens/ConversationScreen.tsx')) && !/data=\{messages\}/.test(leer('screens/ConversationScreen.tsx')));
   check('32) bloquear pide confirmación y nunca se afirma hecho si falla', /confirmAction\(titulo, t\('moderation\.blockBody'\)/.test(leer('components/MenuDeSeguridad.tsx')) && /notify\(t\('moderation\.blockFailed'\)\)/.test(leer('components/MenuDeSeguridad.tsx')));
+  /* 2026-11-28: además de denunciar y bloquear, «No quiero ver esto» oculta una publicación solo para esta cuenta. */
+  check('32b) «No quiero ver esto» en toda publicación ajena (muro, Ẅall, Weëls), privado, de la cuenta y con «Deshacer»',
+    /users\/\{uid\}\/hiddenPosts|'hiddenPosts'/.test(leer('services/ocultasService.ts')) && /match \/hiddenPosts\/\{postId\}/.test(leer('firestore.rules'))
+    && /handleHidePost\(displayPost\.id\)/.test(leer('components/PostCard.tsx')) && /ocultar=\{post\.id\}/.test(leer('screens/ReelsScreen.tsx'))
+    && /ocultar=\{visible\.id\}/.test(leer('components/wall/PublicacionInmersiva.tsx')) && /t\('moderation\.undoHide'\)/.test(leer('components/PostCard.tsx')));
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -173,9 +183,17 @@ console.log('\n── C · Los titulares de terceros no se denuncian ni se moder
   const titular = leer('components/motores/TarjetaDeTitular.tsx');
   const tarjeta = leer('components/PostCard.tsx');
   check('33) TarjetaDeTitular no lleva denunciar, bloquear ni moderación', !/ReportSheet|MenuDeSeguridad|moderation|useBloqueados|denunc|bloque/i.test(titular));
-  /* El titular va dentro de PostCard desde el 2026-11-27, pero la cabecera con el menú ⋯ (Denunciar) está dentro de \`!esTitular\`. */
-  check('34) un titular nunca llega al menú de PostCard: su cabecera con el ⋯ no se pinta',
-    /\{!esTitular && \(<>/.test(tarjeta) && tarjeta.indexOf('{!esTitular && (<>') < tarjeta.indexOf('{/* Menú de opciones */}'));
+  /*
+   * El titular va dentro de PostCard desde el 2026-11-27 y su cabecera con el ⋯ de las publicaciones está dentro de
+   * `!esTitular`. Desde el 2026-11-28 el titular tiene su propio ⋯ (dueño: «sí pueden llevar No quiero ver esto»), que
+   * abre el mismo menú, pero en él Denunciar y Bloquear no aparecen nunca: `puedeDenunciar` exige `!esTitular`.
+   */
+  const sinNotas = sinComentarios(tarjeta);
+  check('34) un titular nunca llega a Denunciar ni a Bloquear: su ⋯ solo puede ocultar',
+    /\{!esTitular && \(<>/.test(tarjeta) && /const puedeDenunciar = esAjena && !esTitular;/.test(sinNotas)
+    && /\{puedeDenunciar && \(\s*<TouchableOpacity[\s\S]*?onPress=\{handleReportPost\}/.test(sinNotas)
+    && /\{puedeDenunciar && \(\s*<TouchableOpacity[\s\S]*?handleBlockAuthor\(/.test(sinNotas)
+    && /\{!esTitular && \(\s*<TouchableOpacity[\s\S]*?republicarDesdeElMenu/.test(sinNotas));
 }
 
 // ════════════════════════════════════════════════════════════════════════════
