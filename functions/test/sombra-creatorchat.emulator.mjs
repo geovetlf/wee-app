@@ -98,6 +98,7 @@ const { invalidateConfig } = lib('engine/config.js');
 const { invalidateCostOverrides } = lib('credits/creditCosts.js');
 const { olvidarRegistro } = lib('registry/index.js');
 const { welcomeTransactionId } = lib('credits/creditTransactions.js');
+const { olvidarLimitesDelChat } = lib('creator/chatLimite.js');
 const { ALGORITHM_CONTRACT_VERSION } = lib('core/contracts.js');
 const { PROVIDER_SECRET_NAMES, MEDIA_SECRET_NAMES, FAL_SECRET_NAMES } = lib('secrets.js');
 const {
@@ -176,10 +177,27 @@ const vaciar = async () => {
   const r = await fetch(`http://${HOST}/emulator/v1/projects/${PROY}/databases/(default)/documents`, { method: 'DELETE' });
   if (!r.ok) throw new Error(`no se pudo vaciar el emulador: HTTP ${r.status}`);
 };
-/* Una cuenta con su billetera ya hecha: `ensureAccount` no tiene nada que escribir. */
+/*
+ * (adaptación a la candidata, la misma que la suite en memoria) creatorChat exige una CUENTA WEË VÁLIDA
+ * (identity/sesion.ts: token de una credencial de verdad, registro 18+ en private/account y país del catálogo en el
+ * Perfil Real) y reserva un turno del TOPE DEL CHAT (creator/chatLimite.ts, aiRateLimits/chat:<cuenta>:<día>) ANTES de
+ * crear el trabajo. La cuenta de la prueba se enrola de verdad —nada se dobla— y el tope corre de verdad. Lo que esa
+ * puerta de Legacy deja en la base se aparta de las comparaciones de la sombra y se comprueba aparte (T de cada par).
+ */
+const RUTA_DE_LA_CUENTA = `users/${UID}/private/account`;
+const AUTH = Object.freeze({ uid: UID, token: { firebase: { sign_in_provider: 'password' } } });
+const esDelTope = (ruta) => ruta.startsWith(`aiRateLimits/chat:${UID}:`);
+const esDeLaPuertaDeLegacy = (ruta) => ruta === RUTA_DE_LA_CUENTA || esDelTope(ruta);
+/* Una cuenta enrolada con su billetera ya hecha: `ensureAccount` no tiene nada que escribir. */
 const sembrar = async (puerta) => {
   await db.doc(`users/${UID}`).set({
-    uid: UID, profileType: 'real', displayName: 'Cuenta de prueba de la sombra',
+    uid: UID, profileType: 'real', displayName: 'Cuenta de prueba de la sombra', country: 'ES',
+    creditsBalance: 240, creditsLifetimeEarned: 240, creditsLifetimeSpent: 0, creditsInitializedAt: Timestamp.fromMillis(Date.UTC(2026, 9, 5, 12, 0, 0)),
+  });
+  await db.doc(RUTA_DE_LA_CUENTA).set({ birthDate: '1990-01-01' });
+  /* El saldo vive hoy en creditAccounts/{cuenta} (F-06, fase «cuenta»), espejado en el Perfil Real: se siembra ya al día. */
+  await db.doc(`creditAccounts/${UID}`).set({
+    uid: UID, profileRef: UID,
     creditsBalance: 240, creditsLifetimeEarned: 240, creditsLifetimeSpent: 0, creditsInitializedAt: Timestamp.fromMillis(Date.UTC(2026, 9, 5, 12, 0, 0)),
   });
   await db.doc(`creditTransactions/${welcomeTransactionId(UID)}`).set({
@@ -209,7 +227,7 @@ const correr = async ({ puerta, peticion = PETICION, disponibilidad = 'registro'
   await sembrar(puerta);
   modo.disponibilidad = disponibilidad;
   espia = nuevoEspia();
-  olvidarLaSombra(); invalidateConfig(); invalidateCostOverrides();
+  olvidarLaSombra(); invalidateConfig(); invalidateCostOverrides(); olvidarLimitesDelChat();
   const lineas = [];
   const consola = { log: console.log, warn: console.warn, error: console.error };
   const anotar = (...a) => lineas.push(a.map((x) => (x instanceof Error ? `${x.name}: ${x.message}` : String(x))).join(' '));
@@ -218,13 +236,16 @@ const correr = async ({ puerta, peticion = PETICION, disponibilidad = 'registro'
   const t0 = Date.now();
   let respuesta; let error;
   try {
-    respuesta = await creatorMod.creatorChat.run({ auth: { uid: UID }, data: copia(peticion) });
+    respuesta = await creatorMod.creatorChat.run({ auth: copia(AUTH), data: copia(peticion) });
   } catch (e) { error = e; } finally {
     Object.assign(console, consola);
   }
   const t1 = Date.now();
-  const docs = await volcar();
-  return { respuesta, error, jobId: respuesta?.jobId, docs, lineas, espia, red: red - redAntes, t0, t1 };
+  const todo = await volcar();
+  /* La puerta de Legacy (cuenta + tope) se aparta: se comprueba en la T de cada par; el resto, exactamente como antes. */
+  const puertaDeLegacy = new Map([...todo].filter(([p]) => esDeLaPuertaDeLegacy(p)));
+  const docs = new Map([...todo].filter(([p]) => !esDeLaPuertaDeLegacy(p)));
+  return { respuesta, error, jobId: respuesta?.jobId, docs, puertaDeLegacy, lineas, espia, red: red - redAntes, t0, t1 };
 };
 
 /* ── Lo que se mira ── */
@@ -317,6 +338,13 @@ const comprobarPar = (et, cerrada, abierta, { algoritmo, puente, motivoCerrada }
     abierta.espia.puente === 1 && abierta.espia.planners === 1 && isDeepStrictEqual(abierta.espia.planificar, [`${abierta.jobId}:sombra-puente`])
     && abierta.espia.ciclos === ciclos && abierta.espia.decisiones === ciclos,
     `puente=${abierta.espia.puente} planificar=[${abierta.espia.planificar.join(',')}] ciclo=${abierta.espia.ciclos}`);
+
+  /* T · (adaptación a la candidata) la puerta de Legacy: cuenta Weë válida y tope del chat, de verdad e iguales */
+  const tope = (r) => [...r.puertaDeLegacy].filter(([p]) => esDelTope(p)).map(([, v]) => v);
+  const unTurno = (r) => tope(r).length === 1 && tope(r)[0]?.turnos === 1 && tope(r)[0]?.userId === UID
+    && isDeepStrictEqual(r.puertaDeLegacy.get(RUTA_DE_LA_CUENTA), { birthDate: '1990-01-01' });
+  check(`${et} · T) la puerta de Legacy corre de verdad: la cuenta enrolada sigue intacta y el tope del chat reserva UN turno por llamada, IGUAL con la sombra abierta y cerrada (la sombra no gasta turnos)`,
+    unTurno(cerrada) && unTurno(abierta), `turnos ${tope(cerrada).map((t) => t?.turnos).join(',')}/${tope(abierta).map((t) => t?.turnos).join(',')}`);
 
   /* D */
   const d = diferencia(estado(cerrada), estado(abierta), [RUTA_DE_LA_PUERTA]);
