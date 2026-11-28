@@ -60,6 +60,8 @@ const crearCajon = ({ so = 'web', ancho = 390, inferior = 0, usuario = { uid: 'd
     react: React,
     'react-native': reactNative,
     '@expo/vector-icons': { Ionicons: Nada },
+    /* La barra recuerda en el aparato que ya enseñó la pista de la pulsación larga (leyes de UX §2.10, 2026-11-27). */
+    '@react-native-async-storage/async-storage': { __esModule: true, default: { getItem: async () => '1', setItem: async () => undefined } },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: inferior, left: 0, right: 0 }) },
     '@react-navigation/native': {
       useNavigation: () => ({ navigate: (...a) => registro.navegaciones.push(a), getParent: () => null }),
@@ -83,7 +85,7 @@ const crearCajon = ({ so = 'web', ancho = 390, inferior = 0, usuario = { uid: 'd
     /* La tarjeta de MyWeës lleva su lavado en degradado (ARTE_WEEAI) y el cajón lee el sentido de lectura para reflejarlo. */
     './GradienteDeMarca': { RellenoDeMarca: Nada, RellenoDeDegradado: Nada },
     '../hooks/useDireccion': { useDireccion: () => ({ esRTL: false }) },
-    '../contexts/IdiomaContext': { useT: () => t, useIdioma: () => ({ formato: { numero: String } }) },
+    '../contexts/IdiomaContext': { useT: () => t, useIdioma: () => ({ formato: { numero: String }, idioma: 'es', locale: 'es', disponibles: [{ codigo: 'es', nombreNativo: 'Español' }] }) },
     '../i18n/caja': { sinEspaciadoSiSeUne: () => null },
     '../contexts/ThemeContext': { useTheme: () => ({ theme: { colors: new Proxy({}, { get: () => '#000000' }) }, setThemeMode() {} }) },
     '../contexts/TabBarContext': { useTabBar: () => ({ scrollProgress: new Valor(0), isTransparent: false }) },
@@ -92,6 +94,11 @@ const crearCajon = ({ so = 'web', ancho = 390, inferior = 0, usuario = { uid: 'd
       useUserProfile: () => ({ userProfile: usuario ? { uid: usuario.uid, displayName: 'Geovet' } : null, activeProfileType: perfil, hasWeeProfile: true, switchIdentity() {} }),
     },
     '../hooks/useWallet': { useWallet: () => ({ balance: 0 }) },
+    /* 2026-11-24 (Perfil Weë con personaje): el cajón lista las caras (HojaDeAlterEgos) y marca la que tiene un aviso del personaje sin leer (useCampanita, que escucha Firestore). Dobles mínimos: sin caras extra ni avisos. */
+    './HojaDeAlterEgos': { ListaDeCaras: Nada, useCambioDeCara: () => ({ elegir: () => false, crear() {}, gestionar() {}, quedan: 0 }) },
+    /* Coordinación UX (2026-11-28): la cara puesta y el cambio viven en CabeceraDeCaras; aquí se mide el cajón, no esa pieza. */
+    './CabeceraDeCaras': { __esModule: true, default: Nada },
+    '../hooks/useCampanita': { useAvisosDeLosPersonajes: () => ({}), avisoSinLeer: (a) => !!a && a.read === false },
     '../hooks/useEContact': { useIdentidadActiva: () => ({ nombreLista: perfil === 'hidi' ? 'ẄContact' : 'ËContact' }) },
     '../utils/notify': {
       notify() {},

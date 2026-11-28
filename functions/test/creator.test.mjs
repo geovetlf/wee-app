@@ -1315,9 +1315,16 @@ console.log('\n── Weë Studio · lo que la pantalla decía y no era ──')
   // 3) El título que contaba diez.
   check('3) Weë Creator ya no promete diez especialistas', !/Los 10 especialistas/.test(creator));
   /* El rótulo ya no está escrito en la pantalla: está su clave, y la frase en el diccionario. */
+  /*
+   * Desde la portada v2 (d1ae79b0, 2026-11-17) y «WeëAI sencillo» (2026-11-23, decisión del dueño) las plantillas viven en
+   * su propia pantalla, PlantillasWeeAiScreen, que las nombra con `weeai.portadaPlantillas`; la portada ya no las lista.
+   */
+  const dicWeeAi = fsCat.readFileSync(new URL('../../i18n/textos/es/weeai.ts', import.meta.url), 'utf8');
   check('3) y sigue nombrándolos',
-    /t\('weeai\.templatesTitle'\)/.test(fsCat.readFileSync(new URL('../../components/weeai/PortadaWeeAi.tsx', import.meta.url), 'utf8'))
-    && /templatesTitle: 'Plantillas para ti'/.test(fsCat.readFileSync(new URL('../../i18n/textos/es/weeai.ts', import.meta.url), 'utf8')));
+    (/t\('weeai\.templatesTitle'\)/.test(fsCat.readFileSync(new URL('../../components/weeai/PortadaWeeAi.tsx', import.meta.url), 'utf8'))
+      && /templatesTitle: 'Plantillas para ti'/.test(dicWeeAi))
+    || (/t\('weeai\.portadaPlantillas'\)/.test(fsCat.readFileSync(new URL('../../screens/PlantillasWeeAiScreen.tsx', import.meta.url), 'utf8'))
+      && /portadaPlantillas: 'Plantillas'/.test(dicWeeAi)));
 
   // 4) La tarjeta de Studio dentro de Weë Creator.
   {
@@ -1534,7 +1541,7 @@ console.log('\n── Hogar & Diseño, dentro de Weë Design ──');
 
   // I) Weë Brain deriva por identificador y ofrece el nombre visible.
   check('I) Brain propone "Hogar & Diseño", no "Weë Home"',
-    /experienceLabel\(suggestion, t\)/.test(brain) && !/suggestion\.name/.test(brain));
+    (/experienceLabel\(suggestion, t\)/.test(brain) || (/rotuloDeExperiencia\(suggestion, t\)/.test(brain) && /experienceLabel\(exp, t\)/.test(fs.readFileSync(new URL('../../constants/weeAiLanzamiento.ts', import.meta.url), 'utf8')))) /* 2026-11-27: la etiqueta pasa por rotuloDeExperiencia (alcance de WeëAI en el lanzamiento), que sigue usando experienceLabel */ && !/suggestion\.name/.test(brain));
   check('I) y sigue navegando por identificador', /experienceId: exp\.id/.test(brain));
 
   // J y K) Una casa es un lugar; un motor sigue siendo una máquina.
@@ -1699,7 +1706,7 @@ console.log('\n── Hogar & Diseño · seis caminos, una foto, un antes y un d
   {
     check('10) Brain ya no lo nombra en su instrucción', !/Weë Home/.test(prompts));
     check('10) y lo recomienda por su nombre visible', /Hogar & Diseño/.test(prompts));
-    check('10) la propuesta de Brain usa la etiqueta del área', /experienceLabel\(suggestion, t\)/.test(brain) && !/suggestion\.name/.test(brain));
+    check('10) la propuesta de Brain usa la etiqueta del área', (/experienceLabel\(suggestion, t\)/.test(brain) || (/rotuloDeExperiencia\(suggestion, t\)/.test(brain) && /experienceLabel\(exp, t\)/.test(fs.readFileSync(new URL('../../constants/weeAiLanzamiento.ts', import.meta.url), 'utf8')))) /* 2026-11-27: la etiqueta pasa por rotuloDeExperiencia (alcance de WeëAI en el lanzamiento), que sigue usando experienceLabel */ && !/suggestion\.name/.test(brain));
     check('10) el routing sigue siendo por identificador', /\[\[WEE:id\]\]/.test(prompts) && /experienceId: exp\.id/.test(brain));
   }
 }
@@ -1919,8 +1926,8 @@ console.log('\n── Hogar & Diseño · que se vea, y que se llame como se llam
     const exp = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
 
     check('G) home se presenta como Hogar & Diseño', exp.experienceLabel(exp.getExperienceById('home'), crEs) === 'Hogar & Diseño');
-    check('H) "Mis creaciones" usa la etiqueta, no el nombre crudo', /experienceLabel\(/.test(fsCat.readFileSync(new URL('../../screens/HistorialScreen.tsx', import.meta.url), 'utf8')) && !/\{exp\?\.name \?\? 'Weë'\}/.test(fsCat.readFileSync(new URL('../../screens/HistorialScreen.tsx', import.meta.url), 'utf8')));
-    check('H) y una sola fuente de verdad para el nombre', /experienceLabel/.test(fsCat.readFileSync(new URL('../../screens/HistorialScreen.tsx', import.meta.url), 'utf8')) && !/HOME_LABEL|NOMBRES_VISIBLES/.test(fsCat.readFileSync(new URL('../../screens/HistorialScreen.tsx', import.meta.url), 'utf8')));
+    check('H) "Mis creaciones" usa la etiqueta, no el nombre crudo (desde el 2026-11-27, por rotuloDeExperiencia, que usa experienceLabel)', /experienceLabel\(|rotuloDeExperiencia\(/.test(fsCat.readFileSync(new URL('../../screens/HistorialScreen.tsx', import.meta.url), 'utf8')) && !/\{exp\?\.name \?\? 'Weë'\}/.test(fsCat.readFileSync(new URL('../../screens/HistorialScreen.tsx', import.meta.url), 'utf8')));
+    check('H) y una sola fuente de verdad para el nombre', /experienceLabel|rotuloDeExperiencia/.test(fsCat.readFileSync(new URL('../../screens/HistorialScreen.tsx', import.meta.url), 'utf8')) && !/HOME_LABEL|NOMBRES_VISIBLES/.test(fsCat.readFileSync(new URL('../../screens/HistorialScreen.tsx', import.meta.url), 'utf8')));
     check('I) el identificador interno no se ha tocado', exp.getExperienceById('home')?.id === 'home' && exp.ALL_EXPERIENCES.length === 11);
     check('I) ni su nombre propio, que sigue guardado', exp.getExperienceById('home')?.name === 'Weë Home');
     check('J) las demás conservan el suyo', ['design', 'studio', 'chef', 'writer', 'music', 'business', 'brain', 'photo', 'beauty'].every((id) => exp.experienceLabel(exp.getExperienceById(id), crEs) === exp.getExperienceById(id).name));
@@ -2043,7 +2050,8 @@ console.log('\n── Credits: del encabezado del Home al menú ☰ ──');
   const comunidades = codigoMenu.indexOf("fila('communities'");
   /* Rediseño del 2026-11-15: el orden ya no se escribe en el cajón; lo da el catálogo, y Credits va con lo tuyo. */
   const ordenDelMenu = leer('constants/weeMenu.ts').slice(leer('constants/weeMenu.ts').indexOf('export const WEE_MENU'));
-  check('C3) va con lo tuyo: tras Guardados e Historial y antes de Configuración', /\['saved', 'history', 'credits', 'settings', 'language'\]/.test(ordenDelMenu), `real ${real} · weë ${wee} · credits ${credits}`);
+/* Coordinación UX (decisión del dueño, 2026-11-28): Inicio primero; Weëls · Explorar · Comunidades solo en la barra lateral; Tú (WeëPages · agenda · Guardados · MyWeës); Crear (WeëAI · Proyectos · Historial · Credits); Ajustes (Configuración · Idioma · Ayuda). */
+  check('C3) va con lo de WeëAI: tras WeëAI, Proyectos e Historial, y justo antes de los ajustes', /\['creator', 'projects', 'history', 'credits'\]/.test(ordenDelMenu) && /\['settings', 'language', 'help'\]/.test(ordenDelMenu), `real ${real} · weë ${wee} · credits ${credits}`);
   check('C4) y después de los destinos y de MyWeës', ordenDelMenu.indexOf("'communities'") < ordenDelMenu.indexOf("'credits'") && ordenDelMenu.indexOf("'mywees'") < ordenDelMenu.indexOf("'credits'") && explora === -1 && comunidades === -1);
 
   // 5) El saldo sale de donde salía; no hay una segunda fuente.
@@ -2098,7 +2106,8 @@ console.log('\n── El menú ☰, igual en la app y en la web ──');
    * tocar la prueba.
    */
   /* Rediseño del 2026-11-15: lo que el catálogo declara y ya no es una fila —el selector, la tarjeta de WeëAI, Mensajes, la agenda y Mis creaciones—. */
-  const anidadas = ['realProfile', 'weeProfile', 'econtact', 'weetalk', 'creator', 'creations'];
+  /* Coordinación UX (decisión del dueño, 2026-11-28): Inicio primero; Weëls · Explorar · Comunidades solo en la barra lateral; Tú (WeëPages · agenda · Guardados · MyWeës); Crear (WeëAI · Proyectos · Historial · Credits); Ajustes (Configuración · Idioma · Ayuda). */
+  const anidadas = ['realProfile', 'weeProfile', 'weetalk', 'creations'];
   const declaradas = Object.keys(menu.MENU_ITEM).length;
   check('M1) existe una sola fuente del menú', menu.MENU_ORDER.length === declaradas - anidadas.length && !!menu.MENU_ITEM.credits, `${menu.MENU_ORDER.length} de ${declaradas}: ${menu.MENU_ORDER.join(',')}`);
   check('M1) y «Proyectos» está en ella, ahora como fila propia', !!menu.MENU_ITEM.projects && menu.MENU_ORDER.includes('projects') && menu.MENU_ITEM.projects.clave === 'menu.projectsTitle');
@@ -2114,11 +2123,13 @@ console.log('\n── El menú ☰, igual en la app y en la web ──');
 
   // 3) Mismo orden conceptual: PERFIL (con Credits) y luego EXPLORA.
   const orden = menu.MENU_ORDER.join(',');
-  check('M3) el orden es el del rediseño: trece entradas (Idioma, junto a Configuración)', orden === 'home,weels,explore,communities,projects,pages,mywees,saved,history,credits,settings,language,help', orden);
-  check('M3) y Credits va con lo tuyo, después de Comunidades', menu.MENU_ORDER.indexOf('credits') > menu.MENU_ORDER.indexOf('communities') && orden.includes('saved,history,credits,settings,language'));
+  check('M3) el orden es el de la coordinación UX: quince entradas, Inicio la primera', orden === 'home,weels,explore,communities,pages,econtact,saved,mywees,creator,projects,history,credits,settings,language,help', orden);
+  check('M3) y Credits va con lo de WeëAI, después de Comunidades', menu.MENU_ORDER.indexOf('credits') > menu.MENU_ORDER.indexOf('communities') && orden.includes('creator,projects,history,credits,settings,language'));
   const grupos = menu.WEE_MENU.map((g) => g.items.join('+')).join(',');
-  check('M3) los grupos son cuatro y sin rótulo: destinos, MyWeës destacada, lo tuyo y la ayuda',
-    menu.WEE_MENU.length === 4 && menu.WEE_MENU.every((g) => !g.label) && menu.WEE_MENU[1].destacado === true && menu.WEE_MENU[1].items.join() === 'mywees' && menu.WEE_MENU[3].items.join() === 'help', grupos);
+  check('M3) los grupos son seis y sin rótulo: Inicio, navegación de la barra lateral, Tú, MyWeës destacada, Crear y Ajustes',
+    menu.WEE_MENU.length === 6 && menu.WEE_MENU.every((g) => !g.label) && menu.WEE_MENU[0].items.join() === 'home'
+    && menu.WEE_MENU[1].soloBarraLateral === true && menu.WEE_MENU[3].destacado === true && menu.WEE_MENU[3].items.join() === 'mywees'
+    && menu.WEE_MENU[5].items.join() === 'settings,language,help' && menu.MENU_DEL_CAJON.length === 5, grupos);
 
   /* 3a) IDIOMA en el menú (2026-11-17): una fila con el globo del sistema de iconos, junto a Configuración, que abre la pantalla de siempre y enseña el idioma puesto en su lengua. */
   const idiomaHook = leer3('hooks/useNombreDelIdioma.ts');
@@ -2145,7 +2156,9 @@ console.log('\n── El menú ☰, igual en la app y en la web ──');
     fs3.existsSync(new URL('../../screens/NotificationsScreen.tsx', import.meta.url))
     && /name="Notifications"/.test(leer3('navigation/HomeStackNavigator.tsx'))
     /* Rediseño del 2026-11-15: la puerta es la campana de la cabecera del Home, ya no un destino de la barra. */
-    && /onPress=\{onNotificationsPress\}/.test(leer3('components/Header.tsx')) && /accessibilityLabel=\{t\('nav\.notifications'\)\}/.test(leer3('components/Header.tsx'))
+    /* Rediseño Home/☰ (88dd9ec0): la campana dice si hay avisos sin leer (`nav.notificationsUnread`) o no (`nav.notifications`). */
+    && /onPress=\{onNotificationsPress\}/.test(leer3('components/Header.tsx'))
+    && /accessibilityLabel=\{(?:t\('nav\.notifications'\)|campanitaEncendida \? t\('nav\.notificationsUnread'\) : t\('nav\.notifications'\))\}/.test(leer3('components/Header.tsx'))
     && /navigate\('Notifications'\)/.test(leer3('screens/WebLandingScreen.tsx')) && /navigate\('Notifications'\)/.test(leer3('screens/LandingScreen.tsx')));
 
   /*
@@ -2171,11 +2184,14 @@ console.log('\n── El menú ☰, igual en la app y en la web ──');
   // 4) Los dos pintan los mismos grupos y la misma cabecera de cuenta.
   for (const [nombre, texto] of [['el cajón', cajon], ['la barra', barra]]) {
     check(`M4) ${nombre} pinta el orden del catálogo, sin rótulos de grupo`,
-      /WEE_MENU\.map\(/.test(texto) && !/menu\.sectionProfile|menu\.sectionExplore/.test(texto));
+      /(?:WEE_MENU|MENU_DEL_CAJON)\.map\(/.test(texto) && !/menu\.sectionProfile|menu\.sectionExplore/.test(texto));
     check(`M4) ${nombre} tiene cabecera de cuenta con el perfil activo`,
-      /menu\.activeReal|Perfil Real activo/.test(texto) && /AvatarDisplay/.test(texto));
+      /<CabeceraDeCaras\b/.test(texto) && /AvatarDisplay/.test(leer3('components/CabeceraDeCaras.tsx')) && /'menu\.realProfile'/.test(leer3('components/CabeceraDeCaras.tsx')));
+    /* Con alter egos (88dd9ec0): los dos montan la lista común `ListaDeCaras` de HojaDeAlterEgos, y el cambio vive allí, en `useCambioDeCara`. */
     check(`M4) ${nombre} ofrece los dos perfiles con el selector de identidad, y cambia con la lógica de siempre`,
-      /<SelectorDeIdentidad /.test(texto) && /switchIdentity\(\);\s*setThemeMode\('dark'\);/.test(texto) && /switchIdentity\(\);\s*setThemeMode\('light'\);/.test(texto));
+      /<CabeceraDeCaras\b/.test(texto) && /useCambioDeCara\(\)/.test(leer3('components/CabeceraDeCaras.tsx')) && !/switchIdentity\(/.test(limpio(texto)) && !/switchIdentity\(/.test(leer3('components/CabeceraDeCaras.tsx'))
+      && /switchIdentity\('real'\);\s*setThemeMode\('light'\);/.test(leer3('components/HojaDeAlterEgos.tsx'))
+      && /switchIdentity\(id\);\s*setThemeMode\('dark'\);/.test(leer3('components/HojaDeAlterEgos.tsx')));
   }
 
   // 5) Sin duplicados, y Weë Creator entero en los dos.
@@ -2189,7 +2205,13 @@ console.log('\n── El menú ☰, igual en la app y en la web ──');
   check('M5) las experiencias salen de su fuente de siempre en el centro creativo; los dos menús llevan a él con la misma tarjeta',
     /* WeëAI sencillo (2026-11-23, decisión del dueño): la portada ya no lista experiencias, solo Imagen, Video corto y Editar mi foto. */
     /navigation\.navigate\('CrearPublicacion'/.test(leer3('components/weeai/PortadaWeeAi.tsx')) && !/WEE_EXPERIENCES|PORTADA_DE_WEEAI/.test(leer3('components/weeai/PortadaWeeAi.tsx')) && !/WEE_EXPERIENCES/.test(cajon) && !/WEE_EXPERIENCES/.test(barra)
-    && /<TarjetaWeeAi variante="menu"/.test(cajon) && /<TarjetaWeeAi variante="menu"/.test(barra));
+    /* Rediseño Home/☰ (88dd9ec0; WeëAI secundaria, decisión del dueño 2026-11-27): la tarjeta se volvió una fila más,
+       `creator`, y las dos abren la MISMA portada (`abrirPortadaDeWeeAi`, si no, la ruta `WeeCreator`). */
+    && ((/<TarjetaWeeAi variante="menu"/.test(cajon) && /<TarjetaWeeAi variante="menu"/.test(barra))
+      || (/creator: goWeeAi,/.test(cajon) && /const goWeeAi = \(\) => after\(\(\) => \{ if \(!abrirPortadaDeWeeAi\(\)\) navigateRoot\('WeeCreator'\); \}\);/.test(cajon)
+        && /creator: \{ onPress: \(\) => \{ if \(!abrirPortadaDeWeeAi\(\)\) navigation\.navigate\('WeeCreator'\); \}/.test(barra))
+      || (/fila\('creator', goWeeAi\)/.test(cajon) && /const goWeeAi = \(\) => after\(\(\) => \{ if \(!abrirPortadaDeWeeAi\(\)\) navigateRoot\('WeeCreator'\); \}\);/.test(cajon)
+        && /<Opcion id="creator" onPress=\{\(\) => \{ if \(!abrirPortadaDeWeeAi\(\)\) navigation\.navigate\('WeeCreator'\); \}\}/.test(barra))));
   check('M5) y ninguno escribe a mano una experiencia', !/Weë Travel|Weë Design|Weë Chef/.test(limpio(cajon) + limpio(barra)));
 
   // 6) Travel sigue llegando por el mismo sitio, una sola vez.
@@ -2221,7 +2243,7 @@ console.log('\n── El menú ☰, igual en la app y en la web ──');
   check('M6b) ni cambia el orden según el perfil',
     !/isWee[^\n]*WEE_EXPERIENCES|WEE_EXPERIENCES[^\n]*isWee/.test(limpio(cajon) + limpio(barra)));
   check('M6b) y «Proyectos» es una fila del menú, no una experiencia',
-    menu.MENU_ORDER.indexOf('projects') === menu.MENU_ORDER.indexOf('communities') + 1
+    menu.MENU_ORDER.indexOf('projects') === menu.MENU_ORDER.indexOf('creator') + 1
     && !exp3.WEE_EXPERIENCES.some((e) => e.id === 'projects'));
 
   /* CONTROL: si alguien reordenara la lista, la comprobación de arriba caería. */

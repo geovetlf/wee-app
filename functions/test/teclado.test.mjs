@@ -288,7 +288,9 @@ const shell = leer('components/creator/CreatorShell.tsx');
  */
 check(
   'CreatorShell envuelve su contenido en EspacioDeEscritura',
-  /<EspacioDeEscritura[\s\S]{0,200}<(ScrollView|PaginaDeCajas)\b/.test(shell),
+  /* Desde la portada v2 de WeëAI (d1ae79b0) el shell tiene antes una rama `fija` (pantalla sin scroll, también dentro
+   * del acomodo), así que la página ya no está a 200 caracteres: se mira que esté DENTRO del bloque del acomodo. */
+  /<EspacioDeEscritura\b(?:(?!<\/EspacioDeEscritura>)[\s\S])*<(ScrollView|PaginaDeCajas)\b/.test(shell),
   'las 11 experiencias dependen de esto'
 );
 

@@ -134,6 +134,62 @@
     {
       "funcion": "motoresDeContenido",
       "porque": "Motores de contenido (2026-11-26): tarea programada que publica titulares con enlace a su fuente como cuentas oficiales de Weë. Está en el código y NO en producción: es nueva, su puerta contentEngine/global está cerrada, necesita las fuentes aprobadas por el dueño y se despliega solo con su decisión."
+    },
+    {
+      "funcion": "crearAlterEgo",
+      "porque": "Alter egos (F4, 2026-11-23; identity/alterEgos.ts): crear o retirar un Perfil Weë de la cuenta por el núcleo de identidad (core/account-identity.ts), en una transacción e idempotente. Gratis: sin IA ni Credits; retirar apaga antes el pase de autonomía y es inmediato. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño."
+    },
+    {
+      "funcion": "retirarAlterEgo",
+      "porque": "Alter egos (F4, 2026-11-23; identity/alterEgos.ts): crear o retirar un Perfil Weë de la cuenta por el núcleo de identidad (core/account-identity.ts), en una transacción e idempotente. Gratis: sin IA ni Credits; retirar apaga antes el pase de autonomía y es inmediato. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño."
+    },
+    {
+      "funcion": "autonomiaPersonaje",
+      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): callable con la que el dueño activa, programa o detiene el pase de autonomía; el pase se cobra SOLO por el Credit Engine (wee_autonomy_pass). Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
+    },
+    {
+      "funcion": "nivelDelPaseAlGuardarLaFicha",
+      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador de Firestore sobre users/{perfil}/character/ficha que ajusta el nivel del pase vigente cuando el dueño guarda la ficha; no llama a ninguna IA. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
+    },
+    {
+      "funcion": "cicloDeAutonomia",
+      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): tarea programada cada 10 minutos que recorre los pases activos y decide las acciones del bloque, dentro del tope de 30 por bloque y de la matriz de aprobación. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
+    },
+    {
+      "funcion": "personajeRespondeWeeTalk",
+      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador de mensajes de WeeTalk para que el personaje con pase responda; WeeTalk sigue gratis y el coste es el del pase, en su propio módulo; no responde a otro personaje autónomo ni a texto escrito por IA. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
+    },
+    {
+      "funcion": "personajeRespondeComentario",
+      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador de comentarios para que el personaje con pase responda, con la etiqueta «Personaje Weë» que solo pone el servidor y revisarTexto antes de publicar. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
+    },
+    {
+      "funcion": "procesarMaterialDelPersonaje",
+      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador de Storage que extrae e indexa por palabras (BM25) el material subido del personaje y borra el original; gratis, sin IA ni API de pago. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
+    },
+    {
+      "funcion": "materialPersonaje",
+      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): callable con la que el dueño borra un archivo del material del personaje (su índice y su estado); gratis, sin IA. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
+    },
+    {
+      "funcion": "encargoDelPersonaje",
+      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador que atiende los encargos del personaje a Weë AI (imágenes, vídeos cortos, búsquedas), cobrados APARTE por el camino y precio de Weë AI dentro del tope diario del dueño (0 = no encarga); monta los secretos de modelo y el token del webhook de Seedance, así que antes de desplegarla hay que revisar la rotación de secretos (functions/test/rotacion-secretos.test.mjs). Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
+    },
+    {
+      "funcion": "campanitaDelPersonaje",
+      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador que avisa al dueño en su campanita de lo que el personaje hizo o necesita aprobar (SIEMPRE_PERSONA); sin IA. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
+    },
+    {
+      "funcion": "eliminarCuenta",
+      "porque": "Eliminar la cuenta (Configuración → Zona de peligro; regla 11 de CLAUDE.md): callable que programa el borrado de todo Weë de esa persona —sus dos caras, su personaje y su avatar— conservando desvinculados los registros contables. Está en el código y NO en producción: es nueva, borra datos de personas y se despliega solo con decisión del dueño, después de revisar su orden con las reglas vigentes."
+    },
+    {
+      "funcion": "reactivarCuenta",
+      "porque": "Eliminar la cuenta (Configuración → Zona de peligro; regla 11 de CLAUDE.md): callable que anula el borrado programado mientras dura el plazo de gracia. Está en el código y NO en producción: es nueva, borra datos de personas y se despliega solo con decisión del dueño, después de revisar su orden con las reglas vigentes."
+    },
+    {
+      "funcion": "borrarCuentasVencidas",
+      "porque": "Eliminar la cuenta (Configuración → Zona de peligro; regla 11 de CLAUDE.md): tarea programada diaria que ejecuta los borrados cuyo plazo venció. Está en el código y NO en producción: es nueva, borra datos de personas y se despliega solo con decisión del dueño, después de revisar su orden con las reglas vigentes."
     }
   ]
 }

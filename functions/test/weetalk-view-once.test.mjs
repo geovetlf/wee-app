@@ -160,9 +160,16 @@ console.log('\n── D · El cliente: a dónde va la foto y cuándo se quema �
    * (`myUid`), que puede ser el Perfil Weë: con su id en la ruta la subida fallaría
    * y el servidor no podría borrar el objeto.
    */
+  /*
+   * F4/F6 de alter egos (2026-11-23; social/weetalk.ts «LA RUTA DE LA CARA, NO LA DE LA CUENTA» y storage.rules
+   * `esCaraDeLaSesion`): la foto única sube a la carpeta de la CARA que firma el mensaje (`myUid`), para que la
+   * dirección no delate la cuenta que controla al Perfil Weë. La regla del Storage deja escribir ahí a la cuenta dueña
+   * de esa cara, y `burnViewOnce` borra con `senderId` del documento (que es esa cara). La ruta de la cuenta
+   * (`user.uid`) ya no se usa: es lo que esta comprobación prohíbe ahora.
+   */
   check('21) la pantalla elige el camino por `viewOnce`, en las dos entradas (galería y cámara)',
-    (pantalla.match(/const url = viewOnce \? await uploadViewOncePhoto\(uri, user\.uid, convId\) : await uploadMessageImageFromUri\(uri, myUid, convId\);/g) || []).length === 2);
-  check('21) y la ruta de la foto única es la de la cuenta, nunca la de la cara', !/uploadViewOncePhoto\(uri, myUid/.test(pantalla));
+    (pantalla.match(/const url = viewOnce \? await uploadViewOncePhoto\(uri, myUid, convId\) : await uploadMessageImageFromUri\(uri, myUid, convId\);/g) || []).length === 2);
+  check('21) y la ruta de la foto única es la de la cara que firma, nunca la de la cuenta (privacidad del Perfil Weë)', !/uploadViewOncePhoto\(uri, user\.uid/.test(pantalla));
   check('22) abrir NO quema: se quema cuando la foto ya cargó (onLoad)',
     /onLoad=\{quemarSiToca\}/.test(pantalla) && /setPendienteDeQuemar\(msg\.id\);\s*\n\s*setViewOnceImage\(msg\.imageUrl\);/.test(pantalla)
     && !/setViewOnceImage\(msg\.imageUrl\);\s*\n\s*await messagesService\.markViewOnceOpened/.test(pantalla));

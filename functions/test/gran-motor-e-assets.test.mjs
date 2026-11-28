@@ -312,7 +312,17 @@ console.log('\n── E · Reglas (análisis estático) ──');
   }
   check('E6) toda escritura de cliente limita tipo y tamaño (menos las que son `false`)',
     deUsuario.concat(bloques.filter((b) => b.ruta.startsWith('/images/'))).filter((b) => /allow write: if request/.test(b.cuerpo)).every((b) => /request\.resource\.size/.test(b.cuerpo) && /contentType\.matches/.test(b.cuerpo)));
-  check('E7) hay 9 rutas declaradas (si cambia, esta revisión debe repetirse)', rutas.length === 9, String(rutas.length));
+  /*
+   * REVISIÓN REPETIDA (PR #50, 2026-11-27): de 9 a 16 rutas, cada una de una decisión del dueño, y las 16 pasan E3/E5/E6:
+   *   · /videos/posts, /images/communities, /images/comments — «todas las subidas al Storage de Weë, sin Cloudinary»
+   *     (a0ae2e61, 2026-11-26): de la cara que sube (`esCaraDeLaSesion`), con tamaño y tipo; el vídeo no se reescribe;
+   *   · /users/{u}/identity-sources — WITE (88dd9ec0 / 208d453b): solo la dueña lee y crea; borrar, solo el servidor;
+   *   · /users/{u}/creator-documents — leer guiones y libros (2fa12fac): solo la dueña, 20 MB, tipos de documento;
+   *   · /users/{p}/character-material — autonomía del Perfil Weë (docs/AUTONOMIA.md § 1b): solo crear, nadie lee;
+   *   · /pages/{pageId} — WeëPages (F1 de alter egos, 2026-11-23): solo la cuenta dueña, solo crear logo/portada.
+   * Si cambia otra vez, esta revisión debe repetirse.
+   */
+  check('E7) hay 16 rutas declaradas (si cambia, esta revisión debe repetirse)', rutas.length === 16, String(rutas.length));
 
   const FS = leer('firestore.rules').replace(/^\s*\/\/.*$/gm, ' ');
   const cerradas = ['assets', 'elements', 'projectItems'];
@@ -344,13 +354,33 @@ console.log('\n── F · Limpieza: nada programado borra activos ──');
    * ni escribe `assets` ni `ai-generations`, no borra documentos ni objetos del Storage (boost/index.ts, motor.ts y
    * modelo.ts). F2 y F3 la siguen vigilando igual que a la liquidación.
    */
-  check('F1) las únicas Functions programadas son la liquidación y el barrido de Boost, revisado (si aparece otra, hay que revisar si toca activos)',
-    JSON.stringify(nombres) === JSON.stringify(['boost/index.ts', 'settlement/programado.ts']), nombres.join(','));
+  /*
+   * REVISADAS (PR #50, 2026-11-27), cada una de una decisión del dueño; ninguna lee ni escribe `assets` ni `ai-generations`
+   * (F2 las sigue mirando):
+   *   · creator/renders.ts — el render de Filmmaker, ARCHIVADO (2026-11-23): `renderWorker` NO se exporta desde index.ts;
+   *   · cuenta/index.ts — `borrarCuentasVencidas` (2026-11-22, CLAUDE.md regla 11): borra la cuenta desactivada al vencer;
+   *     sus carpetas del Storage las borra cuenta/almacenFirestore.ts, que F3 vigila por nombre;
+   *   · motores/index.ts — `motoresDeContenido` (2026-11-26): titulares RSS; puerta `contentEngine/global` cerrada;
+   *   · personajes/ciclo.ts — `cicloDeAutonomia` (docs/AUTONOMIA.md): el pase del Perfil Weë; puerta cerrada.
+   */
+  const indiceDeFunctions = sinComentarios(fs.readFileSync(path.join(SRC, 'index.ts'), 'utf8'));
+  check('F1) las únicas Functions programadas son la liquidación, Boost y las cuatro revisadas (render archivado, cuentas vencidas, motores, autonomía) — si aparece otra, hay que revisar si toca activos',
+    JSON.stringify(nombres) === JSON.stringify(['boost/index.ts', 'creator/renders.ts', 'cuenta/index.ts', 'motores/index.ts', 'personajes/ciclo.ts', 'settlement/programado.ts'])
+    && !/from '\.\/creator\/renders'/.test(indiceDeFunctions), nombres.join(','));
   const tocanActivos = programados.filter((f) => /collection\('assets'\)|ai-generations|\.delete\(\)/.test(sinComentarios(fs.readFileSync(f, 'utf8'))));
   check('F2) y ninguna de las dos toca `assets`, `ai-generations` ni borra', tocanActivos.length === 0, tocanActivos.join(','));
-  const borradoresFisicos = ts.filter((f) => /\.file\([^)]*\)\.delete\(|\.deleteFiles\(/.test(sinComentarios(fs.readFileSync(f, 'utf8')))).map((f) => path.relative(SRC, f).replace(/\\/g, '/')).sort();
-  check('F3) quién puede borrar un objeto del Storage: solo retirar (content), la vista única (WeeTalk) y el barrido de Media Cloud (que pide permiso al Core)',
-    borradoresFisicos.every((f) => ['content/index.ts', 'social/weetalk.ts'].includes(f) || f.startsWith('media/')), borradoresFisicos.join(','));
+  /*
+   * PR #50 (2026-11-27): la búsqueda se ENDURECE —también cuenta quien lista con `getFiles(` y borra cada archivo con
+   * `.delete({`, que antes no se veía— y la lista crece por nombre, con su decisión:
+   *   · creator/documentos/index.ts — borra el ORIGINAL del guion/libro de la propia cuenta al terminar de leerlo (2fa12fac);
+   *   · personajes/materialServidor.ts — borra el original del material del personaje tras indexarlo (AUTONOMIA § 1b);
+   *   · personajes/borrado.ts y cuenta/almacenFirestore.ts — «Eliminar la cuenta» y el borrado al vencer (CLAUDE.md
+   *     regla 11), solo bajo prefijos de la propia cuenta.
+   */
+  const borradoresFisicos = ts.filter((f) => { const t = sinComentarios(fs.readFileSync(f, 'utf8')); return /\.file\([^)]*\)\.delete\(|\.deleteFiles\(/.test(t) || (/\.getFiles\(/.test(t) && /\.delete\(\{/.test(t)); }).map((f) => path.relative(SRC, f).replace(/\\/g, '/')).sort();
+  const BORRADORES_REVISADOS = ['content/index.ts', 'social/weetalk.ts', 'creator/documentos/index.ts', 'personajes/materialServidor.ts', 'personajes/borrado.ts', 'cuenta/almacenFirestore.ts'];
+  check('F3) quién puede borrar un objeto del Storage: retirar (content), la vista única (WeeTalk), el barrido de Media Cloud (que pide permiso al Core) y, por nombre, los originales leídos y la eliminación de la cuenta',
+    borradoresFisicos.every((f) => BORRADORES_REVISADOS.includes(f) || f.startsWith('media/')), borradoresFisicos.join(','));
 }
 
 console.log(failures ? `\n✘ ${failures} comprobaciones fallaron de ${n}` : `\n✔ ${n} comprobaciones, 0 fallos`);

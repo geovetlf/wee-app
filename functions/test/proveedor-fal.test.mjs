@@ -279,7 +279,9 @@ check('26) `world` es un tipo de material del Core, y unos derechos mal formados
 
 const contratos = execSync('git diff 63bb4a3 -- functions/src/core/contracts.ts', { cwd: RAIZ, encoding: 'utf8' });
 check('27) ningún contrato existente sube de versión: lo nuevo es aditivo (solo nace ESCENA3D_CONTRACT_VERSION)',
-  !contratos.split('\n').some((l) => /^-(?!--)/.test(l)) && /\+export const ESCENA3D_CONTRACT_VERSION = '1\.0'/.test(contratos));
+  /* Una línea de COMENTARIO reescrita no es un contrato que sube de versión: la misión de cierre del algoritmo (1.12,
+   * 2026-10-07, d423881c) amplió la nota sobre `claveDeImplementacion`. Toda línea de código quitada sigue cayendo. */
+  !contratos.split('\n').some((l) => /^-(?!--)/.test(l) && !/^-\s*(\*|\/\/|\/\*)/.test(l)) && /\+export const ESCENA3D_CONTRACT_VERSION = '1\.0'/.test(contratos));
 
 /* ── E · Nada encendido ─────────────────────────────────────────────────── */
 console.log('── E · Nada encendido ──');

@@ -243,11 +243,15 @@ console.log('\n── D · El Home, después del cambio ──');
     const weels = fuente.indexOf(marca);
     return puerta > 0 && weels > 0 && puerta < weels;
   };
-  /* Rediseño del 2026-11-15: ni puerta de publicar ni fila de Weëls en el Home; el orden que se fija es WeëAI → pastillas → muro. */
-  check('15) el Home ya no trae la puerta ni la fila de Weëls: WeëAI va antes de las pastillas del muro',
-    !/<ComposerEntry|<WeelsRow/.test(soloCodigo(home)) && soloCodigo(home).indexOf('{renderWeeAi()}') > 0 && soloCodigo(home).indexOf('{renderWeeAi()}') < soloCodigo(home).indexOf('renderFeedFilters()}'));
+  /*
+   * Rediseño del 2026-11-15: ni puerta de publicar ni fila de Weëls en el Home. Después la portada v2 (d1ae79b0,
+   * 2026-11-17) quitó las pastillas del muro y el Home 0+ (decisión del dueño, 2026-11-24) la tarjeta de WeëAI: el Home
+   * es cabecera · atajos · muro. Se fija que ninguna de esas piezas vuelva, y que publicar siga siendo el + de la barra.
+   */
+  check('15) el Home ya no trae la puerta ni la fila de Weëls, ni la tarjeta de WeëAI ni las pastillas (Home 0+, 2026-11-24)',
+    !/<ComposerEntry|<WeelsRow|<TarjetaWeeAi|<PastillasDelFeed|renderWeeAi\(\)|renderFeedFilters\(\)/.test(soloCodigo(home)) && soloCodigo(home).indexOf('<PestanasDeInicio ') > 0);
   check('15) y en la portada web también',
-    !/<ComposerEntry|<WeelsRow/.test(soloCodigo(homeWeb)) && soloCodigo(homeWeb).indexOf('<TarjetaWeeAi') > 0 && soloCodigo(homeWeb).indexOf('<TarjetaWeeAi') < soloCodigo(homeWeb).indexOf('<PastillasDelFeed'));
+    !/<ComposerEntry|<WeelsRow|<TarjetaWeeAi|<PastillasDelFeed/.test(soloCodigo(homeWeb)) && soloCodigo(homeWeb).indexOf('<PestanasDeInicio ') > 0);
 }
 
 console.log('\n── E · Lo que NO se ha roto ──');
@@ -553,12 +557,12 @@ console.log('\n── I · El Home va directo al compositor ──');
    */
   /* El fuente se lee resuelto, así que la clave sale ya como su frase. */
   const enElHome = /<ComposerEntry placeholder="¿Qué quieres compartir\?" onCompose=\{handleCompose\} variante="home" directo \/>/;
-  /* Rediseño del 2026-11-15: lo que el Home pide en sus dos pantallas es la tarjeta de WeëAI; la puerta de publicar ya no. */
-  check('5) el Home ya no pide la puerta directa en ninguna de sus dos pantallas: pide la tarjeta de WeëAI',
+  /* Rediseño del 2026-11-15: la puerta de publicar salió del Home; y con el Home 0+ (2026-11-24) también la tarjeta de WeëAI. */
+  check('5) el Home ya no pide la puerta directa en ninguna de sus dos pantallas, ni la tarjeta de WeëAI (Home 0+)',
     !enElHome.test(leer('screens/LandingScreen.tsx')) && !enElHome.test(leer('screens/WebLandingScreen.tsx'))
-    && /<TarjetaWeeAi variante="portada"/.test(leer('screens/LandingScreen.tsx')) && /<TarjetaWeeAi variante="portada"/.test(leer('screens/WebLandingScreen.tsx')));
-  check('5) una sola instancia por pantalla del Home',
-    (leer('screens/LandingScreen.tsx').match(/<TarjetaWeeAi/g) || []).length === 1 && (leer('screens/WebLandingScreen.tsx').match(/<TarjetaWeeAi/g) || []).length === 1);
+    && !/<TarjetaWeeAi/.test(leer('screens/LandingScreen.tsx')) && !/<TarjetaWeeAi/.test(leer('screens/WebLandingScreen.tsx')));
+  check('5) ninguna puerta de publicar por pantalla del Home: publicar es el + de la barra',
+    (leer('screens/LandingScreen.tsx').match(/<ComposerEntry/g) || []).length === 0 && (leer('screens/WebLandingScreen.tsx').match(/<ComposerEntry/g) || []).length === 0);
   /* Y la puerta sigue sabiendo plegarse aunque hoy nadie se lo pida. */
   check('5) control: `directo` sigue siendo opcional', /const desplegable = !compact && !directo;/.test(leer(PUERTA)));
 }

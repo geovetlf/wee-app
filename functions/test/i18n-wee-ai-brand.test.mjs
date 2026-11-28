@@ -101,7 +101,8 @@ console.log('\n── B · Y las que lo nombran lo escriben "Weë AI" ──');
     ['2) el de Mis proyectos', 'screens/ProjectsScreen.tsx', /overline="🤖 Weë AI"/],
     ['2) el del editor', 'screens/WriterEditorScreen.tsx', /overline="🤖 Weë AI"/],
     /* RTL (2026-11-04): el cheurón sale de dir.flecha.siguiente (› en LTR, ‹ en RTL); la marca sigue escrita tal cual. */
-    ['3) el atajo de la hoja Crear', 'components/CreateSheet.tsx', />Weë AI \{dir\.flecha\.siguiente\}</],
+    /* Leyes de UX §2.6 (decisión del dueño, 2026-11-27): la marca sale de `nav.weeAi`, la misma clave del resto de Weë, no escrita a mano. */
+    ['3) el atajo de la hoja Crear', 'components/CreateSheet.tsx', />\{t\('nav\.weeAi'\)\} \{dir\.flecha\.siguiente\}</],
     ['3) la barra lateral de las pantallas de IA', 'components/creator/CreatorSidebar.tsx', /'grid-outline', 'Weë AI', goCreator/],
     /* La Ayuda pasó al diccionario en la fase 6: la marca se mira donde vive. */
     ['4) la Ayuda', 'i18n/textos/es/help.ts', /¿Cómo funciona Weë AI\?/],

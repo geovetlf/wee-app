@@ -408,24 +408,29 @@ const menu = await import('data:text/javascript;base64,' + Buffer.from(jsMenu).t
  */
 check('75) la agenda está en la fuente única del menú, con su nombre por defecto', menu.MENU_ITEM.econtact?.label === 'ËContact', menu.MENU_ITEM.econtact?.label);
 /*
- * El sitio exacto: después de Credits —lo último de tu cuenta— y antes de
- * Comunidades —lo primero de los destinos—.
+ * EL SITIO, DESDE LA COORDINACIÓN UX DEL 2026-11-28 (decisión del dueño; sustituye a «Tu mundo», 88dd9ec0). El ☰ ya no
+ * tiene un bloque propio fuera del catálogo: la agenda vuelve a ser una FILA de `WEE_MENU`, en el bloque «Tú» y justo
+ * después de las WeëPages (WeëPages · agenda · Guardados). Su NOMBRE sigue siendo el de la cara puesta (ËContact con el
+ * Real, ẄContact con el Perfil Weë): los dos menús lo sobrescriben con `useIdentidadActiva`.
  */
 const orden = menu.MENU_ORDER;
-check('76) va justo después de Credits', orden[orden.indexOf('credits') + 1] === 'econtact', orden.join(','));
-check('77) y antes de Comunidades', orden.indexOf('econtact') < orden.indexOf('communities'));
-check('78) en su propio grupo, sin rótulo', menu.WEE_MENU.some((g) => g.items.join() === 'econtact' && !g.label));
-check('79) y con una línea que lo separa de tu cuenta', menu.WEE_MENU.find((g) => g.items.join() === 'econtact')?.divisor === true);
-check('80) los grupos con nombre siguen siendo PERFIL y EXPLORA', menu.WEE_MENU.map((g) => g.label).filter(Boolean).join() === 'PERFIL,EXPLORA');
-
+check('76) es una fila del catálogo, en el bloque «Tú», justo después de las WeëPages', orden.indexOf('econtact') === orden.indexOf('pages') + 1 && !!menu.MENU_ITEM.econtact, orden.join(','));
 const cajon = read('components/DrawerMenu.tsx');
 const barra = read('components/Sidebar.tsx');
-check('81) el cajón pinta la agenda con el nombre de la identidad activa', /fila\('econtact', goEContact, \{ label: nombreLista \}\)/.test(cajon));
-check('82) y su línea', /renderDivisor\(\)/.test(cajon) && /divisor: \{/.test(cajon));
-check('83) la barra de escritorio también', /<Opcion id="econtact" label=\{nombreLista\}/.test(barra) && /styles\.divisor/.test(barra));
+const grupoTu = menu.WEE_MENU.find((g) => g.items.includes('econtact'));
+check('77) su grupo es «Tú»: WeëPages, agenda y Guardados', !!grupoTu && grupoTu.items.join(',') === 'pages,econtact,saved' && !!grupoTu.divisor);
+check('78) y el cajón lo pinta (no es de los que solo van en la barra lateral)', menu.MENU_DEL_CAJON.includes(grupoTu) && /MENU_DEL_CAJON\.map\(/.test(cajon));
+check('79) ninguno de los dos pinta ya un bloque «Tu mundo» aparte', !/alterEgo\.yourWorld|styles\.mundo/.test(sinComentarios(cajon) + sinComentarios(barra)));
+check('80) el catálogo ya no tiene grupos con nombre', menu.WEE_MENU.map((g) => g.label).filter(Boolean).length === 0);
+
+check('81) el cajón pinta la agenda con el nombre de la identidad activa', /label: id === 'econtact' \? nombreDeLaAgenda : undefined/.test(cajon) && /const \{ nombreLista: nombreDeLaAgenda \} = useIdentidadActiva\(\);/.test(cajon));
+check('82) y le da su acción', /econtact: goAgenda,/.test(cajon));
+check('83) la barra de escritorio también', /label=\{id === 'econtact' \? nombreDeLaAgenda : undefined\}/.test(barra) && /const \{ nombreLista: nombreDeLaAgenda \} = useIdentidadActiva\(\);/.test(barra));
 check('84) ninguno escribe la etiqueta a mano', !/'ËContact'|"ËContact"/.test(sinComentarios(cajon) + sinComentarios(barra)));
-check('85) los dos llevan a la misma pantalla', /navigateRoot\('EContact'\)/.test(cajon) && /navigate\('EContact'\)/.test(barra));
-check('86) y sin sesión piden entrar', /goEContact = \(\) => \(user \?/.test(cajon) && /id="econtact"[\s\S]{0,160}user \?/.test(barra));
+check('85) los dos llevan a la misma pantalla', /const goAgenda = conCuenta\('EContact'\);/.test(cajon) && /econtact: \{ onPress: conCuenta\('EContact'\)/.test(barra));
+check('86) y sin sesión piden entrar',
+  /const conCuenta = \(pantalla: string, params\?: object\) => \(\) => \(user \? [^:]+ : requireLogin\(\)\);/.test(cajon)
+  && /const conCuenta = \(pantalla: string, params\?: object\) => \(\) => \(user \? [^:]+ : requireLogin\(\)\);/.test(barra));
 
 /*
  * EL NOMBRE DEL MENÚ SALE DE LA MISMA FUENTE QUE LA PANTALLA.
@@ -451,8 +456,9 @@ check('86) y sin sesión piden entrar', /goEContact = \(\) => \(user \?/.test(ca
     }));
   check('86e) y NO dicen lo mismo: son dos nombres distintos', menuDe(ANA) !== menuDe(`hidi_${ANA}`));
   /* Los dos menús lo piden a la misma fuente que la pantalla. */
-  check('86f) el cajón lo toma de useIdentidadActiva', /const \{ nombreLista \} = useIdentidadActiva\(\);/.test(cajon) && /from '\.\.\/hooks\/useEContact'/.test(cajon));
-  check('86g) y la barra de escritorio también', /const \{ nombreLista \} = useIdentidadActiva\(\);/.test(barra) && /from '\.\.\/hooks\/useEContact'/.test(barra));
+  /* Rediseño del ☰ (88dd9ec0): el mismo dato, renombrado `nombreDeLaAgenda` en los dos menús. */
+  check('86f) el cajón lo toma de useIdentidadActiva', /const \{ nombreLista(?:: nombreDeLaAgenda)? \} = useIdentidadActiva\(\);/.test(cajon) && /from '\.\.\/hooks\/useEContact'/.test(cajon));
+  check('86g) y la barra de escritorio también', /const \{ nombreLista(?:: nombreDeLaAgenda)? \} = useIdentidadActiva\(\);/.test(barra) && /from '\.\.\/hooks\/useEContact'/.test(barra));
   /*
    * Control: si alguien vuelve a escribir el nombre a mano en la parte dinámica,
    * la 84 lo caza. Aquí se comprueba que la 84 sabría cazarlo.
@@ -1295,18 +1301,25 @@ check('285) las reglas dejan borrar solo a quien participa con UNA DE SUS identi
     conVocabularioViejo.length === 0,
     conVocabularioViejo.map(([f, malas]) => `${f}: ${malas.join('|')}`).join(' · ')
   );
+  /* Coordinación UX (dueño, 2026-11-28): la barra lateral y el ☰ montan la misma cabecera de caras, que nombra la cara puesta con su clave. */
   check('289) el Perfil Weë se llama así en la barra lateral',
-    /t\('menu\.activeWee'\)/.test(read('components/Sidebar.tsx'))
-    && /activeWee: 'Perfil Weë activo'/.test(read('i18n/textos/es/menu.ts'))
-    && /activeWee: 'Weë profile active'/.test(read('i18n/textos/en/menu.ts')));
+    /<CabeceraDeCaras\b/.test(read('components/Sidebar.tsx'))
+    && /t\(esWee \? 'menu\.weeProfile' : 'menu\.realProfile'\)/.test(read('components/CabeceraDeCaras.tsx'))
+    && /weeProfile: 'Perfil Weë'/.test(read('i18n/textos/es/menu.ts')));
   /*
    * El texto pasó por i18n, así que ya no está escrito en el cajón: está en el
    * diccionario. Se comprueban las dos mitades —que el cajón pide esa clave y
    * que en español dice lo que tiene que decir—, que es más fuerte que antes.
    */
+  /* Con alter egos (88dd9ec0) crear la cara vive en la lista común (`HojaDeAlterEgos`, «Crear alter ego»), que el cajón monta. */
   check('290) y crearlo también',
-    /t\('menu\.createWeeProfile'\)/.test(read('components/DrawerMenu.tsx'))
-    && /createWeeProfile: 'Crear mi perfil Weë'/.test(read('i18n/textos/es/menu.ts')));
+    (/t\('menu\.createWeeProfile'\)/.test(read('components/DrawerMenu.tsx'))
+      && /createWeeProfile: 'Crear mi perfil Weë'/.test(read('i18n/textos/es/menu.ts')))
+    || (/<CabeceraDeCaras\b/.test(read('components/DrawerMenu.tsx')) && /t\('menu\.createWeeProfile'\)/.test(read('components/CabeceraDeCaras.tsx'))
+      && /createWeeProfile: 'Crear mi perfil Weë'/.test(read('i18n/textos/es/menu.ts')))
+    || (/<ListaDeCaras\b/.test(read('components/DrawerMenu.tsx')) && /t\('alterEgo\.create'\)/.test(read('components/HojaDeAlterEgos.tsx'))
+      && /navegarEnLaRaiz\('WeeProfileCreation'\)/.test(read('components/HojaDeAlterEgos.tsx'))
+      && /create: 'Crear alter ego'/.test(read('i18n/textos/es/alterEgo.ts'))));
   check('291) la pantalla de crearlo ya no se llama Hidi', !existe('screens/HidiCreationScreen.tsx') && read('screens/WeeProfileCreationScreen.tsx').length > 0);
   check('292) ni su ruta', /WeeProfileCreation: undefined;/.test(navegacion) && !/HidiCreation/.test(navegacion));
   check('293) los videos de una comunidad se llaman Weëls', /Weëls/.test(read('screens/CommunityScreen.tsx')) && !/>\s*Hids\s*</.test(read('screens/CommunityScreen.tsx')));
@@ -1336,8 +1349,16 @@ check('297) el tipo de perfil guardado no se ha renombrado', (() => {
 })());
 check('298) el vínculo se escribe al crear el Perfil Weë', /profileType: 'hidi',\s*\n\s*linkedAccountId: cuenta,/.test(read('services/firestoreService.ts')));
 /* Desde la Fase 11.x-2 el enlace lo escribe la misma transacción que crea la cara (`asegurarPerfilWee`), no la pantalla. */
+/*
+ * Con alter egos (F3/F4, 2026-11-23; 88dd9ec0) la pantalla ya no crea la cara: la pide al servidor (`alterEgosService.crear`
+ * → callable `crearAlterEgo`), que la ata a la cuenta en `entities`/`accounts.identidadesWee` y NUNCA pone el vínculo en el
+ * perfil público (`CAMPOS_PROHIBIDOS_EN_EL_PERFIL`). La transacción heredada de `perfilCanonico` sigue enlazando la cara
+ * `hidi_<uid>` desde el Real.
+ */
 check('299) y en el perfil real, apuntando de vuelta', /tx\.actualizar\(idReal, \{ linkedAccountId: identidadWee \}/.test(read('utils/perfilCanonico.ts'))
-  && /usersService\.ensureWeeProfile\(user\.uid, realProfile\.id/.test(read('screens/WeeProfileCreationScreen.tsx')));
+  && (/usersService\.ensureWeeProfile\(user\.uid, realProfile\.id/.test(read('screens/WeeProfileCreationScreen.tsx'))
+    || (/await alterEgosService\.crear\(/.test(read('screens/WeeProfileCreationScreen.tsx'))
+      && /CAMPOS_PROHIBIDOS_EN_EL_PERFIL = Object\.freeze\(\['linkedAccountId'/.test(read('functions/src/core/account-identity.ts')))));
 check('300) no hay ninguna migración en el código', !/migrat|migrar|backfill/i.test(codigoServicio + codigoFuncion));
 
 // ─── Follows y businessFollows, intactos ─────────────────────────────────────
@@ -1678,6 +1699,9 @@ console.log('\n── V) "No hay relación" es una respuesta, no un error ──
   const fuenteRechazar = trozo(/ {2}rechazarSolicitud: async \([\s\S]*?\n {2}\},/);
   const fuenteCancelar = trozo(/ {2}cancelarSolicitud: async \([\s\S]*?\n {2}\},/);
   const fuenteEliminar = trozo(/ {2}eliminarContacto: async \([\s\S]*?\n {2}\},/);
+  /* Alter egos, D6/D6b (88dd9ec0): `estadoCon` usa ahora `bloqueadaPorMismaPersona` del servicio; viaja tal cual, con
+     `bloqueaMismaPersona` del modelo real y el `esMia` de cada prueba. */
+  const fuenteMismaPersona = trozo(/const bloqueadaPorMismaPersona = \([\s\S]*?\n {2}esMia\(otra\) && bloqueaMismaPersona\(yo, otra\);/);
   /*
    * Los errores que llegan a la pantalla llevan su clave de traducción: la clase viaja con las funciones que la usan.
    * Vive en el MODELO (también lanza los suyos y no puede importar nada); el servicio la importa de allí.
@@ -1696,7 +1720,8 @@ ${fuenteLeerDoc}
 export const fabricarAcciones = (d) => {
   const { esMia, esIdentidadDePersona, estadoEntre, leerDoc,
           exigirIdentidadPropia, exigirIdentidadAjena,
-          puedeAceptar, puedeCancelar, puedeEliminar, deleteDoc, refDe } = d;
+          puedeAceptar, puedeCancelar, puedeEliminar, deleteDoc, refDe, bloqueaMismaPersona } = d;
+${fuenteMismaPersona}
   const s = {
 ${fuenteEstadoCon}
 ${fuenteRechazar}
@@ -1774,6 +1799,7 @@ ${fuenteEliminar}
     exigirIdentidadPropia: (i) => { if (!(i === ANA || i === WEE_ANA)) throw new Error('Ese perfil no es tuyo.'); return i; },
     exigirIdentidadAjena: (i) => { if (!esIdentidadDePersona(i)) throw new Error('Ese perfil no puede tener ËContacts.'); return i; },
     puedeAceptar, puedeCancelar, puedeEliminar,
+    bloqueaMismaPersona: modelo.bloqueaMismaPersona,
     deleteDoc: async () => { throw new Error('no debería llegar a borrar'); },
     refDe: refFalsa,
   });

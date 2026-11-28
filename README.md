@@ -1,4 +1,4 @@
-# Weë — World Encode Entity
+# Weë — World Expressive Entity
 
 > **La red social para la generación de la IA.**
 > Una plataforma donde las personas descubren y usan herramientas de Inteligencia Artificial para crear, y comparten lo creado con comunidades que también crean con IA.

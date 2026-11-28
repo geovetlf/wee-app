@@ -106,7 +106,7 @@ Chat de WEE: mensajes privados, conversaciones, grupos, compartir publicaciones,
 
 ## 14. Perfil Real + Perfil WEE
 
-Se mantienen los dos perfiles. **WEE = World Encode Entity** (definición que se mantiene). El usuario decide con qué identidad participar; la interfaz deja muy clara la diferencia. No complicar el sistema.
+Se mantienen los dos perfiles. **Weë = World Expressive Entity** (definición vigente desde el 2026-11-27; antes «World Encode Entity» y «World of Expression & Evolution»). El usuario decide con qué identidad participar; la interfaz deja muy clara la diferencia. No complicar el sistema.
 
 **Cómo se nota la diferencia (decisión del 2026-09-05):** con el **Perfil Real** la app es blanca; con el **Perfil Weë** activo la app se viste de **oscuro**. Es la única excepción a la regla de "nunca estética oscura" del §16, y es deliberada: el cambio de tema es la señal más clara de con qué identidad se está participando.
 

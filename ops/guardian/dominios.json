@@ -61,6 +61,7 @@
         "cuenta-identidad",
         "identidad-social",
         "privacidad-identidad",
+        "privacidad-priv07a",
         "seguridad-11x4a",
         "security",
         "sanitize-huecos",
@@ -79,7 +80,9 @@
         "alter-egos-cliente",
         "cuenta-eliminar",
         "personaje-ficha",
-        "wite"
+        "wite",
+        "onboarding-genero",
+        "ios-apple"
       ]
     },
     {
@@ -309,7 +312,11 @@
         "sombra-experiencia",
         "sombra-sin-texto",
         "canary-sombra-atribucion",
-        "canary-sombra-assets"
+        "canary-sombra-assets",
+        "algorithm-cycle-cierre",
+        "algoritmo-produccion",
+        "evals-algoritmo",
+        "sombra-creatorchat"
       ]
     },
     {
@@ -356,6 +363,7 @@
         "Nivel 2 · emuladores demo-*"
       ],
       "suites": [
+        "leyes-ux",
         "moderation",
         "weetalk-view-once",
         "composer",
@@ -390,7 +398,10 @@
         "weepages-tipos",
         "personaje-acciones",
         "personaje-iniciativa",
-        "personaje-app"
+        "personaje-app",
+        "motores",
+        "apple-ugc-legal",
+        "mywees"
       ]
     },
     {
@@ -520,6 +531,134 @@
           "donde": "npm --prefix functions run test:archivado",
           "documento": "docs/ARCHIVO.md",
           "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "ola3b-contratos",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-conexion",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-convergencia",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-crear",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-documentos",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-especificaciones",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-imagenes",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-ops-universo",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-orquestacion",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-poster",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-preferencias-modelo",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-publicar",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-referencias-al-crear",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-render",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-sonido",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        },
+        {
+          "suite": "filmmaker-tandas",
+          "motivo": "Weë Filmmaker archivado; esta suite nunca estuvo en scripts.test (quedó fuera de toda cadena) y se registra con las demás de Filmmaker para que tenga quien la corra",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "docs/ARCHIVO.md",
+          "vuelve": "al retomar Filmmaker/Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
         }
       ]
     },
@@ -559,7 +698,10 @@
         "version-profesional",
         "creator-cuenta",
         "creator-ajustes",
-        "creator-final"
+        "creator-final",
+        "weeai-lanzamiento",
+        "portada-weeai",
+        "weeai-sencillo"
       ]
     },
     {
@@ -656,7 +798,8 @@
         "eslogan-localizado",
         "rtl-flechas",
         "rtl-y-enlaces",
-        "i18n-character-preparados"
+        "i18n-character-preparados",
+        "roles-nativos"
       ]
     },
     {
@@ -670,7 +813,8 @@
         "Nivel 2 · suites"
       ],
       "suites": [
-        "degradado-de-marca"
+        "degradado-de-marca",
+        "tema-del-perfil"
       ]
     },
     {
@@ -761,8 +905,8 @@
       "critico": false,
       "ambito": "experiencia",
       "estado": "pendiente",
-      "pendiente": "No hay ninguna suite de Weë Design en esta base: las reglas generales (cajas de prompt, cobro por spendCredits, i18n) cubren lo común, pero nada vigila su comportamiento propio.",
-      "cuandoExista": "Cuando Design tenga contrato propio: una suite `design-*.test.mjs` en la cadena y esta entrada pasa a `activo`.",
+      "pendiente": "Weë Design NO existe en el lanzamiento (decisión del dueño, 2026-11-27): sin pantalla, sin ruta, sin puerta y sin nombre visible; el id `design` sigue vivo por dentro solo como el de «Imagen». No hay ninguna suite propia de Design y no se inventa una; lo que vigila que no vuelva a ser alcanzable es weeai-lanzamiento (dominio experiencia-creator).",
+      "cuandoExista": "Si el dueño decide recuperar Weë Design: abrir WEE_DESIGN_EN_LA_APP (constants/weeAiLanzamiento.ts), una suite `design-*.test.mjs` en la cadena y esta entrada pasa a `activo`.",
       "ci": [],
       "suites": []
     },
@@ -771,13 +915,21 @@
       "nombre": "Weë Music",
       "critico": false,
       "ambito": "experiencia",
-      "estado": "activo",
-      "alcance": "Weë Music v0 (decisión del dueño, 2026-11-07): la interfaz, el contrato, la matriz de proveedores candidatos y los adaptadores PREPARADOS, sin conectar. La generación sigue CERRADA: ningún adaptador registrado, ninguna API musical, ningún coste y ninguna clave propia (music A1, A3–A6, B10, D2, D6; secretos-declarados 8 y 8b). La cerca H2 vigila que no toque el servidor fuera de functions/src/music. Conectar un proveedor o habilitar la generación sigue siendo una decisión del dueño, aparte.",
-      "ci": [
-        "Nivel 2 · suites"
-      ],
-      "suites": [
-        "music"
+      "estado": "pendiente",
+      "alcance": "Weë Music v0 (decisión del dueño, 2026-11-07): la interfaz, el contrato, la matriz de proveedores candidatos y los adaptadores PREPARADOS, sin conectar. La generación sigue CERRADA: ningún adaptador registrado, ninguna API musical, ningún coste y ninguna clave propia (music A1, A3–A6, B10, D2, D6; secretos-declarados 8 y 8b). La cerca H2 vigila que no toque el servidor fuera de functions/src/music. Conectar un proveedor o habilitar la generación sigue siendo una decisión del dueño, aparte. 2026-11-27 — RETIRADA del lanzamiento (decisión del dueño): Weë Music no existe, ni escondido; su servidor y sus datos no se tocan.",
+      "ci": [],
+      "suites": [],
+      "pendiente": "Weë Music NO existe en el lanzamiento (decisión del dueño, 2026-11-27): sin fila en Herramientas, sin destino en MyWeës, sin ruta (`/weeai/seccion/music` vuelve a la portada) y fuera de la derivación de Weë Brain. Su suite `music` queda ARCHIVADA (test:archivado) junto a las de Filmmaker; lo que vigila que no vuelva a ser alcanzable es weeai-lanzamiento.",
+      "cuandoExista": "Si el dueño decide recuperar Weë Music: devolver `music` a scripts.test, ponerla en verde, quitarla de `archivadas` y esta entrada pasa a `activo` con su suite.",
+      "archivadas": [
+        {
+          "suite": "music",
+          "motivo": "Weë Music retirada del lanzamiento (decisión del dueño, 2026-11-27): la experiencia no existe, ni escondida; la suite describía su interfaz preparada",
+          "desde": "2026-11-27",
+          "donde": "npm --prefix functions run test:archivado",
+          "documento": "constants/weeAiLanzamiento.ts",
+          "vuelve": "al recuperar Weë Music: devolverla a scripts.test, ponerla en verde y moverla de nuevo a `suites`"
+        }
       ]
     },
     {

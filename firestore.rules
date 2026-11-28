@@ -717,8 +717,31 @@ service cloud.firestore {
     function tipoDeVotoDeComentarioValido() {
       return request.resource.data.type in ['agree', 'disagree'];
     }
+    /*
+     * QUÉ VOTÓ, O A QUÉ DIO «ME GUSTA», UNA PERSONA ES SOLO SUYO (PRIV-07A, decisión del dueño 2026-11-27).
+     *
+     * Votos, votos de comentarios y «me gusta» se leían con `allow read: if true`. Como el voto lo emite la CUENTA
+     * —también cuando se actúa con un Perfil Weë, para que haya un voto por persona—, cualquiera podía leer bajo el
+     * uid real lo que alguien apoyaba desde su alter ego, y con eso unir las dos caras. La app solo lee el voto
+     * propio (`getUserVote`, `getUserCommentVote`, la pestaña de mi perfil); los contadores viven en la publicación.
+     *
+     *   · get: el documento existente, si es de una identidad de esta sesión; el que no existe, solo si su id es el
+     *     que esta sesión escribiría (así nadie usa «denegado frente a no existe» para saber si otro votó).
+     *   · list: solo consultas que se limitan a las identidades de esta sesión.
+     * La escritura no cambia: un voto por cuenta y publicación sigue igual.
+     */
+    function leoMiVoto(idDelVoto, prefijo) {
+      return isAuthenticated() &&
+        ((resource == null && (idDelVoto.matches(prefijo + request.auth.uid + '_.+') ||
+                               idDelVoto.matches(prefijo + 'hidi_' + request.auth.uid + '_.+'))) ||
+         (resource != null && resource.data.get('userId', '') in misIdentidadesHeredadas()));
+    }
+    function listoMisVotos() {
+      return isAuthenticated() && resource.data.get('userId', '') in misIdentidadesHeredadas();
+    }
     match /votes/{voteId} {
-      allow read: if true;
+      allow get: if leoMiVoto(voteId, '');
+      allow list: if listoMisVotos();
 
       allow create: if isAuthenticated() &&
         request.resource.data.userId == request.auth.uid &&
@@ -739,7 +762,8 @@ service cloud.firestore {
     // Lo mismo que en `votes`, y por lo mismo. El cliente ya votaba comentarios
     // con la cuenta (`CommentCard`), así que aquí la regla solo lo hace cumplir.
     match /commentVotes/{voteId} {
-      allow read: if true;
+      allow get: if leoMiVoto(voteId, 'comment_');
+      allow list: if listoMisVotos();
       allow create: if isAuthenticated() &&
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.commentId is string &&
@@ -782,8 +806,10 @@ service cloud.firestore {
     }
 
     // === LIKES (legacy, mantener para retrocompatibilidad) ===
+    // Privados como los votos (PRIV-07A, 2026-11-27): la pestaña «Me gusta» de un perfil AJENO ya no existe.
     match /likes/{likeId} {
-      allow read: if true;
+      allow get: if leoMiVoto(likeId, '');
+      allow list: if listoMisVotos();
       allow create: if isAuthenticated() &&
         (request.resource.data.userId == request.auth.uid ||
          request.resource.data.userId == ("hidi_" + request.auth.uid));
@@ -1496,6 +1522,15 @@ service cloud.firestore {
     // datos personales. La escribe ÚNICAMENTE el servidor; nadie la lee.
     match /accountDeletions/{huella} {
       allow read, write: if false;
+    }
+    // El diario de la migración PRIV-07A (scripts/migrar-alter-ego-opaco.mjs, docs/PRIV-07A-MIGRACION.md): guarda la
+    // correspondencia entre la cara heredada y su id opaco y el respaldo para volver atrás. Es justo lo que no puede
+    // leer nadie: solo el servidor (Admin SDK).
+    match /identityMigrations/{cuenta} {
+      allow read, write: if false;
+      match /{documento=**} {
+        allow read, write: if false;
+      }
     }
     // Límites de uso por persona y día: solo servidor
     match /aiRateLimits/{limitId} {

@@ -96,7 +96,9 @@ const indice = leer('index.js');
 
 /* ── generateVideo ──────────────────────────────────────────────────────── */
 {
-  const t = tramo(video, 'exports.generateVideo = (0, ');
+  /* 2b987a3f: la exportación vuelve a ser `onCall({...}, atenderVideo)`; el camino se lee en el manejador con nombre. */
+  const exportacion = tramo(video, 'exports.generateVideo = (0, ');
+  const t = /,\s*atenderVideo\);/.test(exportacion) ? tramo(video, 'const atenderVideo = async (') : exportacion;
   const o = enOrden(t, [/if \(!request\.auth\)/, /limiter\.reserve\(/, /creditEngine\.spendCredits\(/, /videoEngine\.generate\(/]);
   check('11) generateVideo: auth → cupo → reserva → Video Engine, y un reembolso DESPUÉS del Video Engine (fallo legacy)', o.ok && t.lastIndexOf('creditEngine.refundCredits(') > t.indexOf('videoEngine.generate('), o.p.join(','));
   check('12) generateVideo: el camino legacy fija la familia Seedance (allowedProviders) en el Video Engine', /exports\.VIDEO_PROVIDERS = \['seedance'\];/.test(leer('engine/video.js')) && /allowedProviders: \[\.\.\.exports\.VIDEO_PROVIDERS\]/.test(leer('engine/video.js')));

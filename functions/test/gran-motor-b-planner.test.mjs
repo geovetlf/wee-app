@@ -402,7 +402,8 @@ console.log('\n── D2 · El reembolso seguro vive en creator/brain.ts, con lo
   const iBloque = BRAIN.indexOf('spend = cobroDelBloque;');
   check('la ruta del Core solo existe para text.generate (CAPACIDAD_DEL_CANARY) y la búsqueda es text.search: nunca por el conductor',
     /const capacidad: CapabilityId = webSearch \? 'text.search' : 'text.generate';/.test(BRAIN)
-    && /const porElCore = puerta\.runtime === 'core' && capacidad === CAPACIDAD_DEL_CANARY;/.test(BRAIN) && /const CAPACIDAD_DEL_CANARY: CapabilityId = 'text\.generate';/.test(BRAIN));
+    /* `&& !director` (Filmmaker, f4c10135): con contexto de director va SIEMPRE por legacy; estrecha, nunca amplía. */
+    && /const porElCore = puerta\.runtime === 'core' && capacidad === CAPACIDAD_DEL_CANARY(?: && !director)?;/.test(BRAIN) && /const CAPACIDAD_DEL_CANARY: CapabilityId = 'text\.generate';/.test(BRAIN));
   check('el cobro por delante (`spend = await …spendCredits`) solo ocurre con webSearch; el del bloque, DESPUÉS de conversar: en la ruta del Core, al pensar `spend` es null',
     iBusqueda > 0 && /if \(webSearch\) \{\s*spend = await creditEngine\.spendCredits/.test(BRAIN) && iBloque > iConversar && iConversar > iPorElCore,
     'por eso una excepción cruda del conductor no llega a un reembolso (no hay nada cobrado). Si algún día la búsqueda pasara por el Core, habría que endurecer `devolverEsSeguro` (ver decisión D-B2)');

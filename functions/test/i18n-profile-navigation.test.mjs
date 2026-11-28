@@ -146,13 +146,14 @@ console.log('\n── C · Accesibilidad: la que había, ni una más ──');
   /* 16 · Ni una etiqueta nueva: sigue habiendo exactamente una. */
   const etiquetas = (PERFIL.match(/accessibilityLabel=/g) || []).length;
   const pistas = (PERFIL.match(/accessibilityHint=/g) || []).length;
-  check('16) sigue habiendo exactamente una etiqueta y ninguna pista',
-    etiquetas === 1 && pistas === 0, etiquetas + ' etiqueta(s) · ' + pistas + ' pista(s)');
+/* Coordinación UX (decisión del dueño, 2026-11-28): el perfil propio lleva flecha atrás (no ☰) y un solo ⚙; los dos, con nombre accesible. */
+  check('16) hay tres etiquetas (agenda, Volver, Configuración), todas con clave, y ninguna pista',
+    etiquetas === 3 && pistas === 0 && /accessibilityLabel=\{t\('common\.back'\)\}/.test(PERFIL) && /accessibilityLabel=\{t\('menu\.settings'\)\}/.test(PERFIL), etiquetas + ' etiqueta(s) · ' + pistas + ' pista(s)');
 
   /* 17 · Y los roles no se tocan: el que había sigue tal cual. */
   const roles = (PERFIL.match(/accessibilityRole="[a-z]+"/g) || []);
-  check('17) el único rol sigue siendo el mismo',
-    roles.length === 1 && roles[0] === 'accessibilityRole="button"', roles.join(' · '));
+  check('17) todos los roles son de botón',
+    roles.length >= 1 && roles.every((r) => r === 'accessibilityRole="button"'), roles.join(' · '));
 
   /* 18 y 19 · La etiqueta, en los dos idiomas, con la marca y la cifra puestas. */
   check('18) en español: ' + ES('profile.viewMyEcontacts', { nombre: 'ËContacts', total: 12 }),
@@ -306,9 +307,11 @@ console.log('\n── F · Control: no se rediseñó nada ──');
   check('36) el hueco de la portada conserva icono y medidas',
     /<IconoDeTrazo name="camera-outline" size=\{32\} color=\{theme\.colors\.textSecondary\} \/>/.test(PERFIL)
     && /const BANNER_HEIGHT = 180;/.test(CRUDO));
-  check('36) y el encabezado flotante sigue con sus dos botones',
-    /<IconoDeTrazo name="menu" size=\{22\} color="#fff" \/>/.test(PERFIL)
-    && /<IconoDeTrazo name="settings-outline" size=\{20\} color="#fff" \/>/.test(PERFIL));
+/* Coordinación UX (decisión del dueño, 2026-11-28): el perfil propio lleva flecha atrás (no ☰) y un solo ⚙; los dos, con nombre accesible. */
+  check('36) y el encabezado flotante lleva UN botón: volver (ni ☰ ni un segundo ⚙)',
+    /<IconoDireccional name="arrow-back" size=\{22\} color="#fff" \/>/.test(PERFIL)
+    && !/<IconoDeTrazo name="menu"/.test(PERFIL) && !/<IconoDeTrazo name="settings-outline" size=\{20\} color="#fff" \/>/.test(PERFIL)
+    && (PERFIL.match(/name="settings-outline"/g) || []).length === 1);
   check('36) el toque de la portada sigue siendo el mismo',
     /onPress=\{handleBannerSelect\}/.test(PERFIL)
     && /onLongPress=\{\(\) => userProfile\?\.bannerURL && setShowBannerViewer\(true\)\}/.test(PERFIL));

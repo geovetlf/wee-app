@@ -92,12 +92,17 @@ check('F4 · exportada, en el mapa de funciones y SIN desplegar', /export \{ mot
   const idsCliente = [...cliente.matchAll(/s\('([a-z_]+)', /g)].map((m) => m[1]);
   check('G1 · la app pinta EXACTAMENTE las secciones del servidor (mismos ids, mismo orden)', JSON.stringify(idsCliente) === JSON.stringify(C.SECCIONES.map((x) => x.id)), `${idsCliente.length} frente a ${C.SECCIONES.length}`);
   const card = leer('components/PostCard.tsx');
-  check('G2 · un titular de motor se pinta con su tarjeta, decidido FUERA de PostCard (sin alterar sus hooks)',
-    /if \(props\.post\.motor && props\.post\.enlace\) return <TarjetaDeTitular/.test(card) && /export default React\.memo\(PublicacionOTitular\);/.test(card));
+  /* Desde el 2026-11-27 (dueño: «tiene que haber para reaccionar, para comentar»): DENTRO de PostCard, con su fila de acciones. */
+  check('G2 · un titular de motor se pinta con su tarjeta como cuerpo de PostCard y CON la fila de reacciones debajo',
+    /const esTitular = !!\(post\.motor && post\.enlace\);/.test(card) && /\{esTitular \? <TarjetaDeTitular post=\{post\} incrustada \/> : null\}/.test(card)
+    && card.indexOf('<TarjetaDeTitular post={post} incrustada />') < card.indexOf('<View style={styles.actions}>')
+    && /export default React\.memo\(PublicacionOTitular\);/.test(card));
   const tdt = leer('components/motores/TarjetaDeTitular.tsx');
-  check('G3 · la tarjeta: cuenta oficial con su sección, abre la fuente SOLO si es https, «Haz tu Weël sobre esto» abre el compositor de Weëls con respondeA, y enseña los Weëls de la gente',
+  /* 2026-11-27 (dueño): «Publica sobre esto» abre dos caminos —Weël o publicación— con el mismo respondeA. */
+  check('G3 · la tarjeta: cuenta oficial con su sección, abre la fuente SOLO si es https, «Publica sobre esto» → Weël o publicación con respondeA, y enseña los Weëls de la gente',
     /t\('weels\.motorOficial'\)/.test(tdt) && /\/\^https:\\\/\\\/\/i\.test\(enlace\.url\)/.test(tdt)
-    && /const params = \{ kind: 'weel', respondeA: \{ postId: post\.id, titular: post\.content \} \};/.test(tdt) && /navegarEnLaRaiz\('Create', params\)/.test(tdt)
+    && /const params = \{ kind, respondeA: \{ postId: post\.id, titular: post\.content \} \};/.test(tdt) && /navegarEnLaRaiz\('Create', params\)/.test(tdt)
+    && /publicarSobre\('weel'\)/.test(tdt) && /publicarSobre\('post'\)/.test(tdt) && /t\('weels\.motorPublicaSobreEsto'\)/.test(tdt)
     && /postsService\.getWeelsSobre\(post\.id/.test(tdt) && /t\('weels\.motorWeelsSobreEsto', \{ cuantos: /.test(tdt));
   const crear = leer('screens/CreateScreen.tsx');
   check('G4 · el compositor guarda SOLO el id de la publicación que comenta (validado) y enseña el titular arriba, sin guardarlo',
@@ -116,7 +121,7 @@ check('F4 · exportada, en el mapa de funciones y SIN desplegar', /export \{ mot
 /* ── H. «Tus secciones»: lo único que se decide sobre los titulares (no se moderan, se eligen) ── */
 {
   let P = null;
-  try { P = moduloDeLaApp('utils/preferenciasDeContenido.ts', { '../constants/motoresDeContenido': { SECCIONES_VISIBLES: [{ id: 'gaming' }, { id: 'politica' }, { id: 'mundo' }] } }); } catch (e) { console.log('   (no se pudo evaluar:', e.message, ')'); }
+  try { P = moduloDeLaApp('utils/preferenciasDeContenido.ts', { '../constants/motoresDeContenido': { SECCIONES_VISIBLES: [{ id: 'gaming' }, { id: 'politica' }, { id: 'mundo' }] }, './paisDeContenido': moduloDeLaApp('utils/paisDeContenido.ts', { '../i18n/aparato': { localesDelAparato: () => [] } }) }); } catch (e) { console.log('   (no se pudo evaluar:', e.message, ')'); }
   const post = (id, seccion) => (seccion ? { id, motor: { seccion }, enlace: { url: 'https://x' } } : { id });
   const pagina = [post('p1'), post('p2'), post('p3'), post('p4'), post('g1', 'gaming'), post('t1', 'politica'), post('m1', 'mundo')];
   const r = P ? P.aplicarPreferencias(pagina, { gaming: 'mas', politica: 'ninguna' }).map((p) => p.id) : [];
@@ -147,9 +152,10 @@ check('F4 · exportada, en el mapa de funciones y SIN desplegar', /export \{ mot
     M.publicacionDeEntrada(e2, nac, 0).motor.pais === 'PE' && M.publicacionDeEntrada({ ...e2, url: 'https://dw.com/a' }, intl, 0).motor.pais === null
     && nac.alcance === 'nacional' && intl.alcance === 'internacional' && !!C.seccionPorId('pais') && !C.seccionPorId('peru'));
   const pref = leer('utils/preferenciasDeContenido.ts');
-  check('I2 · el feed no enseña titulares nacionales de OTRO país; los internacionales y lo de la gente, siempre; sin país conocido, todo',
-    /p\.motor && p\.motor\.pais && miPais && p\.motor\.pais !== miPais/.test(pref) && /prefsDeSecciones, paisDeTitulares\)/.test(leer('screens/LandingScreen.tsx'))
-    && /prefsDeSecciones, paisDeTitulares\)/.test(leer('screens/WebLandingScreen.tsx')));
+  /* Desde el 2026-11-27 el Home pasa además el idioma (bloque K): los internacionales van en el idioma de la persona. */
+  check('I2 · el feed no enseña titulares nacionales de OTRO país; lo de la gente, siempre (el idioma lo vigila K)',
+    /p\.motor && p\.motor\.pais && miPais && p\.motor\.pais !== miPais/.test(pref) && /prefsDeSecciones, paisDeTitulares, idiomaDeTitulares\)/.test(leer('screens/LandingScreen.tsx'))
+    && /prefsDeSecciones, paisDeTitulares, idiomaDeTitulares\)/.test(leer('screens/WebLandingScreen.tsx')));
   const paisSrc = leer('utils/paisDeContenido.ts');
   let Z = null;
   try { Z = moduloDeLaApp('utils/paisDeContenido.ts', { '../i18n/aparato': { localesDelAparato: () => [] } }); } catch (err) { console.log('   (no se pudo evaluar:', err.message, ')'); }
@@ -168,6 +174,72 @@ check('F4 · exportada, en el mapa de funciones y SIN desplegar', /export \{ mot
     /import ReportSheet from '\.\.\/components\/ReportSheet';/.test(reels) && /user && !esMio && post\.id \?/.test(reels)
     && /objetivo=\{\{ type: 'POST', id: post\.id \}\} surface="weels"/.test(reels));
   check('J2 · la tarjeta del titular NO lleva «Denunciar» (decisión del dueño: los titulares no se moderan)', !/ReportSheet/.test(leer('components/motores/TarjetaDeTitular.tsx')));
+}
+
+/* ── K. Cada país, sus titulares en su idioma (decisión del dueño, 2026-11-27) ── */
+{
+  let P2 = null, Z2 = null;
+  try {
+    Z2 = moduloDeLaApp('utils/paisDeContenido.ts', { '../i18n/aparato': { localesDelAparato: () => [] } });
+    P2 = moduloDeLaApp('utils/preferenciasDeContenido.ts', { '../constants/motoresDeContenido': { SECCIONES_VISIBLES: [{ id: 'mundo' }] }, './paisDeContenido': Z2 });
+  } catch (e) { console.log('   (no se pudo evaluar:', e.message, ')'); }
+  const t = (id, pais, idioma) => ({ id, motor: { seccion: 'mundo', pais, idioma } });
+  const pagina = [t('pe', 'PE', 'es'), t('br', 'BR', 'pt'), t('intEs', null, 'es'), t('intEn', null, 'en'), t('intPt', null, 'pt'), t('intAr', null, 'ar'), { id: 'gente' }];
+  const ids = (pais, idioma, pag = pagina) => (P2 ? P2.aplicarPreferencias(pag, {}, pais, idioma).map((p) => p.id).join(',') : '');
+  check('K1 · en Perú con Weë en español: los de Perú y los internacionales en español; nada en otro idioma', ids('PE', 'es') === 'pe,intEs,gente', ids('PE', 'es'));
+  check('K2 · en Brasil con Weë en portugués: los de Brasil y los internacionales en portugués', ids('BR', 'pt-BR') === 'br,intPt,gente', ids('BR', 'pt-BR'));
+  check('K3 · en Arabia con Weë en árabe: los internacionales en árabe', ids('SA', 'ar') === 'intAr,gente', ids('SA', 'ar'));
+  check('K4 · sin titulares en mi idioma, inglés (nunca vacío por el idioma)', ids('JP', 'ja') === 'intEn,gente', ids('JP', 'ja'));
+  check('K5 · sin inglés tampoco, se ven todos', ids('JP', 'ja', [t('intEs', null, 'es'), { id: 'gente' }]) === 'intEs,gente');
+  check('K6 · sin país conocido, los nacionales también van por idioma', ids(null, 'pt') === 'br,intPt,gente', ids(null, 'pt'));
+  check('K7 · el país: elegido → aparato → registro (sin región en el aparato, manda el del registro)',
+    !!Z2 && Z2.paisEfectivo(null, null, 'PE') === 'PE' && Z2.paisEfectivo(null, 'ES', 'PE') === 'ES' && Z2.paisEfectivo('MX', 'ES', 'PE') === 'MX' && Z2.idiomaBase('pt-BR') === 'pt');
+  /* Sección por sección: donde no hay en mi idioma, inglés; donde sí hay, solo el mío. Ninguna sección vacía. */
+  const s = (id, seccion, idioma) => ({ id, motor: { seccion, pais: null, idioma } });
+  const mixta = [s('mFil', 'mundo', 'fil'), s('mEn', 'mundo', 'en'), s('tEn', 'tecnologia', 'en'), s('tEs', 'tecnologia', 'es'), s('rEs', 'recetas', 'es')];
+  check('K9 · filipino: mundo en filipino; tecnología en inglés (no hay en filipino); recetas sin inglés ni filipino → lo que haya',
+    !!P2 && P2.aplicarPreferencias(mixta, {}, 'PH', 'fil').map((p) => p.id).join(',') === 'mFil,tEn,rEs',
+    P2 ? P2.aplicarPreferencias(mixta, {}, 'PH', 'fil').map((p) => p.id).join(',') : '');
+  const hook = leer('hooks/usePreferenciasDeContenido.ts');
+  check('K8 · el Home pasa el idioma de Weë de la persona y el país del registro',
+    hook.includes('paisEfectivo(paisElegido, delAparato, delRegistro)') && hook.includes('idioma: locale')
+    && leer('screens/LandingScreen.tsx').includes('paisDeTitulares, idiomaDeTitulares)') && leer('screens/WebLandingScreen.tsx').includes('paisDeTitulares, idiomaDeTitulares)'));
+}
+
+/* ── L. La lista de fuentes y su carga (2026-11-27): nativas por región + relleno en inglés, todo apagado ── */
+{
+  const lista = JSON.parse(leer('ops/motores/fuentes.json'));
+  const carga = await import(new URL('../../scripts/motores-cargar-fuentes.mjs', import.meta.url).href);
+  const plan = carga.clasificarFuentes(lista, M.leerFuente);
+  check('L1 · todas las fuentes de la lista pasan la regla del servidor y van APAGADAS', plan.rechazadas.length === 0 && plan.activadas === 0 && lista.every((f) => f.activa === false), JSON.stringify(plan.rechazadas.slice(0, 3)));
+  check('L2 · sin BBC ni The Guardian (sus feeds no son de uso comercial)', !lista.some((f) => /bbc|guardian/i.test(f.medio + ' ' + f.rss)));
+  const secciones = [...new Set(lista.map((f) => f.seccion))].filter((x) => x !== 'pais');
+  const conIngles = new Set(lista.filter((f) => f.idioma === 'en' && f.alcance === 'internacional').map((f) => f.seccion));
+  check('L3 · ninguna sección sin su relleno en inglés (que esté lleno)', secciones.every((x) => conIngles.has(x)), secciones.filter((x) => !conIngles.has(x)).join(','));
+  check('L4 · códigos de idioma de la app (noruego = nb)', !lista.some((f) => f.idioma === 'no'));
+  const src = leer('scripts/motores-cargar-fuentes.mjs');
+  check('L5 · la carga no abre los motores ni enciende fuentes por su cuenta', /abierto: false/.test(src) && /activa: activar\.has\(f\.id\)/.test(src) && !/abierto: true/.test(src) && /decidirModo/.test(src));
+}
+
+/* ── M. La imagen original de la noticia (dueño, 2026-11-27: «es básico que se pueda ver») ── */
+{
+  const item = (extra) => '<rss><channel><item><title>T</title><link>https://m.pe/a</link>' + extra + '</item></channel></rss>';
+  const img = (extra) => (R.leerFeed(item(extra))[0] || {}).imagen ?? null;
+  check('M1 · media:content de imagen', img('<media:content url="https://cdn.m.pe/1.jpg" medium="image"/>') === 'https://cdn.m.pe/1.jpg');
+  check('M2 · media:thumbnail', img('<media:thumbnail url="https://cdn.m.pe/2.jpg"/>') === 'https://cdn.m.pe/2.jpg');
+  check('M3 · enclosure de imagen (y no el de audio)', img('<enclosure url="https://cdn.m.pe/a.mp3" type="audio/mpeg"/><enclosure url="https://cdn.m.pe/3.jpg" type="image/jpeg"/>') === 'https://cdn.m.pe/3.jpg');
+  check('M4 · la primera <img> de la descripción como último recurso', img('<description><![CDATA[<p><img src="https://cdn.m.pe/4.jpg"/></p>]]></description>') === 'https://cdn.m.pe/4.jpg');
+  check('M5 · solo https: una imagen http no se usa', img('<media:thumbnail url="http://cdn.m.pe/5.jpg"/>') === null);
+  check('M6 · sin imagen en el feed, la de la vista previa de la página (og:image)',
+    R.imagenDeLaPagina('<html><head><meta property="og:image" content="https://static.m.pe/6.jpg"></head></html>') === 'https://static.m.pe/6.jpg'
+    && R.imagenDeLaPagina('<meta name="twitter:image" content="https://static.m.pe/7.jpg">') === 'https://static.m.pe/7.jpg');
+  const pub = M.publicacionDeEntrada({ titulo: 'T', url: 'https://m.pe/a', fecha: null, imagen: 'https://cdn.m.pe/1.jpg' }, { id: 'f', seccion: C.seccionPorId('mundo'), medio: 'M', idioma: 'es', pais: null, rss: 'https://m.pe/rss', dominios: ['m.pe'], alcance: 'internacional' }, 0);
+  check('M7 · la publicación guarda la dirección de la imagen junto al enlace (no la copia)', pub.enlace.imagen === 'https://cdn.m.pe/1.jpg');
+  const tarjeta = leer('components/motores/TarjetaDeTitular.tsx');
+  check('M8 · la tarjeta enseña la imagen encima del titular, abre la fuente al tocarla y sin hueco si no carga',
+    /enlace\?\.imagen/.test(tarjeta) && /onError=\{\(\) => setImagenRota\(true\)\}/.test(tarjeta) && tarjeta.indexOf('styles.imagen') < tarjeta.indexOf('styles.titular, {'));
+  check('M9 · el servidor busca la og:image solo si el feed no trae imagen, y si falla publica sin ella',
+    /if \(!entrada\.imagen\) \{\s*try \{ entrada\.imagen = imagenDeLaPagina\(await pagina\(entrada\.url\)\); \} catch \{ entrada\.imagen = null; \}/.test(leer('functions/src/motores/index.ts')));
 }
 
 console.log(failures ? `\n✘ ${failures} fallo(s)` : '\n✔ Motores de contenido: todo en orden');

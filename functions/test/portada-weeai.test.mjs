@@ -37,10 +37,12 @@ check('8) modelos: lo no integrado va deshabilitado y la elección no sale de la
   && !/navigation\.navigate\([^)]*modelo|creatorService|fetch\(/.test(codigo));
 
 const experiencias = leer('constants/weeExperiences.ts');
-check('9) WeëMusic: la bandera está apagada por defecto y solo se enciende con una variable de entorno',
-  /MUSICA_EN_LA_UI: boolean = process\.env\.EXPO_PUBLIC_WEEMUSIC_UI === '1'/.test(experiencias));
-check('10) la entrada WeëMusic de Herramientas sigue tras su bandera apagada; el sonido de los videos lo genera la IA: «Automático» real y Música/Efectos/Voz «Próximamente», sin pistas, artistas ni buscador de canciones',
-  leer('components/weeai/ListaDeHerramientas.tsx').includes('MUSICA_EN_LA_UI ? fila(')
+/* Weë Music RETIRADA del lanzamiento (decisión del dueño, 2026-11-27, constants/weeAiLanzamiento.ts): «ni escondida». La
+   bandera ya no se enciende con ninguna variable de entorno; queda en `false` fijo. Lo vigila también weeai-lanzamiento. */
+check('9) WeëMusic: la bandera está apagada SIEMPRE (retirada, 2026-11-27): ninguna variable de entorno la enciende',
+  /MUSICA_EN_LA_UI: boolean = false;/.test(experiencias) && !/EXPO_PUBLIC_WEEMUSIC_UI ===/.test(sinComentarios(experiencias)));
+check('10) Herramientas ya no tiene entrada de WeëMusic, ni tras bandera (retirada, 2026-11-27); el sonido de los videos lo genera la IA: «Automático» real y Música/Efectos/Voz «Próximamente», sin pistas, artistas ni buscador de canciones',
+  !/MUSICA_EN_LA_UI|irA\('music'\)/.test(sinComentarios(leer('components/weeai/ListaDeHerramientas.tsx')))
   && leer('components/weeai/video/SonidoDeVideo.tsx').includes("t('weeai.soundHelp')") && leer('components/weeai/video/SonidoDeVideo.tsx').includes("t('filmmaker.audioSfx')")
   && !/PISTAS_DE_MUESTRA|pickTrack|publishAsSound|Subir mi canción/.test(codigo) && !fs.existsSync(path.join(RAIZ, 'components/weeai/MusicaDeVideo.tsx')));
 check('11) las experiencias apagadas no se borran: ids intactos y la bandera es la única diferencia',
@@ -62,7 +64,8 @@ check('17) confianza: «todavía no se ha gastado nada» antes de crear (plan y 
 
 /* PORTADA v2 (2026-11-17): la referencia del dueño lleva bordes finos en módulos, caja y píldoras. Solo las piezas de la portada v2 pueden dibujarlos y SOLO con los tokens PORTADA_WEEAI (nunca un color suelto); el resto de WeëAI sigue sin líneas. */
 /* + PuertasDePortada (WeëAI sencillo, 2026-11-23): las tres puertas llevan el material del módulo de siempre, con sus tokens. */
-const PIEZAS_PORTADA_V2 = ['CabeceraDePortada', 'HeroDePortada', 'ModulosDePortada', 'PuertasDePortada', 'GaleriaDePlantillas', 'PortadaWeeAi', 'arteDePortada'];
+/* + SorpresasDeWeeAi (aclaración del dueño, 2026-11-27): la fila de chips de la portada; contorno fino con el token `P.borde` (weeai-lanzamiento B6). */
+const PIEZAS_PORTADA_V2 = ['CabeceraDePortada', 'HeroDePortada', 'ModulosDePortada', 'PuertasDePortada', 'GaleriaDePlantillas', 'PortadaWeeAi', 'arteDePortada', 'SorpresasDeWeeAi'];
 const codigoSinPortadaV2 = carpeta.filter((f) => !PIEZAS_PORTADA_V2.some((p) => f.includes('/' + p + '.'))).map(leer).map(sinComentarios).join(' ');
 const codigoPortadaV2 = carpeta.filter((f) => PIEZAS_PORTADA_V2.some((p) => f.includes('/' + p + '.'))).map(leer).map(sinComentarios).join(' ');
 check('18) sin líneas fuera de la portada v2; en la portada v2 los bordes salen solo de los tokens PORTADA_WEEAI (ni un color suelto)',
@@ -93,7 +96,7 @@ check('24) viajes: filtro «Viajes» y 6 plantillas de muestra con título y exp
   && /apagadas: \['travel'\]/.test(leer('constants/weeExperiences.ts')));
 
 check('25) la última pestaña es el interruptor de cara: rótulo de la otra cara, icono del selector, misma lógica que el ☰ (switchIdentity + setThemeMode) y al Home de la cara nueva',
-  leer('components/BarraInferior.tsx').includes("activeProfileType === 'hidi' ? t('pages.nature_real') : 'Weë'") && leer('components/BarraInferior.tsx').includes("haciaWee ? 'perfilWee' : 'perfilReal'")
+  leer('components/BarraInferior.tsx').includes("activeProfileType === 'hidi' ? t('pages.nature_real') : (weeProfile?.displayName || 'Weë')") && leer('components/BarraInferior.tsx').includes("haciaWee ? 'perfilWee' : 'perfilReal'")
   && leer('navigation/NavegacionGlobal.tsx').includes("if (destino === 'Profile') {") && leer('navigation/NavegacionGlobal.tsx').includes('switchIdentity();') && leer('navigation/NavegacionGlobal.tsx').includes("setThemeMode(aWee ? 'dark' : 'light')")
   && leer('navigation/NavegacionGlobal.tsx').includes("if (aWee && !hasWeeProfile) return irARaiz('WeeProfileCreation')") && leer('navigation/NavegacionGlobal.tsx').includes("params: { screen: 'Landing' }"));
 
@@ -189,12 +192,14 @@ check('38) la portada es FIJA: el marco la monta sin desplazamiento (prop fija),
 check('39) tres puertas: Imagen, Video corto y Editar mi foto, todas a «crear para publicar» (CrearPublicacion); ni Audio, ni Texto, ni 3D, ni Plantillas, ni Herramientas en la portada',
   ["id: 'imagen'", "id: 'video'", "id: 'editar'"].every((k) => portada.includes(k)) && (portada.match(/crear\('(imagen|video|editar)'/g) || []).length >= 3
   && portada.includes("navigation.navigate('CrearPublicacion'") && !/audio:|texto:|tresD:|plantillas:|herramientas:|kindAudio|ondas/.test(portada));
-check('40) Filmmaker y Music archivados: la portada no los nombra ni los abre, la puerta de Filmmaker está CERRADA y la de Music sigue tras su bandera',
+check('40) Filmmaker archivado y Music retirada (2026-11-27): la portada no los nombra ni los abre, la puerta de Filmmaker está CERRADA y la de Music apagada siempre',
   !/Filmmaker|FILMMAKER_EN_LA_APP|MUSICA_EN_LA_UI|camaraCine|music/.test(portada) && /export const FILMMAKER_EN_LA_APP = false/.test(leer('constants/studioExperiences.ts'))
-  && /MUSICA_EN_LA_UI: boolean = process\.env\.EXPO_PUBLIC_WEEMUSIC_UI === '1'/.test(experiencias));
-check('40b) la caja: el «+» adjunta una foto y lleva a «Editar mi foto» (la foto viaja en memoria, no en la ruta); sin marcar nada, Weë Brain como siempre',
+  && /MUSICA_EN_LA_UI: boolean = false;/.test(experiencias));
+/* Sin marcar nada, la caja abre el CHAT de Weë Brain (`Specialist { id: 'brain', goal }`, decisión del dueño 2026-11-27;
+   weeai-lanzamiento C1), no la plantilla `brain` del flujo guiado. */
+check('40b) la caja: el «+» adjunta una foto y lleva a «Editar mi foto» (la foto viaja en memoria, no en la ruta); sin marcar nada, el chat de Weë Brain',
   portada.includes("t('publicar.adjuntarFoto')") && portada.includes('dejarFotoPendiente(') && portada.includes("crear('editar'") && !/deshabilitada: true/.test(portada)
-  && portada.includes("navigation.navigate('CreatorFlow', { experienceId: 'brain', goal })"));
+  && portada.includes("navigation.navigate('Specialist', { id: 'brain', goal })") && !/experienceId: 'brain'/.test(portada));
 check('41) la ruta Plantillas está en la pila principal (con su enlace web y su pestaña WeëAI) y la barra inferior no se toca; la pestaña sigue abriendo la portada con popTo',
   leer('navigation/MainStackNavigator.tsx').includes('<Stack.Screen name="Plantillas" component={PlantillasWeeAiScreen} />') && leer('App.tsx').includes("Plantillas: { path: 'weeai/plantillas'") && leer('navigation/NavegacionGlobal.tsx').includes("Plantillas: 'WeeAI'")
   && /StackActions\.popTo\('WeeCreator'\)/.test(leer('navigation/refNavegacion.ts')));

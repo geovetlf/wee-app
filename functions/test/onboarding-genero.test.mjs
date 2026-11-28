@@ -21,5 +21,18 @@ const idiomas = fs.readdirSync(path.resolve(here, '../../i18n/textos'));
 const faltan = idiomas.filter((l) => !/\bgenderOptional:/.test(leer(`i18n/textos/${l}/onboarding.ts`)));
 check(`5) «Género (opcional)» en los ${idiomas.length} idiomas`, idiomas.length === 42 && faltan.length === 0, faltan.join(','));
 
+/* P0-1 de la auditoría UX (2026-11-27): entrar con Google, o con Apple la primera vez, saltaba el registro. */
+const nav = leer('navigation/MainStackNavigator.tsx');
+check('6) la puerta del registro mira el Perfil Real, no la cara activa',
+  nav.includes('const perfilDelRegistro = realProfile ?? userProfile;'));
+check('7) no basta con el nombre del proveedor: sin país (que solo pone el registro) hay registro',
+  nav.includes('const needsOnboarding = user && perfilDelRegistro && (!hasValidDisplayName || !tienePais);')
+  && nav.includes("tienePais = typeof perfilDelRegistro?.country === 'string' && perfilDelRegistro.country !== ''"));
+check('8) con la cara Weë puesta y sin registro, se vuelve al Perfil Real antes de registrarse',
+  nav.includes("switchIdentity('real')"));
+check('9) el registro sigue guardando país y fecha (cuenta privada antes que el perfil)',
+  pantalla.includes('country: selectedCountry?.code')
+  && pantalla.indexOf('guardarDatosPrivados') < pantalla.indexOf('await updateProfile(updateData)'));
+
 console.log(failures ? `\n✘ ${failures} fallo(s)` : '\n✔ Registro: género opcional y 18 años, en orden');
 process.exit(failures ? 1 : 0);

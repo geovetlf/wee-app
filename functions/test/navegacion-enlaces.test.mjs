@@ -44,7 +44,17 @@ const jsEnlaces = ts.transpileModule(leer('navigation/enlaces.ts'), { compilerOp
 const urlEnlaces = 'data:text/javascript;base64,' + Buffer.from(jsEnlaces).toString('base64');
 const E = await import(urlEnlaces);
 /* + misión mundo3d (2026-10-05): la puerta de «Crear mundo 3D» también decide si tiene enlace; cerrada, por defecto. */
-const fuente = `import { ${Object.keys(E).join(', ')} } from '${urlEnlaces}';\nexport const crear = (FILMMAKER_EN_LA_APP, MUNDO_3D_EN_LA_APP = false, VERSION_PROFESIONAL_EN_LA_WEB = true) => (${app.slice(inicio, fin + 1)});`;
+/* + alcance de WeëAI en el lanzamiento (decisión del dueño, 2026-11-27, constants/weeAiLanzamiento.ts): Weë Design no tiene
+   pantalla ni dirección y las pantallas demo de Weë Travel están cerradas. Sus dos puertas se leen del archivo de verdad. */
+const LANZAMIENTO = leer('constants/weeAiLanzamiento.ts');
+const puertaDe = (nombre) => {
+  const m = LANZAMIENTO.match(new RegExp(`export const ${nombre} = (true|false);`));
+  if (!m) throw new Error(`${nombre} no está declarada como booleano literal en constants/weeAiLanzamiento.ts`);
+  return m[1] === 'true';
+};
+const WEE_DESIGN = puertaDe('WEE_DESIGN_EN_LA_APP');
+const TRAVEL_DEMO = puertaDe('TRAVEL_DEMO_EN_LA_APP');
+const fuente = `import { ${Object.keys(E).join(', ')} } from '${urlEnlaces}';\nexport const crear = (FILMMAKER_EN_LA_APP, MUNDO_3D_EN_LA_APP = false, VERSION_PROFESIONAL_EN_LA_WEB = true, WEE_DESIGN_EN_LA_APP = ${WEE_DESIGN}, TRAVEL_DEMO_EN_LA_APP = ${TRAVEL_DEMO}, esPantallaDeTravel = () => true) => (${app.slice(inicio, fin + 1)});`;
 const js = ts.transpileModule(fuente, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText;
 const { crear } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
 
@@ -74,7 +84,7 @@ for (const filmmaker of [false, true]) {
   check('3) /credits y /CreditStore abren Credits', enfocada(leerRuta('/credits') || {}).join('>') === 'CreditStore' && enfocada(leerRuta('/CreditStore') || {}).join('>') === 'CreditStore');
   const escrita = getPathFromState({ routes: [{ name: 'Main' }, { name: 'Wallet' }], index: 1 }, config);
   check('4) recargar: la dirección que escribe la app vuelve a abrir la billetera', escrita === '/wallet' && enfocada(leerRuta(escrita)).join('>') === 'Wallet', escrita);
-  const SIN_PARAMS = ['Wallet', 'CreditStore', 'Search', 'Settings', 'Studio', 'Design'];
+  const SIN_PARAMS = ['Wallet', 'CreditStore', 'Search', 'Settings', 'Studio', ...(WEE_DESIGN ? ['Design'] : [])];
   const perdidas = SIN_PARAMS.filter((n) => {
     const ruta = getPathFromState({ routes: [{ name: 'Main' }, { name: n }], index: 1 }, config);
     return enfocada(leerRuta(ruta) || {}).at(-1) !== n;
@@ -105,6 +115,9 @@ console.log('\n── La configuración solo nombra pantallas que existen ──
   const fantasma = nombrados.filter((n) => !existen.has(n));
   check('9) cada pantalla de la configuración de enlaces existe en un navegador', fantasma.length === 0, fantasma.join(', ') || `${nombrados.length} pantallas`);
   check('10) y la pila principal va siempre debajo de lo que se abre por enlace', config.initialRouteName === 'Main');
+  check('10b) con sus puertas cerradas (2026-11-27), Weë Design y la demo de Weë Travel no se nombran: escribir la dirección no las abre',
+    (WEE_DESIGN || !nombrados.includes('Design')) && (TRAVEL_DEMO || !nombrados.includes('Travel')),
+    `Design ${WEE_DESIGN ? 'abierta' : 'cerrada'} · Travel demo ${TRAVEL_DEMO ? 'abierta' : 'cerrada'}`);
 }
 
 console.log('\n── Los parámetros: forma estable, recuperable al recargar, y nada privado ──');

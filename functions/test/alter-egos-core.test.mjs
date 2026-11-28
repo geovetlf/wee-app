@@ -420,7 +420,10 @@ console.log('\n── H · Sin cablear, y el contrato para la fase 4 ──');
     usos.every((u) => ['core/account-identity.ts', 'identity/compatibilidad.ts', 'identity/cuentas.ts', 'cuenta/borrado.ts',
       'identity/alterEgos.ts', 'cuenta/almacenFirestore.ts', 'social/weetalk.ts', 'boost/motor.ts', 'creator/publicacion.ts',
       /* WITE (2026-11-26): un personaje solo se usa si es un Perfil Weë DE la cuenta, con la regla única de identidades. */
-      'wite/personajes.ts'].includes(u)), usos.join(' '));
+      'wite/personajes.ts',
+      /* F5 del plan de alter egos (2026-11-23, docs/AUTONOMIA.md): la iniciativa del personaje LEE todas las caras de su
+         cuenta con `identidadesDeLaCuenta` para no comentar ni saludar nunca a otra cara propia. Solo lee. */
+      'personajes/iniciativa.ts'].includes(u)), usos.join(' '));
   check('71) el Core sigue sin nombrar la identidad heredada',
     !/hidi/i.test(leer('functions/src/core/account-identity.ts')) && !/hidi/i.test(leer('functions/src/core/identity.ts'))
     && !/hidi/i.test(leer('functions/src/identity/cuentas.ts')));

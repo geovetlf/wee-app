@@ -75,7 +75,8 @@ console.log('\n── A · El nombre visible es Weë AI ──');
     && !/creatorHint|creatorTitles/.test(leer('components/DrawerMenu.tsx')));
   /* Home 0+ (2026-11-24): WeëAI es una herramienta; en el ☰ y en la barra lateral es una FILA del catálogo, no una tarjeta. */
   check('1) y el ☰ y la barra lateral la pintan con la MISMA pieza: la fila «creator» del catálogo, que toma el nombre de su clave',
-    /<Opcion id="creator"/.test(leer('components/Sidebar.tsx')) && /fila\('creator', goWeeAi\)/.test(leer('components/DrawerMenu.tsx'))
+    /* Coordinación UX (dueño, 2026-11-28): «creator» es una fila más de WEE_MENU (bloque «Crear»), con su acción en los dos menús. */
+    /'creator', 'projects', 'history', 'credits'/.test(leer('constants/weeMenu.ts')) && /creator: \{ onPress:/.test(leer('components/Sidebar.tsx')) && /creator: goWeeAi,/.test(leer('components/DrawerMenu.tsx'))
     && !/<TarjetaWeeAi/.test(leer('components/Sidebar.tsx')) && !/<TarjetaWeeAi/.test(leer('components/DrawerMenu.tsx'))
     && /t\('nav\.weeAi'\)/.test(leer('components/inicio/TarjetaWeeAi.tsx')) && /weeAi: 'WeëAI'/.test(leer('i18n/textos/es/nav.ts')) && /weeAi: 'WeëAI'/.test(leer('i18n/textos/en/nav.ts')));
 
@@ -87,7 +88,8 @@ console.log('\n── A · El nombre visible es Weë AI ──');
 
   /* Los atajos que llevan hasta ahí. */
   /* RTL (2026-11-04): el cheurón sale de dir.flecha.siguiente (› en LTR, ‹ en RTL); la marca se sigue mirando igual. */
-  check('3) el atajo de la hoja Crear', new RegExp(`>${NUEVO} \\{dir\\.flecha\\.siguiente\\}<`).test(leer('components/CreateSheet.tsx')));
+  /* Leyes de UX §2.6 (decisión del dueño, 2026-11-27): el nombre sale de su clave (`nav.weeAi`, «WeëAI»), no escrito a mano con espacio. */
+  check('3) el atajo de la hoja Crear', />\{t\('nav\.weeAi'\)\} \{dir\.flecha\.siguiente\}</.test(leer('components/CreateSheet.tsx')));
   /*
    * LA TARJETA DE LA COLUMNA DERECHA no lleva texto: lleva claves, desde la
    * fase 5C. Se mira la clave Y la frase, en los dos idiomas, porque el nombre

@@ -102,9 +102,14 @@ console.log('\n── B · Las nueve filas, título y subtítulo ──');
     /\{t\('settings\.signOut'\)\}/.test(AJUSTES) && /\{t\('settings\.signOutHint'\)\}/.test(AJUSTES));
 
   /* Los cuatro rótulos de sección que faltaban o ya estaban. */
-  check('3) los seis rótulos de sección salen del diccionario',
-    ['sectionContent', 'sectionPreferences', 'sectionPrivacy', 'sectionNotifications', 'sectionInfo', 'sectionAccount']
-      .every((k) => new RegExp(`t\\('settings\\.${k}'\\)`).test(AJUSTES)));
+  /*
+   * Región común (leyes de UX §2.12, decisión del dueño del 2026-11-27): las notificaciones dejan de ser un grupo de una
+   * sola fila y entran en Preferencias, y «Cuenta» ya no sale dos veces. Quedan cinco rótulos de `settings`, cada uno UNA
+   * vez (más la Zona de peligro, de `cuenta`); `sectionNotifications` se queda en el diccionario sin pintarse.
+   */
+  check('3) los rótulos de sección salen del diccionario (cinco de settings, uno por región)',
+    ['sectionContent', 'sectionPreferences', 'sectionPrivacy', 'sectionInfo', 'sectionAccount']
+      .every((k) => (AJUSTES.match(new RegExp(`t\\('settings\\.${k}'\\)`, 'g')) || []).length === 1));
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -231,7 +236,7 @@ console.log('\n── D · Idioma, ubicación, push, motor y sesión ──');
     /notify\(t\('settings\.about'\), t\('settings\.aboutBody', \{ anio: new Date\(\)\.getFullYear\(\) \}\)\)/.test(AJUSTES));
   const cuerpo = EN('settings.aboutBody', { anio: 2026 });
   check('14) y lleva el año, la marca y la licencia de GeoNames',
-    cuerpo.includes('2026') && cuerpo.includes('Weë (WORLD OF EXPRESSION & EVOLUTION)')
+    cuerpo.includes('2026') && cuerpo.includes('Weë (World Expressive Entity)') /* acrónimo vigente desde el 2026-11-27 */
     && cuerpo.includes('GeoNames (geonames.org), CC BY 4.0'), cuerpo.slice(0, 60) + '…');
 }
 
@@ -268,7 +273,7 @@ console.log('\n── E · Lo dinámico, lo técnico y lo que no se movió ─�
   check('19) y ninguna navegación pasa por el traductor',
     !/navigate\(t\(/.test(AJUSTES) && !/navigate\(`/.test(AJUSTES));
   check('19) la marca tampoco se traduce',
-    /Weë v1\.0\.0/.test(CRUDO) && /WORLD OF EXPRESSION & EVOLUTION/.test(CRUDO) && /'Weë AI Engine',/.test(AJUSTES));
+    /Weë v1\.0\.0/.test(CRUDO) && /WORLD EXPRESSIVE ENTITY/.test(CRUDO) && /'Weë AI Engine',/.test(AJUSTES));
 
   /* 15 y 16 · Accesibilidad: no había ninguna y no se añadió ninguna. */
   check('15) no se añadió ninguna etiqueta de accesibilidad',

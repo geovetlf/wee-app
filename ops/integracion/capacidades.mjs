@@ -71,6 +71,7 @@ export const SUSTITUIDAS = {
   'wall.reportWhy': { por: 'moderation.chooseReason', porque: 'c3515b3: «Selecciona un motivo»' },
   'aiAvatar.generatedWithGemini': { por: 'aiAvatar.generatedWithAi', porque: 'i18n da-DK (2026-10-01): el avatar lo hace «Weë AI»; la persona nunca ve el nombre de un proveedor' },
   'help.a3': { por: 'help.a3_other', porque: 'fallos de UI (2026-10-01): la Ayuda dice el número y los nombres de los especialistas del menú, con su plural' },
+  'weels.upTo15s': { por: 'weels.upToSeconds', porque: 'Weëls (2026-11-27, PR #50): la etiqueta de duración de WeelsRow recibe los segundos por interpolación ({{segundos}}) en lugar de llevar el 15 escrito en el texto' },
   'composer.bizNoAgenda': { por: 'composer.profileNoAgenda', porque: 'i18n da-DK (2026-10-01): el Perfil Biz se eliminó el 2026-09-19; el aviso habla de «este perfil»' },
   /* Compra de Credits por importe (dueño, 2026-11-04): no hay paquetes; el nombre y las etiquetas de paquete los sustituye la compra por importe. */
   'credits.pkgBasic': { por: 'credits.buyButton', porque: 'compra por importe (dueño, 2026-11-04): ya no hay paquete «Básico»; el botón dice los Credits y el precio del importe elegido' },

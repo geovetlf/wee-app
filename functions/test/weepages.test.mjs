@@ -123,8 +123,9 @@ check('4j) «Impulsar» solo lo ve el dueño y no cobra ni inventa precio', /esM
 
 /* 5. Navegación */
 check('5a) WeëPages está en el catálogo del menú', /pages: \{ id: 'pages', icono: 'documento', clave: 'menu\.pages'/.test(leer('constants/weeMenu.ts')));
-check('5b) y en el ☰ del teléfono, como fila propia del orden nuevo (tras Proyectos)', /pages: goPages/.test(leer('components/DrawerMenu.tsx')) && /const goPages = conCuenta\('WeePages'\)/.test(leer('components/DrawerMenu.tsx'))
-  && /'projects', 'pages'\]/.test(leer('constants/weeMenu.ts')));
+/* Coordinación UX (dueño, 2026-11-28): WeëPages abre el bloque «Tú» (WeëPages · agenda · Guardados). */
+check('5b) y en el ☰ del teléfono, como fila propia del orden nuevo (abre el bloque «Tú»)', /pages: goPages/.test(leer('components/DrawerMenu.tsx')) && /const goPages = conCuenta\('WeePages'\)/.test(leer('components/DrawerMenu.tsx'))
+  && /\{ items: \['pages', 'econtact', 'saved'\], divisor: true \}/.test(leer('constants/weeMenu.ts')));
 check('5c) y en la barra lateral de escritorio, del mismo catálogo', /pages: \{ onPress: conCuenta\('WeePages'\)/.test(leer('components/Sidebar.tsx')) && /WEE_MENU\.map\(/.test(leer('components/Sidebar.tsx')));
 check('5d) las dos rutas existen', /name="WeePages"/.test(leer('navigation/MainStackNavigator.tsx')) && /name="WeePage"/.test(leer('navigation/MainStackNavigator.tsx')));
 

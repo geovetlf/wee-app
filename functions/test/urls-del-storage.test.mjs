@@ -473,8 +473,13 @@ console.log('\n── E · Una sola regla, en el código ──');
   check('E7) `fetchBytes(` solo en el motor, en la voz y en el materializador',
     JSON.stringify(quienes(/\bfetchBytes\(/)) === JSON.stringify(['content/materializador.ts', 'engine/http.ts', 'engine/providers/elevenlabs.ts']), quienes(/\bfetchBytes\(/).join(', '));
   /* Y quién lee archivos de entrada: los adaptadores y el avatar. Uno nuevo tiene que pasar por aquí. */
+  /*
+   * + byteplusEmbedding (88dd9ec0, 2026-11-26): un ADAPTADOR, y lee la imagen de entrada como los demás (con su nombre de
+   *   proveedor). El lector de documentos de Filmmaker (creator/documentos) llamaba a `readImage` desde fuera de un
+   *   adaptador: se MOVIÓ a `leerDocumentoDeEntrada` en providers/deepseek.ts (PR #50, 2026-11-27); la guarda no cambió.
+   */
   check('E7) `readImage(` solo en los adaptadores que leen archivos de entrada y en el avatar',
-    JSON.stringify(quienes(/\breadImage\(/)) === JSON.stringify(['engine/http.ts', 'engine/providers/deepseek.ts', 'engine/providers/fal.ts', 'engine/providers/flux.ts',
+    JSON.stringify(quienes(/\breadImage\(/)) === JSON.stringify(['engine/http.ts', 'engine/providers/byteplusEmbedding.ts', 'engine/providers/deepseek.ts', 'engine/providers/fal.ts', 'engine/providers/flux.ts',
       'engine/providers/gemini.ts', 'engine/providers/seedance.ts', 'engine/providers/seedream.ts', 'vertexAI.ts']), quienes(/\breadImage\(/).join(', '));
   /*
    * Y quién reconoce la FORMA de una dirección de Firebase (`/v0/b/…`): el motor y, como deuda registrada en el informe

@@ -444,7 +444,8 @@ console.log('\n── J · El diccionario, cuadrado de punta a punta ──');
       if (!String(v).trim()) vacias.push(m + '.' + k);
       /* Las marcas de Weë, los préstamos que en inglés también llevan tilde y los topónimos que el inglés escribe con la
          suya (lugares DEMO de Weë Travel, 2026-11-06: Monte Albán, Torre de Belém, Reikiavik «Reykjavík»). */
-      const sinMarcas = String(v).replace(/Weë|Weël|Weëls|Wäll|ËContacts?|ẄContacts?|Résumé|café|Albán|Belém|Reykjavík/g, '');
+      const sinMarcas = String(v).replace(/Weë|Weël|Weëls|Wäll|ËContacts?|ẄContacts?|Résumé|café|Albán|Belém|Reykjavík|Pachacútec|Túpac|José de San Martín|Simón Bolívar/g, '');
+      /* Las figuras históricas de los Weëls (2026-11-27) son nombres de persona: no se traducen y el inglés conserva sus tildes. */
       if (ACENTOS.test(sinMarcas)) conAcento.push(m + '.' + k + ' = ' + v);
     }
   }

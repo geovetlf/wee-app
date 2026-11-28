@@ -200,7 +200,7 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
     ['moderation.reasonSpam', '«Spam» es la palabra sueca'],
     ['settings.sectionInfo', '«Information» es la palabra sueca'],
     ['settings.engineAdmin', '«Weë AI Engine» es el nombre del producto (el WEË AI ENGINE)'],
-    ['help.footer', 'la marca, «WORLD OF EXPRESSION & EVOLUTION» y la versión: solo cambia «version», que en sueco se escribe igual'],
+    ['help.footer', 'la marca, «WORLD EXPRESSIVE ENTITY» y la versión: solo cambia «version», que en sueco se escribe igual'],
     ['composer.kindVideo', '«Video» es la palabra sueca'],
     ['composer.kindText', '«Text» es la palabra sueca'],
     ['credits.free', '«Gratis» es la palabra sueca'],
@@ -264,6 +264,37 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
     /* Ficha del personaje (2026-11-22). */
     ['character.statusLabel', '«Status» es la palabra sueca (SAOL); «Tillstånd» es el estado físico de algo'],
     ['character.statusLine', '«Status: …», la misma palabra sueca con su hueco'],
+    /* Weë Filmmaker y Weëls (2026-11-27): palabras que en sueco se escriben igual, y nombres propios. */
+    ['pages.type_illustration', '«Illustration» es la palabra sueca (tipo de página de WeëPages)'],
+    ['pages.type_design', '«Design» es la palabra sueca'],
+    ['pages.f_genre', '«Genre» (artístico) es la palabra sueca'],
+    ['pages.f_format', '«Format» es la palabra sueca'],
+    ['pages.sec_portfolio', '«Portfolio» es la palabra sueca'],
+    ['weeai.portadaFilmmaker', '«Filmmaker», nombre de la experiencia (marca)'],
+    ['publicar.estiloIlustracion', '«Illustration» es la palabra sueca'],
+    ['publicar.estiloAnime', '«Anime», el género, se escribe igual en sueco'],
+    ['filmmaker.hubTypeSeries', '«Serie» es la palabra sueca'],
+    ['filmmaker.projFormat', '«Format» es la palabra sueca'],
+    ['filmmaker.styleScifi', '«Sci-fi», como se dice en sueco (SAOL)'],
+    ['filmmaker.styleAnime', '«Anime», el género, se escribe igual en sueco'],
+    ['filmmaker.styleNoir', '«Film noir», el nombre del género que usa el cine sueco'],
+    ['filmmaker.styleVintage', '«Vintage» es la palabra sueca'],
+    ['filmmaker.attachText', '«Text» es la palabra sueca'],
+    ['filmmakerSpecs.typeVideo', '«Video» es la palabra sueca'],
+    ['weels.motorSeccion_gaming', '«Gaming» es como se dice en sueco'],
+    ['weels.motorSeccion_motor', '«Motor», la sección de coches y motos, es la palabra sueca'],
+    ['weels.witeOriginal', '«Original» es la palabra sueca'],
+    ['weels.figura_pachacutec', 'nombre propio: en sueco se escribe igual'],
+    ['weels.figura_tupac_amaru_ii', 'nombre propio: en sueco se escribe igual'],
+    ['weels.figura_miguel_grau', 'nombre propio: en sueco se escribe igual'],
+    ['weels.figura_san_martin', 'nombre propio: en sueco se escribe igual'],
+    ['weels.figura_simon_bolivar', 'nombre propio: en sueco se escribe igual'],
+    ['weels.figura_abraham_lincoln', 'nombre propio: en sueco se escribe igual'],
+    ['weels.figura_napoleon', 'nombre propio: en sueco «Napoleon Bonaparte», sin tilde, como en inglés'],
+    ['weels.figura_julio_cesar', 'nombre propio: en sueco «Julius Caesar», la forma latina, como en inglés'],
+    ['weels.figura_leonardo_da_vinci', 'nombre propio: en sueco se escribe igual'],
+    ['weels.figura_shakespeare', 'nombre propio: en sueco se escribe igual'],
+    ['weels.figura_mozart', 'nombre propio: en sueco se escribe igual'],
   ]);
   const copiadas = SV.filter(([k, v]) => !IGUALES.has(k) && /\p{L}{3,}/u.test(sinLoAjeno(v)) && (ES[k] === v || EN[k] === v));
   check('20) ninguna cadena copiada tal cual del español o del inglés, salvo las que se escriben igual con su porqué',
@@ -348,7 +379,10 @@ console.log('\n── E · Sueco escrito como sueco ──');
   /* Los nombres de producto de Weë Business se escriben con sus mayúsculas (decisión del usuario, 2026-09-16). */
   const MAYUSCULAS_A_PROPOSITO = new Set(['filmmaker.presetShorts' /* «YouTube Shorts»: nombre de producto */, 'business.shareProfile', 'business.businessPlan', 'business.businessCoach',
     'business.pricing', 'business.brandKit', 'business.customerInsights', 'business.businessIdeas',
-    'travel.travelSafe', 'travel.costaRicaName' /* WeëTravel (2026-11-06): «Travel Safe» es marca y «La Fortuna» nombre propio DEMO */]);
+    'travel.travelSafe', 'travel.costaRicaName' /* WeëTravel (2026-11-06): «Travel Safe» es marca y «La Fortuna» nombre propio DEMO */,
+    'home.viewPage' /* «Visa WeëPage»: WeëPage es el nombre de la función (marca) */, 'onboarding.weeNamePlaceholder' /* «T.ex. Lina Shade»: un nombre propio de ejemplo */,
+    'weels.escena_antigua_roma' /* «Antikens Rom»: Rom es nombre propio */, 'weels.figura_miguel_grau', 'weels.figura_simon_bolivar', 'weels.figura_abraham_lincoln',
+    'weels.figura_napoleon', 'weels.figura_julio_cesar', 'weels.figura_shakespeare', 'weels.figura_mozart' /* figuras históricas de Weëls: nombres propios */]);
   const tituloIngles = SV.filter(([k, v]) => {
     if (MAYUSCULAS_A_PROPOSITO.has(k)) return false;
     const palabras = sinLoAjeno(v).split(/\s+/).filter((w) => /^\p{L}/u.test(w));
@@ -476,7 +510,7 @@ console.log('\n── J · Traducciones defectuosas ──');
     'music.groupGenre', 'music.groupMood', 'music.groupVoice', 'music.instr_vocals', 'music.fxTitle',
     /* Weë Filmmaker, revisado por un segundo traductor (2026-10-01): la misma frase española, otro sentido. */
     /* «Subir»/«Bajar» reordenan escenas y planos (Flytta upp/ner); en Studio son la grúa de la cámara (Kran upp/ner). */
-    'filmmaker.moveUp', 'filmmaker.moveDown',
+    'filmmaker.moveUp', 'filmmaker.moveDown', 'filmmakerTandas.moveUp', 'filmmakerTandas.moveDown',
     /* «Historias» como formato de redes es «Story», como business.formatStory; studio.wrStories («Berättelser») son relatos escritos. */
     'filmmaker.presetStories',
     /* «Todo»: todos los valores nutricionales de Chef (Alla värden), no el filtro «Alla». */
@@ -502,6 +536,19 @@ console.log('\n── J · Traducciones defectuosas ──');
     'travel.budgetMid', 'travel.viewList', 'travel.catHistory', 'travel.saSolo', 'travel.restore', 'travel.visionSign', 'travel.moveUp', 'travel.moveDown',
     /* Ficha del personaje (2026-11-22): «Básico»/«Medio» son niveles de autonomía (Grundläggande, Mellan), no el paquete de Credits (Bas) ni el largo de un texto (Halvlång). */
     'character.levelBasico',
+    /* Weë Filmmaker (2026-11-27): el tono de una RÖST («Varm», «Mjuk», en-género) no es la luz cálida de Studio (Varmt ljus) ni el
+       movimiento suave (Mjukt); «Media» es la intensidad media de una ruta del storyboard (Medel), no la pestaña Media del perfil. */
+    'filmmakerSonido.toneWarm', 'filmmakerSonido.toneSoft', 'filmmakerTandas.intensityMedium',
+    /* WeëPages: «Género» artístico de una página (Genre), no el sexo de una persona (Kön); «Novedades» es la sección de
+       actualizaciones de una página (Uppdateringar), no la etiqueta «Nytt» de WeëAI. */
+    'pages.f_genre', 'pages.sec_updates',
+    /* «Más» Credits que comprar son contables (Fler); más opciones o más texto, «Mer». */
+    'credits.buyMore',
+    /* WeëTravel: «Bloquear»/«Desbloquear» una parada del itinerario (Lås/Lås upp), no a una persona (Blockera); «Fotografía»
+       como actividad del viaje (Fotografering), no el arte ni la sección. */
+    'travel.lock', 'travel.unlock', 'travel.prefPhotography',
+    /* «Ilustración» como estilo de Studio es un adjetivo (Illustrerad); como tipo de página o estilo de publicación, el sustantivo (Illustration). */
+    'studio.valIllustration',
   ]);
   const porFrase = new Map();
   for (const [k, v] of SV) {

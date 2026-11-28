@@ -250,6 +250,12 @@ const OTROS_DEL_CORE = {
    */
   'core/continuity-check.js': ['revisarEstructura'],
   /*
+   * Filmmaker D1 (7552a2a8, «contratos sin cablear al Core») y su porte (44c36e63): el contrato de capacidades por modelo.
+   * Producción usa su versión, los papeles de una referencia y su validador del plano (creator/plano, creator/video y
+   * el adaptador de Seedance), y nada más: ni elegir modelo ni ejecutar nada.
+   */
+  'core/model-capability.js': ['MODEL_CAPABILITIES_VERSION', 'ROLES_DE_REFERENCIA', 'validarPlano'],
+  /*
    * C10: la frontera de la planificación —`planner/index.ts`— estrena las dos
    * piezas que convierten «conserva a Luna» en `elementId@version`. Es el
    * cambio que esta fase existe para hacer, y aquí es donde se ve: de C5
@@ -465,7 +471,10 @@ console.log('\n── B · Las Functions que producción expone ──');
 /* ── Símbolos del Core que nombra el código vivo ──────────────────────────── */
 
 const definidoEn = new Map();
-for (const abs of andar(path.join(LIB, 'core'), '.js')) {
+/* Primero los módulos que reexporta `core/index` (lo que se pide «al Core» sin ruta es de uno de ellos); después el resto. */
+const delIndice = new Set([...codigo(path.join(LIB, 'core/index.js')).matchAll(/__exportStar\(require\("\.\/([\w/-]+)"\)/g)].map((m) => `core/${m[1]}.js`));
+const modulosDelCore = andar(path.join(LIB, 'core'), '.js').sort((a, b) => Number(!delIndice.has(rel(a))) - Number(!delIndice.has(rel(b))));
+for (const abs of modulosDelCore) {
   if (abs.endsWith(`${path.sep}index.js`)) continue;
   for (const m of codigo(abs).matchAll(/^exports\.(\w+) = (?!void 0|exports\.)/gm)) if (!definidoEn.has(m[1])) definidoEn.set(m[1], rel(abs));
   for (const m of codigo(abs).matchAll(/^function (\w+)\(/gm)) if (new RegExp(`^exports\\.${m[1]} = ${m[1]};`, 'm').test(codigo(abs)) && !definidoEn.has(m[1])) definidoEn.set(m[1], rel(abs));
@@ -477,8 +486,15 @@ for (const r of vivosFueraDelCore) {
   for (const m of codigo(abs).matchAll(REQUIRE)) {
     const destino = resolver(abs, m[2]);
     if (!destino || !rel(destino).startsWith('core/')) continue;
+    /*
+     * Desde Filmmaker D1 (7552a2a8) hay DOS `validarPlano` en el Core: el de `core/shot` (lo reexporta `core/index`) y el
+     * de `core/model-capability` (no lo reexporta; se importa por su ruta). Si el `require` va a un módulo concreto que
+     * exporta ese símbolo, el símbolo es de ESE módulo; si va al índice, el de `definidoEn`. Así un nombre repetido no
+     * se apunta al módulo equivocado.
+     */
+    const directo = rel(destino) !== 'core/index.js' ? codigo(destino) : '';
     for (const u of codigo(abs).matchAll(new RegExp(`\\b${m[1]}\\.(\\w+)`, 'g'))) {
-      const origen = definidoEn.get(u[1]);
+      const origen = directo && new RegExp(`^exports\\.${u[1]} = `, 'm').test(directo) ? rel(destino) : definidoEn.get(u[1]);
       if (!origen) continue;
       if (!nombrados.has(origen)) nombrados.set(origen, new Set());
       nombrados.get(origen).add(u[1]);
@@ -564,8 +580,18 @@ console.log('\n── C · Motor por motor: qué está conectado y qué no ─�
   check(`${n - 1}c) productions: cada uno de los veinte es del módulo del Core en el que está autorizado`,
     Object.entries(DE_PRODUCTIONS).every(([modulo, simbolos]) => simbolos.every((s) => definidoEn.get(s) === modulo)),
     Object.entries(DE_PRODUCTIONS).flatMap(([modulo, simbolos]) => simbolos.filter((s) => definidoEn.get(s) !== modulo).map((s) => `${s} → ${definidoEn.get(s)}`)).join(', '));
-  check(`${n - 1}d) productions: y lo que carga son cinco módulos —la puerta, el almacén y \`modelo\`, \`validacion\` y \`operaciones\` de F1-A—`,
-    igual([...VIVOS].filter(deFilmmaker), ['filmmaker/modelo.js', 'filmmaker/operaciones.js', 'filmmaker/validacion.js', 'productions/index.js', 'productions/puerta.js']),
+  /*
+   * Porte de filmmaker/core (2026-11-18, decisión del dueño; 44c36e63, ad3b2f78, ba5790b9, f4c10135) — cuatro más, por nombre:
+   *   · productions/referenciasAlCrear y productions/preferenciasAlGuardar: `productions.create` acepta referencias de
+   *     la propia cuenta y valida las preferencias de modelo al guardar;
+   *   · filmmaker/requisitos: el requisito del servidor de una toma (creator/requisitoDelServidor, que usa generateVideo);
+   *   · filmmaker/recomendaciones: lo que Weë Brain recomienda como director (creator/produccionEnBrain), detrás de la
+   *     puerta `aiSettings/filmmakerBrain`, CERRADA.
+   * Todos puros o de la propia cuenta; ninguno llama a un proveedor. Un décimo hace fallar esto.
+   */
+  check(`${n - 1}d) productions: y lo que carga son nueve módulos —la puerta, el almacén, \`modelo\`, \`validacion\` y \`operaciones\` de F1-A, y los cuatro del porte de Filmmaker—`,
+    igual([...VIVOS].filter(deFilmmaker), ['filmmaker/modelo.js', 'filmmaker/operaciones.js', 'filmmaker/recomendaciones.js', 'filmmaker/requisitos.js', 'filmmaker/validacion.js',
+      'productions/index.js', 'productions/preferenciasAlGuardar.js', 'productions/puerta.js', 'productions/referenciasAlCrear.js']),
     [...VIVOS].filter(deFilmmaker).join(', '));
   const declarados = new Set([...MAPA.flatMap((c) => c.canonico), ...Object.keys(OTROS_DEL_CORE)]);
   const sinDeclarar = [...nombrados.keys()].filter((m) => !declarados.has(m));
@@ -603,9 +629,16 @@ console.log('\n── D · Un solo motor EN USO por pieza ──');
    * `spendCredits` → motor → `completeCredits`/`refundCredits`—, a la cuenta del
    * dueño y dentro de su tope diario. No es un camino paralelo: es otra puerta.
    */
+  /*
+   * Y tres puertas más, cada una con su decisión y por el MISMO embudo, cobrando con spend → complete/refund:
+   *   · creator/documentos/index.ts — leer guiones y libros (Filmmaker, 2fa12fac; DeepSeek primario, respaldo por la cadena);
+   *   · creator/imagenes/index.ts — las imágenes de Filmmaker (universo y storyboard), ruta LEGACY (regla 10);
+   *   · wite/index.ts — WITE en Weëls (decisiones del dueño 2026-11-26/27, docs/WITE.md), puerta cerrada por defecto.
+   */
   const embudo = donde(/\bengine\.generate\(/, (r) => !r.startsWith('core/'));
   check('102) todo lo que pide IA entra por un único embudo: `engine.generate`',
-    igual(embudo, ['creator/brain.ts', 'creator/index.ts', 'engine/video.ts', 'evals/dominios/router.ts', 'gateway/index.ts', 'personajes/acciones.ts', 'personajes/encargos.ts']), embudo.join(', '));
+    igual(embudo, ['creator/brain.ts', 'creator/documentos/index.ts', 'creator/imagenes/index.ts', 'creator/index.ts', 'engine/video.ts', 'evals/dominios/router.ts', 'gateway/index.ts',
+      'personajes/acciones.ts', 'personajes/encargos.ts', 'wite/index.ts']), embudo.join(', '));
   check('103) y a `runCapability` solo lo llama Weë Creator', igual(donde(/\brunCapability\(/, (r) => r !== 'gateway/index.ts'), ['creator/index.ts', 'creator/planner.ts']));
   /*
    * LA ÚNICA DUPLICACIÓN DE RUNTIME QUE EXISTE HOY, y está a la vista a propósito:
@@ -683,15 +716,31 @@ console.log('\n── E · Quién llama desde la app ──');
     /* + misión mundo3d: la tercera puerta del conductor tiene UN servicio en la app (sin desplegar, y su pantalla tras su puerta). */
     generateWorld: 'services/mundoService.ts',
   };
+  /*
+   * Dos servicios más, cada uno con su decisión, y los dos por la MISMA callable (sin puerta nueva):
+   *   · brainChat ← services/filmmakerDirectorService.ts: Weë Brain como director de Filmmaker (f4c10135), con contexto,
+   *     detrás de `aiSettings/filmmakerBrain` (cerrada) y siempre por la ruta legacy (`&& !director`);
+   *   · generateVideo ← services/witeService.ts: WITE (2026-11-26, docs/WITE.md), la rama `transformarIdentidad`.
+   */
+  const ADEMAS = { brainChat: ['services/filmmakerDirectorService.ts'], generateVideo: ['services/witeService.ts'] };
   let n = 120;
-  for (const [fn, servicio] of Object.entries(ESPERADO)) check(`${n++}) \`${fn}\` la invoca ${servicio}, y nadie más`, igual(quienNombraLaCallable(fn), [servicio]), quienNombraLaCallable(fn).join(', '));
+  for (const [fn, servicio] of Object.entries(ESPERADO)) {
+    const esperados = [servicio, ...(ADEMAS[fn] ?? [])];
+    check(`${n++}) \`${fn}\` la invoca ${esperados.join(' y ')}, y nadie más`, igual(quienNombraLaCallable(fn), esperados), quienNombraLaCallable(fn).join(', '));
+  }
   check(`${n++}) el flujo guiado y el chat de Weë Brain tienen pantallas detrás`, importadores('creatorService').includes('screens/CreatorFlowScreen.tsx') && importadores('brainService').includes('hooks/useBrainChat.ts'));
   /*
    * Desplegada y protegida por pruebas; el vídeo de Weë Studio entra por `creatorRun`. Desde F1-D la usa
    * UN consumidor nominal: la toma de un plano de Weë Filmmaker (`hooks/useTomaDePlano.ts`), que le manda
    * el plano y nunca un texto. Ninguna pantalla ni componente la importa directamente.
    */
-  check(`${n++}) \`generateVideo\` tiene UN consumidor nominal, la toma de un plano: ninguna pantalla importa su servicio`, igual(importadores('videoService'), ['hooks/useTomaDePlano.ts']), importadores('videoService').join(', '));
+  /*
+   * + el porte de Filmmaker (44c36e63, 2026-11-18): las capacidades de vídeo (`hooks/useCapacidadesDeVideo.ts`) y el lote y
+   *   cancelar una toma desde la producción (`components/filmmaker/produccion/ProduccionDeFilmmaker.tsx`). Filmmaker está
+   *   ARCHIVADO (2026-11-23): son los consumidores nominales de su taller, y ninguna otra pantalla importa el servicio.
+   */
+  check(`${n++}) \`generateVideo\` tiene sus consumidores nominales (la toma de un plano y el taller de Filmmaker): ninguna otra pantalla importa su servicio`,
+    igual(importadores('videoService'), ['hooks/useTomaDePlano.ts', 'hooks/useCapacidadesDeVideo.ts', 'components/filmmaker/produccion/ProduccionDeFilmmaker.tsx']), importadores('videoService').join(', '));
   check(`${n++}) \`generateWorld\` tiene UN consumidor nominal, la pantalla «Crear mundo 3D»: ninguna otra importa su servicio`, igual(importadores('mundoService'), ['screens/Mundo3DScreen.tsx']), importadores('mundoService').join(', '));
   check(`${n++}) los proyectos los escribe el cliente directamente: no hay callable de Project`, /collection\(db, 'creatorProjects'\)|doc\(db, 'creatorProjects'/.test(leer('services/projectsService.ts')) && !Object.values(FUNCTIONS).flat().some((f) => /project/i.test(f)));
   check(`${n++}) y las publicaciones también: \`posts\` no pasa por el modelo de Publication del Core`, /'posts'/.test(leer('services/firestoreService.ts')) && (nombrados.get('core/content/publication.js') || new Set()).size === 0);

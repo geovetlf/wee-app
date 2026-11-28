@@ -434,7 +434,7 @@ console.log('\n── J · El menú Burger ──');
    * aquí es que sigue siendo así —una lista, no una lista escrita a mano— y que
    * Travel entra en esa lista.
    */
-  check('49) las experiencias se recorren desde su fuente única en el centro creativo; el menú recorre su catálogo y ya no las lista', /* WeëAI sencillo (2026-11-23, decisión del dueño): la portada ya no lista experiencias (ni Travel): solo Imagen, Video corto y Editar mi foto. */ !/PORTADA_DE_WEEAI|WEE_EXPERIENCES|travel/i.test(soloCodigo(leer('components/weeai/PortadaWeeAi.tsx'))) && /WEE_MENU\.map\(/.test(menu) && !/WEE_EXPERIENCES/.test(menu));
+  check('49) las experiencias se recorren desde su fuente única en el centro creativo; el menú recorre su catálogo y ya no las lista', /* WeëAI sencillo (2026-11-23, decisión del dueño): la portada ya no lista experiencias (ni Travel): solo Imagen, Video corto y Editar mi foto. */ !/PORTADA_DE_WEEAI|WEE_EXPERIENCES|travel/i.test(soloCodigo(leer('components/weeai/PortadaWeeAi.tsx'))) && /(?:WEE_MENU|MENU_DEL_CAJON)\.map\(/.test(menu) && !/WEE_EXPERIENCES/.test(menu)); /* el cajón recorre MENU_DEL_CAJON desde la coordinación UX del 2026-11-28 */
   check('49) y no hay ninguna entrada de Travel escrita a mano', !/travel/i.test(soloCodigo(menu)));
   check('49) la barra lateral hace lo mismo', /WEE_MENU\.map\(/.test(barra) && !/WEE_EXPERIENCES/.test(barra) && !/travel/i.test(soloCodigo(barra)));
 
@@ -974,7 +974,8 @@ console.log('\n── U · El compositor social, el mismo para todo Weë ──'
   check('110) primero quién publica', crear.indexOf('styles.identidad') < crear.indexOf('{renderTextInput()}'));
   check('110) luego lo que cuenta, y después con qué', crear.indexOf('{renderTextInput()}') < crear.indexOf('{renderAcciones()}'));
   check('110) y al final dónde se comparte', crear.indexOf('{renderAcciones()}') < crear.indexOf('{renderDestinos()}'));
-  check('110) la cabecera dice qué estás haciendo: una palabra, y el Publicar vive solo abajo', />Publicación<\/Text>/.test(crear) && !/styles\.postButton/.test(crear));
+  /* Leyes de UX §2.6 (decisión del dueño, 2026-11-27): la palabra es la del TIPO —Publicación, Weël o Encuesta—, no siempre «Publicación». */
+  check('110) la cabecera dice qué estás haciendo: una palabra (la del tipo), y el Publicar vive solo abajo', /headerTitulo[\s\S]{0,80}>\{t\(isWeel \? 'composer\.kindWeel' : abreEncuesta \? 'composer\.poll' : 'composer\.kindPost'\)\}<\/Text>/.test(crear) && !/styles\.postButton/.test(crear));
   /* El lugar elegido es un chip bajo el texto, parte de la publicación; y si
      no hay nada, no se pinta nada. Misma aserción que en composer.test.mjs. */
   check('110) el lugar elegido es un chip, y solo sale si hay algo', /const renderLugar = \(\) =>\s*\n?\s*place \|\| ubicacion \? \(/.test(crear) && /styles\.chipLugar/.test(crear));
@@ -1165,7 +1166,7 @@ console.log('\n── V · Un post, varios sitios donde se lee ──');
   check('122) y un vídeo no cuenta como foto', /attachedMedia\.filter\(\(m\) => m\.type === 'image'\)\.length/.test(crearCrudo));
 
   // Un vídeo, quince segundos, comprobados ANTES de subir y sin tocar el archivo.
-  check('123) quince segundos, todos los vídeos', /const maxVideoDurationSeconds = 15;/.test(crearCrudo));
+  check('123) treinta segundos, todos los vídeos (dueño, 2026-11-27)', /const maxVideoDurationSeconds = MAX_WEEL_SEC;/.test(crearCrudo));
   check('123) se rechaza diciendo cuánto dura',
     /t\(isWeel \? 'composer\.weelMaxDuration' : 'composer\.videoMaxDuration',/.test(crearCrudo)
     && /no puede durar más de \{\{maximo\}\} segundos\./.test(ES_T.composer.videoMaxDuration));

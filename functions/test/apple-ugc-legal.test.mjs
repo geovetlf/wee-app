@@ -173,7 +173,9 @@ console.log('\n── C · Los titulares de terceros no se denuncian ni se moder
   const titular = leer('components/motores/TarjetaDeTitular.tsx');
   const tarjeta = leer('components/PostCard.tsx');
   check('33) TarjetaDeTitular no lleva denunciar, bloquear ni moderación', !/ReportSheet|MenuDeSeguridad|moderation|useBloqueados|denunc|bloque/i.test(titular));
-  check('34) un titular nunca llega al menú de PostCard: se desvía antes', /if \(props\.post\.motor && props\.post\.enlace\) return <TarjetaDeTitular/.test(tarjeta));
+  /* El titular va dentro de PostCard desde el 2026-11-27, pero la cabecera con el menú ⋯ (Denunciar) está dentro de \`!esTitular\`. */
+  check('34) un titular nunca llega al menú de PostCard: su cabecera con el ⋯ no se pinta',
+    /\{!esTitular && \(<>/.test(tarjeta) && tarjeta.indexOf('{!esTitular && (<>') < tarjeta.indexOf('{/* Menú de opciones */}'));
 }
 
 // ════════════════════════════════════════════════════════════════════════════

@@ -61,11 +61,22 @@ const EN = new Map(aplanar(en));
 const FIL = new Map(aplanar(fil));
 /* `publica.codigo`/`publica.locale` son datos (la etiqueta de la página pública), no frases. */
 const DATOS = new Set(['publica.codigo', 'publica.locale']);
+/*
+ * Nombres de personas históricas de «Entra en la escena» (weels.figura_*), por CLAVE (2026-11-27, PR #50, SIN revisión
+ * nativa). En Filipinas se escriben como en el original: «Miguel Grau», «Abraham Lincoln», «Cleopatra», «Leonardo da Vinci»,
+ * «William Shakespeare», «Wolfgang Amadeus Mozart», «Napoleon Bonaparte» (sin tilde, como el inglés); y los de tradición
+ * hispana con su forma filipina asentada, sin tildes pero con su «de»: «Jose de San Martin», «Juana de Arco» (así titula la
+ * Wikipedia en tagalo). Quedan fuera solo de las comprobaciones 6 (igual al español/inglés) y 11 (palabras españolas); la
+ * de acentos sí les aplica (por eso «Pachacutec», «Tupac Amaru II», «Simon Bolivar», «Julio Cesar» van sin tilde).
+ */
+const NOMBRES_PROPIOS_HISTORICOS = new Set(['weels.figura_miguel_grau', 'weels.figura_abraham_lincoln', 'weels.figura_napoleon',
+  'weels.figura_cleopatra', 'weels.figura_leonardo_da_vinci', 'weels.figura_shakespeare', 'weels.figura_mozart',
+  'weels.figura_san_martin', 'weels.figura_juana_de_arco']);
 const frases = [...FIL].filter(([k]) => !DATOS.has(k));
 
 const MARCAS = ['WeëStudio', 'WeëDesign', 'WeëChef', 'WeëMusic', 'WeëFashion', 'WeëTravel', 'WeëAI', 'MyWeës', 'WEË AI ENGINE', 'Weë AI Engine', 'Weë AI', 'Weë Brain', 'Weë Studio', 'Weë Design', 'Weë Photo', 'Weë Writer', 'Weë Music',
   'Weë Beauty', 'Weë Chef', 'Weë Home', 'Weë Business', 'Weë Travel', 'Weë Filmmaker', 'Weë Inspira', 'Weë Credits', 'Weë Biz',
-  'Weëls', 'Weël', 'WeeTalk', 'ËContact', 'ẄContact', 'Ẅall', 'Credits', 'WORLD OF EXPRESSION & EVOLUTION', 'Weë'];
+  'Weëls', 'Weël', 'WeeTalk', 'ËContact', 'ẄContact', 'Ẅall', 'Credits', 'WORLD EXPRESSIVE ENTITY', 'Weë'];
 const reMarca = new RegExp(MARCAS.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
 /* Lo que no es texto filipino dentro de una cadena: marcas, huecos, emojis, URLs. Se quita antes de mirar el idioma. */
 const soloTexto = (s) => s.replace(reMarca, ' ').replace(/\{\{[^}]+\}\}/g, ' ').replace(/https?:\/\/\S+/g, ' ');
@@ -144,7 +155,9 @@ console.log('\n── B · Integridad ──');
     marca: ['weë profile', 'weë avatar', 'business plan', 'business coach', 'pricing assistant', 'brand kit', 'customer insights',
       'business ideas', 'business profile', 'my business', 'products catalog', 'create', 'social', 'analyze', 'grow', 'promote', 'swot',
       'instagram', 'tiktok', 'youtube', 'youtube shorts', 'instagram video', 'stories', 'facebook', 'whatsapp', 'linkedin', 'pinterest',
-      'spotify', 'google', 'apple', 'filipino', 'english', 'español'],
+      'spotify', 'google', 'apple', 'filipino', 'english', 'español',
+      /* «Filmmaker» (Weë Filmmaker) es marca de Weë y no se traduce (2026-11-27, PR #50). */
+      'filmmaker'],
     /* (b) Términos del sector que en Filipinas se dicen en inglés (cine y foto, música, diseño, negocio, nutrición). */
     sector: ['shot', 'take', 'storyboard', 'timeline', 'aspect ratio', 'format', 'draft', 'preview', 'frame', 'clip', 'reference',
       'close up', 'extreme close up', 'wide shot', 'medium shot', 'establishing shot', 'hero shot', 'drone shot', 'macro shot', 'top down',
@@ -179,7 +192,7 @@ console.log('\n── B · Integridad ──');
     'weeai.ch_dragon', 'weeai.sc_neon', 'weeai.sc_plato', 'weeai.sc_zen', 'weeai.cl_vintage', 'weeai.cl_gala', 'weeai.cl_retro', 'weeai.cl_minimal']);
   /* Una cifra con su abreviatura («125.4K», «2.8M») es una cifra, no una palabra. */
   const palabrasDe = (v) => soloTexto(v).replace(/\d+(?:[.,]\d+)?\s?[KkMm](?![\p{L}])/gu, ' ').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, ' ').replace(/[\s\p{P}\p{S}\d]+/gu, ' ').trim().toLowerCase();
-  const iguales = frases.filter(([k, v]) => !NOMBRES_PROPIOS_TRAVEL.has(k) && ((ES.get(k) === v) || (EN.get(k) === v)) && palabrasDe(v) && !PERMITIDA.has(palabrasDe(v)));
+  const iguales = frases.filter(([k, v]) => !NOMBRES_PROPIOS_TRAVEL.has(k) && !NOMBRES_PROPIOS_HISTORICOS.has(k) && ((ES.get(k) === v) || (EN.get(k) === v)) && palabrasDe(v) && !PERMITIDA.has(palabrasDe(v)));
   check('6) ninguna cadena igual a la española o a la inglesa fuera de la lista decidida por la revisión nativa', iguales.length === 0,
     iguales.slice(0, 12).map(([k, v]) => `${k}=«${v}»`).join(' · '));
   check('6) CONTROL: una frase entera copiada del inglés cae; «🌿 Natural» y «{{contador}} shot» no',
@@ -218,7 +231,7 @@ console.log('\n── D · Idioma ──');
   const acentos = /[áéíóúÁÉÍÓÚ¿¡]/;
   /* WeëTravel (2026-11-06): nombres propios DEMO en español — el paraje «Hierve el Agua» y el mercado «20 de Noviembre» de Oaxaca. */
   const TOPONIMOS_ESPANOLES_TRAVEL = new Set(['travel.oaxacaA2', 'travel.oaxacaA3']);
-  const espanol = frases.filter(([k, v]) => !TOPONIMOS_ESPANOLES_TRAVEL.has(k) && (acentos.test(soloTexto(v)) || ESPANOL.test(soloTexto(v))));
+  const espanol = frases.filter(([k, v]) => !TOPONIMOS_ESPANOLES_TRAVEL.has(k) && (acentos.test(soloTexto(v)) || (!NOMBRES_PROPIOS_HISTORICOS.has(k) && ESPANOL.test(soloTexto(v)))));
   check('11) nada de español (acentos, ¿¡ ni palabras funcionales españolas)', espanol.length === 0, espanol.slice(0, 8).map(([k, v]) => `${k}=«${v}»`).join(' · '));
   check('11) CONTROL: «Guardar los cambios» cae; «Para sa iyo» y «De-kalidad na text» no', ESPANOL.test('Guardar los cambios') && !ESPANOL.test('Para sa iyo') && !ESPANOL.test('De-kalidad na text'));
 
@@ -226,7 +239,7 @@ console.log('\n── D · Idioma ──');
    * 12 · Nada de inglés funcional suelto, salvo en marcas, nombres de módulo y términos fijos del glosario.
    * `in`, `out`, `up`, `on`, `off` no cuentan: forman «Mag-sign in», «Mag-top up», «I-on».
    */
-  const FIJOS = /My Business|WORLD OF EXPRESSION & EVOLUTION|call to action|rule of thirds|Products & Catalog|Business Plan|Business Coach|Pricing Assistant|Brand Kit|Customer Insights|Business Ideas|Business Profile|Weë AI Engine|Customer|Before|After|Pay as you go|CC BY \d|GeoNames|black and white/gi; /* «black and white» (fotos): término fijo, decisión de la revisión nativa */
+  const FIJOS = /My Business|WORLD EXPRESSIVE ENTITY|call to action|rule of thirds|Products & Catalog|Business Plan|Business Coach|Pricing Assistant|Brand Kit|Customer Insights|Business Ideas|Business Profile|Weë AI Engine|Customer|Before|After|Pay as you go|CC BY \d|GeoNames|black and white/gi; /* «black and white» (fotos): término fijo, decisión de la revisión nativa */
   const INGLES = /(^|[^\p{L}-])(the|and|of|your|you|with|for|to|is|are|this|that|please|not|from|will|can|has|have|our|my|it|be|an|by|as|if|we|all|more|now|here|yes|new)(?![\p{L}-])/iu;
   const ingles = frases.filter(([, v]) => INGLES.test(soloTexto(v).replace(FIJOS, ' ')));
   check('12) nada de inglés funcional suelto', ingles.length === 0, ingles.slice(0, 8).map(([k, v]) => `${k}=«${v}»`).join(' · '));

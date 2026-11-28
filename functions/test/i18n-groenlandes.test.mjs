@@ -130,7 +130,12 @@ const danes = XX.filter(([, v]) => palabra(DANES).test(sinHuecos(v)));
 check('D4) ninguna palabra danesa frecuente (og, ikke, tryk, indstillinger, prøv igen…)', danes.length === 0, muestra(danes));
 const aeoa = XX.filter(([, v]) => /[æøåÆØÅ]/.test(sinHuecos(v)));
 check('D5) sin æ/ø/å: la ortografía moderna de Kalaallisut no las usa', aeoa.length === 0, muestra(aeoa));
-const comoDanes = XX.filter(([k, v]) => DA[k] !== undefined && v === DA[k] && (sinHuecos(v).match(/\p{L}/gu) || []).length >= 4 && v !== ES[k] && v !== EN[k]);
+/* Iguales al danés A PROPÓSITO (nombres de personas históricas, no frases): coinciden por la grafía del nombre, no por copia. */
+const IGUALES_AL_DANES_A_PROPOSITO = {
+  'weels.figura_cleopatra': 'Kalaallisut no usa la «c»: «Kleopatra» con k es su grafía; el danés escribe igual por la misma razón',
+  'weels.figura_juana_de_arco': 'se usa el nombre original francés, «Jeanne d’Arc», que el danés también conserva',
+};
+const comoDanes = XX.filter(([k, v]) => !(k in IGUALES_AL_DANES_A_PROPOSITO) && DA[k] !== undefined && v === DA[k] && (sinHuecos(v).match(/\p{L}/gu) || []).length >= 4 && v !== ES[k] && v !== EN[k]);
 check('D6) ninguna frase copiada del diccionario danés (que no sea también marca común con español/inglés)', comoDanes.length === 0, muestra(comoDanes));
 const propias = XX.reduce((n, [, v]) => n + (sinHuecos(v).match(/q/gi) || []).length, 0);
 check('D7) huella de Kalaallisut: la «q» uvular aparece por todo el diccionario (cientos de veces)', propias > 500, String(propias));

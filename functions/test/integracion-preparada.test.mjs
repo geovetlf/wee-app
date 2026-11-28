@@ -64,9 +64,15 @@ if (!integrada) {
   check('3b) y parte de la cadena de HOY: si functions/package.json cambia, hay que regenerar el parche (unir-cadena.mjs)',
     JSON.stringify(antes) === JSON.stringify(actuales), `${antes.length} en el parche, ${actuales.length} hoy`);
 } else {
-  /* Después del merge, los parches ya están aplicados: lo que se comprueba es que su efecto está, no su punto de partida. */
-  check('3b) ya integrada: la cadena contiene la unión entera del parche', despues.every((p) => actuales.includes(p)),
-    despues.filter((p) => !actuales.includes(p)).join(', ') || `${despues.length} de ${actuales.length}`);
+  /* Después del merge, los parches ya están aplicados: lo que se comprueba es que su efecto está, no su punto de partida.
+     Archivo de Filmmaker (dueño, 2026-11-23; docs/ARCHIVO.md): las suites de la unión que se archivaron siguen contando
+     si están en `npm run test:archivado` Y registradas en `archivadas` de ops/guardian/dominios.json. */
+  const archivadoPkg = (JSON.parse(leer('functions/package.json')).scripts['test:archivado'] || '').split(' && ').filter(Boolean);
+  const registradas = new Set(JSON.parse(leer('ops/guardian/dominios.json')).dominios
+    .flatMap((d) => d.archivadas || []).filter((a) => a.motivo && a.desde && a.vuelve && /test:archivado/.test(a.donde || '')).map((a) => `node test/${a.suite}.test.mjs`));
+  const archivadas = archivadoPkg.filter((p) => registradas.has(p));
+  check('3b) ya integrada: la cadena contiene la unión entera del parche', despues.every((p) => actuales.includes(p) || archivadas.includes(p)),
+    despues.filter((p) => !actuales.includes(p) && !archivadas.includes(p)).join(', ') || `${despues.length} de ${actuales.length}`);
   const componentes = ['components/creator/CampoQueCrece.tsx', 'components/studio/produccion/ProductionPiezas.tsx',
     'components/studio/produccion/ProductionSceneCard.tsx', 'components/studio/produccion/ProductionTimelinePreview.tsx'];
   const guardas = ['filmmaker-servicio', 'productions-callable', 'productions'].map((s) => leer(`functions/test/${s}.emulator.mjs`));

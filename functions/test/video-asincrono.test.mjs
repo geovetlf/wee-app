@@ -343,13 +343,16 @@ const VIDEO = sinComentarios(VIDEO_SRC);
    *   seguridad, en compra-por-importe.test.mjs.
    */
   /* + corrección P0 Seedance (2026-10-07), autorizada: aiPricing.ts 69/20, el precio del vídeo lee la petición efectiva del cuerpo. */
-  const DE_LA_CORRECCION_P0 = '69\t20\tfunctions/src/credits/aiPricing.ts';
+  /* + WITE (2026-11-26, «liquidar el consumo real»): aiPricing.ts +8 (69/20 → 77/20), `creditosDeUnCoste` = la MISMA `creditsOf` con nombre público. */
+  const DE_LA_CORRECCION_P0 = '77\t20\tfunctions/src/credits/aiPricing.ts';
   /*
    * + Consolidación W0 (2026-11-06, candidato/desplegable): la compra por importe (creditCosts 18/26 con la misión fal;
    *   credits/index 25/6 con el Harness) + F-06 y Gran Motor C+D (creditEngine 57/9 → 252/59) + el Guest AI Gate
    *   (credits/index +26 → 51/6) + la corrección P0 de Seedance (aiPricing 69/20, aparte). Cada bloque exacto, en job-queue.
    */
-  const CREDITS_CON_LA_COMPRA_POR_IMPORTE = '2\t2\tfunctions/src/core/router.ts\n18\t26\tfunctions/src/credits/creditCosts.ts\n252\t59\tfunctions/src/credits/creditEngine.ts\n10\t2\tfunctions/src/credits/creditValidation.ts\n51\t6\tfunctions/src/credits/index.ts';
+  /* + el pase de autonomía (2026-11-22, autorización expresa) y los tres servicios de WITE (2026-11-26/27): creditCosts.ts +17
+     (18/26 → 35/26), solo precio de prueba, etiqueta y comentario; líneas exactas en job-queue 63fal. El Credit Engine, sin tocar. */
+  const CREDITS_CON_LA_COMPRA_POR_IMPORTE = '2\t2\tfunctions/src/core/router.ts\n35\t26\tfunctions/src/credits/creditCosts.ts\n252\t59\tfunctions/src/credits/creditEngine.ts\n10\t2\tfunctions/src/credits/creditValidation.ts\n51\t6\tfunctions/src/credits/index.ts';
   const ordenadas = (s) => s.split('\n').sort().join('\n');
   check('A13) y el Credit Engine es el de 61d2cdf + 8e91daa, sin tocar — salvo el cierre de spendCredits del Harness (b878068), el servicio ai_world de la misión fal, la compra por importe (2026-11-04), F-06 y Gran Motor, el Guest AI Gate y el precio de vídeo de la corrección P0 de Seedance, del tamaño exacto',
     ordenadas(git(`diff --numstat ${ANTES} -- functions/src/credits functions/src/core/financial functions/src/core/router.ts`).trim().replace(/\r/g, ''))
@@ -648,10 +651,25 @@ console.log('\n── H · Legacy, F1-A y productions: intactos ──');
    */
   const LEGACY_P_NUEVA = "          console.error('Content: no se pudo crear el material del vídeo', requestId, sanitizeForLog(error, 300));\n";
   const LEGACY_P_ANTES = "          console.error('Content: no se pudo crear el material del vídeo', requestId, error);\n";
+  /*
+   * + WITE (2026-11-26, «liquidar el consumo real», docs/WITE-CALIDAD-Y-COSTE.md): al cerrar, `cobroAlCerrar` cobra lo
+   *   reservado o, SOLO con la opción interna `consumoReal` (marca privada del módulo, que solo pone WITE), lo que costó de
+   *   verdad si es menos; nunca más. Sin esa opción `cobrado === spend.amount`: lo de antes. Tres sustituciones exactas,
+   *   una vez cada una; se devuelven a la forma de antes y el resto sigue comparándose byte a byte (igual en puente F4).
+   */
+  const LEGACY_WITE = [
+    ["      /* Con consumoReal (solo WITE), se cobra lo que costó de verdad si es menos que lo reservado: el Credit Engine devuelve la diferencia. */\n"
+      + '      const cobrado = cobroAlCerrar(spend.amount, opciones.consumoReal === true, result.costUSD, service, settings);\n'
+      + '      await creditEngine.completeCredits({ userId: uid, requestId, ...(cobrado !== spend.amount ? { finalAmount: cobrado } : {}), meta: { generationId: result.generationId, videoUrl: result.output.url } });\n',
+    '      await creditEngine.completeCredits({ userId: uid, requestId, meta: { generationId: result.generationId, videoUrl: result.output.url } });\n'],
+    ['.settle({ creditTransactionId: usageTransactionId(requestId), finalAmount: cobrado })', '.settle({ creditTransactionId: usageTransactionId(requestId), finalAmount: spend.amount })'],
+    ['credits: spend.duplicate ? 0 : cobrado, ...(cobrado !== spend.amount ? { reserved: spend.amount } : {}), demo: result.demo', 'credits: spend.duplicate ? 0 : spend.amount, demo: result.demo'],
+  ];
+  const sinWite = (t) => LEGACY_WITE.every(([nueva]) => t.split(nueva).length === 2) ? LEGACY_WITE.reduce((s, [nueva, antes]) => s.replace(nueva, antes), t) : `${t}\n(WITE: falta una sustitución)`;
   /* + corrección P0 Seedance (2026-10-07): el motor recibe el `normalizado` con el que se cotizó; es la única diferencia admitida. */
   check('H1) la rama legacy de generateVideo es byte a byte la de antes (salvo la devolución del demo, B4-03, el registro saneado de Gran Motor P y el `normalizado` de la corrección P0)', bloque(VIDEO_SRC).length > 500 && bloque(VIDEO_SRC) !== bloque(antes)
     && bloque(VIDEO_SRC).split(LEGACY_P_NUEVA).length === 2
-    && sinDemo(bloque(VIDEO_SRC)).replace(LEGACY_P_NUEVA, LEGACY_P_ANTES).replace('requestId, service, normalizado, creditTransactionId', 'requestId, service, creditTransactionId') === bloque(antes));
+    && sinWite(sinDemo(bloque(VIDEO_SRC))).replace(LEGACY_P_NUEVA, LEGACY_P_ANTES).replace('requestId, service, normalizado, creditTransactionId', 'requestId, service, creditTransactionId') === bloque(antes));
   /*
    * F1-D mueve DOS piezas del motor, con autorización y solo esas: el cupo cuenta
    * una operación repetida UNA vez (`limits.ts`, decisión 14) y el adaptador de
@@ -708,8 +726,32 @@ console.log('\n── H · Legacy, F1-A y productions: intactos ──');
    */
   const movidos = git(`diff --numstat ${ANTES} -- functions/src/engine functions/src/creator/index.ts functions/src/creator/credits.ts functions/src/generateAvatar.ts`)
     .trim().split('\n').filter(Boolean).map((l) => l.split('\t')).map(([mas, menos, f]) => [f, `${mas}\t${menos}`]);
-  check('H2) y lo que la sostiene tampoco se movió: sondeo, adaptador, router, motor de vídeo, libro, creatorRun — salvo las dos piezas nominales de F1-D y los arreglos del Harness, del tamaño exacto',
-    JSON.stringify(Object.fromEntries(movidos)) === JSON.stringify(MOTOR_F1D_Y_HARNESS) && Object.keys(MOTOR_F1D).every((f) => f in MOTOR_F1D_Y_HARNESS),
+  /*
+   * PR #50 (2026-11-27): lo que cambia o entra en el motor desde la consolidación W0, archivo por archivo y con su decisión.
+   * Sustituye la cifra del mapa de arriba (o la añade, si es nuevo); el resto del mapa se exige igual. Mismo detalle en puente E4.
+   */
+  const DEL_PR50_EN_EL_MOTOR = {
+    'functions/src/creator/index.ts': '352\t94', // WeëAI sencillo (2026-11-23, decisión del dueño; +34 −4, antes 318/90): creatorQuote cotiza SIN trabajo y los presets se validan con `preguntasDe` — nada de creatorRun, del reclamo ni del cobro (igual en puente F4)
+    'functions/src/engine/capacidadesDeVideo.ts': '29\t0', // porte de Filmmaker (69032159, 2026-11-18): `generateVideo` capacidades devuelve las opciones por modelo
+    'functions/src/engine/embeddings.ts': '189\t0', // embeddings de BytePlus (2026-11-23, en 88dd9ec0): desactivados y fuera de las cadenas
+    'functions/src/engine/http.ts': '270\t24', // + `fetchText` (motores de contenido, d4cb7f02), `putBytes` (subida a WaveSpeed de WITE, ad9b4b05) y `direccionDeLaPagina` (WeëPages); la regla del Storage, igual (urls-del-storage)
+    'functions/src/engine/preferenciasDeModelo.ts': '69\t0', // porte de Filmmaker (61703602): modelo, variantes y semilla validados contra CapacidadesDeModelo
+    'functions/src/engine/providers/byteplusActivos.ts': '154\t0', // WITE (208d453b): la biblioteca de activos de persona real de BytePlus, llavero dormido
+    'functions/src/engine/providers/byteplusEmbedding.ts': '137\t0', // embeddings de BytePlus (2026-11-23): adaptador desactivado
+    'functions/src/engine/providers/byteplusText.ts': '215\t0', // byteplus-text (2026-11-23): un proveedor, un adaptador y sus dos modelos Seed, desactivado y fuera de las cadenas
+    'functions/src/engine/providers/deepseek.ts': '109\t3', // leer documentos de Filmmaker (2fa12fac: subir/borrar fichero, techo) y `leerDocumentoDeEntrada` (PR #50: el `readImage` pasa de creator/documentos al adaptador)
+    'functions/src/engine/providers/seedance-capacidades.ts': '105\t0', // contrato D1 de Filmmaker (7552a2a8): lo que acepta cada modelo Seedance
+    'functions/src/engine/providers/seedance.ts': '316\t49', // porte de Filmmaker (D1, 30 s con 2.5, parada 9ae79912) y WITE (edición con `ratio: adaptive`, 208d453b)
+    'functions/src/engine/providers/seedream.ts': '16\t9', // WITE (208d453b): Seedream multi-imagen para «Transforma tu foto»
+    'functions/src/engine/providers/wavespeed.ts': '169\t0', // WITE (ad9b4b05, 208d453b): la única excepción a «vídeo solo Seedance», fuera de toda cadena y solo por su nombre
+    'functions/src/engine/registry.ts': '51\t2', // los adaptadores y modelos de byteplus-text, embeddings y wavespeed (ninguno en una cadena por defecto)
+    'functions/src/engine/router.ts': '160\t26', // `rutaPropia`/`prefsConRutaPropia` (88dd9ec0): la ruta `aiRouting/{routeKey}` de la autonomía del personaje (docs/AUTONOMIA.md)
+    'functions/src/engine/types.ts': '239\t3', // `RoutingPrefs.routeKey`, de la misma ruta propia
+    'functions/src/engine/verification.ts': '32\t0', // las fichas de los proveedores nuevos, documentadas y sin verificar con la API real
+  };
+  const MOTOR_ESPERADO = Object.fromEntries(Object.entries({ ...MOTOR_F1D_Y_HARNESS, ...DEL_PR50_EN_EL_MOTOR }).sort(([a], [b]) => (a < b ? -1 : 1)));
+  check('H2) y lo que la sostiene tampoco se movió: sondeo, adaptador, router, motor de vídeo, libro, creatorRun — salvo las dos piezas nominales de F1-D, los arreglos del Harness y lo nombrado del PR #50, del tamaño exacto',
+    JSON.stringify(Object.fromEntries(movidos)) === JSON.stringify(MOTOR_ESPERADO) && Object.keys(MOTOR_F1D).every((f) => f in MOTOR_F1D_Y_HARNESS),
     JSON.stringify(Object.fromEntries(movidos)));
   /*
    * Del Core, solo la misión fal (2026-10-05), por nombre y tamaño: world.generate y la modalidad 3d, el material
@@ -740,10 +782,24 @@ console.log('\n── H · Legacy, F1-A y productions: intactos ──');
   /* + reanclaje pre-commit (2026-10-07, autorizado): core/backup.ts +5, publicProfiles clasificada DERIVED (seguridad de users). Solo una entrada de datos. */
   /* + Consolidación W0 (2026-11-06): core/backup.ts lo tocan las dos partes —F-06 (+2, creditAccounts) y la seguridad de users (+5, publicProfiles)—: 7/0, una sola línea de numstat. */
   const CORE_DE_LA_F06_Y_LA_SEGURIDAD_DE_USERS = '7\t0\tfunctions/src/core/backup.ts';
-  const coreEsperado = [...CORE_DE_LA_MISION_FAL.split('|'), ...CORE_DEL_CICLO_DE_VIDA_3D.split('|'), CORE_DE_LA_F06_Y_LA_SEGURIDAD_DE_USERS, CORE_DE_GRAN_MOTOR_B, CORE_DEL_GUEST_GATE]
+  /*
+   * PR #50 (2026-11-27), del Core y por nombre y tamaño (mismo detalle en puente F3): la misión de cierre del Algorithm
+   * Engine (1.12; los veintiún archivos de core/algorithm, su nota en contracts.ts 12/0 → 66/1 e index.ts 2/0 → 12/8), los
+   * alter egos (account-identity.ts 304/10, identity.ts 33/5) y el contrato D1 de Filmmaker (model-capability.ts, 364/0).
+   * Y F1-A/productions, solo los ocho archivos del porte de Filmmaker (2026-11-18).
+   */
+  const CORE_DEL_PR50 = ['304\t10\tfunctions/src/core/account-identity.ts', '33\t5\tfunctions/src/core/identity.ts', '364\t0\tfunctions/src/core/model-capability.ts',
+    ...['332\t13\tauthority', '0\t3\tbudget', '10\t4\tcapability', '42\t11\tcontext-engine', '12\t26\tdecision-engine', '3\t0\tdecision',
+      '6\t0\tdecomposition-engine', '0\t3\tdecomposition', '6\t5\tfeedback', '16\t9\tindex', '146\t17\tintegration-cycle', '33\t18\tintegration', '4\t2\tlearning',
+      '3\t2\tobjective', '7\t5\toptimization-engine', '7\t7\tparallelization-engine', '2\t2\tscoring', '2\t1\tstrategy', '2\t0\tvalue', '40\t8\tverification-engine',
+      '17\t3\tverification'].map((l) => l.replace(/\t([\w-]+)$/, '\tfunctions/src/core/algorithm/$1.ts'))];
+  const coreEsperado = [...CORE_DE_LA_MISION_FAL.replace('12\t0\tfunctions/src/core/contracts.ts', '66\t1\tfunctions/src/core/contracts.ts').replace('2\t0\tfunctions/src/core/index.ts', '12\t8\tfunctions/src/core/index.ts').split('|'),
+    ...CORE_DEL_CICLO_DE_VIDA_3D.split('|'), CORE_DE_LA_F06_Y_LA_SEGURIDAD_DE_USERS, CORE_DE_GRAN_MOTOR_B, CORE_DEL_GUEST_GATE, ...CORE_DEL_PR50]
     .sort((a, b) => (a.split('\t')[2] < b.split('\t')[2] ? -1 : 1)).join('|');
-  check('H3) F1-A y productions, sin tocar; y del Core, solo la misión fal y el linaje del ciclo de vida 3D, del tamaño exacto',
-    git(`diff --name-only ${ANTES} -- functions/src/filmmaker functions/src/productions`).trim() === ''
+  const FILMMAKER_DEL_PORTE = ['filmmaker/modelo', 'filmmaker/operaciones', 'filmmaker/requisitos', 'filmmaker/validacion', 'productions/index',
+    'productions/preferenciasAlGuardar', 'productions/puerta', 'productions/referenciasAlCrear'].map((m) => `functions/src/${m}.ts`).join('\n');
+  check('H3) F1-A y productions, solo con el porte de Filmmaker; y del Core, solo la misión fal, el linaje del ciclo de vida 3D y lo nombrado del PR #50, del tamaño exacto',
+    git(`diff --name-only ${ANTES} -- functions/src/filmmaker functions/src/productions`).trim().replace(/\r/g, '') === FILMMAKER_DEL_PORTE
     && git(`diff --numstat ${ANTES} -- functions/src/core`).trim().split('\n').map((l) => l.replace(/\r$/, '')).join('|') === coreEsperado,
     git(`diff --numstat ${ANTES} -- functions/src/core`).trim().split('\n').join('|'));
 }

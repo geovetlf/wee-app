@@ -84,7 +84,7 @@ const EN = Object.fromEntries(aplanar(en));
 
 const MARCAS = /MyWeës|WeëAI|Weë(?:Studio|Design|Chef|Music|Fashion|Travel)|Weë (?:AI|Studio|Design|Photo|Writer|Music|Beauty|Chef|Home|Business|Travel|Brain|Credits|Inspira|Filmmaker)|WeeTalk|Weëls?|Ẅall|ËContact|ẄContact|Credits|Weë/gu;
 /* Lo que no es danés y está bien que esté: marcas, huecos y los nombres de función de Weë Business. */
-const NOMBRES_DE_PRODUCTO = /WhatsApp|Business Plan|Business Coach|Pricing Assistant|Brand Kit|Customer Insights|Business Ideas|Business Profile|My Business|Products & Catalog|YouTube Shorts|YouTube|TikTok|Instagram|Facebook|LinkedIn|Pinterest|Spotify|Google|Apple|WORLD OF EXPRESSION & EVOLUTION/g;
+const NOMBRES_DE_PRODUCTO = /WhatsApp|Business Plan|Business Coach|Pricing Assistant|Brand Kit|Customer Insights|Business Ideas|Business Profile|My Business|Products & Catalog|YouTube Shorts|YouTube|TikTok|Instagram|Facebook|LinkedIn|Pinterest|Spotify|Google|Apple|WORLD EXPRESSIVE ENTITY/g;
 const sinLoAjeno = (v) => String(v)
   .replace(/\{\{[\w.]+\}\}/g, ' ')
   .replace(/\\[nrt]/g, ' ')
@@ -247,7 +247,7 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
     ['studio.reference', '«Reference» es la palabra danesa'],
     ['filmmaker.takeQualityStandard', '«Standard» es la palabra danesa'],
     ['studio.valStandard', '«Standard» es la palabra danesa'],
-    ['help.footer', 'la marca, «WORLD OF EXPRESSION & EVOLUTION» y la versión: solo cambia «version», que en danés se escribe igual'],
+    ['help.footer', 'la marca, «WORLD EXPRESSIVE ENTITY» y la versión: solo cambia «version», que en danés se escribe igual'],
     ['moderation.reasonSpam', '«Spam» es la palabra danesa'],
     ['profile.bioLabel', '«Bio», la palabra del glosario (como Instagram en danés)'],
     ['profile.tabLikes', '«Likes», el contador danés (Retskrivningsordbogen: like, likes)'],
@@ -315,6 +315,41 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
     /* Ficha del personaje (2026-11-22). */
     ['character.statusLabel', '«Status» es la palabra danesa (Retskrivningsordbogen); «Tilstand» es el estado físico de algo'],
     ['character.statusLine', '«Status: …», la misma palabra danesa con su hueco'],
+    /* Weë Filmmaker, Weëls, WeëPages y Publicar (2026-11-27): palabras que en danés se escriben igual, y nombres propios. */
+    ['filmmaker.hubTypeSeries', '«Serie» es la palabra danesa'],
+    ['filmmaker.projFormat', '«Format» es la palabra danesa'],
+    ['filmmaker.styleAnime', '«Anime», el género, se escribe igual en danés'],
+    ['filmmaker.styleNoir', '«Film noir», el nombre del género que usa el cine danés'],
+    ['filmmaker.styleVintage', '«Vintage» es la palabra danesa'],
+    ['filmmaker.refRoleReference', '«Reference» es la palabra danesa'],
+    ['filmmakerSonido.filterTone', '«Tone» (de una voz) es la palabra danesa'],
+    ['filmmakerSpecs.model', '«Model» (de IA) es la palabra danesa (glosario § 9.1)'],
+    ['filmmakerSpecs.typeVideo', '«Video» es la palabra danesa'],
+    ['home.premiere', '«Premiere» es la palabra danesa (estreno)'],
+    ['pages.type_illustration', '«Illustration» es la palabra danesa'],
+    ['pages.type_design', '«Design» es la palabra danesa (glosario § 9.1)'],
+    ['pages.f_genre', '«Genre» (artístico) es la palabra danesa'],
+    ['pages.f_format', '«Format» es la palabra danesa'],
+    ['pages.sec_portfolio', '«Portfolio» es la palabra danesa'],
+    ['pages.sec_links', '«Links» es la palabra danesa (plural de «link»)'],
+    ['publicar.estiloIlustracion', '«Illustration» es la palabra danesa'],
+    ['publicar.estiloAnime', '«Anime», el género, se escribe igual en danés'],
+    ['publicar.descargar', '«Download» es el botón danés (glosario § 9.1, pareja de «Upload»)'],
+    ['weeai.portadaFilmmaker', '«Filmmaker», nombre de la experiencia (marca)'],
+    ['weels.motorSeccion_gaming', '«Gaming» es como se dice en danés'],
+    ['weels.motorSeccion_fitness', '«Fitness» es la palabra danesa'],
+    ['weels.escSummaryScene', '«Scene» es la palabra danesa'],
+    ['weels.witeOriginal', '«Original» es la palabra danesa'],
+    ['weels.figura_pachacutec', 'nombre propio: en danés se escribe igual (Pachacútec)'],
+    ['weels.figura_tupac_amaru_ii', 'nombre propio: en danés se escribe igual'],
+    ['weels.figura_miguel_grau', 'nombre propio: en danés se escribe igual'],
+    ['weels.figura_san_martin', 'nombre propio: en danés se escribe igual'],
+    ['weels.figura_simon_bolivar', 'nombre propio: en danés se escribe igual'],
+    ['weels.figura_abraham_lincoln', 'nombre propio: en danés se escribe igual'],
+    ['weels.figura_napoleon', 'nombre propio: en danés «Napoleon Bonaparte», sin tilde, como en inglés'],
+    ['weels.figura_leonardo_da_vinci', 'nombre propio: en danés se escribe igual'],
+    ['weels.figura_shakespeare', 'nombre propio: en danés se escribe igual'],
+    ['weels.figura_mozart', 'nombre propio: en danés se escribe igual'],
   ]);
   const copiadas = DA.filter(([k, v]) => !IGUALES.has(k) && /\p{L}{3,}/u.test(sinLoAjeno(v)) && (ES[k] === v || EN[k] === v));
   if (process.env.DETALLE) console.log(copiadas.map(([k, v]) => `${k} = ${v}`).join('\n'));
@@ -404,6 +439,9 @@ console.log('\n── E · Danés escrito como danés ──');
     'business.shareProfile', 'business.businessPlan', 'business.businessCoach', 'business.pricing', 'business.brandKit',
     'business.customerInsights', 'business.businessIdeas' /* nombres de producto de Weë Business (decisión del usuario, 2026-09-16) */,
     'travel.travelSafe', 'travel.costaRicaName' /* WeëTravel (2026-11-06): «Travel Safe» es marca y «La Fortuna» nombre propio DEMO */,
+    'home.viewPage' /* «Se WeëPage»: WeëPage es el nombre de la función (marca) */, 'onboarding.weeNamePlaceholder' /* «Fx Lina Shade»: un nombre propio de ejemplo */,
+    'weels.figura_miguel_grau', 'weels.figura_simon_bolivar', 'weels.figura_abraham_lincoln', 'weels.figura_napoleon', 'weels.figura_shakespeare',
+    'weels.figura_mozart', 'weels.figura_julio_cesar' /* figuras históricas de Weëls: nombres propios */,
   ]);
   const tituloIngles = DA.filter(([k, v]) => {
     if (MAYUSCULAS_A_PROPOSITO.has(k)) return false;
@@ -553,7 +591,7 @@ console.log('\n── K · Traducciones defectuosas ──');
     /* Weë Music: el mismo rótulo español, otro contexto — «Género» musical (no el sexo), «Ambiente» y «Voz» de una canción (no el sonido ambiente ni la voz en off), «Efectos» de audio y «Resumen» de una selección. */
     'music.groupGenre', 'music.reviewTitle', 'music.groupMood', 'music.groupVoice', 'music.instr_vocals', 'music.fxTitle',
     /* «Subir»/«Bajar» reordenan escenas y klip (Flyt op/ned); en Studio son la grúa de la cámara (Kran op/ned). */
-    'filmmaker.moveUp', 'filmmaker.moveDown',
+    'filmmaker.moveUp', 'filmmaker.moveDown', 'filmmakerTandas.moveUp', 'filmmakerTandas.moveDown',
     /* «Historias» como formato de redes es «Stories»; studio.wrStories («Historier») son relatos escritos. */
     'filmmaker.presetStories',
     /* «Resumen» en Filmmaker son cifras («3 scener og 8 klip»): «Oversigt»; el de un texto es «Resumé». */
@@ -593,6 +631,18 @@ console.log('\n── K · Traducciones defectuosas ──');
     'travel.viewList', 'travel.saSolo', 'travel.budgetMid', 'travel.restore', 'travel.visionSign', 'travel.moveUp', 'travel.moveDown',
     /* Ficha del personaje (2026-11-22): «Básico» es el nivel de autonomía (Grundlæggende), no el paquete de Credits (Basis). */
     'character.levelBasico',
+    /* Weë Filmmaker: el tono de una VOZ («Varm», «Blød», en común con «stemme») no es la luz cálida de Studio (Varmt lys)
+       ni el movimiento suave (Blødt); «Media» es la intensidad media de un felt del storyboard (Mellem), no la pestaña Medier. */
+    'filmmakerSonido.toneWarm', 'filmmakerSonido.toneSoft', 'filmmakerTandas.intensityMedium',
+    /* WeëPages: «Género» artístico de una página (Genre), no el sexo de una persona (Køn). */
+    'pages.f_genre',
+    /* «Más» Credits que comprar son contables (Flere); más opciones o más texto, «Mere». */
+    'credits.buyMore',
+    /* WeëTravel: «Bloquear»/«Desbloquear» una parada del itinerario (Lås/Lås op), no a una persona (Bloker); «Fotografía» como
+       actividad del viaje (Fotografering), no el arte ni la sección. */
+    'travel.lock', 'travel.unlock', 'travel.prefPhotography',
+    /* WeëPages: «Novedades» es la sección de actualizaciones de una página (Opdateringer); en WeëAI, la etiqueta «Nyt». */
+    'pages.sec_updates',
     /* «Medio» es el nivel de autonomía (Mellem), no el largo de un texto de studio (Mellemlang). */
    
   ]);

@@ -306,7 +306,8 @@ console.log('\n── B · El cableado real: contexto, servicio, reglas y nadie 
 
   check('20) el contexto pide el perfil al servicio y ya no lee-y-crea por su cuenta',
     /usersService\.ensureRealProfile\(user\.uid, nuevoPerfilReal\)/.test(contexto) && !/usersService\.create\(/.test(contexto) && !/getByUid\(user\.uid\)/.test(contexto)
-    && /console\.log\('📝 \[UserProfileContext\] Perfil real creado:', asegurado\.perfil\.id\)/.test(contexto));
+    /* Desde los alter egos (2026-11-23) el registro distingue creado de cargado con `asegurado.creado`: sigue siendo UNA llamada al servicio. */
+    && /console\.log\(asegurado\.creado \? '📝 \[UserProfileContext\] Perfil real creado:' : '📥 \[UserProfileContext\] Perfil real cargado:', asegurado\.perfil\.id\)/.test(contexto));
   check('21) el servicio usa el protocolo con una transacción sobre users/<uid>',
     /ensureRealProfile: conUnaSolaEnVuelo/.test(servicio) && /asegurarPerfilReal<UserProfile>\(puertosDePerfiles, uid/.test(servicio)
     && /runTransaction\(db, \(tx\) => cuerpo\(/.test(servicio) && /tx\.get\(doc\(db, 'users', id\)\)/.test(servicio) && /tx\.set\(doc\(db, 'users', id\), campos\)/.test(servicio)
@@ -337,7 +338,11 @@ console.log('\n── B · El cableado real: contexto, servicio, reglas y nadie 
   check('25) el Perfil Weë se crea con el mismo protocolo: su documento es su identificador, declara su cuenta y nace enlazado',
     /ensureWeeProfile: conUnaSolaEnVuelo\(/.test(servicio) && /asegurarPerfilWee<UserProfile>\(puertosDePerfiles, \{ cuenta, identidadWee, idDelPerfilReal \}/.test(servicio)
     && /profileType: 'hidi',\s*\n\s*linkedAccountId: cuenta,/.test(servicio) && !/createWeeProfile/.test(servicio)
-    && /usersService\.ensureWeeProfile\(user\.uid, realProfile\.id, \{/.test(pantallaWee) && !/usersService\.update\(realProfile\.id/.test(pantallaWee) && !/usersService\.create\(/.test(pantallaWee));
+    /* La PANTALLA ya no lo crea en el cliente: desde los alter egos el Perfil Weë lo crea el SERVIDOR (alterEgosService.crear,
+     * con clave de idempotencia; un solo Perfil Weë por cuenta, decisión del dueño del 2026-11-27). Lo que se exige a la
+     * pantalla es que no escriba ningún documento de users por su cuenta ni toque el Perfil Real. */
+    && /await alterEgosService\.crear\(\{\s*clave: claveDelIntento\.current,/.test(pantallaWee) && !/usersService\.ensureWeeProfile\(/.test(pantallaWee)
+    && !/usersService\.update\(realProfile\.id/.test(pantallaWee) && !/usersService\.create\(/.test(pantallaWee));
   check('25) y las reglas atan la cara a users/<su identificador>, con su cuenta declarada', reglasWee.test(reglas));
   check('25) el identificador heredado de la cara se compone en UN sitio del cliente: econtactModel.identidadWeeDe',
     /export const identidadWeeDe = \(accountUid: string\): string => PREFIJO_PERFIL_WEE \+ accountUid;/.test(modelo)

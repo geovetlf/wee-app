@@ -114,7 +114,9 @@ console.log('\n── B · Las etiquetas de la cabecera ──');
     ['home.openMenu', 'Abrir menú'],
     ['home.logoHome', 'Weë, ir al principio'],
     ['menu.profileActive', '{{perfil}}, activo'],
-    ['menu.switchToProfile', 'Cambiar al {{perfil}}'],
+    /* «a» y no «al»: desde los alter egos el hueco puede ser el NOMBRE del Perfil Weë
+       («Cambiar a Luna»), no solo «Perfil Real» / «Perfil Weë». */
+    ['menu.switchToProfile', 'Cambiar a {{perfil}}'],
   ];
   const faltan = ETIQUETAS.filter(([clave]) => !C[CABECERA].includes(`'${clave}'`));
   check('4) las ' + ETIQUETAS.length + ' etiquetas de la cabecera piden su clave', faltan.length === 0, faltan.map((e) => e[0]).join(' '));

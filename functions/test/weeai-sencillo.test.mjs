@@ -43,12 +43,14 @@ const img = await turno('design', 'Mi perro con gafas en el malecón al atardece
 check('A4) Imagen: sin preguntas, UN paso image.generate con UNA imagen y la proporción del destino',
   !img.question && img.plan?.steps.length === 1 && img.plan.steps[0].capability === 'image.generate' && img.plan.steps[0].input.count === 1 && img.plan.steps[0].input.aspectRatio === '9:16',
   JSON.stringify(img.plan?.steps));
-const vid = await turno('studio', 'Toby saltando una ola, para mis redes', [{ questionId: 'publicar', optionId: 'weel' }, { questionId: 'duracion', text: '30' }]);
-check('A5) Video corto: UN paso video.generate, vertical, y un Weël no pasa de 15 s aunque se pida más',
-  !vid.question && vid.plan?.steps.length === 1 && vid.plan.steps[0].capability === 'video.generate' && vid.plan.steps[0].input.durationSec === MAX_WEEL_SEC && vid.plan.steps[0].input.aspectRatio === '9:16' && MAX_WEEL_SEC === 15,
+const vid = await turno('studio', 'Toby saltando una ola, para mis redes', [{ questionId: 'publicar', optionId: 'weel' }, { questionId: 'duracion', text: '45' }]);
+check('A5) Video corto: UN paso video.generate, vertical, y un Weël no pasa de 30 s aunque se pida más',
+  !vid.question && vid.plan?.steps.length === 1 && vid.plan.steps[0].capability === 'video.generate' && vid.plan.steps[0].input.durationSec === MAX_WEEL_SEC && vid.plan.steps[0].input.aspectRatio === '9:16' && MAX_WEEL_SEC === 30,
   JSON.stringify(vid.plan?.steps));
 check('A6) «Que Weë elija» es la duración automática del motor (-1); una publicación no lleva el tope del Weël',
-  duracionParaPublicar('auto', true) === -1 && duracionParaPublicar(undefined, false) === -1 && duracionParaPublicar('20', false) === 20 && duracionParaPublicar('20', true) === 15);
+  duracionParaPublicar('auto', true) === -1 && duracionParaPublicar(undefined, false) === -1 && duracionParaPublicar('20', false) === 20
+  // Weëls de hasta 30 s (decisión del dueño, 2026-11-27): 20 cabe; 45 se acota al tope del Weël.
+  && duracionParaPublicar('20', true) === 20 && duracionParaPublicar('45', true) === MAX_WEEL_SEC && duracionParaPublicar('45', false) === 45);
 const edit = await turno('photo', 'Ponme una chaqueta de cuero', [{ questionId: 'publicar', optionId: 'editar' }]);
 check('A7) Editar mi foto: UN paso image.edit con UN resultado (la foto la exige creatorRun: needsInputImage)',
   !edit.question && edit.plan?.steps.length === 1 && edit.plan.steps[0].capability === 'image.edit' && edit.plan.steps[0].input.count === 1);
@@ -65,7 +67,10 @@ check('A10) el bloque de «crear para publicar» no nombra un proveedor ni un mo
 console.log('\n── B · la portada ──');
 const portada = sinComentarios(leer('components/weeai/PortadaWeeAi.tsx'));
 check('B1) tres puertas a «crear para publicar», y ninguna experiencia con nombre (ni Filmmaker, ni Music, ni Studio/Design/Chef/Travel/Fashion/Business/Writer)',
-  (portada.match(/id: '(imagen|video|editar)'/g) || []).length === 3 && !/Filmmaker|Music|Studio|Design|Chef|Travel|Fashion|Business|Writer|PORTADA_DE_WEEAI|WEE_EXPERIENCES|navigate\('Specialist'/.test(portada));
+  (portada.match(/id: '(imagen|video|editar)'/g) || []).length === 3 && !/Filmmaker|Music|Studio|Design|Chef|Travel|Fashion|Business|Writer|PORTADA_DE_WEEAI|WEE_EXPERIENCES/.test(portada)
+  // La caja sin tipo abre el chat de Weë Brain (`Specialist { id: 'brain', goal }`, decisión del dueño 2026-11-27, la vigila
+  // weeai-lanzamiento C1): esa es la única puerta a `Specialist`; ninguna sección con nombre.
+  && !/navigate\('Specialist'(?!, \{ id: 'brain', goal \}\))/.test(portada));
 check('B2) la caja ya no tiene Audio y su «+» no está apagado', !/ondas|kindAudio|deshabilitada: true/.test(portada));
 
 console.log('\n── C · ningún nombre de experiencia a la vista ──');
@@ -87,7 +92,9 @@ check('C4) CONTROL: un HowIMadeIt que pintara aiTools tal cual sería detectado'
 
 console.log('\n── D · Recrear este estilo ──');
 const reglas = leer('firestore.rules');
-check('D1) las reglas admiten el aviso `recreate` con la forma de los de la app', /return \['like', 'comment', 'econtact_request', 'econtact_accepted', 'recreate'\];/.test(reglas));
+// Desde F1 del plan de alter egos (2026-11-23) los avisos de ËContact los escribe el servidor y la app ya no los crea
+// (firestore.rules, `tiposDeAvisoQueCreaLaApp`): la lista de la app es «me gusta», comentario y `recreate`.
+check('D1) las reglas admiten el aviso `recreate` con la forma de los de la app', /return \['like', 'comment', 'recreate'\];/.test(reglas));
 check('D2) el tipo existe en la app, se pinta y se traduce', /\| 'recreate'/.test(leer('services/notificationService.ts'))
   && /case 'recreate': return 'publicar\.notifRecrear'/.test(leer('screens/NotificationsScreen.tsx')) && /case 'recreate':\n\s*return \{ name:/.test(leer('screens/NotificationsScreen.tsx')));
 check('D3) el botón sale solo en lo hecho con WeëAI con la idea a la vista, y abre crear para publicar con la chapa del autor',

@@ -125,7 +125,8 @@ console.log('\n── A · El compositor social, el mismo para todo Weë ──'
   check('110) luego lo que cuenta, y después con qué', crear.indexOf('{renderTextInput()}') < crear.indexOf('{renderAcciones()}'));
   check('110) y al final dónde se comparte', crear.indexOf('{renderAcciones()}') < crear.indexOf('{renderDestinos()}'));
   check('110) los medios se ven antes que las acciones', crear.indexOf('{renderMediaPreview()}') < crear.indexOf('{renderAcciones()}'));
-  check('110) la cabecera dice qué estás haciendo: una palabra, y el Publicar vive solo abajo', />Publicación<\/Text>/.test(crear) && !/styles\.postButton/.test(crear));
+  /* Leyes de UX §2.6 (decisión del dueño, 2026-11-27): la palabra es la del TIPO —Publicación, Weël o Encuesta—, no siempre «Publicación». */
+  check('110) la cabecera dice qué estás haciendo: una palabra (la del tipo), y el Publicar vive solo abajo', /headerTitulo[\s\S]{0,80}>\{t\(isWeel \? 'composer\.kindWeel' : abreEncuesta \? 'composer\.poll' : 'composer\.kindPost'\)\}<\/Text>/.test(crear) && !/styles\.postButton/.test(crear));
   /* El control superior izquierdo dice "Back" y sigue haciendo lo mismo que
      hacía "Cancelar": cerrar la pantalla con `handleClose`. Los "Cancelar" de
      las alertas de permisos no cambian. */
@@ -298,7 +299,7 @@ console.log('\n── B · Un post, varios sitios donde se lee ──');
   check('122) y un vídeo no cuenta como foto', /attachedMedia\.filter\(\(m\) => m\.type === 'image'\)\.length/.test(crearCrudo));
 
   // Un vídeo, quince segundos, comprobados ANTES de subir y sin tocar el archivo.
-  check('123) quince segundos, todos los vídeos', /const maxVideoDurationSeconds = 15;/.test(crearCrudo));
+  check('123) treinta segundos, todos los vídeos (dueño, 2026-11-27)', /const maxVideoDurationSeconds = MAX_WEEL_SEC;/.test(crearCrudo));
   check('123) se rechaza diciendo cuánto dura',
     /t\(isWeel \? 'composer\.weelMaxDuration' : 'composer\.videoMaxDuration',/.test(crearCrudo)
     && /no puede durar más de \{\{maximo\}\} segundos\. Tu video dura \{\{duracion\}\}\./.test(ES.composer.videoMaxDuration)
@@ -400,7 +401,8 @@ console.log('\n── 127 · El workspace "Nueva publicación", rediseñado ─�
   /* Los Cancelar que quedan son los de los permisos: uno en su Alert (galería) y el de la cámara, dentro de confirmAction (ver 110). */
   check('127b) y no volvió Cancelar a la cabecera', !/>Cancelar<\/Text>/.test(crudo) && (crudo.match(/text: 'Cancelar', style: 'cancel'/g) || []).length === 1
     && /confirmAction\(\s*t\('composer\.permissionsNeeded'\),\s*t\('composer\.cameraForPhotos'\)/.test(fs.readFileSync(path.resolve(here, '../../screens/CreateScreen.tsx'), 'utf8')));
-  check('127b) el título es Publicación', /headerTitulo[\s\S]{0,80}>Publicación<\/Text>/.test(crudo) && !/Crear publicación<\/Text>/.test(crudo));
+  /* Leyes de UX §2.6 (2026-11-27): «Publicación» por defecto; con `kind` weel o poll, «Weël» o «Encuesta». */
+  check('127b) el título es Publicación (o el del tipo elegido)', /headerTitulo[\s\S]{0,80}>\{t\(isWeel \? 'composer\.kindWeel' : abreEncuesta \? 'composer\.poll' : 'composer\.kindPost'\)\}<\/Text>/.test(crudo) && !/Crear publicación<\/Text>/.test(crudo));
   check('127b) hay UN solo Publicar (abajo), que se apaga sin contenido y lo anuncia',
     (crudo.match(/onPress=\{handlePublish\}/g) || []).length === 1 && /disabled=\{!canPublish\}[\s\S]{0,500}accessibilityState=\{\{ disabled: !canPublish, busy: isPublishing \}\}/.test(crudo));
   check('127b) sin línea bajo la cabecera: un solo flujo', !/borderBottomWidth/.test(estilos.slice(estilos.indexOf('header: {'), estilos.indexOf('cerrar: {'))));

@@ -424,7 +424,9 @@ console.log('\n── G · Nada se mueve solo ──');
  * hasta un mensaje nuevo ES desplazarse hacia abajo, así que la caja se movía
  * sola con cada respuesta.
  */
-const paginaConPie = (shell.match(/\{pie \? \([\s\S]*?<\/PaginaDeCajas>/) || [])[0] || '';
+/* Desde la portada v2 de WeëAI (d1ae79b0, 2026-11-17) la rama del pie va detrás de la de `fija` (`) : pie ? (`), no al
+   principio de la expresión (`{pie ? (`): se aceptan las dos formas; lo que se mira dentro es lo mismo. */
+const paginaConPie = (shell.match(/(?:\{|\) : )pie \? \([\s\S]*?<\/PaginaDeCajas>/) || [])[0] || '';
 check('41) con la caja anclada, la página no manda apartar la barra',
   !!paginaConPie && !/\{\.\.\.scrollDeBarra\}/.test(paginaConPie));
 check('42) y donde no hay caja anclada la barra sigue apartándose como siempre',

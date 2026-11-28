@@ -18,7 +18,7 @@
  *     destructivo hace el trabajo;
  *   · crear un negocio navega a su perfil sin esperar a ningún botón, y ni dos toques seguidos ni uno después del éxito
  *     crean un segundo negocio; si falla, se avisa y se puede reintentar;
- *   · crear el Perfil Weë vuelve atrás en la web.
+ *   · crear el Perfil Weë enseña su resultado en la web, y su error también.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -284,38 +284,58 @@ console.log('\n── C · El alta de negocios de WeeBiz ya no existe ──');
   check('17) las pantallas de WeeBiz con avisos se retiraron', quedan.length === 0, quedan.join(' · '));
 }
 
-console.log('\n── D · Crear el Perfil Weë vuelve atrás ──');
+console.log('\n── D · Crear el Perfil Weë: el resultado se ve también en la web ──');
+/*
+ * Antes (handleCreate con ensureWeeProfile) crear el Perfil Weë avisaba y volvía atrás. Desde que el Perfil Weë lo crea
+ * el SERVIDOR (alterEgosService.crear, con clave de idempotencia; un solo Perfil Weë por cuenta, decisión del dueño
+ * del 2026-11-27) la pantalla ya no vuelve atrás: enseña dentro de sí misma su pantalla de listo, con «Empezar como»
+ * y «Volver al Perfil Real» (setCreado). Eso se pinta igual en la web y en el teléfono. Lo que esta suite sigue
+ * vigilando es lo suyo: que ningún resultado dependa de un Alert.alert, y que el error se VEA en la web (notify).
+ */
 {
   const fn = funcionDe('screens/WeeProfileCreationScreen.tsx', 'handleCreate');
   check('29) WeeProfileCreationScreen#handleCreate existe', !!fn);
   if (fn) {
     check('30) ya no queda un Alert.alert dentro', alertasDentro(fn).length === 0, alertasDentro(fn).join(' · '));
-    const correr = async (plataforma) => {
+    class ErrorDeAlterEgo extends Error { constructor(motivo) { super(motivo); this.motivo = motivo; } }
+    const correr = async (plataforma, falla = null) => {
       reiniciar();
       const n = plataforma === 'web' ? WEB : MOVIL;
       const navigation = { goBack: espia() };
-      const usersService = { ensureWeeProfile: espia(async () => ({ perfil: { id: 'hidi_u1' }, creado: true })) };
+      const alterEgosService = { crear: espia(async () => { if (falla) throw falla; return { uid: 'ae_u1' }; }) };
+      const usersService = { update: espia(), getManyByUids: espia(async () => [{ id: 'ae_u1', displayName: 'Geo' }]) };
       const setWeeProfile = espia();
+      const setCreado = espia();
+      const setIsCreating = espia();
       const h = ejecutable(fn.nodo.getText(fn.src), {
-        canCreate: true, user: { uid: 'u1' }, realProfile: { id: 'u1' }, setIsCreating: espia(), console: consola,
-        identidadWeeDe: (uid) => `hidi_${uid}`, selectedAvatarType: 'predefined', customAvatarUri: null, isDiceBearUrl: () => false,
+        canCreate: true, user: { uid: 'u1' }, realProfile: { id: 'u1' }, setIsCreating, console: consola,
+        claveDelIntento: { current: 'ae-1' }, alterEgosService, ErrorDeAlterEgo,
+        claveDeErrorDeAlterEgo: (m) => (m === 'limite-alcanzado' ? 'alterEgo.errorLimit' : 'alterEgo.errorGeneric'),
+        AVATAR_DE_ALTER_EGO: 'male', selectedAvatarType: 'predefined', customAvatarUri: null, isDiceBearUrl: () => false,
         uploadProfileImageFromUri: espia(), usersService, displayName: 'Geo', bio: '', selectedAvatarId: 'male', setWeeProfile,
-        t, navigation, Alert: { alert: (...a) => n.registro.alertas.push(a) }, notify: n.notify,
+        setCreado, t, navigation, Alert: { alert: (...a) => n.registro.alertas.push(a) }, notify: n.notify,
       });
       await h();
       await ticks();
-      return { navigation, setWeeProfile, registro: n.registro };
+      return { navigation, setWeeProfile, setCreado, setIsCreating, registro: n.registro };
     };
     {
-      const { navigation, setWeeProfile } = await correr('web');
-      check('31) en la web, crear el Perfil Weë avisa y vuelve atrás',
-        setWeeProfile.llamadas.length === 1 && navigation.goBack.llamadas.length === 1
-        && ventana.avisos.some((a) => /onboarding\.weeCreatedTitle/.test(a) && /onboarding\.weeCreated\b/.test(a)), JSON.stringify(ventana.avisos));
+      const { setWeeProfile, setCreado, registro } = await correr('web');
+      check('31) en la web, crear el Perfil Weë lo añade a las caras y enseña su pantalla de listo (sin depender de ningún diálogo)',
+        setWeeProfile.llamadas.length === 1 && setCreado.llamadas.length === 1 && setCreado.llamadas[0][0]?.uid === 'ae_u1'
+        && registro.alertas.length === 0 && ventana.avisos.length === 0, JSON.stringify(setCreado.llamadas));
     }
     {
-      const { navigation, registro } = await correr('ios');
-      check('32) en el teléfono, el mismo aviso y la misma vuelta',
-        navigation.goBack.llamadas.length === 1 && registro.alertas.length === 1 && registro.alertas[0][0] === 'onboarding.weeCreatedTitle');
+      const { setCreado, setIsCreating } = await correr('web', new ErrorDeAlterEgo('limite-alcanzado'));
+      check('32) en la web, si el servidor lo rechaza, el aviso se VE (common.error + el motivo traducido) y el indicador se apaga',
+        setCreado.llamadas.length === 0 && ventana.avisos.some((a) => /common\.error/.test(a) && /alterEgo\.errorLimit/.test(a))
+        && setIsCreating.llamadas.at(-1)?.[0] === false, JSON.stringify(ventana.avisos));
+    }
+    {
+      const { registro } = await correr('ios', new Error('interno'));
+      check('33) en el teléfono, el mismo aviso, sin texto técnico',
+        registro.alertas.length === 1 && registro.alertas[0][0] === 'common.error' && registro.alertas[0][1] === 'alterEgo.errorGeneric',
+        JSON.stringify(registro.alertas));
     }
   }
 }
@@ -326,16 +346,16 @@ console.log('\n── E · El arreglo es el canónico ──');
   const ARCHIVOS = ['components/PostCard.tsx', 'screens/InboxScreen.tsx',
     'screens/CommunitiesManagementScreen.tsx', 'screens/WeeProfileCreationScreen.tsx'];
   const sinNotify = ARCHIVOS.filter((a) => !/import \{[^}]*\b(?:confirmAction|notify)\b[^}]*\} from '\.\.\/utils\/notify';/.test(leer(a)));
-  check('33) los cuatro archivos usan utils/notify.ts', sinNotify.length === 0, sinNotify.join(' · '));
+  check('34) los cuatro archivos usan utils/notify.ts', sinNotify.length === 0, sinNotify.join(' · '));
   const propios = ARCHIVOS.filter((a) => /window\.(?:confirm|alert)\(/.test(leer(a)));
-  check('34) y ninguno llama a window.confirm/window.alert por su cuenta', propios.length === 0, propios.join(' · '));
+  check('35) y ninguno llama a window.confirm/window.alert por su cuenta', propios.length === 0, propios.join(' · '));
   /* CONTROL: la prueba ve el fallo. Un manejador con su trabajo dentro de un Alert.alert, en la web, no hace nada. */
   const control = ts.createSourceFile('c.tsx', "const borrar = () => { Alert.alert('a', 'b', [{ text: 'x', style: 'destructive', onPress: () => hacer() }]); };", ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let nodo = null;
   ts.forEachChild(control, function v(n) { if (!nodo && ts.isArrowFunction(n)) nodo = n; ts.forEachChild(n, v); });
   const hacer = espia();
   ejecutable(nodo.getText(control), { Alert: { alert() {} }, hacer })();
-  check('35) control: con el Alert.alert de react-native-web, el trabajo del botón no ocurre', hacer.llamadas.length === 0
+  check('36) control: con el Alert.alert de react-native-web, el trabajo del botón no ocurre', hacer.llamadas.length === 0
     && alertasDentro({ nodo, src: control }).length === 1);
 }
 

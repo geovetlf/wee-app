@@ -297,8 +297,14 @@ console.log('\n── El muro no es una pila de tarjetas ──');
    * botones o datos, esto lo caza.
    */
   /* La BANDERA, no el estilo que se llama igual: se declara, decide la medida y elige el envoltorio (dos veces, con el repost que carga). */
-  const usos = (tarjeta.match(/(?<!styles\.)\benMuro\b(?!:)/g) || []).length;
+  /* `enMuro=` es la PROP de la tarjeta de titular (motores de contenido, 2026-11-26): el despachador PublicacionOTitular
+   * le pasa la variante tal cual, para el mismo envoltorio. Se cuenta aparte y se exige que solo la reenvíe. */
+  const usos = (tarjeta.match(/(?<!styles\.)\benMuro\b(?![:=])/g) || []).length;
   check('14) la variante solo toca el envoltorio y la medida', usos === 6, `${usos} usos de la bandera`);
+  /* Desde el 2026-11-27 el titular va DENTRO de PostCard (incrustado): toma el envoltorio de PostCard y no recibe la variante. */
+  check('14) el titular de un motor va incrustado en PostCard (su envoltorio es el de PostCard)',
+    (tarjeta.match(/\benMuro=/g) || []).length === 0
+    && /<TarjetaDeTitular post=\{post\} incrustada \/>/.test(tarjeta));
   check('14) nada se deja de pintar en un muro', !/enMuro && </.test(tarjeta) && !/!enMuro &&/.test(tarjeta) && !/enMuro \?\s*null/.test(tarjeta));
   /* Las acciones siguen siendo las mismas, y siguen fuera de cualquier caja. */
   check('14) las acciones siguen ahí, sin caja propia', /styles\.actions/.test(tarjeta) && /actions: \{\s*flexDirection: 'row',/.test(estilos) && !/actions: \{[\s\S]{0,160}(borderWidth|backgroundColor)/.test(estilos));

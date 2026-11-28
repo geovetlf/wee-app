@@ -344,54 +344,49 @@ console.log('\n── F2 · El Home es un solo muro ──');
    * y las publicaciones, que solo acota el muro. Tocar una sección cambia
    * `feedFilter` y nada más: ni navega, ni abre Weëls, ni cambia de página.
    */
-  const carruselNativo = nativo.slice(nativo.indexOf('const renderFeedFilters = () => ('), nativo.indexOf('const filteredFeedPosts'));
-  check('33c) las pastillas del muro (Para ti · Creatividad) son un filtro del Wäll, por dentro: no navegan',
-    /<ScrollView\s*\n\s*horizontal\s*\n\s*showsHorizontalScrollIndicator=\{false\}/.test(leer('components/inicio/PastillasDelFeed.tsx'))
-    && /directionalLockEnabled/.test(leer('components/inicio/PastillasDelFeed.tsx')) && /HOME_FEED_TABS\.map\(\(f\) => \{/.test(leer('components/inicio/PastillasDelFeed.tsx'))
-    && /onPress=\{\(\) => onSelect\(f\.id\)\}/.test(leer('components/inicio/PastillasDelFeed.tsx'))
-    && !/navigate\(|abrirElVisor|scrollTo\(/.test(leer('components/inicio/PastillasDelFeed.tsx')) && /const renderFeedFilters = \(\) => <PastillasDelFeed puesto=\{feedFilter\} onSelect=\{setFeedFilter\} \/>;/.test(nativo));
   /*
-   * Selección múltiple con la MISMA lógica en las dos plataformas: el estado es
-   * la lista de secciones puestas (vacía = "Todo"), cada pastilla pregunta a
-   * `estaActiva`, cada toque pasa por `alternarSeccion` y el muro por
-   * `filterBySections`. Nada de eso se reimplementa en las pantallas.
+   * LAS PASTILLAS SALIERON DEL HOME (portada v2 de WeëAI, d1ae79b0, 2026-11-17: «Home … sin chip de Brain ni pastillas
+   * del muro»), y la tarjeta de WeëAI también (Opción 0+, decisión del dueño del 2026-11-24). El Home es cabecera ·
+   * atajos · muro. La pieza `components/inicio/PastillasDelFeed.tsx` sigue existiendo, sin montar, y el muro se sigue
+   * acotando por la MISMA lógica (`feedFilters`), puesta en «Para ti»: el muro entero, más las preferencias de los
+   * titulares («Tus secciones», 2026-11-27). Si el dueño las devuelve, esta comprobación tiene que cambiar.
    */
-  check('33c) y el muro se acota con él, en el acto: entero con «Para ti», las secciones creativas con «Creatividad»',
+  check('33c) las pastillas del muro ya no se montan en el Home (d1ae79b0, 2026-11-17): ni en nativo ni en la web',
+    !/<PastillasDelFeed|renderFeedFilters/.test(nativo) && !/<PastillasDelFeed|renderFeedFilters/.test(web)
+    && /HOME_FEED_TABS\.map\(\(f\) => \{/.test(leer('components/inicio/PastillasDelFeed.tsx')));
+  check('33c) y el muro sale entero, «Para ti», por la lógica de siempre (feedFilters) más «Tus secciones»',
     /const \[feedFilter, setFeedFilter\] = useState<HomeFeedId>\('paraTi'\);/.test(nativo)
-    && /const activa = f\.id === puesto;/.test(leer('components/inicio/PastillasDelFeed.tsx'))
-    && /const filteredFeedPosts = useMemo\(\(\) => filterBySections\(feedPosts, seccionesDelFeed\(feedFilter\)\), \[feedPosts, feedFilter\]\);/.test(nativo)
+    && /const filteredFeedPosts = useMemo\(\(\) => aplicarPreferencias\(filterBySections\(feedPosts, seccionesDelFeed\(feedFilter\)\), prefsDeSecciones, paisDeTitulares, idiomaDeTitulares\)/.test(nativo)
     && /data=\{filteredFeedPosts\}/.test(arbolNativo)
-    && /\{ id: 'paraTi', clave: 'home\.feedForYou', secciones: \[\] \}/.test(leer('utils/feedFilters.ts'))
-    && /SECCIONES_CREATIVAS: SeccionesElegidas = \['studio', 'travel', 'music', 'chef', 'design', 'business'\]/.test(leer('utils/feedFilters.ts')));
+    && /\{ id: 'paraTi', clave: 'home\.feedForYou', secciones: \[\] \}/.test(leer('utils/feedFilters.ts')));
   check('33c) en la web, lo mismo',
     /const \[feedFilter, setFeedFilter\] = useState<HomeFeedId>\('paraTi'\);/.test(web)
-    && /<PastillasDelFeed puesto=\{feedFilter\} onSelect=\{setFeedFilter\} \/>/.test(web)
-    && /const filteredPosts = useMemo\(\(\) => filterBySections\(posts, seccionesDelFeed\(feedFilter\)\), \[posts, feedFilter\]\);/.test(web)
+    && /const filteredPosts = useMemo\(\(\) => aplicarPreferencias\(filterBySections\(posts, seccionesDelFeed\(feedFilter\)\), prefsDeSecciones, paisDeTitulares, idiomaDeTitulares\)/.test(web)
     && /filteredPosts\.map\(\(post\) =>/.test(web));
   /* Control: la lógica de selección está en un solo sitio; las pantallas no la duplican. */
   check('33c) control: las pantallas no reimplementan la selección',
     !/feedFilter\.includes|feedFilter === f\.id|feedFilter\.filter\(/.test(nativo) && !/feedFilter\.includes|feedFilter === f\.id|feedFilter\.filter\(/.test(web)
     && /export const alternarSeccion/.test(leer('utils/feedFilters.ts')) && /export const filterBySections/.test(leer('utils/feedFilters.ts')));
-  /* Control: el carrusel va DESPUÉS de la fila de Weëls y ANTES del muro, y la fila no sabe nada de él. */
-  check('33c) control: van entre la tarjeta de WeëAI y el muro',
-    cabecera.indexOf('renderWeeAi()') > 0 && cabecera.indexOf('renderWeeAi()') < cabecera.indexOf('renderFeedFilters()')
-    && web.indexOf('<TarjetaWeeAi ') < web.indexOf('<PastillasDelFeed ') && web.indexOf('<PastillasDelFeed ') < web.indexOf('filteredPosts.map((post) =>')
+  /* Control: entre los atajos y el muro solo va la publicación promocionada (Boost); ni WeëAI, ni pastillas, y la fila de Weëls no sabe nada del filtro. */
+  check('33c) control: entre los atajos y el muro solo va la publicación promocionada',
+    !/renderWeeAi|<TarjetaWeeAi/.test(cabecera) && /<PromotedSlot /.test(cabecera)
+    && web.indexOf('<PestanasDeInicio ') < web.indexOf('<PromotedSlot ') && web.indexOf('<PromotedSlot ') < web.indexOf('filteredPosts.map((post) =>')
     && !/feedFilter|HOME_SECTION_FILTERS/.test(fila));
   check('33c) la publicación ya no pinta la etiqueta de la experiencia (WeëStudio…), pero conserva el WeeTag de comunidad y de lugar',
     /import WeeTag from '\.\/WeeTag';/.test(publicacion) && !/seccionDe\(post\)/.test(publicacion)
     && !/icono="sparkles-outline"/.test(publicacion) && /<WeeTag nombre=\{nombreDeComunidad\(community, t, locale\)\}/.test(publicacion));
   /* El orden del Home: saludo · compositor · fila de Weëls · carrusel de secciones, y debajo el Wäll. */
-  check('33d) el Home nativo: cabecera y atajos fijos arriba; en la lista, WeëAI · pastillas, y debajo el Wäll',
+  /* Home 0+ (2026-11-24) sobre la portada v2 (2026-11-17): cabecera y atajos fijos arriba; en la lista, la promocionada y el Ẅall. */
+  check('33d) el Home nativo: cabecera y atajos fijos arriba; en la lista, la promocionada, y debajo el Ẅall',
     nativo.indexOf('<Header') > 0 && nativo.indexOf('<Header') < nativo.indexOf('<PestanasDeInicio ')
-    && cabecera.indexOf('renderWeeAi()') > 0 && cabecera.indexOf('renderWeeAi()') < cabecera.indexOf('renderFeedFilters()')
-    && !/renderHero|renderComposer|renderWeelsRow/.test(cabecera)
+    && /<PromotedSlot /.test(cabecera)
+    && !/renderHero|renderComposer|renderWeelsRow|renderWeeAi|renderFeedFilters/.test(cabecera)
     && !/renderTabBar/.test(cabecera) && /renderItem=\{renderPostItem\}/.test(nativo));
-  const entreFilaYMuro = web.slice(web.indexOf('<WeelsRow '), web.indexOf('filteredPosts.map((post) =>'));
-  check('33d) y en la web lo mismo: cabecera · atajos · WeëAI · pastillas · muro, y nada más entre la tarjeta y el muro',
+  check('33d) y en la web lo mismo: cabecera · atajos · promocionada · muro, y nada más entre los atajos y el muro',
     web.indexOf('<Header') > 0 && web.indexOf('<Header') < web.indexOf('<PestanasDeInicio ')
-    && web.indexOf('<PestanasDeInicio ') < web.indexOf('<TarjetaWeeAi ') && web.indexOf('<TarjetaWeeAi ') < web.indexOf('<PastillasDelFeed ')
-    && web.indexOf('<PastillasDelFeed ') < web.indexOf('filteredPosts.map((post) =>')
-    && !/<HomeGreeting|<ComposerEntry|<WeelsRow/.test(web) && !/selectorZona|role="tab"|estiloDePagina/.test(web.slice(web.indexOf('<TarjetaWeeAi '), web.indexOf('filteredPosts.map((post) =>'))));
+    && web.indexOf('<PestanasDeInicio ') < web.indexOf('<PromotedSlot ') && web.indexOf('<PromotedSlot ') < web.indexOf('filteredPosts.map((post) =>')
+    && !/<HomeGreeting|<ComposerEntry|<WeelsRow|<TarjetaWeeAi|<PastillasDelFeed/.test(web)
+    && !/selectorZona|role="tab"|estiloDePagina/.test(web.slice(web.indexOf('<PestanasDeInicio '), web.indexOf('filteredPosts.map((post) =>'))));
   /* Las dos puertas de la fila: cualquier tarjeta y "Ver todos →" abren WeëlsScreen. */
   check('33e) en la fila, las tarjetas y "Ver todos →" llaman a la misma puerta',
     (fila.match(/onPress=\{onOpenWeels\}/g) || []).length >= 3 && /accessibilityLabel=\{t\('weels\.seeAll'\)\}/.test(fila));
@@ -1066,7 +1061,8 @@ console.log('\n── L · La transición Real ↔ Weë ──');
   /* Sin notas: la cabecera cuenta su propia historia y nombra lo que ya no usa. */
   const sinNotas = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   const codigo = sinNotas(cabecera) + sinNotas(utilGesto);
-  const mitad = /<Pressable\s*\n\s*key=\{opcion\.id\}[\s\S]{0,2200}?<\/Pressable>/.exec(cabecera)?.[0] ?? '';
+  /* Con los alter egos (2026-11-23) la mitad Weë lleva su avatar, su nombre y ▾: el botón es más largo que antes. */
+  const mitad = /<Pressable\s*\n\s*key=\{opcion\.id\}[\s\S]{0,4000}?<\/Pressable>/.exec(cabecera)?.[0] ?? '';
   check('102) cada mitad sigue siendo el mismo botón, con su toque de siempre',
     mitad.length > 0 && /onPress=\{\(\) => tocarMitad\(opcion\.id\)\}/.test(mitad)
     && /hitSlop=\{\{ top: 10, bottom: 10, left: 4, right: 4 \}\}/.test(mitad));
@@ -1130,7 +1126,7 @@ console.log('\n── L · La transición Real ↔ Weë ──');
    */
   check('103) tras un deslizamiento, el toque se consume y no deshace nada',
     /alTocar\(\): boolean \{\s*if \(deslizado\) \{\s*deslizado = false;\s*return false;\s*\}\s*return true;/.test(utilGesto)
-    && /if \(maquina\.alTocar\(\)\) elegirIdentidad\(destino\);/.test(cabecera));
+    && /const tocarMitad = \(destino: 'real' \| 'hidi'\) => \{\s*if \(!maquina\.alTocar\(\)\) return;/.test(cabecera));
   /* Cada mitad sigue anunciándose como botón, con su estado. */
   check('103) las mitades siguen anunciándose y siendo pulsables',
     /accessibilityRole="button"/.test(mitad) && /accessibilityState=\{\{ selected: puesta \}\}/.test(mitad) && /aria-selected=\{puesta\}/.test(mitad));
@@ -1144,7 +1140,7 @@ console.log('\n── L · La transición Real ↔ Weë ──');
     /* Dos llamadas y solo dos: la del deslizamiento y la del toque. */
     (cabecera.match(/elegirIdentidad\(/g) || []).length === 2
     && /alDeslizar\.current = \(direccion\) => elegirIdentidad\(identidadDelGesto\(direccion\)\);/.test(cabecera)
-    && /if \(maquina\.alTocar\(\)\) elegirIdentidad\(destino\);/.test(cabecera));
+    && /if \(!maquina\.alTocar\(\)\) return;[\s\S]{0,400}?setHojaDeCaras\(true\);\s*return;\s*\}\s*elegirIdentidad\(destino\);/.test(cabecera));
   check('104) y la píldora no tiene estado propio: lee la identidad de verdad',
     /const puesta = activeProfileType === opcion\.id;/.test(cabecera)
     && !/useState<'real' \| 'hidi'>/.test(cabecera));
@@ -1172,7 +1168,9 @@ console.log('\n── L · La transición Real ↔ Weë ──');
   check('105) control: no queda ni rastro de la instrumentación temporal',
     !/WEE_GESTURE_DEBUG|console\.log|__DEV__|diagnostico|Diagnostico|rastro|lineaDe|registrarCoordenadas|fisicaDe|conSigno/.test(cabecera)
     && !/TOUCHES_DOWN|TOUCHES_MOVE|STATE_BEFORE|STATE_AFTER|CHANGE_REQUEST|THRESHOLD|COORDS/.test(cabecera)
-    && !/useState/.test(cabecera) && !/console\./.test(utilGesto));
+    /* El único estado es abrir o cerrar la hoja «Cambiar de cara» (alter egos, 2026-11-23): no es una copia de la identidad. */
+    && (cabecera.match(/useState\(/g) || []).length === 1 && /const \[hojaDeCaras, setHojaDeCaras\] = useState\(false\);/.test(cabecera)
+    && !/console\./.test(utilGesto));
   /*
    * Control: esto es SOLO el selector del encabezado. Ni el Home ni sus
    * pantallas recuperan un pager, y el gesto no vive en ninguna de las dos.
@@ -1421,7 +1419,8 @@ console.log('\n── M · La marca en el centro del Home ──');
    * Un solo logo. El de la fila y el del centro son excluyentes: `!conMarca` y
    * `conMarca`. Si los dos pudieran salir a la vez habría dos logos.
    */
-  check('105) el logo no se duplica', /\{!conMarca && \(/.test(cabecera) && /\{conMarca && \(/.test(cabecera));
+  /* Coordinación UX (2026-11-28): en la portada de escritorio la barra lateral ya lleva el logo, así que la fila tampoco lo pinta. */
+  check('105) el logo no se duplica', /\{!conMarca && (?:!portadaDeEscritorio && )?\(/.test(cabecera) && /\{conMarca && \(/.test(cabecera));
   check('106) y hace lo de siempre al tocarlo', (cabecera.match(/onPress=\{handleLogoPress\}/g) || []).length === 2);
 
   /*
@@ -1439,9 +1438,9 @@ console.log('\n── M · La marca en el centro del Home ──');
    * contra 275. Nunca se tocan, y en ningún ancho hay un punto de ruptura: es
    * una resta con el ancho real.
    */
-  /* 126 → 90 al irse la campana: ese sitio se le devuelve a la marca. */
+  /* 126 → 90 al irse la campana: ese sitio se le devuelve a la marca. Y 90 → 140 con los alter egos (2026-11-23): la mitad Weë lleva avatar, nombre y ▾. */
   check('106b) la marca no puede meterse debajo de los controles',
-    /const ANCHO_CON_SELECTOR = scale\(90\);/.test(cabecera) && /const ANCHO_SIN_SELECTOR = scale\(52\);/.test(cabecera)
+    /const ANCHO_CON_SELECTOR = scale\(140\);/.test(cabecera) && /const ANCHO_SIN_SELECTOR = scale\(52\);/.test(cabecera)
       && /anchoDePantalla - \(conSelectorDeIdentidad \? ANCHO_CON_SELECTOR : ANCHO_SIN_SELECTOR\) \* 2/.test(cabecera)
       && /<View style=\{\[styles\.marca, \{ maxWidth: anchoDeLaMarca \}\]\}/.test(cabecera));
   check('106b) y el hueco se recalcula con el ancho de verdad, no con un breakpoint',
@@ -1934,14 +1933,19 @@ console.log('\n── Q · El Home va directo a "Crear publicación" ──');
    * aquí se vigila el cableado del Home: que las dos pantallas lo pidan, a
    * dónde llevan y que el compositor sea uno.
    */
-  check('164) el Home nativo pide la tarjeta de WeëAI con su puerta a Weë Brain', /<TarjetaWeeAi variante="portada" onOpenWeeAi=\{[^}]*\} onOpenBrain=\{\(\) => irAlPrincipal\('Specialist', \{ id: 'brain' \}\)\} \/>/.test(nativo));
-  check('165) y la portada web también', /<TarjetaWeeAi variante="portada" onOpenWeeAi=\{[^}]*\} onOpenBrain=\{abrirBrain\} \/>/.test(web));
-
-  /* 3 y 4: la pregunta y el "+" acaban en el MISMO handler, y ese handler navega. */
-  const handlerNativo = nativo.slice(nativo.indexOf('const handleCompose ='), nativo.indexOf('const handleCompose =') + 400);
-  const handlerWeb = web.slice(web.indexOf('const handleCompose ='), web.indexOf('const handleCompose =') + 200);
-  check('166) en nativo la puerta abre Weë Brain (Specialist brain) en la pila principal, sin texto ni adjuntos', /irAlPrincipal\('Specialist', \{ id: 'brain' \}\)/.test(nativo) && /const mainNavigation = navigation\.getParent\(\)\?\.getParent\(\);/.test(nativo));
-  check('167) en web la puerta abre Weë Brain igual, y la tarjeta no tiene campo de texto ni lleva nada', /const abrirBrain = \(\) => navigation\.navigate\('Specialist', \{ id: 'brain' \}\);/.test(web)
+  /*
+   * 164-167 vigilaban la tarjeta de WeëAI del Home con su puerta a Weë Brain. La portada v2 (d1ae79b0, 2026-11-17)
+   * quitó el chip de Brain y el Home 0+ (decisión del dueño, 2026-11-24) quitó la tarjeta: WeëAI es una fila del ☰ y
+   * de la barra lateral. Lo que queda que vigilar es que ninguna de las dos vuelva sola y que Brain se siga abriendo
+   * desde WeëAI, no desde el Home.
+   */
+  check('164) el Home nativo ya no pide la tarjeta de WeëAI ni su puerta a Weë Brain (Home 0+, 2026-11-24)',
+    !/<TarjetaWeeAi|onOpenBrain/.test(nativo));
+  check('165) y la portada web tampoco', !/<TarjetaWeeAi|onOpenBrain|abrirBrain/.test(web));
+  check('166) en nativo el Home no abre Weë Brain por su cuenta, y sigue subiendo a la pila principal para lo que navega',
+    !/irAlPrincipal\('Specialist', \{ id: 'brain' \}\)/.test(nativo) && /const mainNavigation = (?:navigation|tabNavigation)\??\.getParent\(\)/.test(nativo));
+  check('167) en web tampoco, y la tarjeta (sin montar) sigue sin campo de texto ni lógica de Brain',
+    !/navigation\.navigate\('Specialist', \{ id: 'brain' \}\)/.test(web)
     && !/<TextInput|onChangeText|goal|adjuntos/.test(leer('components/inicio/TarjetaWeeAi.tsx')) && !/BrainChatScreen|brainService/.test(leer('components/inicio/TarjetaWeeAi.tsx') + nativo + web));
   /*
    * Sube DOS niveles a propósito: hay un `Create` en la barra de pestañas que
@@ -2005,12 +2009,10 @@ console.log('\n── Q · El Home va directo a "Crear publicación" ──');
    */
   /* La cabecera de la lista es el orden del Home; ya no hay pestañas, y los filtros van al final. */
   const cabeceraDelHome = nativo.slice(nativo.indexOf('const listHeader'), nativo.indexOf('const renderPostItem'));
-  /* Rediseño del 2026-11-15: la cabecera de la lista es WeëAI y las pastillas; saludo, compositor y fila de Weëls salieron del Home. */
-  const bloques = ['renderWeeAi()', 'renderFeedFilters()'];
-  check('180) el Home mantiene su orden: WeëAI · pastillas, y debajo el muro',
-    bloques.every((b, i) => cabeceraDelHome.indexOf(b) >= 0 && (i === 0 || cabeceraDelHome.indexOf(bloques[i - 1]) < cabeceraDelHome.indexOf(b)))
-    && !/renderTabBar|renderHero|renderComposer|renderWeelsRow/.test(cabeceraDelHome),
-    bloques.filter((b) => cabeceraDelHome.includes(b)).join(' · '));
+  /* Rediseño del 2026-11-15, portada v2 (2026-11-17) y Home 0+ (2026-11-24): la cabecera de la lista es solo la publicación promocionada; WeëAI, pastillas, saludo, compositor y fila de Weëls salieron del Home. */
+  check('180) el Home mantiene su orden: la promocionada, y debajo el muro',
+    /<PromotedSlot /.test(cabeceraDelHome)
+    && !/renderTabBar|renderHero|renderComposer|renderWeelsRow|renderWeeAi|renderFeedFilters/.test(cabeceraDelHome));
   check('180) y el muro va después, como contenido de la lista', /ListHeaderComponent=\{listHeader\}/.test(nativo) && /renderItem=\{renderPostItem\}/.test(nativo));
 
   check('178) la barra cerrada del Home es el "+" y la pregunta, sin chevron',

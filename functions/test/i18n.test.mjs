@@ -664,9 +664,10 @@ console.log('\n── J · Fase 2 · los módulos migrados ──');
   /*
    * Dieciséis desde el rediseño del 2026-11-15: a las trece se suman Inicio / Wäll, Explorar, MyWeës e Historial, y
    * WeëAI pasa a tomar su nombre de `nav.weeAi` (era `menu.creator`). Dieciocho entradas en total, todas con clave.
+   * Diecinueve desde el 2026-11-17 (a0a647af): «Idioma» entra en el menú con la clave de su pantalla, `language.title`.
    */
-  check('55) Burger · las dieciséis opciones del módulo `menu` tienen clave, y las dieciocho del catálogo, alguna',
-    (menu.match(/clave: 'menu\./g) || []).length === 16 && (menu.match(/^  \w+: \{ id: '\w+', icono: '\w+', clave: '[a-z]+\.[A-Za-z]+'/gm) || []).length === 18);
+  check('55) Burger · las dieciséis opciones del módulo `menu` tienen clave, y las diecinueve del catálogo, alguna',
+    (menu.match(/clave: 'menu\./g) || []).length === 16 && (menu.match(/^  \w+: \{ id: '\w+', icono: '\w+', clave: '[a-z]+\.[A-Za-z]+'/gm) || []).length === 19);
   const exps = leer("constants/weeExperiences.ts");
   check('56) y las once experiencias describen por clave',
     (exps.match(/claveDescripcion: 'creator\./g) || []).length === 11);

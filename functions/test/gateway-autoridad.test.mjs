@@ -247,9 +247,18 @@ console.log('\n── D · Lo que el legacy hace y la frontera no: el gap medido
       .every((f) => !/S6|gatewayDeWee|runCapability/.test(leer(`functions/src/${f}`))));
   check('D) ni el modelo de cobro: el Gateway del Core sigue sin cobrar nada',
     !/spendCredits|holdCredits/.test(CORE + sinComentarios(leer('functions/src/engine/gateway.ts'))));
+  /*
+   * Filmmaker D1 (commit 7552a2a8, «contratos sin cablear al Core»): `seedance-capacidades.ts` declara lo que cada
+   * modelo Seedance acepta contra el CONTRATO puro `core/model-capability.ts` (tipos y constantes, sin ejecución).
+   * Ese único contrato se admite; cualquier otro import del Core, o `crearGateway`, sigue cayendo. Los comentarios
+   * no cuentan: nombrar el archivo en un comentario no es importarlo.
+   */
   check('D) ni los adaptadores', (() => {
     const p = path.resolve(RAIZ, 'functions/src/engine/providers');
-    return fs.readdirSync(p).filter((f) => f.endsWith('.ts')).every((f) => !/crearGateway|core\//.test(leer(`functions/src/engine/providers/${f}`)));
+    return fs.readdirSync(p).filter((f) => f.endsWith('.ts')).every((f) => {
+      const s = sinComentarios(leer(`functions/src/engine/providers/${f}`)).replace(/from '\.\.\/\.\.\/core\/model-capability'/g, '');
+      return !/crearGateway|core\//.test(s);
+    });
   })());
 
   check('esta suite está en la cadena de `npm test`', /gateway-autoridad\.test\.mjs/.test(leer('functions/package.json')));

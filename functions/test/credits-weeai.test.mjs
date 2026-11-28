@@ -121,9 +121,13 @@ const conPildora = fs.readdirSync(path.resolve(RAIZ, 'components'), { recursive:
  * La quinta es la cabecera de la biblioteca (N, 2026-11-05): «Mis creaciones», «Mis proyectos» y un proyecto, en la
  * App, montan el marco `sinFranjaSuperior` y el saldo lo dibuja su cabecera; no hay dos en la misma pantalla.
  */
+/*
+ * La sexta es la cabecera de la portada v2 de WeëAI (d1ae79b0, 2026-11-17, referencia del dueño): WeeCreatorScreen monta
+ * el marco `sinFranjaSuperior` y la portada dibuja su cabecera con `CreditsPill` (el mismo `useWallet()`); no hay dos.
+ */
 check('11) solo las cabeceras la dibujan: el marco de Weë AI y las dos de sección',
   /* La cuarta es el marco de Weë versión creator: sus secciones no dibujan otra (`saldoALaVista`). */
-  conPildora.length === 5 && conPildora.every((f) => /CreatorShell|CabeceraDeSeccion|CabeceraDeWeeBrain|MarcoProfesional|CabeceraDeBiblioteca/.test(f)),
+  conPildora.length === 6 && conPildora.every((f) => /CreatorShell|CabeceraDeSeccion|CabeceraDeWeeBrain|MarcoProfesional|CabeceraDeBiblioteca|CabeceraDePortada/.test(f)),
   conPildora.join(' · '));
 /* Y ninguna pantalla se pone dos: la de Weë Brain sustituye a la común, no se suma. */
 const brain = leer('screens/BrainChatScreen.tsx');

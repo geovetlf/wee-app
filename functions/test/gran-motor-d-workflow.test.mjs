@@ -366,7 +366,19 @@ const check = (nombre, ok, evidencia = '') => { if (!ok) fallos++; process.stdou
   const fuentes = recorre(path.join(here, '../src')).map((f) => [path.relative(path.join(here, '..'), f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, ' ')]);
   const llamanARecuperar = fuentes.filter(([f, t]) => /barrerRecuperables\s*\(/.test(t) && !f.endsWith('job/worker.ts'));
   const evaluanFueraDelCore = fuentes.filter(([f, t]) => /\bmotor\.evaluar\(|\bengine\.evaluar\(/.test(t) && !f.startsWith('src/core/'));
-  check('N6 ESTADO CONOCIDO (D-J1, decisión del dueño): `barrerRecuperables` NO lo llama ningún código desplegado, y la única evaluación fuera del Core es la del trabajador al reclamar', llamanARecuperar.length === 0 && evaluanFueraDelCore.every(([f]) => f === 'src/job/worker.ts'), `llamadores: ${llamanARecuperar.map(([f]) => f).join(',') || 'ninguno'} · evalúan: ${evaluanFueraDelCore.map(([f]) => f).join(',')}`);
+  /*
+   * Porte de Filmmaker (44c36e63 / e4a3843f, decisión del dueño 2026-09-28 «CERRAR EL FILMMAKER ENGINE», D11) añade dos
+   * evaluadores con nombre y apellido, y ninguno es una recuperación por barrido desplegada:
+   *   · creator/cancelacionDeToma.ts — `cancelarToma` evalúa UN trabajo cuando su dueño pide cancelarlo (por generateVideo);
+   *     su barrido `terminarCancelacionesPendientes` no lo llama nadie;
+   *   · creator/renders.ts — ARCHIVADO (2026-11-23): `renders`/`renderWorker` no se exportan desde index.ts.
+   * Si cualquiera de esas dos condiciones deja de cumplirse, o aparece un tercer evaluador, N6 vuelve a caer.
+   */
+  const indice = fuentes.find(([f]) => f === 'src/index.ts')[1];
+  const barridoDeCancelacionesSinLlamar = fuentes.every(([f, t]) => f === 'src/creator/cancelacionDeToma.ts' || !/terminarCancelacionesPendientes|cancelacionesPendientesDeWee/.test(t));
+  const rendersArchivado = !/export\s*\{[^}]*\brenders\b[^}]*\}\s*from '\.\/creator\/renders'/.test(indice);
+  const EVALUADORES_CONOCIDOS = new Set(['src/job/worker.ts', 'src/creator/cancelacionDeToma.ts', 'src/creator/renders.ts']);
+  check('N6 ESTADO CONOCIDO (D-J1, decisión del dueño): `barrerRecuperables` NO lo llama ningún código desplegado, y fuera del Core solo evalúan el trabajador al reclamar y los dos de Filmmaker (cancelar a petición; render archivado)', llamanARecuperar.length === 0 && evaluanFueraDelCore.every(([f]) => EVALUADORES_CONOCIDOS.has(f)) && barridoDeCancelacionesSinLlamar && rendersArchivado,`llamadores: ${llamanARecuperar.map(([f]) => f).join(',') || 'ninguno'} · evalúan: ${evaluanFueraDelCore.map(([f]) => f).join(',')}`);
   const prog = fuentes.find(([f]) => f === 'src/settlement/programado.ts')[1];
   check('N7 y la tarea programada de producción hace SOLO tres cosas: reconciliar, liquidar y el barrido legacy', /mantenimientoDeWee\(/.test(prog) && /barrerTrabajosLegacy\(/.test(prog) && !/barrerRecuperables|\.evaluar\(/.test(prog));
   console.log('   (estados recorridos) ' + estados.map((e) => e.join(' · ')).join('\n   '));

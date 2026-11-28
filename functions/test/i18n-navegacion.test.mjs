@@ -64,10 +64,15 @@ const REUTILIZADAS = { nav: ['create'], menu: ['signOut'] };
 console.log('\n── A · Ninguna frase sigue escrita a mano ──');
 // ════════════════════════════════════════════════════════════════════════════
 {
+  /*
+   * Rediseño del Home (88dd9ec0): las pastillas ya no se montan en las portadas. Lo que se
+   * vigila es lo de i18n: ninguna portada vuelve a escribir «Filtrar:» a mano, y la pieza
+   * de las pastillas —montada o no— sigue pidiendo su clave.
+   */
   check('1) LandingScreen ya no escribe "Filtrar:"',
-    !/Filtrar:/.test(C.landing) && /<PastillasDelFeed /.test(C.landing) && /t\('home\.filterBy', \{ nombre: etiqueta \}\)/.test(C.pastillas));
+    !/Filtrar:/.test(C.landing) && /t\('home\.filterBy', \{ nombre: etiqueta \}\)/.test(C.pastillas));
   check('2) WebLandingScreen tampoco',
-    !/Filtrar:/.test(C.web) && /<PastillasDelFeed /.test(C.web) && /t\('home\.filterBy', \{ nombre: etiqueta \}\)/.test(C.pastillas));
+    !/Filtrar:/.test(C.web) && /t\('home\.filterBy', \{ nombre: etiqueta \}\)/.test(C.pastillas));
   check('3) WeeTag ya no escribe "Ir a "',
     !/Ir a \$\{/.test(C.tag) && /t\('nav\.goTo', \{ nombre \}\)/.test(C.tag));
   check('4) la barra inferior ya no escribe "Navegación de Weë"',
@@ -218,8 +223,8 @@ console.log('\n── E · Las pastillas: marca fuera, interfaz dentro ──');
     && /id === 'all' \? elegidas\.length === 0 : elegidas\.includes\(id\)/.test(C.filtros)
     && /if \(tocada === 'all'\) return \[\];/.test(C.filtros));
   check('24) control: tocar una pastilla solo acota el muro (no navega), con el reparto por secciones de siempre',
-    /<PastillasDelFeed puesto=\{feedFilter\} onSelect=\{setFeedFilter\} \/>/.test(C.landing)
-    && /<PastillasDelFeed puesto=\{feedFilter\} onSelect=\{setFeedFilter\} \/>/.test(C.web)
+    /* Sin pastillas montadas tras el rediseño: si vuelven, que sea con el filtro de siempre. */
+    [C.landing, C.web].every((c) => !/<PastillasDelFeed /.test(c) || /<PastillasDelFeed puesto=\{feedFilter\} onSelect=\{setFeedFilter\} \/>/.test(c))
     && /filterBySections\(feedPosts, seccionesDelFeed\(feedFilter\)\)/.test(C.landing) && /filterBySections\(posts, seccionesDelFeed\(feedFilter\)\)/.test(C.web)
     && !/navigat/.test(C.pastillas));
 }
@@ -254,8 +259,10 @@ console.log('\n── F · Nada más se movió ──');
     /MENU_ITEM\[id\]\.icono/.test(C.lateral) && /t\(MENU_ITEM\[id\]\.clave\)/.test(C.lateral));
 
   /* La columna derecha: mismo destino, mismo pie. */
-  check('28) control: a WeëAI se sigue llegando con un toque: la tarjeta de la barra lateral (la columna derecha ya no la repite)',
-    /<TarjetaWeeAi variante="menu" onOpenWeeAi=\{\(\) => navigation\.navigate\('WeeCreator'\)\} \/>/.test(C.lateral) && !/WeeCreator/.test(C.derecha));
+  check('28) control: a WeëAI se sigue llegando con un toque desde la barra lateral (la columna derecha no lo repite)',
+    /* Tras el rediseño la tarjeta dejó la barra lateral: WeëAI es una opción más del menú. */
+    /* Coordinación UX (2026-11-28): «creator» es una fila del catálogo (bloque «Crear») con su acción en FILA. */
+    /creator: \{ onPress: \(\) => \{ if \(!abrirPortadaDeWeeAi\(\)\) navigation\.navigate\('WeeCreator'\); \}/.test(C.lateral) && !/WeeCreator/.test(C.derecha));
 
   /* Y ninguno de los seis se inventó un sistema de traducción propio. */
   const paralelos = Object.entries(C)

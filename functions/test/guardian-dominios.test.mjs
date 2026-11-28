@@ -53,16 +53,25 @@ console.log('\n── A · El mapa de dominios cuadra con la cadena ──');
   const activos = mapa.dominios.filter((d) => d.estado === 'activo');
   check('3) los dominios críticos son los del dinero, la identidad, los trabajos asíncronos, los proveedores, los archivos, la seguridad y el propio Guardian — y todos están activos',
     ['creditos-y-cobro', 'identidad-y-autorizacion', 'trabajos-asincronos', 'router-gateway-proveedores', 'media-y-archivos', 'seguridad-y-despliegue', 'guardian-y-harness', 'contratos-core', 'tipos-y-build'].every((id) => mapa.dominios.find((d) => d.id === id)?.critico === true && mapa.dominios.find((d) => d.id === id)?.estado === 'activo'));
-  check('4) las experiencias (Studio, Chef, Travel, Filmmaker, 3D, Creator, Music, Fashion) son dominios que usan la misma cadena, no un motor aparte', ['experiencia-studio', 'experiencia-chef', 'experiencia-travel', 'experiencia-filmmaker', 'experiencia-3d', 'experiencia-creator', 'experiencia-music', 'experiencia-fashion'].every((id) => activos.some((d) => d.id === id && d.ambito === 'experiencia')));
+  /* 2026-11-27 (decisión del dueño): Weë Music sale del lanzamiento y su dominio vuelve a PENDIENTE con su suite archivada (ver 5). */
+  check('4) las experiencias (Studio, Chef, Travel, Filmmaker, 3D, Creator, Fashion) son dominios que usan la misma cadena, no un motor aparte', ['experiencia-studio', 'experiencia-chef', 'experiencia-travel', 'experiencia-filmmaker', 'experiencia-3d', 'experiencia-creator', 'experiencia-fashion'].every((id) => activos.some((d) => d.id === id && d.ambito === 'experiencia')));
   const pend = mapa.dominios.filter((d) => d.estado === 'pendiente');
   /*
    * Decisión del dueño (2026-11-07, B2-G): Music y Fashion dejan de estar pendientes —sus suites existen (`music`,
    * `creator-fashion`)— y pasan a dominios ACTIVOS con su suite; Design sigue pendiente con su motivo. Activar Music NO
    * conecta proveedores ni habilita generaciones: eso lo vigilan `music` y `secretos-declarados`.
    */
-  check('5) Design figura como PENDIENTE con su motivo (no hay nada que verificar todavía y no se inventa una prueba); Music y Fashion ya son dominios ACTIVOS con su suite y su check de la CI',
-    ['experiencia-design'].every((id) => pend.some((d) => d.id === id && d.suites.length === 0 && d.pendiente.length > 40 && d.cuandoExista))
-    && [['experiencia-music', 'music'], ['experiencia-fashion', 'creator-fashion']].every(([id, s]) => activos.some((d) => d.id === id && d.suites.includes(s) && d.ci.length > 0)));
+  /*
+   * Decisión del dueño (2026-11-27, alcance de WeëAI en el lanzamiento): Weë Music y Weë Design NO existen en el lanzamiento.
+   * Design sigue pendiente; Music VUELVE a pendiente con su motivo y su suite `music` archivada (en `test:archivado` y en
+   * `archivadas`, con motivo, fecha y cómo vuelve). Lo que vigila que no vuelvan a ser alcanzables es `weeai-lanzamiento`,
+   * que está en la cadena y en el dominio de Creator. Fashion sigue activa con su suite.
+   */
+  check('5) Design y Music figuran como PENDIENTES con su motivo (retiradas del lanzamiento, 2026-11-27), Music con su suite archivada; Fashion sigue ACTIVA con su suite y su check de la CI; weeai-lanzamiento vigila que no vuelvan',
+    ['experiencia-design', 'experiencia-music'].every((id) => pend.some((d) => d.id === id && d.suites.length === 0 && d.pendiente.length > 40 && d.cuandoExista))
+    && pend.some((d) => d.id === 'experiencia-music' && (d.archivadas || []).some((a) => a.suite === 'music' && a.desde === '2026-11-27' && /test:archivado/.test(a.donde) && a.vuelve))
+    && /node test\/music\.test\.mjs/.test(pkg.scripts['test:archivado'] || '') && !cadena.includes('music')
+    && [['experiencia-fashion', 'creator-fashion'], ['experiencia-creator', 'weeai-lanzamiento']].every(([id, s]) => activos.some((d) => d.id === id && d.suites.includes(s) && d.ci.length > 0)));
   check('5b) la identidad visual y Weë versión Creator tienen dominio propio, y Creator NO se clasifica como Studio (decisión del dueño, 2026-11-07)',
     activos.some((d) => d.id === 'identidad-visual' && d.suites.includes('degradado-de-marca'))
     && activos.some((d) => d.id === 'experiencia-creator' && ['version-profesional', 'creator-cuenta', 'creator-ajustes', 'creator-final'].every((s) => d.suites.includes(s)))
@@ -149,7 +158,7 @@ console.log('\n── C · La verificación: nunca un verde por repetir ──')
 {
   const e = await ver.verificar({ raiz: RAIZ });
   check('29) la verificación estática del repositorio real PASA, y dice que NO ejecutó suites', e.resultado === 'PASA' && e.codigo === 0 && e.ejecucion === 'no-ejecutada' && e.dominios.every((f) => f.suites.every((s) => s.estado === 'NO_EJECUTADA')) && /NO se ejecutaron/.test(ver.aMarkdown(e)));
-  check('30) y lista los dominios pendientes (hoy solo Design) en el informe, sin contarlos como verdes ocultos', e.pendientes.length === 1 && e.dominios.filter((f) => f.estado === 'PENDIENTE').length === 1 && e.pendientes.some((p) => p.id === 'experiencia-design'));
+  check('30) y lista los dominios pendientes (hoy Design y Music, retiradas del lanzamiento el 2026-11-27) en el informe, sin contarlos como verdes ocultos', e.pendientes.length === 2 && e.dominios.filter((f) => f.estado === 'PENDIENTE').length === 2 && ['experiencia-design', 'experiencia-music'].every((id) => e.pendientes.some((p) => p.id === id)));
   /* Un ejecutor falso por suite. */
   const guion = (reglas) => { const llamadas = {}; const f = async (suite) => { llamadas[suite] = (llamadas[suite] || 0) + 1; const x = reglas[suite]; const r = typeof x === 'function' ? x(llamadas[suite]) : x; return { ms: 5, ...r }; }; f.llamadas = llamadas; return f; };
   const OK = { ok: true, codigo: 0, salida: '✔ todo bien' };

@@ -69,6 +69,8 @@ const pantalla = (svc, extra = {}) => crearEntorno({
       'expo-linear-gradient': { LinearGradient: Caja },
       /* 2026-11-16: IconoDireccional dibuja con el icono de la familia (IconoWee, que usa expo-image): aquí no se pinta nada. */
       'expo-image': { Image: () => null },
+      /* 2026-11-27: la hoja de denunciar (ReportSheet, MenuDeSeguridad) lee el tema real, y ThemeContext pinta la barra de Android con expo-navigation-bar: aquí no hay barra. */
+      'expo-navigation-bar': { setBackgroundColorAsync: async () => {}, setButtonStyleAsync: async () => {} },
       '../components/media/MedioNoDisponible': { __esModule: true, default: () => null },
       '../contexts/AuthContext': { useAuth: () => ({ user: usuario }) },
       '../contexts/UserProfileContext': { useUserProfile: () => ({ userProfile: null }) },

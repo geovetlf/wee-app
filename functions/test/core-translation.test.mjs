@@ -280,8 +280,11 @@ console.log('\n── G · Preparar esto NO cambió nada de lo que ya funcionaba
   /* Más fal (excepción controlada, 2026-10-05): un proveedor, un modelo y un adaptador. */
   /* Más byteplus-text (2026-11-23): un proveedor, un adaptador y sus dos modelos Seed, desactivado y fuera de las cadenas. */
   /* Más wavespeed (2026-11-26, decisión del dueño): un proveedor, un adaptador y sus dos modelos, solo para WITE y fuera de las cadenas. */
+  /* Más el tercer modelo de wavespeed (2026-11-27, decisión del dueño, commit 208d453b «Animar» de «Entra en la escena»):
+   * `wavespeed-ai/minimax-h3/image-to-video`, del MISMO proveedor y adaptador, solo WITE. Se cuenta por su nombre. */
   check('49) los proveedores, modelos y adaptadores de siempre siguen igual, más fal, byteplus-text y wavespeed',
-    datos.providers.length === 20 && datos.models.length === 37 && datos.adapters.length === 14 && datos.providers.some((p) => p.id === 'fal') && datos.providers.some((p) => p.id === 'byteplus-text') && datos.providers.some((p) => p.id === 'wavespeed'),
+    datos.providers.length === 20 && datos.models.length === 38
+    && datos.models.filter((m) => m.providerId === 'wavespeed').map((m) => m.id).sort().join() === 'wavespeed-ai/minimax-h3/image-to-video,wavespeed-ai/video-face-swap,wavespeed-ai/wan-2.2/animate' && datos.adapters.length === 14 && datos.providers.some((p) => p.id === 'fal') && datos.providers.some((p) => p.id === 'byteplus-text') && datos.providers.some((p) => p.id === 'wavespeed'),
     `${datos.providers.length} prov · ${datos.models.length} mod · ${datos.adapters.length} adap`);
   check('50) el registro real sigue sin errores de integridad', composicion.problemasDelRegistro().filter((p) => p.severity === 'error').length === 0);
   /* Y las matrices que sí estaban pendientes siguen exactamente donde estaban. */

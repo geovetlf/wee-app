@@ -246,7 +246,11 @@ console.log('\n── F · Ni una ruta, ni un identificador, ni una acción ─�
    */
   check('25) y sus dos destinos',
     (CODIGO[DETALLE].match(/navigation\.navigate\('WeeCreator'\)/g) || []).length === 3
-    && (CODIGO[DETALLE].match(/navigation\.navigate\('CreatorFlow', \{ experienceId: job\.experienceId, jobId: job\.id \}\)/g) || []).length === 2);
+    /* Desde WeëAI sencillo las dos vistas abren cada creación con UNA función, `abrirTrabajo`: lo creado para
+       publicar va a su pantalla («CrearPublicacion»), lo demás al flujo de siempre. */
+    && (CODIGO[DETALLE].match(/navigation\.navigate\('CreatorFlow', \{ experienceId: job\.experienceId, jobId: job\.id \}\)/g) || []).length === 1
+    && /navigation\.navigate\('CrearPublicacion', \{ tipo, jobId: job\.id \}\)/.test(CODIGO[DETALLE])
+    && (CODIGO[DETALLE].match(/onPress=\{\(\) => abrirTrabajo\(job\)\}/g) || []).length === 2);
 
   check('26) los once emojis de proyecto no se han tocado',
     /PROJECT_EMOJIS = \['📁', '🍔', '🎵', '🚗', '🏷️', '🏠', '💼', '🎬', '📚', '💄', '🌟'\]/.test(leer('services/projectsService.ts')));

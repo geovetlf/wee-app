@@ -229,8 +229,35 @@ const crearPagina = ({ ruta, uid = 'u1', tieneWee = true, sesionLista = true }) 
   };
   const { R, montar } = crearReact();
   pagina.refrescar = () => pagina.montados.filter((m) => m.vivo).forEach((m) => m.dibujar());
-  pagina.switchIdentity = () => { pagina.activo = pagina.activo === 'real' ? 'hidi' : 'real'; pagina.cambios++; pagina.montados.forEach((m) => { m.sucio = true; }); };
+  /*
+   * `switchIdentity()` sin argumento alterna (RecuerdoDelPerfil y la app); con argumento —`'real'` o el id de la cara,
+   * como lo pide `useCambioDeCara` de HojaDeAlterEgos desde los alter egos (88dd9ec0)— pone esa.
+   */
+  pagina.switchIdentity = (id) => {
+    pagina.activo = id === undefined ? (pagina.activo === 'real' ? 'hidi' : 'real') : (id === 'real' ? 'real' : 'hidi');
+    pagina.cambios++; pagina.montados.forEach((m) => { m.sucio = true; });
+  };
+  const perfilDeLaPagina = () => ({
+    activeProfileType: pagina.activo, hasWeeProfile: pagina.tieneWee, realProfile: { uid: pagina.auth.user.uid },
+    activeIdentityId: pagina.activo === 'hidi' ? `hidi_${pagina.auth.user.uid}` : pagina.auth.user.uid,
+    alterEgos: pagina.tieneWee ? [{ uid: `hidi_${pagina.auth.user.uid}`, displayName: 'Ana Weë' }] : [],
+    userProfile: { displayName: 'Ana' }, loading: false, error: null, switchIdentity: pagina.switchIdentity,
+  });
+  const temaDeLaPagina = () => ({ theme: { colors: { background: '#fff', card: '#fff', border: '#eee', text: '#111', textSecondary: '#666', glow: 'x', accent: 'y', accentDark: 'z', surface: 's' } }, setThemeMode: (m) => pagina.temas.push(m) });
   const dobles = {
+    /* HojaDeAlterEgos (88dd9ec0): IdentidadEnCreator delega en su `ListaDeCaras soloCambiar` y en `useCambioDeCara`. */
+    '../contexts/AuthContext': { useAuth: () => pagina.auth },
+    '../contexts/UserProfileContext': { useUserProfile: perfilDeLaPagina },
+    '../contexts/ThemeContext': { useTheme: temaDeLaPagina },
+    '../contexts/IdiomaContext': { useT: () => tPrueba },
+    '../hooks/useDireccion': { useDireccion: () => ({ esRTL: false, direccion: 'ltr', texto: {}, contenedor: {} }) },
+    '../hooks/useCampanita': { useAvisosDeLosPersonajes: () => ({}), avisoSinLeer: () => false },
+    '../services/alterEgosService': { MAXIMO_DE_ALTER_EGOS: 1 },
+    '../services/firestoreService': {},
+    './avatars/AvatarDisplay': { __esModule: true, default: 'AvatarDisplay' },
+    '../constants/design': { FONT_SIZE: {}, FONT_WEIGHT: {}, BORDER_RADIUS: {}, SPACING: {} },
+    '../utils/scale': { scale: (n) => n },
+    '../navigation/refNavegacion': { navegarEnLaRaiz: (r) => { pagina.navegado = r; } },
     react: R,
     'react-native': {
       View: 'View', Text: 'Text', Pressable: 'Pressable', Modal: 'Modal', ActivityIndicator: 'ActivityIndicator',
@@ -254,6 +281,17 @@ const crearPagina = ({ ruta, uid = 'u1', tieneWee = true, sesionLista = true }) 
   const cargar = crearCargador({ dobles });
   const Recuerdo = cargar('components/workspace/RecuerdoDelPerfil.tsx').default;
   const Identidad = cargar('components/workspace/IdentidadEnCreator.tsx').default;
+  /* El MISMO módulo que IdentidadEnCreator ya cargó (la caché es por ruta): su lista y su forma de cambiar de cara. */
+  const Hoja = cargar('components/HojaDeAlterEgos.tsx');
+  pagina.ListaDeCaras = Hoja.ListaDeCaras;
+  /* Tocar una fila de `ListaDeCaras` es `elegir(id)` de `useCambioDeCara`: se ejecuta tal cual, con el contexto de la página. */
+  pagina.tocarCara = (id) => {
+    let hook;
+    const sonda = montar(() => { hook = Hoja.useCambioDeCara(); return null; });
+    const r = hook.elegir(id);
+    sonda.desmontar();
+    return r;
+  };
   pagina.entrarEnCreator = () => {
     const recuerdo = montar(Recuerdo, { children: 'trabajo' });
     const identidad = montar(Identidad, { onAjustes: () => { pagina.ajustes = (pagina.ajustes || 0) + 1; } });
@@ -276,20 +314,27 @@ check('B1) entrar en creator desde el Perfil Real no cambia la identidad', p.act
 check('B2) creator recuerda la cara puesta mientras se está dentro', guardado()?.uid === 'u1' && guardado()?.tipo === 'real');
 check('B3) el avatar dice con qué cara se trabaja', !!buscar(creator.identidad, PUESTA('menu.realProfile')));
 
-/* 2. Dentro de creator se cambia al Perfil Weë. */
-buscar(creator.identidad, PUESTA('menu.realProfile')).props.onPress();
+/*
+ * 2. Dentro de creator se cambia al Perfil Weë.
+ * Desde los alter egos (88dd9ec0) y «un solo Perfil Weë» (a963be4b), el panel ya no pinta sus dos filas: monta
+ * `ListaDeCaras soloCambiar` de HojaDeAlterEgos —la misma lista que el ☰ y la barra—, y tocar una fila es
+ * `useCambioDeCara().elegir(id)`: el switchIdentity de siempre y el tema del destino. Se comprueba eso, ejecutado.
+ */
+const avatarDe = (inst) => nodos(inst.arbol).find((n) => n.type === 'Pressable');
+const listaDe = (inst) => nodos(inst.arbol).find((n) => n.type === p.ListaDeCaras);
+avatarDe(creator.identidad).props.onPress();
 creator.identidad.dibujar();
-const aWee = buscar(creator.identidad, CAMBIAR('menu.weeProfile'));
-check('B4) con Perfil Weë, el panel ofrece las dos caras', !!aWee && !!buscar(creator.identidad, PUESTA('menu.realProfile')));
-aWee.props.onPress();
+const lista = listaDe(creator.identidad);
+check('B4) con Perfil Weë, el panel ofrece las caras: la lista común, en modo «solo cambiar» (ni crear ni gestionar)',
+  !!lista && lista.props.soloCambiar === true && typeof lista.props.onCambiada === 'function');
+const cambio = p.tocarCara(`hidi_${p.auth.user.uid}`);
+lista.props.onCambiada();
 p.refrescar();
-check('B5) cambiar en creator es el switchIdentity de siempre y el tema oscuro de la app', p.activo === 'hidi' && p.cambios === 1 && p.temas.join() === 'dark');
+check('B5) cambiar en creator es el switchIdentity de siempre y el tema oscuro de la app', cambio === true && p.activo === 'hidi' && p.cambios === 1 && p.temas.join() === 'dark');
 check('B6) lo elegido queda recordado para una recarga', guardado()?.tipo === 'hidi');
-buscar(creator.identidad, PUESTA('menu.weeProfile')).props.onPress();
-creator.identidad.dibujar();
-buscar(creator.identidad, PUESTA('menu.weeProfile'))?.props.onPress?.();
+const otraVez = p.tocarCara(`hidi_${p.auth.user.uid}`);
 p.refrescar();
-check('B7) tocar la cara que ya está puesta no hace nada', p.activo === 'hidi' && p.cambios === 1);
+check('B7) tocar la cara que ya está puesta no hace nada', otraVez === false && p.activo === 'hidi' && p.cambios === 1);
 
 /* 3. Recargar en /creator: la memoria vuelve al Real, la sesión tarda en llegar. */
 p = crearPagina({ ruta: '/creator', sesionLista: false });
@@ -329,7 +374,7 @@ creator = p.entrarEnCreator();
 check('B17) sin Perfil Weë en la cuenta no se cambia, ni se crea', p.activo === 'real' && p.cambios === 0);
 buscar(creator.identidad, PUESTA('menu.realProfile')).props.onPress();
 creator.identidad.dibujar();
-check('B18) sin Perfil Weë, el panel no ofrece cambiar de cara', !buscar(creator.identidad, CAMBIAR('menu.weeProfile')));
+check('B18) sin Perfil Weë, el panel no ofrece cambiar de cara', !listaDe(creator.identidad));
 buscar(creator.identidad, 'menu.settings').props.onPress();
 check('B19) el panel lleva a la configuración de creator', p.ajustes === 1);
 almacen.set('wee.creator.perfilActivo', JSON.stringify({ uid: 'u1', tipo: 'hidi' }));
@@ -339,7 +384,12 @@ check('B20) una carga que empezó en la app nunca aplica lo recordado de creator
 
 const IDENTIDAD = sinComentarios(leer('components/workspace/IdentidadEnCreator.tsx'));
 check('B21) la pieza de identidad nunca crea perfiles ni escribe datos', !/ensureWeeProfile|setWeeProfile|usersService|updateProfile|setDoc|updateDoc|httpsCallable/.test(IDENTIDAD));
-check('B22) solo cambia al tocar: switchIdentity vive dentro de elegir()', (IDENTIDAD.match(/switchIdentity\(\)/g) || []).length === 1 && /const elegir = useCallback\(\(destino: Identidad\) => \{[\s\S]*switchIdentity\(\);\s*setThemeMode\(destino === 'hidi' \? 'dark' : 'light'\);/.test(IDENTIDAD));
+/* B22, con alter egos (88dd9ec0): la pieza ya no llama a switchIdentity; lo hace `useCambioDeCara` de HojaDeAlterEgos, y solo dentro de `elegir`. */
+const HOJA = sinComentarios(leer('components/HojaDeAlterEgos.tsx'));
+check('B22) solo cambia al tocar: la pieza no llama a switchIdentity, y la lista común lo hace dentro de elegir() con el tema del destino',
+  !/switchIdentity/.test(IDENTIDAD) && /<ListaDeCaras soloCambiar /.test(IDENTIDAD)
+  && (HOJA.match(/switchIdentity\(/g) || []).length === 2
+  && /const elegir = useCallback\(\(id: string\): boolean => \{[\s\S]*?switchIdentity\('real'\);\s*setThemeMode\('light'\);[\s\S]*?switchIdentity\(id\);\s*setThemeMode\('dark'\);/.test(HOJA));
 check('B23) el marco monta la pieza en lugar del avatar suelto, y sigue sin cambiar nada por sí mismo',
   /<IdentidadEnCreator onAjustes=\{\(\) => abrir\('Settings'\)\} \/>/.test(MARCO) && !/switchIdentity|setThemeMode/.test(MARCO));
 

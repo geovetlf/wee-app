@@ -192,6 +192,13 @@ console.log('\n── B · En la app: nada del servidor se enseña sin pasar por
     'services/creditsService.ts': 'busca el código INSUFFICIENT_CREDITS dentro del mensaje',
     'screens/EngineAdminScreen.tsx': 'panel de administración del motor: el detalle técnico es para quien administra',
     'services/comunidadesService.ts': 'lee el CÓDIGO del error de las callables de comunidades (details.motivo / el mensaje, que es el mismo código); no lo enseña',
+    /* 2026-11-27 (PR #50): mismos casos —leen un código para elegir la CLAVE que se pinta— en los servicios nuevos. */
+    'services/autonomyService.ts': 'lee el código (details.motivo / el mensaje) y lo cruza con la lista cerrada de motivos; se pinta su clave, no el mensaje',
+    'services/cuentaService.ts': 'lee el código (details.motivo / el mensaje) y lo cruza con la lista cerrada de motivos; se pinta su clave',
+    'services/documentosService.ts': 'busca INSUFFICIENT/DUPLICATE en código y mensaje para elegir una clave filmmakerDocumentos.err*',
+    'services/filmmakerImagenesService.ts': 'busca INSUFFICIENT/DUPLICATE en código y mensaje para elegir una clave filmmakerImagenes.err*',
+    'hooks/useCrearPublicacion.ts': 'compara con el código interno «foto-demasiado-grande» para elegir entre dos claves de publicar',
+    'hooks/useReferenciasDeFilmmaker.ts': 'compara con el código interno «foto-demasiado-grande» para elegir entre dos claves de filmmaker',
   };
   const quitarComentarios = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   const conMensaje = app.filter((f) => {

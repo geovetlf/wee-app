@@ -136,6 +136,11 @@ console.log('\n── B · Ningún "Cancelar" hace de Back ──');
     'screens/CreateScreen.tsx': 1, // alerta de permisos de galería (solo nativo)
     'screens/ProjectScreen.tsx': 1, // alerta: eliminar un proyecto
     'screens/ProjectsScreen.tsx': 1, // cierra el formulario de proyecto nuevo (acción de SectionTitle)
+    /* 2026-11-27, cancelaciones de verdad que llegaron con el rediseño y no vuelven a ninguna pantalla: */
+    'components/MenuDeSeguridad.tsx': 2, // UN botón (texto y etiqueta accesible): cierra el menú de denunciar/bloquear sin hacer nada; es el "no", como ReportSheet
+    'screens/TransformarIdentidadScreen.tsx': 1, // cancela el trabajo de WITE en curso (witeService.cancelar): detiene una tarea, no sale de la pantalla
+    'components/filmmaker/ImagenesDelUniverso.tsx': 2, // cancela la creación de imágenes en curso y descarta la propuesta antes de confirmar: el "no" de un gasto
+    'components/filmmaker/produccion/ProduccionDeFilmmaker.tsx': 1, // cancela el render de vídeo en proceso (videoService): detiene una tarea, no vuelve atrás
   };
   const encontrados = {};
   for (const archivo of cliente) {
@@ -147,7 +152,7 @@ console.log('\n── B · Ningún "Cancelar" hace de Back ──');
   check('5) cada Cancelar que queda está en la lista de cancelaciones reales', fueraDeLista.length === 0, fueraDeLista.join(' · '));
   check('5) y ninguno se multiplicó ni desapareció sin avisar', cambiaron.length === 0, cambiaron.join(' · '));
   /* El botón sigue siendo el de una alerta, se escriba en español o por clave. */
-  check('5) los de las alertas siguen siendo botones de alerta', Object.keys(encontrados).filter((a) => /Screen\.tsx$|PostCard/.test(a) && !/ProjectsScreen/.test(a)).every((a) => /text: (?:'Cancelar'|t\('common\.cancel'\)),?\s*(style: 'cancel')?/.test(leer(a))));
+  check('5) los de las alertas siguen siendo botones de alerta', Object.keys(encontrados).filter((a) => /Screen\.tsx$|PostCard/.test(a) && !/ProjectsScreen|TransformarIdentidadScreen/.test(a)).every((a) => /text: (?:'Cancelar'|t\('common\.cancel'\)),?\s*(style: 'cancel')?/.test(leer(a))));
   /* La confirmación común de Weë también cancela de verdad: devuelve `false`. */
   check('6) confirmAction conserva su Cancelar, que devuelve false', /\{ text: 'Cancelar', style: 'cancel', onPress: \(\) => resolve\(false\) \}/.test(leer('utils/notify.ts')));
 }

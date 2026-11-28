@@ -129,8 +129,13 @@ const igual = XX.filter(([k, v]) => (ES[k].match(/\p{L}/gu) || []).length >= 4 &
  * o el inglés —Cultura, Clima, Mapa, Aventura, Arquitectura, Historial, Traductor, Tren, Autobús, Entrada, Notes, Dates, Versions,
  * Documents, Participants, Restaurant(s), Text— o nombres propios de la demo —Kyoto, París, Lisboa, Torre de Belém, Reykjavík—.
  * Re-medido 218 el 2026-11-16 (catálogo de elementos y personalizar de WeëAI): +12, palabras catalanas que coinciden con el castellano o el inglés —Persona, Mascota, Robot, Astronauta, Selva, Plató, Oficina, Zen, Lunar, Aula, Vintage, Gala, Festival, Retro, Minimal…—.
- * Re-medido 206 el 2026-11-15 (relevo de la portada de WeëAI): +1, `weeai.templateBy` «Plantilla de {{autor}}», catalán correcto que coincide con el castellano. */
-check('D9) frases idénticas al inglés o al español: pocas (marcas, nombres de producto, préstamos)', igual.length <= 218, `${igual.length}: ${muestra(igual)}`);
+ * Re-medido 206 el 2026-11-15 (relevo de la portada de WeëAI): +1, `weeai.templateBy` «Plantilla de {{autor}}», catalán correcto que coincide con el castellano.
+ * Re-medido 259 el 2026-11-27 (PR #50: Filmmaker y Weëls traducidos al catalán desde el castellano). Sin los módulos filmmaker* y
+ * weels el catálogo ya daba 222 (crecimiento de studio, travel, weeai, music, pages… desde la última medida: Format, Documents,
+ * Text, Idioma, Historial, Opcional, Mapa…). Filmmaker y Weëls suman 37, todas catalán correcto que coincide con el castellano o
+ * el inglés —Escena {{numero}}, Música, Narrador, Idioma, Clara, Intensa, Realista, Documental, Plastilina, Format, Model, Cost,
+ * Variants, Vídeo, Primer fotograma, Política, Moda, Motor— o huecos y unidades —«{{etapa}} · {{n}} de {{total}}», «mp4 o mov»—. */
+check('D9) frases idénticas al inglés o al español: pocas (marcas, nombres de producto, préstamos)', igual.length <= 259, `${igual.length}: ${muestra(igual)}`);
 check('D10) el catalán se llama a sí mismo «Català»', Object.values(ca.language).some((v) => /Català/.test(String(v))) || idiomas.IDIOMAS.find((i) => i.codigo === 'ca').nombreNativo === 'Català');
 
 console.log('\n── E · la caja ──');

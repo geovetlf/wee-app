@@ -213,6 +213,20 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
     ['catalogo.chefEj4Title', '«Lomo saltado» es el nombre de un plato: no se traduce, como «sushi»'],
     ['weeai.cl_retro', 'catálogo de elementos (2026-11-16): préstamo internacional que se escribe igual'],
     ['weeai.cl_minimal', 'catálogo de elementos (2026-11-16): préstamo internacional que se escribe igual'],
+    /* PR #50 (2026-11-27, SIN revisión nativa): nombres de personas históricas que en turco se escriben como en el original
+       (así los titula la Viquipedia turca); Napolyon, Jül Sezar, Kleopatra y Jan d’Ark sí tienen exónimo turco y lo llevan. */
+    ['weels.figura_pachacutec', 'nombre propio histórico: en turco se escribe como en el original'],
+    ['weels.figura_tupac_amaru_ii', 'nombre propio histórico: en turco se escribe como en el original'],
+    ['weels.figura_miguel_grau', 'nombre propio histórico: en turco se escribe como en el original'],
+    ['weels.figura_san_martin', 'nombre propio histórico: en turco se escribe como en el original'],
+    ['weels.figura_simon_bolivar', 'nombre propio histórico: en turco se escribe como en el original'],
+    ['weels.figura_abraham_lincoln', 'nombre propio histórico: en turco se escribe como en el original'],
+    ['weels.figura_leonardo_da_vinci', 'nombre propio histórico: en turco se escribe como en el original'],
+    ['weels.figura_shakespeare', 'nombre propio histórico: en turco se escribe como en el original'],
+    ['weels.figura_mozart', 'nombre propio histórico: en turco se escribe como en el original'],
+    ['weels.motorSeccion_fitness', '«Fitness» es la palabra turca de uso común para esa sección (PR #50)'],
+    ['filmmakerSpecs.typeVideo', '«Video» es la palabra turca (glosario § 10.1)'],
+    ['weeai.portadaFilmmaker', '«Filmmaker» (Weë Filmmaker) es marca de Weë y no se traduce (PR #50)'],
   ]);
   const copiadas = TR.filter(([k, v]) => !IGUALES.has(k) && /\p{L}{3,}/u.test(sinLoAjeno(v)) && (ES[k] === v || EN[k] === v));
   check('20) ninguna cadena copiada tal cual del español o del inglés, salvo las que se escriben igual con su porqué',
@@ -322,6 +336,13 @@ console.log('\n── F · La caja: mayúsculas, minúsculas y búsqueda con las
     ['services/filmmaker/espejo/core/continuity.ts', 'espejo generado del dominio: normaliza claves técnicas prohibidas (ASCII), no texto visible'],
     ['services/filmmaker/espejo/core/language.ts', 'espejo generado del dominio: canonicaliza etiquetas de idioma BCP-47 (identificadores ASCII)'],
     ['services/filmmaker/espejo/core/shot.ts', 'espejo generado del dominio: normaliza claves técnicas prohibidas (ASCII), no texto visible'],
+    /* 2026-11-27 (PR #50): los que llegaron con el borrado de cuenta, las preferencias, el personaje y Filmmaker. */
+    ['services/filmmaker/espejo/core/model-capability.ts', 'espejo generado del dominio: compara el formato de archivo (ASCII) con la lista del proveedor, no texto visible'],
+    ['screens/EliminarCuentaScreen.tsx', 'compara la palabra de confirmación tras plegar a mano İ/I/ı/i a «i»: no se enseña, y el plegado turco ya está hecho antes'],
+    ['screens/PreferenciasDeContenidoScreen.tsx', 'normaliza con NFD para BUSCAR un país y compara el código ISO (ASCII) en mayúsculas: no se enseña nada'],
+    ['components/personaje/MaterialDelPersonaje.tsx', 'la extensión de un archivo («PDF», «EPUB») escrita en mayúsculas: ASCII'],
+    ['utils/personajeMaterial.ts', 'la extensión de un archivo'],
+    ['services/documentosService.ts', 'la extensión de un archivo'],
   ]);
   const listar = (d, r = []) => {
     for (const e of fs.readdirSync(path.resolve(raiz, d), { withFileTypes: true })) {
@@ -511,6 +532,20 @@ console.log('\n── J · Traducciones defectuosas ──');
        (Onar); «Cartel» un letrero de la calle (Tabela), no un póster de studio (Afiş); «Subir»/«Bajar» reordenan paradas
        (Yukarı/Aşağı taşı), no la grúa de la cámara de studio (Yükselme/Alçalma). */
     'travel.viewList', 'travel.catHistory', 'travel.saSolo', 'travel.restore', 'travel.visionSign', 'travel.moveUp', 'travel.moveDown',
+    /* PR #50 (2026-11-27): «Género» de un libro en WeëPages es el género literario (Tür), no el sexo del onboarding (Cinsiyet). */
+    'pages.f_genre',
+    /* Filmmaker (PR #50): «Ficha» de un personaje o lugar es su tarjeta (Kart), no la ficha técnica de una página (Künye);
+       «Cálida»/«Suave» de una VOZ son Sıcak/Yumuşak, no la luz de Design ni la calma de Studio; «Media» intensidad es Orta,
+       no la dificultad de Chef (Orta zorluk); «Para {{nombre}}» es para quién es la voz ({{nombre}} için), no el destinatario
+       de un mensaje (Alıcı). */
+    'filmmaker.sheetTitle', 'filmmakerSonido.toneWarm', 'filmmakerSonido.toneSoft', 'filmmakerTandas.intensityMedium', 'filmmakerSonido.forName',
+    /* «Subir»/«Bajar» en los capítulos de Filmmaker reordenan (Yukarı/Aşağı taşı), como filmmaker.moveUp; «Terminada» es un capítulo
+       producido (Tamamlandı), no una campaña o un encargo que acabó (Sona erdi). */
+    'filmmakerTandas.moveUp', 'filmmakerTandas.moveDown', 'filmmakerTandas.stateDone',
+    /* «Más» para comprar Credits es recargar (Artır), no «más» noticias de una sección (Daha fazla). */
+    'credits.buyMore',
+    /* WeëTravel: «Bloquear»/«Desbloquear» fija una parada del itinerario (Kilitle/Kilidi aç), no bloquea a una persona (Engelle). */
+    'travel.lock', 'travel.unlock',
   ]);
   const porFrase = new Map();
   for (const [k, v] of TR) {

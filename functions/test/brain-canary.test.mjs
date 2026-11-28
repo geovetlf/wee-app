@@ -259,8 +259,10 @@ console.log('\n── D · Credits: la regla nueva, en el sitio exacto ──');
     check('…sin entregar y con devolución NO segura, no se toca nada (lo cierra quien la termine)', d(true, false, false, true) === JSON.stringify({ completar: false, reembolsar: false, deshacerBloque: false }));
     check('…ENTREGADA: nunca se devuelve (era regalar la respuesta); se completa el cobro', d(true, true, true, true) === JSON.stringify({ completar: true, reembolsar: false, deshacerBloque: false })
       && d(false, true, true, true) === JSON.stringify({ completar: false, reembolsar: false, deshacerBloque: false }));
+    /* La respuesta guardada creció con `proposal`/`proposalIssue` (Filmmaker como director, f4c10135): la ventana pasa de
+       400 a 600 caracteres; sigue siendo la MISMA escritura seguida de `entregada = true`, sin nada entre medias. */
     check('…y entregada se marca justo después de guardar la respuesta, contada justo después de contarla',
-      /\.set\(\s*stripUndefined\(\{ role: 'wee'[\s\S]{0,400}?\);\s*entregada = true;/.test(BRAIN) && /const consumo = await contarRespuesta\(uid, operacion\.clave, vigia\);\s*contadaAqui = consumo\.nueva;/.test(BRAIN));
+      /\.set\(\s*stripUndefined\(\{\s*role: 'wee'[\s\S]{0,600}?\);\s*entregada = true;/.test(BRAIN) && /const consumo = await contarRespuesta\(uid, operacion\.clave, vigia\);\s*contadaAqui = consumo\.nueva;/.test(BRAIN));
   }
   check('y cuando no lo es, no liquida el libro a cero: la reserva se queda autorizada', /\} else if \(spend\) \{[\s\S]{0,260}console\.warn/.test(BRAIN) && !/else if \(spend\) \{[\s\S]{0,260}refundCredits/.test(BRAIN));
   check('un error que no viene del conductor se comporta como siempre', !(new TypeError('x') instanceof FalloDelPensador) && !(new Error('x') instanceof FalloDelPensador));

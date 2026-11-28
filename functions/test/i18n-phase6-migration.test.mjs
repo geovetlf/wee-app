@@ -70,7 +70,7 @@ console.log('\n── A · Ni un texto de interfaz escrito a mano ──');
    * a mano —la pista de accesibilidad de la lupa— pasó a `home.searchHint` al
    * entrar el japonés, así que vuelve a estar vigilado como todos.
    */
-  const MARCA = /^(Weë|Weël|Weëls|Wäll|WeeTalk|ËContact|ËContacts|ẄContact|ẄContacts|Credits|Weë AI|Weë AI ›|Weë AI Engine|Weë Biz|Weë Studio|Studio|Weë Design|Design|Weë Brain|Brain|Writer|WEE|Biz|Flow|Media|Reposts|Likes|Email|Avatares|OK|IA|AI|Weë v1\.0\.0|WORLD OF EXPRESSION & EVOLUTION)$/;
+  const MARCA = /^(Weë|Weël|Weëls|Wäll|WeeTalk|ËContact|ËContacts|ẄContact|ẄContacts|Credits|Weë AI|Weë AI ›|Weë AI Engine|Weë Biz|Weë Studio|Studio|Weë Design|Design|Weë Brain|Brain|Writer|WEE|Biz|Flow|Media|Reposts|Likes|Email|Avatares|OK|IA|AI|Weë v1\.0\.0|WORLD EXPRESSIVE ENTITY)$/;
   const TECNICO = /^(0\.00|S\/\.|https?:\/\/)/;
   const EXCEPCIONES = ['components/ErrorBoundary.tsx'];
   const RUIDO = /^(Promise|void|string|number|boolean|T|C|any|unknown|Post|View|Text|React|null|undefined|Props|Record|Partial)$/;
@@ -278,7 +278,8 @@ console.log('\n── G · El diccionario, cuadrado de punta a punta ──');
   for (const m of modEn) {
     for (const [k, v] of Object.entries(enT[m])) {
       if (!String(v).trim()) vacias.push(m + '.' + k);
-      const sinMarcas = String(v).replace(/Weë|Weël|Weëls|Wäll|ËContacts?|ẄContacts?|Résumé|café|Albán|Belém|Reykjavík/g, '');
+      const sinMarcas = String(v).replace(/Weë|Weël|Weëls|Wäll|ËContacts?|ẄContacts?|Résumé|café|Albán|Belém|Reykjavík|Pachacútec|Túpac|José de San Martín|Simón Bolívar/g, '');
+      /* Las figuras históricas de los Weëls (2026-11-27) son nombres de persona: no se traducen y el inglés conserva sus tildes. */
       if (/[áéíóúñ¿¡]/.test(sinMarcas)) conAcento.push(m + '.' + k + ' = ' + v);
     }
   }

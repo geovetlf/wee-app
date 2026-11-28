@@ -310,6 +310,8 @@ await escenario('Las dos caras de la cuenta (la sesión de antes)', 'contexts/Us
       setRealProfile, setWeeProfileState: espia(), setActiveProfileType: espia(), setLoading: espia(), setError: espia(),
       Timestamp: { now: () => 0 }, updateUserCache, identidadWeeDe: (c) => `hidi_${c}`,
       usersService: { ensureRealProfile: () => d.promesa, getWeeProfile: async () => null, update: async () => {} }, console: consola,
+      /* Las caras de la cuenta (alter egos F4 y «un solo Perfil Weë», a963be4b): la carga pide también su lista, a la vez. */
+      setAlterEgos: espia(), setAlterEgoPuesto: espia(), alterEgosService: { listar: async () => [] },
     },
   };
 });

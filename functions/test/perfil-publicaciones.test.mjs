@@ -18,7 +18,9 @@ const check = (nombre, ok, detalle = '') => {
 
 const P = leer('screens/UserProfileScreen.tsx');
 check('1) se busca con el uid del perfil resuelto, nunca con una referencia ent_', /const autor = userProfile\?\.uid \?\? \(userId && !userId\.startsWith\('ent_'\) \? userId : null\);/.test(P));
-check('2) publicaciones, reposts y me gusta usan esa identidad', /getByUserId\(autor\)/.test(P) && /getUserReposts\(autor\)/.test(P) && /getUserLikedPostsWithData\(autor\)/.test(P));
+check('2) publicaciones y reposts usan esa identidad', /getByUserId\(autor\)/.test(P) && /getUserReposts\(autor\)/.test(P));
+/* PRIV-07A (decisión del dueño, 2026-11-27): los «me gusta» de otra persona ya no se leen ni se enseñan (privacidad-priv07a.test.mjs). */
+check('2b) y los «me gusta» ajenos no se leen', !/likesService|getUserLikedPosts/.test(P));
 check('3) y se vuelve a cargar cuando el perfil llega', /\}, \[userId, userProfile\?\.uid\]\);/.test(P));
 check('4) control: ya no queda ninguna búsqueda con el id crudo de la ruta', !/getByUserId\(userId\)|getUserReposts\(userId\)|getUserLikedPostsWithData\(userId\)/.test(P));
 

@@ -167,7 +167,8 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
     ['menu.pages', '«WeëPages» es el nombre de la función (marca), no se traduce'],
     ['music.export_midi', 'término musical o técnico internacional que se escribe igual (Weë Music)'],
     ['music.capMidi', 'término musical o técnico internacional que se escribe igual (Weë Music)'],
-    ['filmmaker.presetShorts', '«YouTube Shorts» es el nombre del producto de la plataforma, en latino como las marcas; los Shorts ya son vídeos'],
+    ['weeai.portadaFilmmaker', '«Filmmaker» es el nombre de la sección (marca, como Weë Filmmaker), no se traduce'],
+    ['filmmaker.presetShorts','«YouTube Shorts» es el nombre del producto de la plataforma, en latino como las marcas; los Shorts ya son vídeos'],
     ['business.formatTikTok', 'el nombre de la red'],
     ['business.shareProfile', '«Business Profile» es nombre de producto (decisión del usuario, 2026-09-16)'],
     ['business.businessPlan', 'nombre de función de Weë Business (decisión del usuario, 2026-09-16)'],
@@ -177,7 +178,7 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
     ['business.customerInsights', 'nombre de función de Weë Business (decisión del usuario, 2026-09-16)'],
     ['business.businessIdeas', 'nombre de función de Weë Business (decisión del usuario, 2026-09-16)'],
     ['catalogo.chefEj4Title', '«Lomo saltado» es el nombre de un plato: no se traduce'],
-    ['help.footer', 'la marca, «WORLD OF EXPRESSION & EVOLUTION» y la versión'],
+    ['help.footer', 'la marca, «WORLD EXPRESSIVE ENTITY» y la versión'],
     ['settings.engineAdmin', '«Weë AI Engine» es el nombre del producto (el WEË AI ENGINE)'],
     ['travel.demo', 'WeëTravel (2026-11-06): marca: «DEMO» señala los datos simulados del prototipo'],
     ['travel.travelSafe', 'WeëTravel (2026-11-06): marca: «Travel Safe» es el nombre de la sección'],
@@ -487,6 +488,28 @@ console.log('\n── J · Traducciones defectuosas ──');
     'settings.location',
     /* Ficha del personaje (2026-11-22): «Básico»/«Medio» son niveles de autonomía (बुनियादी, मध्यम), no el paquete de Credits (बेसिक) ni el largo de un texto (मीडियम). */
     'character.levelBasico',
+    /* «Automático» es el nivel alto de autonomía del personaje (स्वचालित), no el modo automático de una herramienta (अपने-आप). */
+    'character.levelAlto',
+    /* Weë Filmmaker, capítulos (2026-11-27): «Subir»/«Bajar» reordenan los capítulos (ऊपर/नीचे ले जाएँ), como filmmaker.moveUp, no la grúa de studio. */
+    'filmmakerTandas.moveUp', 'filmmakerTandas.moveDown',
+    /* «Media» es la intensidad media de un cuadro (मध्यम), no la pestaña de fotos y vídeos del perfil (मीडिया). */
+    'filmmakerTandas.intensityMedium',
+    /* «Ficha» de un elemento del universo (शीट): «विवरण» ya es el campo «Descripción» de esa misma hoja; en pages es la ficha de un producto. */
+    'filmmaker.sheetTitle',
+    /* «Cálida» es el tono de una voz (गर्मजोशी भरी), no la luz cálida de Weë Design (वॉर्म लाइट). */
+    'filmmakerSonido.toneWarm',
+    /* «Más» en Credits es el botón de comprar más (बढ़ाएँ), no la preferencia «ver más» de una sección (ज़्यादा). */
+    'credits.buyMore',
+    /* «En pausa» de la voz de WeëTravel concuerda con la voz que se reproduce (रुका हुआ है), no con el personaje en pausa (रुकी हुई). */
+    'travel.voicePaused',
+    /* «Formal» de la ropa en Weë Fashion (फ़ॉर्मल, como se dice de la ropa), no el tono formal de un texto (औपचारिक). */
+    'fashion.optFormal',
+    /* WeëTravel: «Bloquear»/«Desbloquear» un viaje o una parada (लॉक/अनलॉक करें), no bloquear a una persona (ब्लॉक करें). */
+    'travel.lock', 'travel.unlock',
+    /* «Novedades» como insignia de lo nuevo en Weë AI (नया), no la sección de novedades de una página (अपडेट). */
+    'weeai.pNew',
+    /* «Género» de una obra en WeëPages (शैली), como music.groupGenre, no el sexo de una persona (लिंग). */
+    'pages.f_genre',
   ]);
   const porFrase = new Map();
   for (const [k, v] of HI) {

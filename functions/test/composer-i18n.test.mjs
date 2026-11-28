@@ -141,7 +141,14 @@ console.log('\n── B · Español e inglés, completos ──');
   const usadas = new Set([...pedidas, ...pedidasFuera].filter((c) => c.startsWith('composer.')).map((c) => c.split('.')[1]));
   /* newPost y multimedia ya no se pintan (2026-11-16), pero son textos de la web que corre en producción: capacidades-conservadas exige conservarlos hasta que el dueño los declare retirados. */
   const DE_PRODUCCION = ['newPost', 'multimedia'];
-  const sobran = Object.keys(ES.composer).filter((k) => !usadas.has(k) && !usadas.has(k.replace(/_(one|other)$/, '')) && !DE_PRODUCCION.includes(k));
+  /*
+   * Leyes de UX (decisión del dueño, 2026-11-27): la hoja + deja de ofrecer Texto y Pregunta (Tesler), su tarjeta de IA
+   * deja de prometer «música» y el compositor deja de prometer un watermark (pico y final). Esas claves ya no se pintan,
+   * pero también son textos de la web que corre en producción y los diccionarios son del equipo de i18n: se conservan
+   * hasta que se retiren de los 42 diccionarios (informe _leyes-ux-2026-11-27).
+   */
+  const RETIRADAS_POR_LEYES_UX = ['kindText', 'kindQuestion', 'needAiTool', 'needAiToolNote', 'weelHint'];
+  const sobran = Object.keys(ES.composer).filter((k) => !usadas.has(k) && !usadas.has(k.replace(/_(one|other)$/, '')) && !DE_PRODUCCION.includes(k) && !RETIRADAS_POR_LEYES_UX.includes(k));
   check('8) y el módulo no arrastra ninguna que ya nadie use', sobran.length === 0, sobran.join(' '));
 
   const reutilizadas = [...new Set(pedidas.filter((c) => !c.startsWith('composer.')))].sort();
@@ -242,7 +249,7 @@ console.log('\n── E · Nada funcional se movió ──');
 
   /* Los límites de multimedia salen de la lógica, no de la frase. */
   check('23) diez fotos y quince segundos siguen mandando',
-    /const maxImages = 10;/.test(C[CREAR]) && /const maxVideoDurationSeconds = 15;/.test(C[CREAR])
+    /const maxImages = 10;/.test(C[CREAR]) && /const maxVideoDurationSeconds = MAX_WEEL_SEC;/.test(C[CREAR]) && /export const MAX_WEEL_SEC = 30;/.test(leer("utils/publicacionDeWeeAi.ts"))
     && /\{ segundos: maxVideoDurationSeconds \}/.test(C[CREAR])
     && /\{ maximo: maxVideoDurationSeconds, duracion: lasted \}/.test(C[CREAR]));
   check('23) y el tope se calcula igual que siempre',

@@ -342,7 +342,8 @@ console.log('\n── F · LocationProvider, useLocation y el interruptor ──
    * Decisión del dueño 2026-11-06: un solo pin, sistema visual de Ajustes. El título ya no lleva «📍» (salía doble y
    * en rojo junto al icono de la fila): se ancla al título resuelto entre comillas, 'Ubicación'.
    */
-  check('F) el interruptor vive en Configuración → Privacidad', ajustes.indexOf("'Ubicación'") > ajustes.indexOf("Privacidad") && ajustes.indexOf("'Ubicación'") < ajustes.indexOf('Notificaciones push'));
+  /* Región común (leyes de UX §2.12, decisión del dueño del 2026-11-27): las notificaciones pasan a Preferencias, ANTES de Privacidad; Ubicación sigue en Privacidad, antes de Información. */
+  check('F) el interruptor vive en Configuración → Privacidad', ajustes.indexOf("'Ubicación'") > ajustes.indexOf("Privacidad") && ajustes.indexOf("'Ubicación'") < ajustes.lastIndexOf('Información'));
   check('F) un solo pin: el icono de la fila y ningún «📍» en el título', /renderSettingItem\(\s*'location',\s*'Ubicación',/.test(ajustes) && !/📍/u.test(ajustes));
 const diccionarioEs = fs.readFileSync(new URL('../../i18n/textos/es/settings.ts', import.meta.url), 'utf8');
   const diccionarioEn = fs.readFileSync(new URL('../../i18n/textos/en/settings.ts', import.meta.url), 'utf8');

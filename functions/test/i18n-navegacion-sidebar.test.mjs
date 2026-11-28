@@ -122,7 +122,8 @@ console.log('\n── B · Los otros textos de la barra ──');
   }
 
   check('12) el desplegable de especialistas ya no existe: WeëAI es una fila del catálogo (Home 0+, 2026-11-24) y la tarjeta conserva sus claves (nombre y lema)',
-    /<Opcion id="creator"/.test(LATERAL) && !/creatorOpen|hideSpecialists|showSpecialists/.test(LATERAL)
+    /* Desde el 2026-11-28 (coordinación UX, dueño) la fila «creator» sale del catálogo, en el bloque «Crear», como las demás. */
+    /creator: \{ onPress: \(\) => \{ if \(!abrirPortadaDeWeeAi\(\)\) navigation\.navigate\('WeeCreator'\); \}/.test(LATERAL) && !/creatorOpen|hideSpecialists|showSpecialists/.test(LATERAL)
     && /t\('nav\.weeAi'\)/.test(leer('components/inicio/TarjetaWeeAi.tsx')) && /t\('home\.weeAiTagline'\)/.test(leer('components/inicio/TarjetaWeeAi.tsx'))
     && ES('home.weeAiTagline') === 'Crea, desarrolla y transforma tus ideas' && EN('home.weeAiTagline') !== ES('home.weeAiTagline'),
     ES('home.weeAiTagline') + ' / ' + EN('home.weeAiTagline'));
@@ -182,7 +183,8 @@ console.log('\n── D · Ni claves duplicadas, ni catálogo tocado ──');
   check('18) las rutas de la barra no cambiaron',
     /* Alter egos (2026-11-23): crear una cara sale de la lista de caras común (`HojaDeAlterEgos`); la agenda de la cara
      * puesta vuelve a la barra, dentro de «Tu mundo», y sigue también en Mi Weë. */
-    /<ListaDeCaras \/>/.test(LATERAL) && /navegarEnLaRaiz\('WeeProfileCreation'\)/.test(leer('components/HojaDeAlterEgos.tsx'))
+    /* Coordinación UX (dueño, 2026-11-28): la barra monta la cabecera de caras común (la cara puesta UNA vez + cambio). */
+    /<CabeceraDeCaras /.test(LATERAL) && /navegarEnLaRaiz\('WeeProfileCreation'\)/.test(leer('components/HojaDeAlterEgos.tsx'))
     && /conCuenta\('EContact'\)/.test(LATERAL) && /navigate\('EContact'\)/.test(leer('screens/ProfileScreen.tsx'))
     && /conCuenta\('SavedPosts'\)/.test(LATERAL)
     && /navigation\.navigate\('Settings'\)/.test(LATERAL)
@@ -190,13 +192,14 @@ console.log('\n── D · Ni claves duplicadas, ni catálogo tocado ──');
     && /navigation\.navigate\('WeeCreator'\)/.test(LATERAL) && !/'Specialist'/.test(LATERAL));
   check('19) ni la lógica: sesión e identidad siguen igual; el cambio de perfil es el de siempre (switchIdentity + tema)',
     /onPress=\{handleLogout\}/.test(LATERAL) && /onPress=\{requireLogin\}/.test(LATERAL)
-    && /user \? goTab\('Profile'\) : requireLogin\(\)/.test(LATERAL)
+    && /user \? goTab\('Profile'\) : requireLogin\(\)/.test(LATERAL) && /elegir\(otraId\)/.test(leer('components/CabeceraDeCaras.tsx'))
     /* Con varias caras el cambio vive en la hoja común: el mismo switchIdentity y el tema del destino. */
     && /switchIdentity\(id\);\s*setThemeMode\('dark'\);/.test(leer('components/HojaDeAlterEgos.tsx')) && /switchIdentity\('real'\);\s*setThemeMode\('light'\);/.test(leer('components/HojaDeAlterEgos.tsx')));
   /* Mismo orden de siempre; «Mis creaciones» (Fase 11) entra justo detrás de «Mis proyectos», dentro de Weë Creator. */
   check('19) y el orden de las opciones es el mismo',
     /* WeëPages (2026-11-02) va junto a la agenda: las Páginas son de la cuenta, no un sitio que explorar. */
-    IDS.join(' ') === 'home weels explore communities projects pages mywees saved history credits settings language help',
+    /* Orden de la coordinación UX (dueño, 2026-11-28): Inicio primero; navegación fija (solo barra lateral); Tú; Crear; Ajustes. */
+    IDS.join(' ') === 'home weels explore communities pages econtact saved mywees creator projects history credits settings language help',
     IDS.join(' '));
 
   /*

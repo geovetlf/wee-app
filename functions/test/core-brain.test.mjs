@@ -639,11 +639,13 @@ console.log('\n── M · Lo que no se ha tocado ──');
     && /creditsEstimated: creditsDelMensaje/.test(callable));
   check('99) el Credit Engine se sigue usando desde el callable, no desde Brain',
     /creditEngine\.spendCredits\(/.test(callable) && !/creditEngine/.test(codigoCore + codigoComp));
+  /* Filmmaker como director (f4c10135): `brainInput` recibe además `director` y, solo con él, el prompt de siempre gana la instrucción del director DESPUÉS; sin director, idéntico. */
   check('100) la cotización sigue saliendo del mismo sitio y con el mismo input',
-    /brainInput\(message, history, files, data\.locale\)/.test(callable)
-    && /brainInput\(message, history, \{ imageUrl, documentUrl, audioUrl \}, data\.locale\)/.test(callable));
+    /brainInput\(message, history, files, data\.locale(?:, director)?\)/.test(callable)
+    && /brainInput\(message, history, \{ imageUrl, documentUrl, audioUrl \}, data\.locale(?:, director)?\)/.test(callable));
   check('101) el prompt de siempre y el idioma siguen armándose donde estaban',
-    /system: `\$\{BRAIN_CHAT_SYSTEM\} \$\{instruccionDeIdioma\(locale\)\}`/.test(callable));
+    /system: `\$\{BRAIN_CHAT_SYSTEM\} \$\{instruccionDeIdioma\(locale\)\}`/.test(callable)
+    || /system: director\s*\?\s*`\$\{BRAIN_CHAT_SYSTEM\} \$\{instruccionDeIdioma\(locale\)\}\\n\\n\$\{instruccionDelDirector\([^`]*`\s*:\s*`\$\{BRAIN_CHAT_SYSTEM\} \$\{instruccionDeIdioma\(locale\)\}`,/.test(callable));
   check('102) los adjuntos siguen comprobándose contra la carpeta de la propia persona',
     /assertInputImageUrl\(data\.imageUrl, uid\)/.test(callable) && /assertAttachmentUrl\(data\.documentUrl, uid, 'document'\)/.test(callable));
   check('103) Brain no comprueba propiedad de material: eso es del callable y del Asset Engine',

@@ -482,7 +482,20 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
       && JSON.stringify(deCostes.nuevas.filter((l) => l.startsWith('wee_autonomy_pass:'))) === JSON.stringify([
         'wee_autonomy_pass: 30,', "wee_autonomy_pass: 'Autonomía del personaje (24 h)',",
       ])
-      && JSON.stringify(deCostes.nuevas.filter((l) => !l.startsWith('wee_autonomy_pass:'))) === JSON.stringify([
+      /*
+       * Y WITE (decisiones del dueño 2026-11-26 «Ambos modos» con WaveSpeed, ad9b4b05, y 2026-11-27 «Animar», 208d453b;
+       * docs/WITE.md): el catálogo gana EXACTAMENTE tres servicios —cara, completa y animar foto—, cada uno con su precio
+       * de prueba y su etiqueta. Se apartan aquí y se exigen tal cual, comentario de coste incluido.
+       */
+      && JSON.stringify(deCostes.nuevas.filter((l) => l.startsWith('ai_identity_'))) === JSON.stringify([
+        'ai_identity_face: 4,     // Cambio de cara: USD 0.01 por segundo → 3 s = USD 0.03',
+        'ai_identity_full: 16,    // Sustitución completa (Wan 2.2 Animate, 480p): USD 0.04 por segundo → 3 s = USD 0.12',
+        'ai_identity_animate: 10, // Animar una foto (MiniMax H3 en WaveSpeed): 5 s a 480p = USD 0.10 (cobrado; 0.20 de lista)',
+        "ai_identity_face: 'Transformar identidad · cara',",
+        "ai_identity_full: 'Transformar identidad · completa',",
+        "ai_identity_animate: 'Animar foto',",
+      ])
+      && JSON.stringify(deCostes.nuevas.filter((l) => !l.startsWith('wee_autonomy_pass:') && !l.startsWith('ai_identity_'))) === JSON.stringify([
         'ai_world: 39,', "ai_world: 'Generación de mundo 3D',", 'export const WELCOME_CREDITS = 0;', "case 'world.generate':", "return 'ai_world';",
       ]), JSON.stringify({ delRouter, deCostes }));
   }
@@ -934,8 +947,16 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
    * módulo del runtime. Exportar eso sí sería poner infraestructura en la calle.
    */
   const INDICE = sinComentarios(leer('functions/src/index.ts'));
+  /*
+   * TRES desde el porte de Filmmaker (44c36e63): `creator/renders.ts` (Fase 8, el render) es otra COMPOSICIÓN —importa
+   * `atenderEntrega` y le pasa motor, almacén, cola y ejecutor, sin copiar su lógica— y está ARCHIVADO (2026-11-23):
+   * `index.ts` no lo exporta. Se admite solo mientras siga así.
+   */
+  const rendersSinExportar = !/from '\.\/creator\/renders'/.test(INDICE);
   check('65) solo COMPOSICIONES atienden entregas, ninguna reimplementa al trabajador',
-    quienLoUsa.join(',') === 'functions/src/media/canary.ts,functions/src/runtime/conductor.ts', quienLoUsa.join(', '));
+    (quienLoUsa.join(',') === 'functions/src/media/canary.ts,functions/src/runtime/conductor.ts'
+      || (rendersSinExportar && quienLoUsa.join(',') === 'functions/src/creator/renders.ts,functions/src/media/canary.ts,functions/src/runtime/conductor.ts')),
+    quienLoUsa.join(', '));
   check('65b) y `index.ts` no exporta las tripas: ni trabajador, ni cola, ni el runtime',
     !/job-queue|job\/worker|atenderEntrega|barrerRecuperables|from '\.\/runtime'/.test(INDICE));
   check('65c) el conductor de F12-D sigue SIN exportarse; la puerta del canary, sí y a propósito',

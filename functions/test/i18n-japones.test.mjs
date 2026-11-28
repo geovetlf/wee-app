@@ -213,6 +213,9 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
     /* WeëTravel (2026-11-06): «DEMO» marca los datos simulados del prototipo y «Travel Safe» es la marca de la sección; se
        escriben igual. «OK» es el botón único de un aviso, como common.accept (glosario, § 10.6). */
     'travel.demo', 'travel.travelSafe', 'travel.accept',
+    /* Weë Filmmaker (2026-11-27): «Filmmaker» es la marca de la experiencia (como Weë Studio) y «4K» es la resolución, que
+       en japonés se escribe igual en latino (§ 3.3 y § 11 de la guía). */
+    'weeai.portadaFilmmaker', 'filmmakerSpecs.tag4k',
   ]);
   const sinJapones = JA.filter(([k, v]) => !SIN_TEXTO.has(k) && /\p{L}/u.test(sinLoAjeno(v)) && !JAPONES.test(sinLoAjeno(v)));
   check('17) todo lo que tiene letras está escrito en japonés',
@@ -604,6 +607,44 @@ console.log('\n── J · Traducciones defectuosas ──');
     /* Ficha del personaje (2026-11-22): «Medio» es el nivel de autonomía (ミドル, en serie con ベーシック), no la duración de un vídeo (標準);
        «Duración» es el periodo que la autonomía queda encendida, en días (期間), no el largo de un vídeo (長さ). */
     'character.durationLabel',
+    /* WeëPages (2026-11-27): «Género» de una página es el género de una obra (ジャンル), no el sexo de una persona del registro (性別);
+       «Galería» es la sección de imágenes de la página (ギャラリー), no la galería del teléfono (写真ライブラリ). */
+    'pages.f_genre', 'pages.sec_gallery',
+    /* «Nombre» en el formulario de comunidades es el nombre de la comunidad (コミュニティ名); en todo lo demás, 名前. */
+    'communities.name',
+    /* «Más»: en las preferencias de Weëls es un nivel (多め, en serie con «Normal»); en el cuadro de Filmmaker es el menú de más
+       opciones (その他); el «Más» de Credits es comprar más (増やす). */
+    'weels.motorPrefMas', 'filmmakerTandas.frameMore',
+    /* Weë Filmmaker (2026-11-27), mismo rótulo español, otro sentido:
+       «Lugares» del universo de una película son 場所, no las スポット de un viaje (travel);
+       «Para {{nombre}}» nombra al personaje al que se le pone voz (用), no se dirige a una persona (さんへ);
+       «Cálida»/«Suave» son tonos de VOZ (あたたかい / やわらかい), no la luz cálida o suave de Design;
+       «Subir»/«Bajar» reordenan capítulos (上へ移動/下へ移動), no la grúa de la cámara de Studio;
+       «Antes»/«Después» mueven un cuadro (前へ/後ろへ), no la comparación ビフォー/アフター;
+       «Terminada» es un capítulo ya producido (完成), no algo que acabó (終了). */
+    'filmmaker.uniPlaces', 'filmmakerSonido.forName', 'filmmakerSonido.toneWarm', 'filmmakerSonido.toneSoft',
+    'filmmakerTandas.moveUp', 'filmmakerTandas.moveDown', 'filmmakerTandas.frameMoveBefore', 'filmmakerTandas.frameMoveAfter',
+    'filmmakerTandas.stateDone',
+    /* «Formato» en los ajustes del proyecto de Filmmaker es el destino con su proporción (フォーマット), igual que filmmaker.format;
+       en WeëPages es el formato de una obra (形式). */
+    'filmmaker.projFormat', 'pages.f_format',
+    /* Weëls, secciones de titulares (2026-11-27): «Normal» es un nivel de preferencia (ふつう, en serie con 多め), no el estándar
+       de Studio (標準); «Salud» es la sección de noticias (健康), no el botiquín de un viaje (医療); «Transformar» un vídeo es
+       cambiarlo de aspecto (変身する), no arreglar una canción (アレンジする). */
+    'weels.motorPrefNormal', 'weels.motorSeccion_salud', 'weels.witeTransform',
+    /* WeëTravel: «Fotografía» como lo que se quiere hacer en un viaje (写真撮影), no la categoría «写真»; «Bloquear» y
+       «Desbloquear» un itinerario es ロック, no bloquear a una persona (ブロック). */
+    'travel.prefPhotography', 'travel.lock', 'travel.unlock',
+    /* WeëPages: «Bosque» es un color (森), no el tema «フォレスト» de WeeTalk; «Duración» de una película es su 上映時間;
+       «3 días» es una opción corta en serie con 1日 y 7日; «Gastronomía» es el tipo de página フード; «Novedades» es la sección de
+       actualizaciones de la página (最新情報), no los «新着» de Weë AI; «Dirección» de un enlace es su URL (アドレス), no un domicilio. */
+    'pages.color_forest', 'pages.f_duration', 'pages.boostDays3', 'pages.type_food', 'pages.sec_updates', 'pages.f_linkUrl',
+    /* Weë Business: «Servicios» como gasto son los suministros (光熱費・通信費), no los servicios que ofrece una página. */
+    'business.expenseServices',
+    /* Studio: «Pronto» marca lo que Weë aún no puede hacer (準備中, glosario § 10.6), no una función anunciada (近日公開). */
+    'studio.soon',
+    /* Publicar: «Antes»/«Después» comparan el vídeo antes y después de editarlo (編集前/編集後), no la ビフォー/アフター de Weë AI. */
+    'publicar.antes', 'publicar.despues',
   ]);
   const porFrase = new Map();
   for (const [k, v] of JA) {

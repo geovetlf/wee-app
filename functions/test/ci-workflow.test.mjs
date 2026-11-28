@@ -155,7 +155,13 @@ check('12) y no abre PR de versión en la app Expo (las fija el SDK)',
 const { suitesDeLaCadena } = await importar('functions/test/_cadena.mjs');
 const cadena = suitesDeLaCadena(JSON.parse(leer('functions/package.json')).scripts.test);
 const enDisco = fs.readdirSync(here).filter((f) => f.endsWith('.test.mjs')).map((f) => `test/${f}`);
-const huerfanas = enDisco.filter((f) => !cadena.includes(f));
+/* Archivo de Filmmaker/Music (dueño, 2026-11-23; docs/ARCHIVO.md): una suite fuera de `npm test` solo vale si está en
+   `npm run test:archivado` Y registrada en `archivadas` de ops/guardian/dominios.json con su motivo, fecha y cómo vuelve. */
+const archivadoPkg = suitesDeLaCadena(JSON.parse(leer('functions/package.json')).scripts['test:archivado'] || '');
+const registradas = new Set(JSON.parse(leer('ops/guardian/dominios.json')).dominios
+  .flatMap((d) => d.archivadas || []).filter((a) => a.motivo && a.desde && a.vuelve && /test:archivado/.test(a.donde || '')).map((a) => `test/${a.suite}.test.mjs`));
+const archivadas = archivadoPkg.filter((f) => registradas.has(f));
+const huerfanas = enDisco.filter((f) => !cadena.includes(f) && !archivadas.includes(f));
 check('13) toda suite *.test.mjs está en la cadena de npm test (si no, no la corre nadie)', huerfanas.length === 0, huerfanas.join(', '));
 let rara = null;
 try { suitesDeLaCadena('node test/a.test.mjs && npm run build'); } catch (e) { rara = e.message; }

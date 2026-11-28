@@ -81,9 +81,17 @@ console.log('\n── A · El dinero se toca en UN sitio, y no es abajo ──')
     .filter((f) => /creditEngine\.(spend|refund|complete)Credits/.test(leer(`functions/src/${f}`)));
   check('A) quien cobra es la PUERTA, donde se sabe quién pide y para qué',
     quienesCobran.length === 4, quienesCobran.join(','));
+  /*
+   * WITE (decisión del dueño 2026-11-26, docs/WITE-CALIDAD-Y-COSTE.md): `cobroAlCerrar` de creator/video.ts calcula el
+   * `finalAmount` con `creditosDeUnCoste`, que es la fórmula DEL PROPIO Credit Engine (`credits/aiPricing.ts`), no un
+   * motor aparte. Se admite ese nombre exacto SOLO si viene importado de ahí; cualquier otro `creditosDe…` sigue cayendo.
+   */
+  const VIDEO_CRUDO = leer('functions/src/creator/video.ts');
+  const fórmulaDelMotor = /import \{[^}]*\bcreditosDeUnCoste\b[^}]*\} from '\.\.\/credits\/aiPricing';/.test(VIDEO_CRUDO);
   check('A) y la autoridad es UNA: el Credit Engine. No hay un segundo motor de Credits',
     !/crearCreditEngine|CreditEngine2|creditosDe/.test(
-      leer('functions/src/creator/video.ts') + leer('functions/src/runtime/conductor.ts') + leer('functions/src/core/router.ts')));
+      (fórmulaDelMotor ? VIDEO_CRUDO.replace(/\bcreditosDeUnCoste\b/g, '') : VIDEO_CRUDO)
+      + leer('functions/src/runtime/conductor.ts') + leer('functions/src/core/router.ts')));
 }
 
 /* ═══ B · UNA SOLA IDENTIDAD ══════════════════════════════════════════════ */

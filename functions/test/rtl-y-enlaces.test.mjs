@@ -107,6 +107,8 @@ const PERMITIDOS = {
   'screens/BrainChatScreen.tsx': 'va al Chip de creator/ui.tsx, que pinta con IconoDireccional',
   'components/sectores/PortadaFashion.tsx': 'va a TarjetaDestacada, que refleja flechas y cheurones con dir.espejo',
   'screens/OnboardingScreen.tsx': 'getButtonIcon() se pinta con IconoDireccional',
+  'components/filmmaker/storyboard/FichaDelCuadro.tsx': 'mover antes/después va a BotonContorno (tandas/comunes), que refleja los nombres direccionales con dir.espejo',
+  'components/personaje/Iconos.tsx': 'mapa TRAZO por significado: «atras» está en SENALAN y se pinta con el espejo de useDireccion',
 };
 for (const rel of fuentes) {
   if (rel === 'components/IconoDireccional.tsx') continue;
@@ -126,6 +128,10 @@ check('23) ningún nombre de flecha suelto fuera de los permitidos con motivo', 
 const ui = sinComentarios(leer('components/creator/ui.tsx'));
 const onboarding = sinComentarios(leer('screens/OnboardingScreen.tsx'));
 check('24) los permitidos siguen cumpliendo su motivo', /<IconoDireccional name=\{icon as any\}/.test(ui) && (onboarding.match(/<IconoDireccional name=\{getButtonIcon\(\)\}/g) || []).length === 2 && /style=\{\[\{ fontSize: 20, color: textColor \}, dir\.espejo\]\}>←<\/Text>/.test(sinComentarios(leer('components/Header.tsx'))) && /ctaIcono\) \? dir\.espejo/.test(kit));
+check('24b) y los dos de Filmmaker y del personaje también: BotonContorno refleja lo direccional y la ficha del personaje refleja lo que SEÑALA',
+  /style=\{DIRECCIONAL\.test\(icono\) \? dir\.espejo : undefined\}/.test(sinComentarios(leer('components/filmmaker/tandas/comunes.tsx')))
+  && /icono="arrow-back"/.test(sinComentarios(leer('components/filmmaker/storyboard/FichaDelCuadro.tsx')))
+  && /style=\{SENALAN\.has\(nombre\) \? espejo : undefined\}/.test(sinComentarios(leer('components/personaje/Iconos.tsx'))));
 check('25) ninguna flecha de texto fija delante de </Text>: se escribe con dir.flecha', flechasDeTexto.length === 0, flechasDeTexto.join(', '));
 
 console.log(fallos ? `\n✘ ${fallos} fallos` : '\n✔ todo bien');
