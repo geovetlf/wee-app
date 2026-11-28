@@ -101,6 +101,7 @@
         "core-financial",
         "ledger",
         "credits",
+        "sin-credits-bienvenida",
         "pagos-proveedor-prueba",
         "idempotencia-de-cobro",
         "puente-pre-f1d",
