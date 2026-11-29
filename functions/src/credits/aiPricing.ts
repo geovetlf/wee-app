@@ -21,8 +21,13 @@ import { CreditService, getCreditCost, getCreditMargin, getCreditPricingMode } f
  *
  * Se puede cambiar el precio de cualquier operación sin tocar código:
  *   - creditCosts/{servicio}.credits  → precio fijo de ese servicio
- *   - aiSettings/global.margin        → margen sobre el coste real
+ *   - aiSettings/global.margin        → margen sobre el coste real (1 = el doble)
  *   - aiSettings/global.pricingMode   → 'simulated' (catálogo) | 'real' (coste medido)
+ *
+ * REGLA GENERAL (decisión del dueño, 2026-11-28; docs/CREDITS.md § 6b): precio =
+ * el DOBLE de lo que cobra el proveedor, para todo lo que se cobra con IA y sin
+ * margen propio por servicio. En los dos modos la regla es el mínimo: ninguna
+ * operación con coste conocido se cobra por debajo de coste × 2.
  */
 
 export interface OperationPrice {
@@ -46,14 +51,17 @@ export function usdToCredits(usd: number, settings: Pick<EngineSettings, 'credit
 
 /**
  * Credits de una operación.
- *  - Modo real: coste oficial × Credits por dólar × (1 + margen).
- *  - Modo prueba: el precio del catálogo (configurable en creditCosts/{servicio}).
+ *  - Modo real: coste oficial × Credits por dólar × (1 + margen) = la regla, a secas.
+ *  - Modo prueba (simulated): el MAYOR entre el catálogo (creditCosts/{servicio}) y
+ *    la regla. Desde el 2026-11-28 el suelo es la regla —el coste por dos— y no el
+ *    coste pelado: un precio fijo por tramo no cubre todas las duraciones (una
+ *    historia de 20 s cuesta el triple que un clip de 5 s), y cuando el catálogo se
+ *    queda corto manda el doble del coste. El catálogo vale el doble del coste
+ *    MÍNIMO de cada servicio, así que casi nunca manda; donde manda (prueba de ropa
+ *    sin medir, 1 Credit de la moneda entera), creditCosts.ts dice por qué.
  *
- * En los dos casos se aplica un suelo: **nunca se cobra menos de lo que cuesta la
- * API**. Un precio fijo por tramo no puede cubrir todas las duraciones (una historia
- * de 20 s cuesta el triple que un clip de 5 s), así que el coste sin margen manda
- * cuando el catálogo se queda corto. Para vender más barato se baja el margen o
- * los Credits por dólar en aiSettings/global, no el suelo.
+ * Para vender más barato se baja el margen o los Credits por dólar en
+ * aiSettings/global, no el suelo.
  */
 const creditsOf = (service: CreditService, usd: number, settings: Pick<EngineSettings, 'pricingMode' | 'creditsPerUsd' | 'margin'>): number => {
   /*
@@ -67,8 +75,7 @@ const creditsOf = (service: CreditService, usd: number, settings: Pick<EngineSet
   const margin = getCreditMargin(service, settings.margin);
   const withMargin = usdToCredits(usd, { creditsPerUsd: settings.creditsPerUsd, margin });
   if (getCreditPricingMode(service, settings.pricingMode) === 'real') return withMargin;
-  const atCost = usd > 0 ? Math.ceil(usd * settings.creditsPerUsd) : 0;
-  return Math.max(getCreditCost(service), atCost);
+  return Math.max(getCreditCost(service), withMargin);
 };
 
 /**
@@ -447,10 +454,14 @@ export function priceImage(input: ImagePriceInput, settings: EngineSettings): Op
    * descuento comercial de Weë: el proveedor no nos hace descuento por volumen,
    * así que restarlo del coste hundía el suelo por debajo del gasto real. Este es
    * además el coste que se guarda en el libro de generaciones.
+   *
+   * Y el SUELO es la regla general (2026-11-28): el doble de ese coste, con el
+   * margen del servicio —que es el de todos—. El descuento por volumen solo puede
+   * comerse lo que el catálogo ponga por encima de la regla, nunca la regla.
    */
   const usd = count * usdPerImage;
-  const floor = Math.ceil(usd * settings.creditsPerUsd);
   const service = imageServiceFor(input.capability, { kind: input.kind, quality: input.quality }, chosen.tier);
+  const floor = usdToCredits(usd, { creditsPerUsd: settings.creditsPerUsd, margin: getCreditMargin(service, settings.margin) });
   // El descuento solo puede rebajar el precio mientras quede margen sobre el suelo
   const base = creditsOf(service, usd, settings);
   const credits = Math.max(floor, Math.round(base * discount));

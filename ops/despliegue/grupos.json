@@ -136,6 +136,26 @@
       "porque": "Motores de contenido (2026-11-26): tarea programada que publica titulares con enlace a su fuente como cuentas oficiales de Weë. Está en el código y NO en producción: es nueva, su puerta contentEngine/global está cerrada, necesita las fuentes aprobadas por el dueño y se despliega solo con su decisión."
     },
     {
+      "funcion": "alCrearComentario",
+      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2; functions/src/social/contadores.ts): disparador de comments que suma el contador `comments` de la publicación, que la app ya no puede escribir. Sin IA ni Credits. Está en el código y NO en producción: se despliega con las reglas que cierran los contadores al cliente y la app que deja de escribirlos (orden en el informe de la auditoría), solo con decisión del dueño."
+    },
+    {
+      "funcion": "alBorrarComentario",
+      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2): disparador de comments que resta el contador `comments` (sin bajar de cero). Sin IA ni Credits. Está en el código y NO en producción: va con alCrearComentario, las reglas y la app, solo con decisión del dueño."
+    },
+    {
+      "funcion": "alCrearPublicacion",
+      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2 y M5): disparador de posts que suma `reposts` al original de un repost y mide con el FFmpeg de Weë la duración del vídeo publicado desde el Storage de Weë; si pasa de 30 s lo marca `videoFueraDeTope` y lo saca de Weëls. Sin IA ni Credits. Está en el código y NO en producción: va con las reglas y la app, solo con decisión del dueño."
+    },
+    {
+      "funcion": "alBorrarPublicacion",
+      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2): disparador de posts que resta `reposts` al original cuando se borra un repost (sin bajar de cero). Sin IA ni Credits. Está en el código y NO en producción: va con las reglas y la app, solo con decisión del dueño."
+    },
+    {
+      "funcion": "agregarVistas",
+      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2): tarea programada cada 5 minutos, una instancia, que suma a `posts.views` los lotes de vistas de `postViewBatches` (una por cuenta y publicación) y los borra; las vistas dejan de ser una escritura por vista sobre el post. Sin IA ni Credits. Está en el código y NO en producción: va con las reglas y la app, solo con decisión del dueño."
+    },
+    {
       "funcion": "crearAlterEgo",
       "porque": "Alter egos (F4, 2026-11-23; identity/alterEgos.ts): crear o retirar un Perfil Weë de la cuenta por el núcleo de identidad (core/account-identity.ts), en una transacción e idempotente. Gratis: sin IA ni Credits; retirar apaga antes el pase de autonomía y es inmediato. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño."
     },

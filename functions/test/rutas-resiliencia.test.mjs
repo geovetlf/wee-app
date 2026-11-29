@@ -142,7 +142,9 @@ const pedir = (extra = {}) => ({ capability: 'text.generate', input: { prompt: '
   check('S2) calidad primero elige el de más calidad', pickModel(multi, 'text.generate', 'standard', 'quality-first')?.id === 'bueno');
   check('S3) un modelo fijado (`modelId`) manda; uno que no atiende la capacidad devuelve null', pickModel(multi, 'text.generate', 'standard', 'cost-first', undefined, 'bueno')?.id === 'bueno' && pickModel(multi, 'text.generate', 'standard', 'cost-first', undefined, 'solo-imagen') === null);
   check('S4) un modelo desactivado por administración no se elige', pickModel(multi, 'text.generate', 'standard', 'quality-first', { enabled: true, priority: 1, models: { bueno: { enabled: false } } })?.id === 'barato');
-  const { router } = montar({ multi }, config(['multi']));
+  /* En modo real: así manda el coste del modelo (USD 0.5 → 100 Credits). En modo prueba el texto corto vale el catálogo de
+     `ai_text`, que con la regla del doble (decisión del dueño, 2026-11-28) es 1 —antes 2— y ya no supera un tope de 1. */
+  const { router } = montar({ multi }, config(['multi'], { pricingMode: 'real' }));
   const d = await router.route(pedir({ prefs: { modelId: 'bueno', maxCredits: 1 } }));
   check('S5) `maxCredits` descarta lo que cuesta más que el tope (y lo dice)', d.candidates.length === 0 && /supera el tope/.test(d.skipped.map((s) => s.reason).join()), JSON.stringify(d.skipped));
   const noAtiende = proveedor('img', bien('img'), [{ id: 'i', provider: 'img', capabilities: ['image.generate'], quality: 5, speed: 3, cost: { unit: 'image', usd: 0.01 } }]);

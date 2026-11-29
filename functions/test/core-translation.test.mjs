@@ -294,8 +294,9 @@ console.log('\n── G · Preparar esto NO cambió nada de lo que ya funcionaba
     && pendientes.every((id) => (datos.providers.find((p) => p.id === id)?.capabilities || []).length === 0));
   check('52) la adaptación de idioma que YA existía sigue sin cobrarse: no es Weë Translation',
     /billable: false/.test(leer('functions/src/core/language.ts')) && /nunca se le cobra|no se cobra/i.test(leer('functions/src/engine/promptLanguage.ts')));
+  /* Regla del doble (decisión del dueño, 2026-11-28): Brain pierde su margen propio (20 %) y lleva el global; su modo real y sus bloques de doce, intactos. */
   check('53) y Credits, precios y la política de Weë Brain no se tocaron',
-    /RESPUESTAS_POR_CREDIT = 12/.test(leer('functions/src/creator/brainUsage.ts')) && /ai_brain: \{ margin: 0\.2, pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
+    /RESPUESTAS_POR_CREDIT = 12/.test(leer('functions/src/creator/brainUsage.ts')) && /ai_brain: \{ pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
 }
 
 console.log('\n── H · Y mañana entra sin rehacer nada ──');

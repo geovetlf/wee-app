@@ -2143,8 +2143,10 @@ console.log('\n── R · La conversación se abre desde abajo, no en otra pant
   const modelo = leer('services/firestoreService.ts');
   check('187) el modelo de comentario no cambia: mismos campos, mismas respuestas',
     /parentCommentId\?: string;/.test(modelo) && /imageUrl\?: string;/.test(modelo) && /postId: string;/.test(modelo));
+  /* Re-anclado (auditoría correctiva 2026-11-29, A2): el contador `comments` ya no lo escribe la app; lo suma el servidor (`alCrearComentario`). */
   check('187) y se publica en el mismo sitio, con el mismo contador',
-    /postId,\s*\n\s*userId: uidActivo,/.test(gancho) && /postsService\.update\(postId, \{ comments:/.test(gancho));
+    /postId,\s*\n\s*userId: uidActivo,/.test(gancho) && !/postsService\.update\(postId, \{ comments:/.test(gancho)
+    && /export const alCrearComentario = onDocumentCreated\(\{ document: 'comments\/\{commentId\}'/.test(leer('functions/src/social/contadores.ts')));
 
   /*
    * El perfil no desaparece: desde un comentario se sigue llegando al de quien

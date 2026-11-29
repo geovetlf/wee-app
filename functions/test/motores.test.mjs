@@ -83,7 +83,8 @@ check('F2 · sin IA ni APIs de pago: el motor no importa el motor de IA ni el Cr
   !/from '\.\.\/(engine|credits)\/(index|router|creditEngine)'/.test(idx) && /fetchText\(url, \{ provider: 'motores' \}\)/.test(idx) && /solo https/.test(leer('functions/src/engine/http.ts')));
 check('F3 · nadie puede hacerse pasar por Weë: motor, enlace y pageId son marcas que solo escribe el servidor',
   /!\('motor' in request\.resource\.data\) && !\('enlace' in request\.resource\.data\) && !\('pageId' in request\.resource\.data\)/.test(leer('firestore.rules'))
-  && /hasAny\(\['autonomo', 'ocultaPorDesactivacion', 'motor', 'enlace', 'pageId'\]\)/.test(leer('firestore.rules')));
+  /* + auditoría correctiva 2026-11-29 (M5): la lista gana `videoFueraDeTope`, otra marca del servidor. */
+  && /hasAny\(\['autonomo', 'ocultaPorDesactivacion', 'motor', 'enlace', 'pageId', 'videoFueraDeTope'\]\)/.test(leer('firestore.rules')));
 check('F4 · exportada, en el mapa de funciones y SIN desplegar', /export \{ motoresDeContenido \} from '\.\/motores'/.test(leer('functions/src/index.ts')) && leer('ops/despliegue/grupos.json').includes('"funcion": "motoresDeContenido"'));
 
 /* ── G. App: la tarjeta del titular, «Haz tu Weël sobre esto» y «Weëls sobre esto» ── */

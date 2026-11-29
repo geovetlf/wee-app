@@ -36,7 +36,8 @@ const check = (name, cond, extra = '') => {
 const TECHO_GLOBAL = 20;
 /* barridoDeLiquidacion = 1 (H0 #18): una pasada a la vez; ver su comprobación abajo. */
 /* motoresDeContenido = 1: programada cada 30 min (titulares por país); dos pasadas a la vez duplicarían titulares. */
-const EXCEPCIONES = { publicPostPage: 10, barridoDeLiquidacion: 1, motoresDeContenido: 1 };
+/* agregarVistas = 1 (auditoría correctiva 2026-11-29, A2): suma los lotes de vistas y los borra; dos pasadas a la vez contarían dos veces. */
+const EXCEPCIONES = { publicPostPage: 10, barridoDeLiquidacion: 1, motoresDeContenido: 1, agregarVistas: 1 };
 
 /* ── A. El orden importa ────────────────────────────────────────────────── */
 const indice = fs.readFileSync(path.join(LIB, 'index.js'), 'utf8');

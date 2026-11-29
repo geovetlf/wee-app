@@ -195,8 +195,11 @@ console.log('\n── B · ACTUALIZAR: y no se puede quitar después ──');
   esperar('17) ni a número', 'DENIEGA',
     await actualizar('b1', { isPrivate: 1 }, ['isPrivate'], { uid: 'u1' }));
 
-  /* Y el camino de los contadores, que usa cualquiera, sigue funcionando. */
-  esperar('18) control: otra persona sigue pudiendo sumar una vista', 'PERMITE',
+  /*
+   * Re-anclado (auditoría correctiva 2026-11-29, A2): las vistas ya no las escribe la app en el post (van por lotes a
+   * `postViewBatches` y las suma el servidor). Las reacciones, con su voto: functions/test/contadores-rules.emulator.mjs.
+   */
+  esperar('18) otra persona ya NO suma una vista en el documento del post', 'DENIEGA',
     await actualizar('b1', { views: 2 }, ['views'], { uid: 'u2' }));
   esperar('19) control: y sigue sin poder editar el texto ajeno', 'DENIEGA',
     await actualizar('b1', { content: 'me lo invento' }, ['content'], { uid: 'u2' }));

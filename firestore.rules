@@ -622,7 +622,8 @@ service cloud.firestore {
     // el servidor las escribe: nadie puede hacerse pasar por una cuenta oficial de Weë ni colgar un titular «de Weë».
     function sinMarcasDelServidor() {
       return !('autonomo' in request.resource.data) && !('ocultaPorDesactivacion' in request.resource.data)
-        && !('motor' in request.resource.data) && !('enlace' in request.resource.data) && !('pageId' in request.resource.data);
+        && !('motor' in request.resource.data) && !('enlace' in request.resource.data) && !('pageId' in request.resource.data)
+        && !('videoFueraDeTope' in request.resource.data);
     }
     // «Haz tu Weël sobre esto» (motores de contenido, 2026-11-26): solo el id de la publicación que comenta, nada más.
     function respondeABienFormado() {
@@ -632,9 +633,127 @@ service cloud.firestore {
         && request.resource.data.respondeA.postId.size() <= 128);
     }
     function marcaIntacta(camposDelTexto) {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['autonomo', 'ocultaPorDesactivacion', 'motor', 'enlace', 'pageId'])
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['autonomo', 'ocultaPorDesactivacion', 'motor', 'enlace', 'pageId', 'videoFueraDeTope'])
         && !(resource.data.get('autonomo', false) == true
              && request.resource.data.diff(resource.data).affectedKeys().hasAny(camposDelTexto));
+    }
+
+    // === LOS CONTADORES SALEN DE LO QUE LOS JUSTIFICA (auditoría correctiva 2026-11-29, A2) ===
+    //
+    // Antes cualquiera con sesión movía `likes`, `views`, `fireCount`, `agreementCount`… de CUALQUIER publicación,
+    // de uno en uno (`contadorSano`) pero sin que existiera ningún voto: un bucle de `increment(1)` inflaba el
+    // ranking y uno de `-1` hundía a un rival. Y cada vista era una escritura sobre el documento del post.
+    //
+    // Ahora:
+    //   · las REACCIONES (`agreementCount`, `disagreementCount`, `fireCount`, `laughCount`) solo se mueven en la
+    //     MISMA escritura que el voto de esta cuenta (`votes/{cuenta}_{post}`, o el heredado `hidi_…`), y
+    //     exactamente lo que ese voto cambia (antes con `get`, después con `getAfter`). Y al revés: un voto no se
+    //     crea, cambia ni borra sin mover su contador. Un voto por cuenta, y el contador es la suma de los votos;
+    //   · `views`, `likes`, `comments`, `shares` y `reposts` ya NO los toca el cliente: los escribe el servidor
+    //     (`functions/src/social/contadores.ts`: comentarios y reposts por disparador, vistas agregadas por lotes
+    //     desde `postViewBatches`, sin una escritura por vista sobre el post);
+    //   · al crear, todos nacen a cero, y el autor tampoco los cambia por el camino del dueño.
+    // Lo mismo en los comentarios con `commentVotes`.
+    function unoSi(condicion) {
+      return condicion ? 1 : 0;
+    }
+    function tipoDeVotoAntes(ruta) {
+      return exists(ruta) ? get(ruta).data.get('type', '') : '';
+    }
+    function tipoDeVotoDespues(ruta) {
+      return existsAfter(ruta) ? getAfter(ruta).data.get('type', '') : '';
+    }
+    function cambioDelContador(campo) {
+      return request.resource.data.get(campo, 0) - resource.data.get(campo, 0);
+    }
+    // Lo que cambia el contador `campo` es lo que cambian, para el tipo `tipo`, los dos votos posibles de la cuenta.
+    function contadorCuadra(campo, tipo, antes1, despues1, antes2, despues2) {
+      return cambioDelContador(campo) ==
+        unoSi(despues1 == tipo) - unoSi(antes1 == tipo) + unoSi(despues2 == tipo) - unoSi(antes2 == tipo);
+    }
+    function reaccionesCuadranConMiVoto(postId) {
+      let nuevo = /databases/$(database)/documents/votes/$(request.auth.uid + '_' + postId);
+      let viejo = /databases/$(database)/documents/votes/$('hidi_' + request.auth.uid + '_' + postId);
+      let a1 = tipoDeVotoAntes(nuevo);
+      let d1 = tipoDeVotoDespues(nuevo);
+      let a2 = tipoDeVotoAntes(viejo);
+      let d2 = tipoDeVotoDespues(viejo);
+      return contadorCuadra('agreementCount', 'agree', a1, d1, a2, d2)
+        && contadorCuadra('disagreementCount', 'disagree', a1, d1, a2, d2)
+        && contadorCuadra('fireCount', 'fire', a1, d1, a2, d2)
+        && contadorCuadra('laughCount', 'laugh', a1, d1, a2, d2);
+    }
+    function votosDeComentarioCuadran(commentId) {
+      let nuevo = /databases/$(database)/documents/commentVotes/$('comment_' + request.auth.uid + '_' + commentId);
+      let viejo = /databases/$(database)/documents/commentVotes/$('comment_hidi_' + request.auth.uid + '_' + commentId);
+      let a1 = tipoDeVotoAntes(nuevo);
+      let d1 = tipoDeVotoDespues(nuevo);
+      let a2 = tipoDeVotoAntes(viejo);
+      let d2 = tipoDeVotoDespues(viejo);
+      return contadorCuadra('agreementCount', 'agree', a1, d1, a2, d2)
+        && contadorCuadra('disagreementCount', 'disagree', a1, d1, a2, d2);
+    }
+    // El otro lado: el voto que pasa de `antes` a `despues` mueve, en la misma escritura, exactamente su contador.
+    function cuadraEn(datosAntes, datosDespues, campo, tipo, antes, despues) {
+      return datosDespues.get(campo, 0) - datosAntes.get(campo, 0) == unoSi(despues == tipo) - unoSi(antes == tipo);
+    }
+    function laPublicacionAcompanaAlVoto(postId, antes, despues) {
+      let ruta = /databases/$(database)/documents/posts/$(postId);
+      return exists(ruta) && existsAfter(ruta)
+        && cuadraEn(get(ruta).data, getAfter(ruta).data, 'agreementCount', 'agree', antes, despues)
+        && cuadraEn(get(ruta).data, getAfter(ruta).data, 'disagreementCount', 'disagree', antes, despues)
+        && cuadraEn(get(ruta).data, getAfter(ruta).data, 'fireCount', 'fire', antes, despues)
+        && cuadraEn(get(ruta).data, getAfter(ruta).data, 'laughCount', 'laugh', antes, despues);
+    }
+    function elComentarioAcompanaAlVoto(commentId, antes, despues) {
+      let ruta = /databases/$(database)/documents/comments/$(commentId);
+      return exists(ruta) && existsAfter(ruta)
+        && cuadraEn(get(ruta).data, getAfter(ruta).data, 'agreementCount', 'agree', antes, despues)
+        && cuadraEn(get(ruta).data, getAfter(ruta).data, 'disagreementCount', 'disagree', antes, despues);
+    }
+    // Borrar un voto de una publicación (o comentario) que ya no existe no mueve nada: es limpieza.
+    function sinPublicacion(postId) {
+      return !existsAfter(/databases/$(database)/documents/posts/$(postId));
+    }
+    function sinComentario(commentId) {
+      return !existsAfter(/databases/$(database)/documents/comments/$(commentId));
+    }
+    function camposDeContadoresDelPost() {
+      return ['views', 'likes', 'comments', 'shares', 'reposts', 'agreementCount', 'disagreementCount', 'fireCount', 'laughCount'];
+    }
+    function publicacionNaceACero() {
+      let d = request.resource.data;
+      return d.get('views', 0) == 0 && d.get('likes', 0) == 0 && d.get('comments', 0) == 0
+        && d.get('shares', 0) == 0 && d.get('reposts', 0) == 0
+        && d.get('agreementCount', 0) == 0 && d.get('disagreementCount', 0) == 0
+        && d.get('fireCount', 0) == 0 && d.get('laughCount', 0) == 0;
+    }
+    function comentarioNaceACero() {
+      let d = request.resource.data;
+      return d.get('likes', 0) == 0 && d.get('agreementCount', 0) == 0 && d.get('disagreementCount', 0) == 0;
+    }
+
+    // === EL VÍDEO DE UNA PUBLICACIÓN (Weëls incluidos) ES DEL STORAGE DE WEË (auditoría correctiva 2026-11-29, M5) ===
+    //
+    // El tope del Weël y su forma solo los comprobaba la app: cualquiera publicaba `isWeel: true` con una URL de
+    // fuera (un píxel de rastreo para cada espectador) o sin vídeo. Ahora, al crear —o al cambiar `videoUrl` o
+    // `isWeel`—:
+    //   · `isWeel` es un booleano, y `true` solo con `videoUrl`;
+    //   · `videoUrl` es del Storage de Weë: la carpeta de vídeos de la cara que publica (`videos/posts/<cara>/`,
+    //     lo que `storage.rules` le deja subir) o el material de su cuenta (`users/<cuenta>/…`, Mis creaciones).
+    //     El emulador (http y host local o de la red de casa) solo vale para la demo: nadie lo sirve en producción;
+    //   · la DURACIÓN no la puede ver una regla: la mide el servidor al publicar (`functions/src/social/contadores.ts`,
+    //     `alCrearPublicacion`) y, si pasa del tope, marca `videoFueraDeTope` (marca del servidor) y la saca de Weëls.
+    // Las publicaciones antiguas no se tocan: solo cuenta al crear o al cambiar esos dos campos.
+    function videoDelStorageDeWee(url, cara) {
+      return url is string && url.size() <= 2048
+        && url.matches('^(https://firebasestorage[.]googleapis[.]com|http://(localhost|127[.]0[.]0[.]1|10[.]0[.]2[.]2|192[.]168[.][0-9]{1,3}[.][0-9]{1,3})(:[0-9]{2,5})?)/v0/b/[A-Za-z0-9._-]+/o/(videos%2Fposts%2F'
+          + cara + '|users%2F' + request.auth.uid + ')%2F[^/?#]+([?][^#]*)?$');
+    }
+    function videoBienFormado() {
+      let d = request.resource.data;
+      return (!('isWeel' in d) || (d.isWeel is bool && (d.isWeel == false || 'videoUrl' in d)))
+        && (!('videoUrl' in d) || videoDelStorageDeWee(d.videoUrl, d.userId));
     }
 
     // === POSTS ===
@@ -647,6 +766,7 @@ service cloud.firestore {
       // que ser identidades de esta misma cuenta.
       // Con alter egos (F3): cualquiera de las caras de la cuenta (`esMia`).
       allow create: if isAuthenticated() && visibilidadDeclarada() && sinMarcasDelServidor() && respondeABienFormado() &&
+        publicacionNaceACero() && videoBienFormado() &&
         esMia(request.resource.data.userId);
 
       // El autor puede actualizar su post, o cualquier usuario autenticado puede actualizar contadores.
@@ -664,17 +784,22 @@ service cloud.firestore {
       // repost en otra cosa ni se cambia su original, ni se mueve la fecha de
       // creación para colarse arriba del muro. Real y Weë siguen publicando y
       // editando igual: esto no mira con qué cara se firmó, solo que no cambie.
+      //
+      // LOS CONTADORES (auditoría correctiva 2026-11-29, A2): el autor no los toca por su camino, y por el de las
+      // reacciones solo se mueven las cuatro de un voto, en la misma escritura que ese voto de esta cuenta
+      // (`reaccionesCuadranConMiVoto`). `views`, `likes`, `comments`, `shares` y `reposts` son del servidor.
       allow update: if isAuthenticated() && !touchesPoll() && visibilidadDeclarada() && (
         (ownsPost() && !request.resource.data.diff(resource.data).affectedKeys()
           .hasAny(['userId', 'isRepost', 'originalPostId', 'createdAt'])
+         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposDeContadoresDelPost())
+         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['videoUrl', 'isWeel']) || videoBienFormado())
          && marcaIntacta(['content', 'imageUrls', 'imageUrlsThumbnails', 'videoUrl', 'isWeel'])) ||
-        // Permitir actualizar solo contadores (views, agreementCount, etc.),
-        // y solo de uno en uno: ver `contadorSano`.
+        // Las reacciones de un voto: de uno en uno (`contadorSano`) y cuadrando con el voto de esta cuenta.
         (request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['views', 'agreementCount', 'disagreementCount', 'fireCount', 'laughCount', 'likes', 'comments', 'shares', 'reposts', 'updatedAt'])
-         && contadorSano('views') && contadorSano('agreementCount')
-         && contadorSano('disagreementCount') && contadorSano('fireCount') && contadorSano('laughCount') && contadorSano('likes')
-         && contadorSano('comments') && contadorSano('shares') && contadorSano('reposts'))
+          .hasOnly(['agreementCount', 'disagreementCount', 'fireCount', 'laughCount'])
+         && contadorSano('agreementCount') && contadorSano('disagreementCount')
+         && contadorSano('fireCount') && contadorSano('laughCount')
+         && reaccionesCuadranConMiVoto(postId))
       );
 
       // Solo el autor puede eliminar su post
@@ -754,19 +879,25 @@ service cloud.firestore {
       allow get: if leoMiVoto(voteId, '');
       allow list: if listoMisVotos();
 
+      // Y el voto va SIEMPRE con su contador, en la misma escritura (auditoría correctiva 2026-11-29, A2): sin
+      // esto, crear el voto sin sumar y borrarlo restando hundía el contador de uno en uno.
       allow create: if isAuthenticated() &&
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.postId is string &&
         voteId == request.auth.uid + '_' + request.resource.data.postId &&
-        tipoDeVotoValido();
+        tipoDeVotoValido() &&
+        laPublicacionAcompanaAlVoto(request.resource.data.postId, '', request.resource.data.type);
       allow update: if isAuthenticated() &&
         (resource.data.userId == request.auth.uid ||
          resource.data.userId == ("hidi_" + request.auth.uid)) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['type', 'createdAt']) &&
-        tipoDeVotoValido();
+        tipoDeVotoValido() &&
+        laPublicacionAcompanaAlVoto(resource.data.postId, resource.data.type, request.resource.data.type);
       allow delete: if isAuthenticated() &&
         (resource.data.userId == request.auth.uid ||
-         resource.data.userId == ("hidi_" + request.auth.uid));
+         resource.data.userId == ("hidi_" + request.auth.uid)) &&
+        (sinPublicacion(resource.data.postId) ||
+         laPublicacionAcompanaAlVoto(resource.data.postId, resource.data.get('type', ''), ''));
     }
 
     // === VOTOS DE COMENTARIOS ===
@@ -779,15 +910,19 @@ service cloud.firestore {
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.commentId is string &&
         voteId == 'comment_' + request.auth.uid + '_' + request.resource.data.commentId &&
-        tipoDeVotoDeComentarioValido();
+        tipoDeVotoDeComentarioValido() &&
+        elComentarioAcompanaAlVoto(request.resource.data.commentId, '', request.resource.data.type);
       allow update: if isAuthenticated() &&
         (resource.data.userId == request.auth.uid ||
          resource.data.userId == ("hidi_" + request.auth.uid)) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['type', 'createdAt']) &&
-        tipoDeVotoDeComentarioValido();
+        tipoDeVotoDeComentarioValido() &&
+        elComentarioAcompanaAlVoto(resource.data.commentId, resource.data.type, request.resource.data.type);
       allow delete: if isAuthenticated() &&
         (resource.data.userId == request.auth.uid ||
-         resource.data.userId == ("hidi_" + request.auth.uid));
+         resource.data.userId == ("hidi_" + request.auth.uid)) &&
+        (sinComentario(resource.data.commentId) ||
+         elComentarioAcompanaAlVoto(resource.data.commentId, resource.data.get('type', ''), ''));
     }
 
     // === COMENTARIOS ===
@@ -795,25 +930,45 @@ service cloud.firestore {
       allow read: if true;
 
       // Con alter egos (F3): cualquiera de las caras de la cuenta (`esMia`).
-      allow create: if isAuthenticated() && sinMarcasDelServidor() &&
+      allow create: if isAuthenticated() && sinMarcasDelServidor() && comentarioNaceACero() &&
         esMia(request.resource.data.userId);
 
       // El autor edita su comentario, pero no su autoría (Fase 11.x-4A): ni de
       // quién es, ni de qué publicación cuelga, ni a quién responde, ni cuándo
       // se escribió. Por la misma razón que en `posts`.
+      // Contadores (auditoría correctiva 2026-11-29, A2): los dos de un voto, en la misma escritura que el voto de
+      // esta cuenta (`votosDeComentarioCuadran`); `likes` es del servidor; el autor no los toca.
       allow update: if isAuthenticated() && (
         (esMia(resource.data.userId) &&
          !request.resource.data.diff(resource.data).affectedKeys()
            .hasAny(['userId', 'postId', 'parentCommentId', 'createdAt'])
+         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['likes', 'agreementCount', 'disagreementCount'])
          && marcaIntacta(['content', 'imageUrl'])) ||
-        // Permitir actualizar contadores, de uno en uno
         (request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['likes', 'agreementCount', 'disagreementCount'])
-         && contadorSano('likes') && contadorSano('agreementCount')
-         && contadorSano('disagreementCount'))
+          .hasOnly(['agreementCount', 'disagreementCount'])
+         && contadorSano('agreementCount') && contadorSano('disagreementCount')
+         && votosDeComentarioCuadran(commentId))
       );
 
       allow delete: if isAuthenticated() && esMia(resource.data.userId);
+    }
+
+    // === VISTAS POR LOTES (auditoría correctiva 2026-11-29, A2) ===
+    // Una vista ya no es una escritura sobre el post (un post viral eran miles por segundo sobre UN documento). La
+    // app junta las publicaciones que vio y manda UN lote cada cierto tiempo; el servidor (`agregarVistas`, cada
+    // 5 min) cuenta una vista por cuenta y publicación en cada pasada, la suma de una vez a `posts.views` y borra
+    // el lote. El lote es de quien lo manda, nace con la hora del servidor, sin repetidos y con 50 como mucho;
+    // nadie lo lee ni lo cambia desde la app (lleva el uid: es un historial efímero, solo del servidor).
+    match /postViewBatches/{loteId} {
+      allow create: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(['uid', 'postIds', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.postIds is list
+        && request.resource.data.postIds.size() > 0
+        && request.resource.data.postIds.size() <= 50
+        && request.resource.data.postIds.toSet().size() == request.resource.data.postIds.size()
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
     }
 
     // === LIKES (legacy, mantener para retrocompatibilidad) ===

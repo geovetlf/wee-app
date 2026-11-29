@@ -212,8 +212,9 @@ console.log('\n── E · El resto de Weë, intacto ──');
   check('J2) y se comprueba ANTES de llamar al modelo', brain.indexOf("new CreditError('INSUFFICIENT_CREDITS'") < brain.indexOf('await engine.generate('));
   check('J3) el cobro sigue siendo el del Credit Engine, con su requestId', /creditEngine\.spendCredits\(/.test(brain) && /requestId,/.test(brain));
 
-  /* K) los demás servicios no se tocan. */
-  check('K) ai_text y los demás conservan su precio', getCreditCost('ai_text') === 2 && getCreditCost('ai_search') === 3 && getCreditCost('ai_image') === 10 && getCreditCost('ai_video') === 160 && getCreditCost('ai_audio') === 20);
+  /* K) los demás servicios no se tocan desde aquí. Sus números son los de la regla del doble (decisión del dueño,
+     2026-11-28: el catálogo vale el doble del coste mínimo de cada servicio; antes 2 · 3 · 10 · 160 · 20). */
+  check('K) ai_text y los demás tienen el precio de la regla del doble', getCreditCost('ai_text') === 1 && getCreditCost('ai_search') === 5 && getCreditCost('ai_image') === 9 && getCreditCost('ai_video') === 35 && getCreditCost('ai_audio') === 4);
   check('K2) y el bloque solo existe en Weë Brain', !/brainUsage|contarRespuesta/.test(leer('functions/src/engine/pricing.ts') + leer('functions/src/credits/aiPricing.ts') + leer('functions/src/credits/creditEngine.ts')));
   check('K3) la búsqueda con fuentes sigue cobrando por mensaje', /if \(webSearch\) \{\s*\n\s*spend = await creditEngine\.spendCredits/.test(brain));
 

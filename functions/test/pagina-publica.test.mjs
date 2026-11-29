@@ -598,7 +598,8 @@ console.log('\n── F · Enchufada donde tiene que estar ──');
     /* F3 de alter egos (2026-11-23): la autoría es `esMia` (cuenta, cara heredada y alter egos de la cuenta). */
     /esMia\(request\.resource\.data\.userId\)/.test(bloqueDePosts)
     && /function esMia\(id\) \{\s*\n\s*return id == request\.auth\.uid \|\| id == identidadWeeHeredadaDe\(request\.auth\.uid\)/.test(reglas)
-    && /hasOnly\(\['views', 'agreementCount'/.test(bloqueDePosts)
+    /* Re-anclado (auditoría correctiva 2026-11-29, A2): el camino de los contadores solo admite las cuatro reacciones de un voto. */
+    && /hasOnly\(\['agreementCount', 'disagreementCount', 'fireCount', 'laughCount'\]\)/.test(bloqueDePosts)
     && /allow read: if true;/.test(bloqueDePosts),
     'la tercera condición era la del Perfil Biz, que ya no existe');
 

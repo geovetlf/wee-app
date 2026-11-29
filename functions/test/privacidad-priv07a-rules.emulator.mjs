@@ -30,7 +30,7 @@ const cabeceras = (uid) => ({
   'Content-Type': 'application/json',
   ...(uid === 'anonimo' ? {} : { Authorization: `Bearer ${uid ? sesion(uid) : 'owner'}` }),
 });
-const v = (x) => (typeof x === 'string' ? { stringValue: x } : Number.isInteger(x) ? { integerValue: String(x) } : { nullValue: null });
+const v = (x) => (typeof x === 'string' ? { stringValue: x } : typeof x === 'boolean' ? { booleanValue: x } : Number.isInteger(x) ? { integerValue: String(x) } : { nullValue: null });
 const doc = (o) => ({ fields: Object.fromEntries(Object.entries(o).map(([k, x]) => [k, v(x)])) });
 
 const pedir = async (metodo, ruta, uid, body) => (await fetch(base + ruta, { method: metodo, headers: cabeceras(uid), ...(body ? { body: JSON.stringify(body) } : {}) })).status;
@@ -75,7 +75,13 @@ espera('8) Ana lista sus votos (pestaña de mi perfil)', 'PERMITE', await consul
 espera('9) Beto NO lista los votos de Ana', 'DENIEGA', await consultar('votes', BETO, 'userId', ANA));
 espera('10) ni nadie lista todos los votos', 'DENIEGA', await consultar('votes', BETO));
 espera('11) ni sin sesión', 'DENIEGA', await consultar('votes', 'anonimo', 'userId', ANA));
-espera('12) CONTROL: Ana sigue votando con su cuenta', 'PERMITE', await pedir('PATCH', `/votes/${ANA}_p3`, ANA, doc({ userId: ANA, postId: 'p3', type: 'agree' })));
+/* Con su acuerdo en el mismo lote, como voteService.vote (auditoría correctiva 2026-11-29, A2: voto y contador van juntos). */
+await sembrar('/posts/p3', { userId: BETO, content: 'hola', isPrivate: false, agreementCount: 0, disagreementCount: 0 });
+const nombreDe = (ruta) => `projects/${PROY}/databases/(default)/documents${ruta}`;
+espera('12) CONTROL: Ana sigue votando con su cuenta', 'PERMITE', (await fetch(`${base}:commit`, { method: 'POST', headers: cabeceras(ANA), body: JSON.stringify({ writes: [
+  { update: { name: nombreDe(`/votes/${ANA}_p3`), ...doc({ userId: ANA, postId: 'p3', type: 'agree' }) }, currentDocument: { exists: false } },
+  { update: { name: nombreDe('/posts/p3'), fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'agreementCount', increment: { integerValue: '1' } }], currentDocument: { exists: true } },
+] }) })).status);
 espera('13) CONTROL: y no abre un segundo voto con su cara Weë', 'DENIEGA', await pedir('PATCH', `/votes/${WANA}_p3`, ANA, doc({ userId: WANA, postId: 'p3', type: 'agree' })));
 
 // ── Votos de comentarios ──

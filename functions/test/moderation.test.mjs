@@ -496,7 +496,9 @@ console.log('\n── E · Estructura: lo que hay, y lo que a propósito no hay 
     deReportes.length === 1 && igual(deReportes[0].fields.map((c) => [c.fieldPath, c.order]), [['status', 'ASCENDING'], ['createdAt', 'ASCENDING']])
     /* 42: +1 de los motores de contenido (2026-11-26): «Weëls sobre esto» = posts por respondeA.postId + createdAt. */
     /* 43: +1 de identidad (2026-11-28): entities por ownerAccountId + entitySequence (las caras y páginas de una cuenta, en orden). */
-    && indices.length === 43,
+    /* 44: +1 de la auditoría correctiva (2026-11-29, M12): posts por userId + createdAt ASCENDENTE. `publicadasHoy` de los motores
+       (userId == wee_motores, createdAt >= hoy, sin orderBy) ordena implícitamente ascendente y el (userId, createdAt DESC) no la sirve. */
+    && indices.length === 44,
     `${deReportes.length} de reports, ${indices.length} en total`);
   check('112) el contrato de contenido ya tenía la costura: `moderationStatus` y `moderationCaseId` siguen ahí, sin tocar',
     /export type ModerationStatus = 'clear' \| 'pending' \| 'restricted' \| 'removed';/.test(leer('functions/src/core/content/content.ts')));
