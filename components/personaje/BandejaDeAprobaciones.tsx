@@ -47,13 +47,26 @@ const CLAVE_DE_REVISION: Record<string, string> = {
   dinero: 'character.reviewMoney',
 };
 
-/** El nombre público de un perfil (los perfiles se leen libremente). Vacío mientras carga o si no hay. */
+/*
+ * El nombre público de un perfil AJENO (el destinatario). Vacío mientras carga o si no hay.
+ *
+ * Se lee de `publicProfiles/{id}` —la cara pública con lista blanca, mismo id que en `users`— y solo si aún no hay
+ * copia se cae a `users/{id}`, igual que `perfilesPublicos` en firestoreService. Es un paso del cierre de `users`
+ * (wee-trabajo/_auditoria-correctiva-2026-11-29/PLAN-CIERRE-USERS.md): cuando `users` deje de leerse en público, la
+ * caída se deniega, se ignora y esto sigue funcionando con la copia.
+ */
+const nombreDeLosDatos = (d: Record<string, unknown> | undefined): string => String(d?.displayName || d?.username || '');
 function useNombreDe(perfilId?: string): string {
   const [nombre, setNombre] = useState('');
   useEffect(() => {
     let vivo = true;
     if (!perfilId) { setNombre(''); return; }
-    getDoc(doc(db, 'users', perfilId)).then((s) => { if (vivo) setNombre(String(s.data()?.displayName || s.data()?.username || '')); }).catch(() => undefined);
+    (async () => {
+      const publico = await getDoc(doc(db, 'publicProfiles', perfilId)).catch(() => null);
+      if (publico?.exists()) return nombreDeLosDatos(publico.data());
+      const perfil = await getDoc(doc(db, 'users', perfilId)).catch(() => null);
+      return nombreDeLosDatos(perfil?.data());
+    })().then((n) => { if (vivo) setNombre(n); }).catch(() => undefined);
     return () => { vivo = false; };
   }, [perfilId]);
   return nombre;

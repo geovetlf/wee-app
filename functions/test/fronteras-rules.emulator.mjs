@@ -199,10 +199,14 @@ console.log('\n── B · Un contador se mueve de uno en uno, o no se mueve ─
 {
   await sembrar('/posts/p1', { userId: BETO, content: 'hola', isPrivate: false, agreementCount: 5, disagreementCount: 0, views: 10, likes: 0, comments: 0, shares: 0, reposts: 0 });
 
-  check('6) Ana puede sumar un acuerdo a la publicación de Beto',
-    (await escribir('/posts/p1', ANA, { agreementCount: 6 })) < 400);
-  check('7) y restarlo',
-    (await escribir('/posts/p1', ANA, { agreementCount: 5 })) < 400);
+  /*
+   * Re-anclado (auditoría correctiva 2026-11-29, A2): «de uno en uno» ya no basta. Un acuerdo solo se mueve en la misma
+   * escritura que el voto de esa cuenta (functions/test/contadores-rules.emulator.mjs lo prueba con lotes); suelto, no.
+   */
+  check('6) Ana ya NO puede sumar un acuerdo suelto (sin votar) a la publicación de Beto',
+    (await escribir('/posts/p1', ANA, { agreementCount: 6 })) >= 400);
+  check('7) ni restarlo',
+    (await escribir('/posts/p1', ANA, { agreementCount: 4 })) >= 400);
 
   /* 8 · EL AGUJERO: escribir el número que le dé la gana. */
   check('8) pero NO puede ponerle el número que quiera',
@@ -233,9 +237,16 @@ console.log('\n── B · Un contador se mueve de uno en uno, o no se mueve ─
 console.log('\n── C · Una cuenta, un voto ──');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  await esperar('16) Ana vota con su cuenta', 'PERMITE', 'PATCH', `/votes/${ANA}_p1`, {
-    uid: ANA, body: doc({ postId: 'p1', userId: ANA, type: 'agree' }),
+  /* Con su contador en el mismo lote, como voteService.vote (auditoría correctiva 2026-11-29, A2). */
+  const nombre = (ruta) => `projects/${PROY}/databases/(default)/documents${ruta}`;
+  const lote16 = await fetch(`${base}:commit`, {
+    method: 'POST', headers: { Authorization: `Bearer ${sesion(ANA)}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: [
+      { update: { name: nombre(`/votes/${ANA}_p1`), ...doc({ postId: 'p1', userId: ANA, type: 'agree' }) }, currentDocument: { exists: false } },
+      { update: { name: nombre('/posts/p1'), fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'agreementCount', increment: { integerValue: '1' } }], currentDocument: { exists: true } },
+    ] }),
   });
+  check('16) Ana vota con su cuenta (y su acuerdo en el mismo lote)', lote16.status < 400, `HTTP ${lote16.status}`);
 
   /* 17 · EL AGUJERO: el segundo voto, con la otra cara. */
   await esperar('17) y NO puede votar otra vez con su Perfil Weë', 'DENIEGA', 'PATCH', `/votes/${WEE_ANA}_p1`, {

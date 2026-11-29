@@ -7,7 +7,7 @@
  *   N1  doce respuestas de muestra: el bloque avanza, NO se cobra nada, el saldo queda intacto.
  *   N2  una búsqueda de muestra: su reserva se devuelve entera (REFUNDED) y el libro queda a 0.
  *   P1  CONTROL: con una IA real configurada (DeepSeek, simulada aquí con un adaptador que no es el demo), la
- *       duodécima respuesta SÍ cobra 1 Credit y una búsqueda cobra 3 y queda COMPLETED. Si el control falla, las
+ *       duodécima respuesta SÍ cobra 1 Credit y una búsqueda cobra 5 (3 hasta la regla del doble del 2026-11-28) y queda COMPLETED. Si el control falla, las
  *       pruebas negativas no demuestran nada.
  *
  * Aislamiento: Firestore en memoria, sin red (fetch y sockets cortados y contados), sin claves de proveedor, y el
@@ -92,7 +92,7 @@ check('N2 se devuelve su reserva: un asiento REFUNDED, ninguno COMPLETED', asien
 check('N2 la respuesta no lleva Credits', b.credits === 0, `credits=${b.credits}`);
 check('N2 el saldo vuelve a 240', saldoDe(base, ANA) === 240, `saldo=${saldoDe(base, ANA)}`);
 
-/* P1 · CONTROL con IA real: la duodécima cobra 1 y la búsqueda cobra 3 */
+/* P1 · CONTROL con IA real: la duodécima cobra 1 y la búsqueda cobra 5 (regla del doble, 2026-11-28: el doble de su coste, antes 3) */
 await mundo();
 conIaReal();
 llamadasReales = 0;
@@ -107,7 +107,7 @@ check('P1 con IA real la duodécima cobra 1 Credit', ultima.credits === 1, `cred
 check('P1 y queda un asiento COMPLETED de 1', usos(ANA).length === 1 && usos(ANA)[0].status === 'COMPLETED' && usos(ANA)[0].amount === -1, JSON.stringify(usos(ANA).map((t) => [t.amount, t.status])));
 check('P1 el saldo baja a 239', saldoDe(base, ANA) === 239, `saldo=${saldoDe(base, ANA)}`);
 const bp = await enviar(ANA, { message: 'busca con IA real', messageId: 'p1_busq', webSearch: true });
-check('P1 con IA real la búsqueda cobra 3 y queda COMPLETED', bp.credits === 3 && usos(ANA).some((t) => t.status === 'COMPLETED' && t.amount === -3), `credits=${bp.credits}`);
+check('P1 con IA real la búsqueda cobra 5 y queda COMPLETED', bp.credits === 5 && usos(ANA).some((t) => t.status === 'COMPLETED' && t.amount === -5), `credits=${bp.credits}`);
 check('P1 la conversación con IA real hizo llamadas al proveedor real', llamadasReales > 0, `llamadas=${llamadasReales}`);
 sinIaReal();
 

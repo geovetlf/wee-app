@@ -15,6 +15,12 @@
  *  C. El coste sale del modelo que DE VERDAD responde, no de una tabla por nivel.
  *  D. DeepSeek no es el respaldo de nadie: se pide por su nombre o no se usa.
  *  E. La moneda sigue siendo entera y el Credit Engine, intacto.
+ *
+ * REGLA DEL DOBLE (decisión del dueño, 2026-11-28; docs/CREDITS.md § 6b): todo lo que se cobra con IA cuesta el doble
+ * de lo que cobra el proveedor, con UN solo margen (1) para todos. Brain pierde su margen propio del 20 % y lleva el
+ * global; sigue con su servicio y su modo real (A y C intactos). Y el catálogo pasa a valer el doble del coste MÍNIMO
+ * de cada servicio, así que `ai_text` baja de 2 a 1 —por la regla, no por Brain: B se sigue vigilando, ahora contra
+ * ese número—.
  */
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -53,7 +59,7 @@ console.log('\n── A · Weë Brain se cobra con su propio servicio ──');
 check('1) existe el servicio ai_brain en el catálogo', typeof CREDIT_COSTS.ai_brain === 'number' && !!SERVICE_LABEL.ai_brain, `${CREDIT_COSTS.ai_brain} Credits · "${SERVICE_LABEL.ai_brain}"`);
 check('2) y Brain lo usa, en la cotización y en el cobro', /const service: CreditService = webSearch \? 'ai_search' : 'ai_brain'/.test(leer('functions/src/creator/brain.ts'))
   && /const service = webSearch \? 'ai_search' : 'ai_brain'/.test(leer('functions/src/creator/brain.ts')));
-check('3) su margen es el suyo, no el global', getCreditMargin('ai_brain', settings.margin) === 0.2 && settings.margin === 0.3, `Brain ${getCreditMargin('ai_brain', settings.margin)} · global ${settings.margin}`);
+check('3) su margen es el global (1, el doble): desde el 2026-11-28 nadie tiene margen propio', getCreditMargin('ai_brain', settings.margin) === settings.margin && settings.margin === 1, `Brain ${getCreditMargin('ai_brain', settings.margin)} · global ${settings.margin}`);
 check('4) y se cobra por coste real, no por catálogo', getCreditPricingMode('ai_brain', settings.pricingMode) === 'real' && settings.pricingMode === 'simulated');
 /*
  * C21 afinó esta línea. Prohibía cualquier , y una 
@@ -70,13 +76,13 @@ for (const [seccion, input] of [['Weë Chef', { kind: 'recipe' }], ['Weë Studio
   check(`7) ${seccion} sigue resolviendo ai_text`, serviceForCapability('text.generate', input) === 'ai_text', serviceForCapability('text.generate', input));
 }
 const textoGeneral = priceOperation('text.generate', { kind: 'recipe', brief: 'una receta' }, 'ai_text', settings);
-check('8) ai_text conserva precio, margen y modo', textoGeneral.credits === 2 && getCreditCost('ai_text') === 2
+check('8) ai_text conserva margen y modo, y su precio es el de la regla (1)', textoGeneral.credits === 1 && getCreditCost('ai_text') === 1
   && getCreditMargin('ai_text', settings.margin) === settings.margin
   && getCreditPricingMode('ai_text', settings.pricingMode) === settings.pricingMode, `${textoGeneral.credits} Credits`);
 check('9) y ai_text no declara política propia', !/ai_text:\s*\{/.test(leer('functions/src/credits/creditCosts.ts').match(/CREDIT_POLICY[^=]*=\s*\{[\s\S]*?\n\};/)?.[0] || ''));
 /* Imagen, video, voz y búsqueda tampoco: nadie más declara política. */
-check('10) imagen, video, voz y búsqueda siguen con su precio de siempre',
-  [['ai_search', 3], ['ai_audio', 20], ['ai_image', 10], ['ai_video', 160]].every(([s, n]) => getCreditCost(s) === n));
+check('10) imagen, video, voz y búsqueda tienen el suelo de la regla del doble (el doble de su coste mínimo)',
+  [['ai_search', 5], ['ai_audio', 4], ['ai_image', 9], ['ai_video', 35]].every(([s, n]) => getCreditCost(s) === n));
 
 console.log('\n── C · El coste sale del modelo que responde ──');
 check('11) Brain cotiza con la tarifa de DeepSeek, no con la de Gemini', modelo.provider === 'deepseek' && modelo.input === 0.3 && modelo.output === 1.2, JSON.stringify(modelo));
@@ -105,8 +111,8 @@ check('20) Brain pide proveedor Y modelo: sin eso no llegaría, y no cambia de p
 
 console.log('\n── E · La moneda sigue siendo entera ──');
 check('21) Brain cuesta 1 Credit', precioDeBrain.credits === 1, `${precioDeBrain.credits} Credits por $${precioDeBrain.usd.toFixed(6)}`);
-check('22) y antes eran 2: el catálogo de ai_text no ha cambiado', CREDIT_COSTS.ai_text === 2);
-check('23) nunca por debajo del coste', precioDeBrain.credits >= Math.ceil(precioDeBrain.usd * settings.creditsPerUsd));
+check('22) ai_text pasó de 2 a 1 con la regla del doble (2026-11-28), no por Brain', CREDIT_COSTS.ai_text === 1);
+check('23) nunca por debajo del doble del coste', precioDeBrain.credits >= Math.ceil(precioDeBrain.usd * settings.creditsPerUsd * 2));
 check('24) creditsPerUsd sigue en 100', settings.creditsPerUsd === 100);
 check('25) assertAmount sigue rechazando fracciones', assertAmount(2) === 2 && [0.5, 0.25, 0.1].every((n) => { try { assertAmount(n); return false; } catch (e) { return e.code === 'INVALID_AMOUNT'; } }));
 check('26) y nadie ha quitado la comprobación de entero', /Number\.isInteger\(n\)/.test(leer('functions/src/credits/creditValidation.ts')));

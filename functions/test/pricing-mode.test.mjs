@@ -42,7 +42,8 @@ console.log('\n── F2 · setSettings no acepta valores que romperían el suel
   rechaza('margin = -1 se rechaza', () => validateSettings({ margin: -1 }));
   rechaza('margin = -0.0001 también', () => validateSettings({ margin: -0.0001 }));
   acepta('margin = 0 se acepta (vender exactamente al coste)', () => validateSettings({ margin: 0 }));
-  acepta('margin = 0.3, el actual, se acepta', () => validateSettings({ margin: 0.3 }));
+  acepta('margin = 0.3, el de antes, se acepta', () => validateSettings({ margin: 0.3 }));
+  acepta('margin = 1, el actual (el doble, decisión del dueño 2026-11-28), se acepta', () => validateSettings({ margin: 1 }));
   rechaza('margin no numérico se rechaza', () => validateSettings({ margin: 'mucho' }));
 
   rechaza('creditsPerUsd = 0 se rechaza', () => validateSettings({ creditsPerUsd: 0 }));
@@ -120,10 +121,17 @@ console.log('\n── F1 · cotización, fórmula y cobro leen el MISMO modo ─
   if (antes === undefined) delete process.env.CREATOR_PRICING_MODE;
   else process.env.CREATOR_PRICING_MODE = antes;
 
-  // La fórmula de precio lee ese mismo campo de los ajustes.
+  /*
+   * La fórmula de precio lee ese mismo campo de los ajustes. Desde la regla del doble (2026-11-28) el suelo del
+   * catálogo vale el doble del coste MÍNIMO de cada servicio, así que los dos modos solo se separan donde ese suelo
+   * todavía manda: la prueba de ropa, cuyo coste no se ha medido (catálogo 15 frente a 3 por la regla). La receta de
+   * texto, que antes servía de ejemplo, ya cuesta lo mismo en los dos.
+   */
   const P = lib('credits/aiPricing.js');
-  const precio = (pricingMode) => P.priceOperation('text.generate', { kind: 'recipe', brief: 'una receta' }, 'ai_text', { ...DEFAULT_SETTINGS, pricingMode });
+  const precio = (pricingMode) => P.priceImage({ capability: 'image.try_on' }, { ...DEFAULT_SETTINGS, pricingMode });
   check('la fórmula distingue los dos modos por el mismo campo', precio('simulated').credits !== precio('real').credits, `${precio('simulated').credits} vs ${precio('real').credits}`);
+  const receta = (pricingMode) => P.priceOperation('text.generate', { kind: 'recipe', brief: 'una receta' }, 'ai_text', { ...DEFAULT_SETTINGS, pricingMode });
+  check('y donde el suelo no manda, los dos modos cobran lo mismo: el doble del coste', receta('simulated').credits === receta('real').credits && receta('real').credits === P.usdToCredits(receta('real').usd, DEFAULT_SETTINGS), `${receta('simulated').credits} vs ${receta('real').credits}`);
 
   // La regla de cobro: en simulado se captura lo cotizado; en real, nunca más
   // de lo medido. Es la misma decisión que toma creator/index.ts con este modo.
@@ -149,7 +157,8 @@ console.log('\n── La configuración vigente no ha cambiado ──');
   delete require.cache[require.resolve(path.resolve(here, '../lib/engine/index.js'))];
   const { DEFAULT_SETTINGS } = lib('engine/registry.js');
   check('pricingMode sigue siendo "simulated"', DEFAULT_SETTINGS.pricingMode === 'simulated', DEFAULT_SETTINGS.pricingMode);
-  check('margin sigue siendo 0.3', DEFAULT_SETTINGS.margin === 0.3, String(DEFAULT_SETTINGS.margin));
+  // Regla del doble (decisión del dueño, 2026-11-28): el margen por defecto pasó de 0.3 a 1. El modo no se toca.
+  check('margin es 1: el precio es el doble del coste del proveedor', DEFAULT_SETTINGS.margin === 1, String(DEFAULT_SETTINGS.margin));
   check('creditsPerUsd sigue siendo 100', DEFAULT_SETTINGS.creditsPerUsd === 100, String(DEFAULT_SETTINGS.creditsPerUsd));
 }
 

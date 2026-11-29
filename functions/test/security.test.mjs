@@ -216,7 +216,11 @@ console.log('\n── Fronteras de autorización ──');
   check('los contadores solo se mueven de uno en uno',
     /function contadorSano\(campo\)/.test(reglas)
     && /\) in \[1, -1\]/.test(reglas)
-    && (reglas.match(/contadorSano\('/g) || []).length >= 10);
+    /* Re-anclado (auditoría correctiva 2026-11-29, A2): de 14 usos a 8. `views`, `likes`, `comments`, `shares` y `reposts` ya no
+       los mueve la app (los escribe el servidor), y las cuatro reacciones de un post y las dos de un comentario, además de ir de
+       uno en uno, tienen que cuadrar con el voto de esa cuenta en la misma escritura. */
+    && (reglas.match(/contadorSano\('/g) || []).length >= 8
+    && /reaccionesCuadranConMiVoto\(postId\)/.test(reglas) && /votosDeComentarioCuadran\(commentId\)/.test(reglas));
 
   check('el perfil de otra persona ya no admite que le muevan los seguidores',
     !/hasOnly\(\['followers', 'following'\]\)/.test(reglas),

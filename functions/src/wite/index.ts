@@ -14,7 +14,7 @@
  *
  * Publicar NO está aquí: la persona acepta el resultado y lo publica ella desde el compositor de Weëls.
  */
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { EngineError } from '../engine/errors';
 import { loadConfig } from '../engine/config';
 import { normalizeVideoRequest, videoApagado, hayVideoReal, VideoRequest, NormalizedVideo } from '../engine/video';
@@ -111,6 +111,15 @@ const preparar = async (accountId: string, crudo: unknown, medios: MediosDeWite)
   const personaje = await resolverPersonaje(getFirestore(), accountId, peticion.characterId);
   if (!personaje) return { ok: false, r: rechazo('character_not_allowed') };
   if (personaje.permisos.visual !== 'permitido' || !personaje.referenciaVisual) return { ok: false, r: rechazo('character_without_reference') };
+
+  /*
+   * ANTES DE LANZAR FFMPEG (auditoría correctiva 2026-11-29, M4): cotizar es gratis y cada vez lanzaba la sonda (30 s)
+   * y el filtro de escenas (60 s) sin cupo, en las mismas instancias que el vídeo de pago. Ahora, primero el archivo de
+   * verdad —tipo y tamaño máximo, por sus metadatos, sin descargarlo— y después el cupo diario de sondas de la cuenta.
+   */
+  const defectoDelOriginal = await analizarOriginal(ref.objectKey);
+  if (defectoDelOriginal) return { ok: false, r: rechazo(defectoDelOriginal) };
+  if (!(await reservarSonda(accountId))) return { ok: false, r: rechazo('rate_limited', { code: 'RATE_LIMITED' }) };
 
   /* El original, medido de verdad. Si FFmpeg no está o no puede leerlo, vale lo declarado (ya acotado) y queda anotado. */
   const sonda = await medios.sondear(peticion.sourceUrl).catch(() => null);
@@ -271,6 +280,30 @@ const codigoDelError = (e: unknown): { code: string; reason?: string } => {
   const code = typeof d?.code === 'string' ? d.code : e instanceof EngineError ? e.code : 'GENERATION_FAILED';
   const reason = typeof d?.reason === 'string' ? d.reason : undefined;
   return { code, ...(reason ? { reason } : {}) };
+};
+
+/**
+ * EL CUPO DE SONDAS DE FFMPEG (auditoría correctiva 2026-11-29, M4): cuántas veces al día una cuenta puede hacer que
+ * Weë mida un original (cotizar y ejecutar, gratis los dos hasta reservar). Un flujo normal gasta dos (cotizar +
+ * ejecutar), así que 30 dan para 15 transformaciones, más que el cupo diario de vídeo. Vive en el mismo documento del
+ * día que los límites del motor (`aiRateLimits/{cuenta}_{día}`, campo `witeSondas`), en una transacción: el limitador
+ * del motor escribe con `merge` y solo lee sus modalidades, así que no se pisan. No toca el Credit Engine.
+ */
+export const SONDAS_POR_CUENTA_Y_DIA = 30;
+export const quedaSonda = (usadas: unknown, tope: number = SONDAS_POR_CUENTA_Y_DIA): boolean => {
+  const n = Number(usadas);
+  return !(Number.isFinite(n) && n >= tope);
+};
+const reservarSonda = async (accountId: string, dia: string = new Date().toISOString().slice(0, 10)): Promise<boolean> => {
+  const db = getFirestore();
+  const ref = db.collection('aiRateLimits').doc(`${accountId}_${dia}`);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const usadas = Number(snap.get('witeSondas') || 0);
+    if (!quedaSonda(usadas)) return false;
+    tx.set(ref, { userId: accountId, day: dia, witeSondas: usadas + 1, updatedAt: Timestamp.now() }, { merge: true });
+    return true;
+  });
 };
 
 /** Comprobación real del original en el Storage de Weë: que existe, que es vídeo y que no pasa del límite oficial. */

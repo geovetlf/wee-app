@@ -4,7 +4,7 @@ import { fetchText } from '../engine/http';
 import { sanitizeForLog } from '../engine/sanitize';
 import { imagenDeLaPagina, leerFeed } from './rss';
 import {
-  COLECCION_FUENTES, ConfigDeMotores, DOC_GLOBAL, Fuente, idDePublicacion, leerConfig, leerFuente, publicacionDeEntrada, revisarEntrada,
+  COLECCION_FUENTES, ConfigDeMotores, DOC_GLOBAL, Fuente, claveDeTope, claveDeTopeDeFuente, idDePublicacion, leerConfig, leerFuente, publicacionDeEntrada, revisarEntrada,
 } from './modelo';
 
 /**
@@ -18,20 +18,22 @@ import {
  *   · Sin IA y sin APIs de pago: coste ~0 (lecturas/escrituras de Firestore y unas descargas de texto pequeñas).
  *   · Sin duplicados: el id es la huella de la URL y se escribe con `create` (si ya existe, se salta).
  *   · Filtros sin coste: solo https, solo hacia el dominio del medio, recientes, sin palabras bloqueadas, y un tope por
- *     fuente y corrida y por sección y día para no inundar el feed.
+ *     fuente y corrida y por sección, país y día para no inundar el feed (lo internacional, con su cupo aparte).
  *   · Una fuente que falla no tumba a las demás.
  */
 export interface ResumenDeCorrida { abierto: boolean; fuentes: number; publicadas: number; repetidas: number; descartadas: Record<string, number>; fallidas: number }
 
 const inicioDelDia = (ahora: number): number => { const d = new Date(ahora); d.setUTCHours(0, 0, 0, 0); return d.getTime(); };
 
-/** Cuántas publicó hoy cada sección (para el tope diario). */
+/** Cuántas publicó hoy cada sección EN CADA PAÍS (para el tope diario; clave `claveDeTope`, auditoría correctiva 2026-11-29, M1). */
 const publicadasHoy = async (ahora: number): Promise<Map<string, number>> => {
   const snap = await getFirestore().collection('posts').where('userId', '==', 'wee_motores').where('createdAt', '>=', Timestamp.fromMillis(inicioDelDia(ahora))).select('motor').get();
   const cuenta = new Map<string, number>();
   for (const d of snap.docs) {
-    const s = (d.get('motor') as { seccion?: string } | undefined)?.seccion;
-    if (s) cuenta.set(s, (cuenta.get(s) ?? 0) + 1);
+    const motor = d.get('motor') as { seccion?: string; pais?: string | null } | undefined;
+    if (!motor?.seccion) continue;
+    const clave = claveDeTope(motor.seccion, motor.pais);
+    cuenta.set(clave, (cuenta.get(clave) ?? 0) + 1);
   }
   return cuenta;
 };
@@ -65,11 +67,12 @@ export const correrMotores = async (
       continue;
     }
     let deEstaFuente = 0;
+    const tope = claveDeTopeDeFuente(fuente);
     /* Las más nuevas primero. */
     const entradas = leerFeed(xml).sort((a, b) => (b.fecha ?? 0) - (a.fecha ?? 0));
     for (const entrada of entradas) {
       if (deEstaFuente >= cfg.maxPorFuenteYCorrida) break;
-      if ((hoy.get(fuente.seccion.id) ?? 0) >= cfg.maxPorSeccionYDia) break;
+      if ((hoy.get(tope) ?? 0) >= cfg.maxPorSeccionYDia) break;
       const motivo = revisarEntrada(entrada, fuente, cfg, ahora);
       if (motivo) { resumen.descartadas[motivo] = (resumen.descartadas[motivo] ?? 0) + 1; continue; }
       /*
@@ -89,7 +92,7 @@ export const correrMotores = async (
         await ref.create({ ...datos, createdAt: Timestamp.fromMillis(creadoEn), updatedAt: Timestamp.fromMillis(creadoEn) });
         resumen.publicadas++;
         deEstaFuente++;
-        hoy.set(fuente.seccion.id, (hoy.get(fuente.seccion.id) ?? 0) + 1);
+        hoy.set(tope, (hoy.get(tope) ?? 0) + 1);
       } catch (e) {
         /* ALREADY_EXISTS (código 6): esa noticia ya estaba publicada. */
         if ((e as { code?: number }).code === 6) resumen.repetidas++;

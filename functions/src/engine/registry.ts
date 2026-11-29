@@ -144,7 +144,8 @@ export const DEFAULT_ROUTING: Record<CapabilityId, CapabilityRouting> = {
 export const DEFAULT_SETTINGS: EngineSettings = {
   pricingMode: process.env.CREATOR_PRICING_MODE === 'real' ? 'real' : 'simulated',
   creditsPerUsd: 100,
-  margin: 0.3,
+  // Precio = el DOBLE de lo que cobra el proveedor (decisión del dueño, 2026-11-28; docs/CREDITS.md § 6b).
+  margin: 1,
   defaultPolicy: 'balanced',
   allowMockFallback: true,
   timeoutsMs: { text: 90_000, vision: 90_000, image: 240_000, video: 1_200_000, voice: 120_000, music: 300_000, doc: 60_000, '3d': 900_000 },

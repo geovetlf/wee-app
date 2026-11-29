@@ -50,7 +50,9 @@ const { ADAPTERS } = lib('engine/registry.js');
 const U = 'DemoUsuarioGGGGGGGGGGGGGGGG1';
 const OTRO = 'DemoUsuarioHHHHHHHHHHHHHHHH2';
 /* Consolidación W0: sin bienvenida (WELCOME_CREDITS = 0) la cuenta nace en 0; la suite fija los 240 con los que se escribió. */
-await darDeAlta(base, U, { saldo: 240 });
+/* Regla del doble (decisión del dueño, 2026-11-28): el guion→vídeo→voz de Weë Studio cotiza ya por encima de 240 (el vídeo de
+   10 s a 720p son 242 Credits), así que la persona de la suite arranca con 1000; en demo no se cobra nada igual. */
+await darDeAlta(base, U, { saldo: 1000 });
 await darDeAlta(base, OTRO, { saldo: 240 });
 /* Consolidación W0: llama una cuenta Weë válida (sesión con credencial y registro 18+ con país), como exige p0-edad (identity/sesion.ts). */
 enrolar(base, U);
@@ -105,7 +107,7 @@ check('A3) las que terminan en demo: marcadas demo, cobran 0 y entregan un resul
   terminaron.every((x) => x.demo === true && x.cobrado === 0 && x.resultados === x.pasosDelPlan && x.resultados > 0));
 check('A4) las que piden foto no reservan ni cobran nada: el trabajo sigue `planned`', sinFoto.every((x) => x.cobrado === 0 && x.saldoIgual));
 check('A5) ninguna falla en demo, y si alguna fallara no cobraría y devolvería lo reservado', fallidos.length === 0 && fallidos.every((x) => x.cobrado === 0 && x.saldoIgual));
-check('A6) y el saldo de la persona sigue entero (240) después de los 35 recorridos', saldoDe(base, U) === 240, String(saldoDe(base, U)));
+check('A6) y el saldo de la persona sigue entero (1000) después de los 35 recorridos', saldoDe(base, U) === 1000, String(saldoDe(base, U)));
 check('A7) cada una de las 11 experiencias tiene al menos un camino que termina en demo sin foto, salvo Beauty (Studio ya termina por guion→vídeo→voz)',
   ['design', 'photo', 'writer', 'music', 'chef', 'home', 'business', 'travel', 'brain', 'studio'].every((e) => terminaron.some((x) => x.experienceId === e))
   && !terminaron.some((x) => x.experienceId === 'beauty'));

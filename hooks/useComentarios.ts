@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Keyboard } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Comment, Post, commentsService, postsService } from '../services/firestoreService';
+import { Comment, Post, commentsService } from '../services/firestoreService';
 import { notificationService } from '../services/notificationService';
 import { uploadCommentImage } from '../services/storageService';
 import { useAuth } from '../contexts/AuthContext';
@@ -127,7 +127,7 @@ export const useComentarios = (post: Post | null) => {
       };
 
       const comentarioId = await commentsService.create(nuevo);
-      await postsService.update(postId, { comments: (post?.comments || 0) + 1 });
+      /* El contador `comments` del post lo suma el servidor (`alCrearComentario`, auditoría correctiva 2026-11-29, A2). */
 
       if (userProfile && post && post.userId !== uidActivo) {
         try {

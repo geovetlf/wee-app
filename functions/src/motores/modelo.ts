@@ -85,6 +85,16 @@ export const leerFuente = (id: string, d: unknown): Fuente | null => {
   return { id, seccion, medio, idioma, pais, rss, dominios, alcance };
 };
 
+/**
+ * LA CLAVE DEL TOPE DIARIO: sección Y país (auditoría correctiva 2026-11-29, M1). El tope era por sección, pero las
+ * fuentes son nacionales: las primeras fuentes por id (las de un país) agotaban los `maxPorSeccionYDia` y los demás
+ * países se quedaban sin titulares de esa sección. Ahora cada país tiene su cupo, y lo internacional (`pais` null,
+ * lo que se enseña a todo el mundo) el suyo aparte, `intl`.
+ */
+export const claveDeTope = (seccion: string, pais: string | null | undefined): string => `${seccion}:${pais || 'intl'}`;
+/** La de una fuente: su país si es nacional; `intl` si es internacional (igual que `motor.pais` de lo que publica). */
+export const claveDeTopeDeFuente = (f: Fuente): string => claveDeTope(f.seccion.id, f.alcance === 'nacional' ? f.pais : null);
+
 /** El dominio de una URL https, o null. */
 export const dominioDe = (url: string): string | null => {
   try {

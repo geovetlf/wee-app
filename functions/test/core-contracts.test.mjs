@@ -294,9 +294,11 @@ console.log('\n── E · Coste, Credits y presupuesto ──');
    */
   check('31) el contrato de cotización admite un precio distinto del catálogo, con su motivo',
     /policyNote/.test(leer('functions/src/core/cost.ts')) && /bloques de doce|doce respuestas/.test(leer('functions/src/core/cost.ts')));
+  /* Regla del doble (decisión del dueño, 2026-11-28): Brain pierde su margen propio del 20 % y lleva el global (el doble);
+     conserva su modo real y sus bloques de doce. */
   check('32) y la política sigue viva e intacta donde se aplica',
     /RESPUESTAS_POR_CREDIT = 12/.test(leer('functions/src/creator/brainUsage.ts'))
-    && /ai_brain: \{ margin: 0\.2, pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
+    && /ai_brain: \{ pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
   check('33) `ai_text` y `ai_brain` siguen siendo servicios distintos',
     /ai_brain:/.test(leer('functions/src/credits/creditCosts.ts')) && /ai_text:/.test(leer('functions/src/credits/creditCosts.ts')));
 }

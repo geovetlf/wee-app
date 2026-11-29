@@ -58,14 +58,21 @@ service firebase.storage {
     }
 
     // === Vídeos de publicaciones y Weëls (2026-11-26, sin Cloudinary) ===
-    // A la carpeta de la cara que publica, como las fotos. mp4 o mov y 200 MB como mucho (un Weël dura ≤15 s).
+    // A la carpeta de la cara que publica, como las fotos. mp4 o mov y 200 MB como mucho (un Weël dura ≤30 s; 200 MB
+    // es lo que ocupan 30 s de 4K a 60 fps de un teléfono, y la app no recodifica).
     // Se crea, no se reescribe: un vídeo publicado no cambia por debajo. Lecturas: 0 · 1 (alter ego: entities).
+    // Auditoría correctiva 2026-11-29 (M5): no vacío, y la extensión dice lo mismo que el tipo (un .mp4 es mp4 y un
+    // .mov es quicktime). La DURACIÓN no la ve una regla del Storage: la mide el servidor al publicar
+    // (`alCrearPublicacion`, functions/src/social/contadores.ts) y la regla de `posts` exige que el vídeo sea de aquí.
     match /videos/posts/{userId}/{fileName} {
       allow read: if true;
       allow create: if request.auth != null
                     && esCaraDeLaSesion(userId)
+                    && request.resource.size > 0
                     && request.resource.size < 200 * 1024 * 1024
-                    && request.resource.contentType.matches('video/(mp4|quicktime)');
+                    && request.resource.contentType.matches('video/(mp4|quicktime)')
+                    && ((fileName.matches('.*[.]mp4$') && request.resource.contentType == 'video/mp4')
+                        || (fileName.matches('.*[.]mov$') && request.resource.contentType == 'video/quicktime'));
       allow update, delete: if false;
     }
 

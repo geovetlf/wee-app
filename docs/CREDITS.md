@@ -129,32 +129,64 @@ Quién lo usa hoy:
 
 ## 6. Catálogo de costos (placeholder configurable)
 
-`functions/src/credits/creditCosts.ts` es el **único** lugar con precios. Valores actuales de prueba:
+`functions/src/credits/creditCosts.ts` es el **único** lugar con precios; el cálculo por operación vive en `functions/src/credits/aiPricing.ts` (`usdToCredits`, `creditsOf`, `priceImage`, `priceVideoRequest`, `priceOperation`).
 
-| Servicio | Credits |
-|---|---|
-| `ai_image` | 10 |
-| `ai_image_enhance` | 8 |
-| `ai_video` | 160 |
-| `ai_video_advanced` | 300 |
-| `ai_video_draft` | 75 |
-| `ai_video_hd` | 200 |
-| `ai_video_max` | 740 |
-| `ai_image_lite` | 3 |
-| `ai_image_enhance_lite` | 3 |
-| `ai_image_pro` | 18 |
-| `ai_text_pro` | 7 |
-| `ai_tryon` | 15 |
-| `ai_transcribe` | 2 |
-| `ai_video_edit` | 20 |
-| `ai_audio` | 20 |
-| `ai_music` | 30 |
-| `ai_world` | 39 |
-| `ai_text` | 2 |
-| `ai_book` | 100 |
-| `wee_avatar` | 50 |
+### 6b. Regla general: el DOBLE del coste del proveedor (decisión del dueño, 2026-11-28)
 
-Para cambiarlos **sin tocar el motor**: editar el catálogo, o escribir `creditCosts/{servicio} { credits }` en Firestore (también con `creditsAdmin { action: 'setCost' }`). El cliente nunca los conoce por su cuenta: los consulta con `getCreditCost`. La correspondencia capacidad del WEË AI ENGINE → servicio está en `serviceForCapability` (p. ej. `video.generate` con calidad `max` → `ai_video_advanced`). Cuando haya costes reales medidos (`creatorUsage/{día}`, `aiUsage`), el modo `real` del engine (`CREATOR_PRICING_MODE=real`) calcula Credits = USD × `creditsPerUsd` × (1 + margen).
+**Todo lo que se cobra en Credits con IA** —Weë AI, WITE, Weë Brain, imágenes, vídeo, voz, avatar, lo que encargue el personaje con autonomía…— **cuesta el doble de lo que nos cobra el proveedor**: margen del 100 % sobre el coste real, para cubrir las comisiones de pago (Mercado Pago, Google Play, Apple), la infraestructura y los demás gastos. **Sin excepciones por servicio** por ahora.
+
+```
+Credits = techo( coste_USD × creditsPerUsd × (1 + margen) )      creditsPerUsd = 100 · margen = 1
+```
+
+- **Un solo margen.** `DEFAULT_SETTINGS.margin = 1` (`engine/registry.ts`) y ningún servicio declara un `margin` propio en `CREDIT_POLICY` (Weë Brain tenía un 20 % y lo perdió ese día; conserva su `pricingMode: 'real'`). El mecanismo de margen por servicio (`creditCosts/{servicio}.margin`) sigue existiendo en el código, pero dejarlo vacío es parte de la regla.
+- **La fórmula no cambia**, ni su redondeo (`usdToCredits`, techo; el arrastre de coma flotante conocido sigue pendiente de autorización, ver la memoria de librerías del 2026-11-19).
+- **Modo `real`**: precio = coste × 2, a secas (el catálogo no interviene).
+- **Modo `simulated`** (el de por defecto: `CREATOR_PRICING_MODE` sin `real`): precio = el **mayor** entre el catálogo y coste × 2. Hasta el 2026-11-28 el suelo era el coste pelado (× 1) y el catálogo, el doble… de nada en concreto; desde entonces el suelo es la regla. En imagen, el suelo (`detail.costFloor`) también es la regla, y el descuento por volumen solo puede comerse lo que el catálogo ponga por encima de ella: nunca la regla.
+- **El catálogo es el suelo del modo prueba y vale el doble del coste MÍNIMO real de cada servicio** (la operación más barata que puede cobrar ese servicio), así que no empuja el precio por encima de la regla. Es también lo que cobra un servicio de precio fijo.
+
+| Servicio | Credits | De dónde sale (coste mínimo × 2) |
+|---|---|---|
+| `ai_image_lite` | 3 | FLUX.2 klein a 1K: USD 0.015 |
+| `ai_image_enhance_lite` | 4 | edición con FLUX.2 klein (salida + 1 MP de entrada): USD 0.017 |
+| `ai_image` | 9 | Nano Banana 2 a 512 px: USD 0.045 (a 1K, 0.067 → 14) |
+| `ai_image_enhance` | 9 | ídem, editando |
+| `ai_image_pro` | 27 | Nano Banana Pro: USD 0.134 |
+| `ai_tryon` | 15 | **el suelo manda**: el coste por megapíxel de la prueba de ropa no se ha medido |
+| `ai_video_draft` | 16 | Seedance 2.0 mini 480p, 4 s, 1:1: USD 0.076 |
+| `ai_video` | 35 | Seedance 2.0 mini 720p, 4 s, 1:1: USD 0.17 |
+| `ai_video_hd` | 31 | Seedance 2.0 480p, 4 s, 1:1: USD 0.15 |
+| `ai_video_advanced` | 47 | Seedance 2.5 480p, 4 s, 1:1: USD 0.23 |
+| `ai_video_max` | 169 | Seedance 2.0 1080p, 4 s, 1:1: USD 0.84 |
+| `ai_identity_face` / `_full` / `_animate` (WITE) | 4 / 16 / 10 | sin cambiar: quedan **por debajo** de la regla (3 s de cara = USD 0.03 → 6; completa 3 s = 0.12 → 24; animar 5 s = 0.10 → 20), así que el precio de WITE lo da siempre la regla |
+| `ai_audio` | 4 | ElevenLabs, mínimo 200 caracteres: USD 0.02 |
+| `ai_transcribe` | 2 | Gemini 3.5 Flash-Lite, lo mínimo ≈ USD 0.006 |
+| `ai_text` | 1 | paso de texto estándar ≈ USD 0.0037 (0.74 → 1, la moneda es entera) |
+| `ai_text_pro` | 2 | nivel máximo, lo mínimo ≈ USD 0.007 |
+| `ai_search` | 5 | consulta con fuentes + texto ≈ USD 0.020 |
+| `ai_brain` | 1 | DeepSeek Flash ≈ USD 0.0036 → 0.72 → 1 (modo real: lo da la regla) |
+| `ai_world` | 60 | Hunyuan World vía fal: USD 0.30 por petición |
+| `wee_avatar` | 54 | **precio fijo** que ES la regla: dos llamadas a Nano Banana Pro = USD 0.268 → 53.6 |
+| `ai_video_edit` | 20 | fuera de la regla: montaje propio con ffmpeg, sin proveedor |
+| `ai_music` | 30 | fuera de la regla: Weë Music en pausa, sin proveedor (cuando lo tenga, el doble) |
+| `ai_book` | 100 | fuera de la regla: sin proveedor propio (lo monta Weë) |
+| `wee_autonomy_pass` | 30 | fuera de la regla: tarifa plana del dueño por 24 h; lo que el personaje encargue a Weë AI sí va por la regla |
+
+**Dónde el suelo todavía manda** (y por qué): `ai_tryon` (coste sin medir), el redondeo a 1 Credit de lo que cuesta menos de medio céntimo (texto) y los precios fijos de la tabla. Y la excepción que va al revés —por debajo de la regla— es el bloque de Weë Brain (abajo). Cualquier otro caso en que el catálogo supere la regla es un error, y lo caza `functions/test/credits.test.mjs` (R1–R5: ningún margen propio, margen 1 y más de 240 operaciones de muestra que cuestan exactamente el doble de su coste en los dos modos).
+
+**Ejemplos con la regla**: una imagen sencilla (FLUX klein, USD 0.015) = **3 Credits**; una imagen con texto (Nano Banana 2 a 1K, USD 0.067) = **14**; una de máxima precisión (USD 0.134) = **27**; un vídeo de 10 s a 720p con Seedance 2.0 fast (USD 1.21) = **242**; 10 s con 2.5 a 720p (USD 2.31) = **463**; una respuesta de Weë Brain (techo ≈ USD 0.0036) = **1**.
+
+**⚠ Conflicto pendiente con Weë Brain (no resuelto aquí).** Brain no cobra cada respuesta: cobra **1 Credit cada 12 respuestas** (`creator/brainUsage.ts`, decisión del 2026-09-16, protegida por `core-contracts` 31–32). Con el techo estimado de DeepSeek (≈ USD 0.0036 por respuesta), doce respuestas cuestan ≈ USD 0.043 y la regla pediría ≈ **9 Credits por bloque**, no 1: hoy Brain se cobra muy por DEBAJO del doble (y probablemente por debajo del coste). Cambiar el bloque, o pasar a µCredits (rama `credits/microcreditos`, sin integrar), es una decisión del dueño: este cambio no lo toca.
+
+**Producción: el orden.** Firestore manda sobre el código, así que un `aiSettings/global.margin` antiguo o un margen por servicio seguirían ganando:
+
+1. Desplegar las Functions con el código nuevo (por el camino de [`DEPLOYMENT.md`](DEPLOYMENT.md)).
+2. `node scripts/margen-unico-produccion.mjs --project get-wee` → dry-run: enseña `aiSettings/global.margin` actual → 1, los `creditCosts/{servicio}.margin` que borraría y los precios fijos (`credits`) que haya, que **no** toca.
+3. Con autorización explícita del dueño: `… --ejecutar --confirmo-autorizacion`. La caché de precios dura 60 s.
+
+El script no cambia el modo de precios (`pricingMode`) ni `creditsPerUsd`.
+
+Para cambiar un precio **sin tocar el motor**: editar el catálogo, o escribir `creditCosts/{servicio} { credits }` en Firestore (también con `creditsAdmin { action: 'setCost' }`). El cliente nunca los conoce por su cuenta: los consulta con `getCreditCost`. La correspondencia capacidad del WEË AI ENGINE → servicio está en `serviceForCapability` (p. ej. `video.generate` con calidad `max` → `ai_video_advanced`). Medir el coste real sigue siendo lo pendiente (`aiGenerations.providerCost`, `creatorUsage/{día}`).
 
 **No hay paquetes** (decisión del dueño, 2026-11-04). Básico 40 / $4.99, Plus 90 / $9.99 y Black Pro 200 / $19.90 se retiraron del servidor, del cliente, de los diccionarios y de la validación: se compra por importe (§7).
 
@@ -211,7 +243,7 @@ Errores: `HttpsError` con `details.code` (`INSUFFICIENT_CREDITS` trae `required`
 
 1. **Producción (`get-wee`)**: activar el plan Blaze y desplegar Functions y reglas/índices por el único camino de [`DEPLOYMENT.md`](DEPLOYMENT.md). Los atajos `npm run deploy:prod:*` se retiraron: desplegaban todo desde cualquier carpeta. Sin Functions en producción la app muestra el saldo que haya y no puede iniciar cuentas ni cobrar.
 2. `functions/.env.get-wee` (no versionado): `WEE_ADMIN_UIDS=<tu uid>`, `CREDITS_TEST_PURCHASES=false`. (Ya no hay `CREDITS_WELCOME`: no hay bono.)
-3. **Precios definitivos**: medir costes reales y ajustar `creditCosts.ts` o `creditCosts/{servicio}`.
+3. **Precios definitivos**: medir costes reales y ajustar `creditCosts.ts` o `creditCosts/{servicio}`. La regla vigente es el doble del coste (§ 6b); para aplicarla en producción: desplegar Functions y ejecutar `scripts/margen-unico-produccion.mjs` con autorización.
 4. **Pagos**: elegir e integrar la pasarela (Mercado Pago Perú está aprobado como diseño; no existe código), crear los productos `zone.wee.credits.usd{N}` en las tiendas nativas, e implementar `verify` en cada proveedor. Para cobrar en soles: escribir `markets/PE` con el tipo de cambio aprobado (fuente SBS, valor, fecha) y `status: 'active'`.
 5. Opcional: claim `admin: true` para el equipo de administración; panel visual sobre `creditsAdmin`.
 

@@ -344,7 +344,10 @@ const VIDEO = sinComentarios(VIDEO_SRC);
    */
   /* + corrección P0 Seedance (2026-10-07), autorizada: aiPricing.ts 69/20, el precio del vídeo lee la petición efectiva del cuerpo. */
   /* + WITE (2026-11-26, «liquidar el consumo real»): aiPricing.ts +8 (69/20 → 77/20), `creditosDeUnCoste` = la MISMA `creditsOf` con nombre público. */
-  const DE_LA_CORRECCION_P0 = '77\t20\tfunctions/src/credits/aiPricing.ts';
+  /* + REGLA DEL DOBLE (decisión del dueño, 2026-11-28, autorización expresa; docs/CREDITS.md § 6b): aiPricing.ts +22 −11 (77/20 → 99/31):
+     el suelo del modo prueba y el de la imagen pasan a ser la regla (`usdToCredits`, el doble del coste) en vez del coste pelado.
+     La fórmula y su redondeo, intactos. */
+  const DE_LA_CORRECCION_P0 = '99\t31\tfunctions/src/credits/aiPricing.ts';
   /* El número de cuenta de doce dígitos (2026-11-28) NO toca core/financial/account.ts: su comentario se revirtió al del commit desplegado (job-queue 63) y la explicación vive en docs/IDENTITY.md § 3. */
   /*
    * + Consolidación W0 (2026-11-06, candidato/desplegable): la compra por importe (creditCosts 18/26 con la misión fal;
@@ -353,7 +356,9 @@ const VIDEO = sinComentarios(VIDEO_SRC);
    */
   /* + el pase de autonomía (2026-11-22, autorización expresa) y los tres servicios de WITE (2026-11-26/27): creditCosts.ts +17
      (18/26 → 35/26), solo precio de prueba, etiqueta y comentario; líneas exactas en job-queue 63fal. El Credit Engine, sin tocar. */
-  const CREDITS_CON_LA_COMPRA_POR_IMPORTE = '2\t2\tfunctions/src/core/router.ts\n35\t26\tfunctions/src/credits/creditCosts.ts\n252\t59\tfunctions/src/credits/creditEngine.ts\n10\t2\tfunctions/src/credits/creditValidation.ts\n51\t6\tfunctions/src/credits/index.ts';
+  /* + REGLA DEL DOBLE (2026-11-28, autorización expresa): creditCosts.ts +48 −31 (35/26 → 83/57): el catálogo vale el doble del coste
+     MÍNIMO de cada servicio y Weë Brain pierde su margen propio. Ni un servicio nuevo, ni gasto, ni cobro; líneas exactas en job-queue 63fal. */
+  const CREDITS_CON_LA_COMPRA_POR_IMPORTE = '2\t2\tfunctions/src/core/router.ts\n83\t57\tfunctions/src/credits/creditCosts.ts\n252\t59\tfunctions/src/credits/creditEngine.ts\n10\t2\tfunctions/src/credits/creditValidation.ts\n51\t6\tfunctions/src/credits/index.ts';
   const ordenadas = (s) => s.split('\n').sort().join('\n');
   check('A13) y el Credit Engine es el de 61d2cdf + 8e91daa, sin tocar — salvo el cierre de spendCredits del Harness (b878068), el servicio ai_world de la misión fal, la compra por importe (2026-11-04), F-06 y Gran Motor, el Guest AI Gate y el precio de vídeo de la corrección P0 de Seedance, del tamaño exacto',
     ordenadas(git(`diff --numstat ${ANTES} -- functions/src/credits functions/src/core/financial functions/src/core/router.ts`).trim().replace(/\r/g, ''))
@@ -745,7 +750,7 @@ console.log('\n── H · Legacy, F1-A y productions: intactos ──');
     'functions/src/engine/providers/seedance.ts': '316\t49', // porte de Filmmaker (D1, 30 s con 2.5, parada 9ae79912) y WITE (edición con `ratio: adaptive`, 208d453b)
     'functions/src/engine/providers/seedream.ts': '16\t9', // WITE (208d453b): Seedream multi-imagen para «Transforma tu foto»
     'functions/src/engine/providers/wavespeed.ts': '169\t0', // WITE (ad9b4b05, 208d453b): la única excepción a «vídeo solo Seedance», fuera de toda cadena y solo por su nombre
-    'functions/src/engine/registry.ts': '51\t2', // los adaptadores y modelos de byteplus-text, embeddings y wavespeed (ninguno en una cadena por defecto)
+    'functions/src/engine/registry.ts': '53\t3', // los adaptadores y modelos de byteplus-text, embeddings y wavespeed (ninguno en una cadena por defecto) · regla del doble (2026-11-28, +2 −1, antes 51/2): `margin: 1` por defecto, el precio es el doble del coste
     'functions/src/engine/router.ts': '160\t26', // `rutaPropia`/`prefsConRutaPropia` (88dd9ec0): la ruta `aiRouting/{routeKey}` de la autonomía del personaje (docs/AUTONOMIA.md)
     'functions/src/engine/types.ts': '239\t3', // `RoutingPrefs.routeKey`, de la misma ruta propia
     'functions/src/engine/verification.ts': '32\t0', // las fichas de los proveedores nuevos, documentadas y sin verificar con la API real

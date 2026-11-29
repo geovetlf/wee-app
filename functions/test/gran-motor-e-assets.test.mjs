@@ -362,10 +362,12 @@ console.log('\n── F · Limpieza: nada programado borra activos ──');
    *     sus carpetas del Storage las borra cuenta/almacenFirestore.ts, que F3 vigila por nombre;
    *   · motores/index.ts — `motoresDeContenido` (2026-11-26): titulares RSS; puerta `contentEngine/global` cerrada;
    *   · personajes/ciclo.ts — `cicloDeAutonomia` (docs/AUTONOMIA.md): el pase del Perfil Weë; puerta cerrada.
+   *   · social/contadores.ts — `agregarVistas` (auditoría correctiva 2026-11-29, A2): suma a `posts.views` los lotes de
+   *     `postViewBatches` y borra esos lotes; no lee ni escribe `assets` ni `ai-generations`.
    */
   const indiceDeFunctions = sinComentarios(fs.readFileSync(path.join(SRC, 'index.ts'), 'utf8'));
-  check('F1) las únicas Functions programadas son la liquidación, Boost y las cuatro revisadas (render archivado, cuentas vencidas, motores, autonomía) — si aparece otra, hay que revisar si toca activos',
-    JSON.stringify(nombres) === JSON.stringify(['boost/index.ts', 'creator/renders.ts', 'cuenta/index.ts', 'motores/index.ts', 'personajes/ciclo.ts', 'settlement/programado.ts'])
+  check('F1) las únicas Functions programadas son la liquidación, Boost y las cinco revisadas (render archivado, cuentas vencidas, motores, autonomía, vistas) — si aparece otra, hay que revisar si toca activos',
+    JSON.stringify(nombres) === JSON.stringify(['boost/index.ts', 'creator/renders.ts', 'cuenta/index.ts', 'motores/index.ts', 'personajes/ciclo.ts', 'settlement/programado.ts', 'social/contadores.ts'])
     && !/from '\.\/creator\/renders'/.test(indiceDeFunctions), nombres.join(','));
   const tocanActivos = programados.filter((f) => /collection\('assets'\)|ai-generations|\.delete\(\)/.test(sinComentarios(fs.readFileSync(f, 'utf8'))));
   check('F2) y ninguna de las dos toca `assets`, `ai-generations` ni borra', tocanActivos.length === 0, tocanActivos.join(','));

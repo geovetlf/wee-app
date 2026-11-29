@@ -506,9 +506,10 @@ console.log('\n── N · Lo que no se ha roto ──');
     enCatalogo.length > enrutadas.length, `${enCatalogo.length} > ${enrutadas.length}`);
 
   /* Credits, Brain e i18n intactos. */
+  /* Regla del doble (decisión del dueño, 2026-11-28): Brain pierde su margen propio (20 %) y lleva el global; su modo real y sus bloques de doce, intactos. */
   check('66) la política de Weë Brain sigue donde estaba',
     /RESPUESTAS_POR_CREDIT = 12/.test(leer('functions/src/creator/brainUsage.ts'))
-    && /ai_brain: \{ margin: 0\.2, pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
+    && /ai_brain: \{ pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
   check('67) el registro no importa nada de Credits ni de i18n',
     !/credits|i18n/.test(leer('functions/src/registry/index.ts').match(/^import[\s\S]*?;\s*$/gm)?.join('') || ''));
 }

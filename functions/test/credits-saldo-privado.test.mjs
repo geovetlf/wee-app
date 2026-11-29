@@ -176,19 +176,20 @@ console.log('\n── C · cuenta (P4): una cuenta antigua se migra en la misma 
   const m = motor(db, 'cuenta');
   const leido = await m.readBalance('beto');
   check('C1) readBalance (administración) no escribe nada, ni migra', leido.balance === 340 && leido.initialized && privado(db, 'beto') === undefined);
+  /* ai_image vale 9 desde la regla del doble (decisión del dueño, 2026-11-28; antes 10): 340 − 9 = 331, 240 − 9 = 231. */
   const r = await m.spendCredits({ userId: 'beto', service: 'ai_image', requestId: 'c_img', source: 'test' });
   const p = privado(db, 'beto');
-  check('C2) el primer cobro migra el saldo y cobra en la MISMA transacción', r.balanceBefore === 340 && r.balanceAfter === 330 && p?.creditsBalance === 330);
-  check('C3) se conservan los acumulados del perfil', p.creditsLifetimeEarned === antes.creditsLifetimeEarned && p.creditsLifetimeSpent === antes.creditsLifetimeSpent + 10
+  check('C2) el primer cobro migra el saldo y cobra en la MISMA transacción', r.balanceBefore === 340 && r.balanceAfter === 331 && p?.creditsBalance === 331);
+  check('C3) se conservan los acumulados del perfil', p.creditsLifetimeEarned === antes.creditsLifetimeEarned && p.creditsLifetimeSpent === antes.creditsLifetimeSpent + 9
     && p.creditsInitializedAt === antes.creditsInitializedAt);
   check('C4) el espejo del perfil queda igual que el privado', iguales(db, 'beto'));
   check('C5) migrar no crea bienvenida ni migration_ otra vez (solo el cobro nuevo en el libro)', libro(db, 'beto').length === libro0 + 1
     && libro(db, 'beto').filter((t) => t.source === 'welcome').length === 1 && libro(db, 'beto').filter((t) => t.id === 'migration_beto').length === 1);
   const stats1 = db.read('creditStats/global');
-  check('C6) migrar no toca el circulante: solo baja lo cobrado', stats1.circulating === stats0.circulating - 10);
+  check('C6) migrar no toca el circulante: solo baja lo cobrado', stats1.circulating === stats0.circulating - 9);
   check('C7) el documento privado dice que vino del perfil', p.creadoDesde === 'perfil' && p.profileRef === 'doc_beto');
   const otra = await m.ensureAccount('beto');
-  check('C8) ensureAccount después: nada que conceder', !otra.welcomeGranted && otra.migrated === 0 && otra.balance === 330);
+  check('C8) ensureAccount después: nada que conceder', !otra.welcomeGranted && otra.migrated === 0 && otra.balance === 331);
 
   /* La migración perezosa también la hace getBalance (la callable de la píldora). */
   perfil(db, 'cata');
@@ -261,12 +262,12 @@ console.log('\n── F · contrato (P6, solo preparado): el perfil deja de escr
   await cuenta.ensureAccount('gil');
   const espejo = db.read('users/doc_gil').creditsBalance;
   await contrato.spendCredits({ userId: 'gil', service: 'ai_image', requestId: 'k_img', source: 'test' });
-  check('F1) en contrato se cobra del privado y el perfil NO se toca', privado(db, 'gil').creditsBalance === 230 && db.read('users/doc_gil').creditsBalance === espejo
+  check('F1) en contrato se cobra del privado y el perfil NO se toca', privado(db, 'gil').creditsBalance === 231 && db.read('users/doc_gil').creditsBalance === espejo
     && !db.escrituras.slice(-4).includes('users/doc_gil'));
   /* El script de P6 borra los campos del perfil: el motor sigue igual. */
   for (const c of [...CAMPOS, 'creditsInitializedAt']) delete db.docs.get('users/doc_gil')[c];
   const tras = await contrato.getBalance('gil');
-  check('F2) sin campos de saldo en el perfil, el saldo sigue siendo el privado', tras.balance === 230 && !('creditsBalance' in db.read('users/doc_gil')));
+  check('F2) sin campos de saldo en el perfil, el saldo sigue siendo el privado', tras.balance === 231 && !('creditsBalance' in db.read('users/doc_gil')));
   /* Una cuenta que llega a contrato sin documento privado: se migra desde el perfil. */
   perfil(db, 'hugo', { creditsBalance: 77, creditsLifetimeEarned: 300, creditsLifetimeSpent: 223, creditsInitializedAt: 5 });
   db.docs.set('creditTransactions/grant_welcome_hugo', { userId: 'hugo', type: 'grant', amount: 240, status: 'COMPLETED' });
@@ -275,7 +276,7 @@ console.log('\n── F · contrato (P6, solo preparado): el perfil deja de escr
     && privado(db, 'hugo')?.creditsBalance === 77 && privado(db, 'hugo').creditsLifetimeSpent === 223);
   /* Una cuenta cuyo perfil desapareció conserva sus Credits en contrato. */
   db.docs.delete('users/doc_gil');
-  check('F4) en contrato el saldo ya no depende del perfil', (await contrato.readBalance('gil')).balance === 230);
+  check('F4) en contrato el saldo ya no depende del perfil', (await contrato.readBalance('gil')).balance === 231);
   check('F5) sin privado y sin perfil: ACCOUNT_NOT_FOUND, en todas las fases', (await codigo(contrato.ensureAccount('nadie'))) === 'ACCOUNT_NOT_FOUND'
     && (await codigo(cuenta.ensureAccount('nadie'))) === 'ACCOUNT_NOT_FOUND' && privado(db, 'nadie') === undefined);
 }

@@ -74,11 +74,12 @@ const req = (extra = {}) => ({ capability: 'video.generate', input: { prompt: 'u
   check('alpha falla → Seedance atiende', result.provider === 'seedance' && result.attempts === 2, `${result.provider} en ${result.attempts} intentos`);
   const records = Object.values(ledger.records);
   check('cada intento queda registrado (fallido + exitoso) con estados del libro', records.length === 2 && records[0].status === 'FAILED' && records[1].status === 'COMPLETED', JSON.stringify(records.map((r) => [r.provider, r.status, r.creditsCharged])));
-  check('el registro separa providerCost (USD) del precio del paso y guarda la salida', records[1].providerCost === 1 && records[1].providerCurrency === 'USD' && records[1].creditsEstimated === Math.ceil(1 * 100 * 1.3) && records[1].outputType === 'video' && records[1].inputType === 'text', JSON.stringify(records[1]));
+  check('el registro separa providerCost (USD) del precio del paso y guarda la salida', records[1].providerCost === 1 && records[1].providerCurrency === 'USD' && records[1].creditsEstimated === Math.ceil(1 * 100 * 2) && records[1].outputType === 'video' && records[1].inputType === 'text', JSON.stringify(records[1]));
   check('cerrar NO declara ningún cobro: creditsCharged queda ausente hasta liquidar', records[1].creditsCharged === undefined);
   check('las filas nuevas llevan la versión 2 de la semántica del libro', records[0].ledgerVersion === 2 && records[1].ledgerVersion === 2);
   check('el registro guarda usuario, modelo, tipo, duración y error', records[0].userId === 'u1' && records[0].model === 'alpha-3' && records[0].capability === 'video.generate' && typeof records[0].durationMs === 'number' && /falló/.test(records[0].error), JSON.stringify(records[0]));
-  check('Credits reales = USD × creditsPerUsd × (1+margen)', result.credits === Math.ceil(1 * 100 * 1.3), String(result.credits));
+  // Margen del motor = 1: el precio es el doble del coste del proveedor (decisión del dueño, 2026-11-28; antes 1.3).
+  check('Credits reales = USD × creditsPerUsd × (1+margen), con margen 1 (el doble)', result.credits === Math.ceil(1 * 100 * 2), String(result.credits));
   check('en modo real el demo NO entra si hay candidatos reales', !result.decision.candidates.some((c) => c.provider === 'mock'));
 }
 

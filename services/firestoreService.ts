@@ -6,7 +6,6 @@ import {
   getDocs,
   setDoc,
   updateDoc,
-  increment,
   deleteDoc,
   query,
   where,
@@ -27,6 +26,7 @@ import { asegurarPerfilReal, asegurarPerfilWee, conUnaSolaEnVuelo, idDelPerfilRe
 import { identidadWeeDe } from '../utils/econtactModel';
 import { campoQueResuelve } from '../utils/identidadPublica';
 import { ErrorConClave } from '../i18n/servidor';
+import { vistasService } from './vistasService';
 
 // Tipos para las colecciones principales
 /*
@@ -95,6 +95,8 @@ export interface Post {
   assetIds?: (string | null)[];
   videoAssetId?: string;
   isWeel?: boolean; // Weël: video corto (máx. 30 s) creado desde el botón +
+  /** Marca del SERVIDOR: el vídeo medido pasa del tope del Weël (alCrearPublicacion, auditoría correctiva 2026-11-29, M5). */
+  videoFueraDeTope?: { duracionSec: number; maximoSec: number };
   poll?: PostPoll; // Encuesta opcional
 
   // === Cómo lo hice (creaciones con IA) ===
@@ -719,18 +721,13 @@ export const postsService = {
    * no es pulsable. Se retiró como código muerto en el cierre post-auditoría (2026-10-01).
    */
   /*
-   * Contar una vista es UNA escritura atómica, no leer-y-entonces-escribir.
-   * Antes cada tarjeta visible leía el post entero y escribía `views + 1` con
-   * lo leído: quince lecturas de más por pantalla de muro, y dos personas
-   * mirando a la vez se pisaban la cuenta. `increment(1)` es lo que la regla
-   * `contadorSano('views')` espera: exactamente +1, sin traerse el documento.
+   * Contar una vista ya NO escribe en el documento del post (auditoría correctiva 2026-11-29, A2): cada vista era
+   * una escritura sobre el mismo documento —contención en lo viral— y cualquiera podía sumar las que quisiera. Se
+   * apunta en la cola de `vistasService` (una vez por publicación y sesión), que manda lotes a `postViewBatches`;
+   * `posts.views` lo escribe solo el servidor (`agregarVistas`).
    */
   incrementViews: async (postId: string): Promise<void> => {
-    try {
-      await updateDoc(doc(db, 'posts', postId), { views: increment(1) });
-    } catch (error) {
-      console.error('Error incrementando vistas:', error);
-    }
+    vistasService.apuntar(postId);
   },
 
   // === NUEVAS FUNCIONES PARA COMUNIDADES ===
@@ -1165,13 +1162,9 @@ export const repostsService = {
         repostData.repostComment = comment.trim();
       }
 
-      // Crear el repost
+      // Crear el repost. El contador `reposts` del original lo suma el servidor al ver el repost
+      // (`alCrearPublicacion`, auditoría correctiva 2026-11-29, A2): la app ya no escribe contadores ajenos.
       const repostId = await postsService.create(repostData);
-
-      // Incrementar el contador de reposts en el post original
-      await updateDoc(doc(db, 'posts', originalPostId), {
-        reposts: (originalPost.reposts || 0) + 1,
-      });
 
       return repostId;
     } catch (error) {
@@ -1183,16 +1176,8 @@ export const repostsService = {
   // Eliminar un repost
   deleteRepost: async (repostId: string, originalPostId: string): Promise<void> => {
     try {
-      // Eliminar el repost
+      // Eliminar el repost. El contador del original lo resta el servidor (`alBorrarPublicacion`).
       await postsService.delete(repostId);
-
-      // Decrementar el contador de reposts en el post original
-      const originalPost = await postsService.getById(originalPostId);
-      if (originalPost) {
-        await updateDoc(doc(db, 'posts', originalPostId), {
-          reposts: Math.max(0, (originalPost.reposts || 0) - 1),
-        });
-      }
     } catch (error) {
       console.error('Error deleting repost:', error);
       throw error;
