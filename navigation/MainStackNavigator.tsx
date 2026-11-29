@@ -40,6 +40,7 @@ import WriterEditorScreen from '../screens/WriterEditorScreen';
 import ProjectsScreen from '../screens/ProjectsScreen';
 import MisCreacionesScreen from '../screens/MisCreacionesScreen';
 import PruebaAvatarEnVivoScreen from '../screens/PruebaAvatarEnVivoScreen';
+import { PRUEBA_AVATAR } from '../constants/pruebaAvatar';
 import ProjectScreen from '../screens/ProjectScreen';
 import WeeBizScreen from '../screens/WeeBizScreen';
 import WeeBizCategoryScreen from '../screens/WeeBizCategoryScreen';
@@ -119,7 +120,7 @@ export type MainStackParamList = {
   Project: { id: string };
   /* Mis creaciones: la biblioteca de material de la cuenta (Fase 11). */
   MisCreaciones: undefined;
-  /* SOLO DESARROLLO (__DEV__): prueba del avatar en vivo, sin pasar por el compositor. */
+  /* SOLO DESARROLLO Y APK DE PRUEBA (constants/pruebaAvatar.ts): prueba del avatar en vivo, sin pasar por el compositor. */
   PruebaAvatarEnVivo: undefined;
   /*
    * La dirección es /post/<postId>: el id va siempre. La publicación entera, si ya se tiene, viaja en memoria para no
@@ -369,7 +370,7 @@ const MainStackNavigator: React.FC = () => {
       <Stack.Screen name="WriterEditor" component={WriterEditorScreen} />
       <Stack.Screen name="Projects" component={ProjectsScreen} />
       <Stack.Screen name="MisCreaciones" component={MisCreacionesScreen} />
-      {__DEV__ && <Stack.Screen name="PruebaAvatarEnVivo" component={PruebaAvatarEnVivoScreen} />}
+      {PRUEBA_AVATAR && <Stack.Screen name="PruebaAvatarEnVivo" component={PruebaAvatarEnVivoScreen} />}
       <Stack.Screen name="Help" component={HelpScreen} />
       <Stack.Screen name="Idioma" component={IdiomaScreen} />
       <Stack.Screen name="EngineAdmin" component={EngineAdminScreen} />

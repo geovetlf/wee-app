@@ -9,6 +9,8 @@ package expo.modules.avatarenvivo
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import java.io.ByteArrayInputStream
 import java.io.InputStream
@@ -32,8 +34,32 @@ object CargadorDeImagen {
       inPreferredConfig = Bitmap.Config.ARGB_8888
       inMutable = false
     }
-    return BitmapFactory.decodeStream(ByteArrayInputStream(bytes), null, opciones)
+    val bmp = BitmapFactory.decodeStream(ByteArrayInputStream(bytes), null, opciones)
       ?: throw ErrorAvatar(CodigoError.AVATAR_INVALIDO, "image not decodable")
+    return enderezar(bmp, bytes)
+  }
+
+  /** Las fotos de la galería suelen venir giradas por EXIF: sin esto, un selfie en vertical no tiene cara detectable. */
+  private fun enderezar(bmp: Bitmap, bytes: ByteArray): Bitmap {
+    val orientacion = try {
+      ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    } catch (_: Throwable) {
+      ExifInterface.ORIENTATION_NORMAL
+    }
+    val m = Matrix()
+    when (orientacion) {
+      ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+      ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+      ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+      ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+      ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+      ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+      ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+      else -> return bmp
+    }
+    val girado = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+    if (girado !== bmp) bmp.recycle()
+    return girado
   }
 
   private fun leerBytes(context: Context, uri: String): ByteArray {

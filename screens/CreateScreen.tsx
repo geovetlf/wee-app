@@ -29,6 +29,8 @@ import { getExperienceById } from '../constants/weeExperiences';
 import { uploadVideoToCloudinary } from '../services/cloudinaryService';
 import { performAvatarReplacement, uploadImageForSwap, saveFaceSwapResult } from '../services/avatarGenerationService';
 import * as ImagePicker from 'expo-image-picker';
+import GrabadorConAvatar, { puedeGrabarConAvatar } from '../components/crear/GrabadorConAvatar';
+import { useAvatarPreparado } from '../hooks/useAvatarPreparado';
 import { Image } from 'expo-image';
 import { Video, ResizeMode } from 'expo-av';
 import { useNavigation, useRoute, CommonActions } from '@react-navigation/native';
@@ -79,7 +81,7 @@ const CreateScreen: React.FC = () => {
   const { theme } = useTheme();
   const { t, locale } = useIdioma();
   const { user } = useAuth();
-  const { userProfile } = useUserProfile();
+  const { userProfile, activeProfileType } = useUserProfile();
   const { contentMaxWidth } = useResponsive();
   const navigation = useNavigation();
   const route = useRoute();
@@ -315,6 +317,18 @@ const CreateScreen: React.FC = () => {
 
   const hasAvatar = !!userProfile?.aiAvatarPortraitUrl;
 
+  /*
+   * AVATAR EN VIVO (ver modules/avatar-en-vivo/ENGANCHE.md). Con el Perfil Weë activo, grabar un Weël con la cámara
+   * abre el grabador con el avatar encima; en cualquier otro caso (web, Perfil Real, sin módulo nativo, sin imagen)
+   * se queda la cámara de siempre. `useAvatarPreparado` es un hook: va aquí, nunca dentro de un condicional.
+   */
+  const [grabadorAbierto, setGrabadorAbierto] = useState(false);
+  const imagenAvatarWee = presetKind === 'weel' && activeProfileType === 'hidi'
+    ? (userProfile?.aiAvatarPortraitUrl ?? userProfile?.photoURL ?? null)
+    : null;
+  const conAvatarEnVivo = !!imagenAvatarWee && puedeGrabarConAvatar();
+  const { avatar: avatarWee } = useAvatarPreparado(conAvatarEnVivo ? imagenAvatarWee : null);
+
   const takePhotoWithFaceSwap = async (fromCamera: boolean) => {
     if (!user?.uid || !userProfile?.aiAvatarPortraitUrl) return;
 
@@ -385,6 +399,8 @@ const CreateScreen: React.FC = () => {
    */
   const isWeel = presetKind === 'weel';
   const maxVideoDurationSeconds = 15;
+  /* El Weël grabado con el avatar en vivo dura hasta 30 s (decisión del dueño, 2026-11-28; el PR #50 sube a 30 el de todos los Weëls). */
+  const maxSegundosAvatarEnVivo = 30;
   const notifyVideoTooLong = (seconds: number) => {
     const title = t(isWeel ? 'composer.weelTooLong' : 'composer.videoTooLong');
     /* Segundos o minutos, y con la forma que le toque a cada número. */
@@ -394,6 +410,29 @@ const CreateScreen: React.FC = () => {
     const message = t(isWeel ? 'composer.weelMaxDuration' : 'composer.videoMaxDuration',
       { maximo: maxVideoDurationSeconds, duracion: lasted });
     notify(title, message);
+  };
+  /*
+   * El vídeo de un Weël grabado con la cámara con avatar entra por AQUÍ, con las mismas reglas que un vídeo de la
+   * galería: sin encuesta, solo y con el mismo tope de duración. `isWeel` lo marca después `handlePublish`.
+   */
+  const adjuntarVideoGrabado = (uri: string, segundos: number) => {
+    if (poll) {
+      notify(t('composer.notAvailable'), t('composer.pollWithVideo'));
+      return;
+    }
+    if (attachedMedia.length > 0) {
+      notify(t('composer.notAvailable'), t('composer.noVideoWithMedia'));
+      return;
+    }
+    if (segundos > maxSegundosAvatarEnVivo + 0.5) {
+      notifyVideoTooLong(segundos);
+      return;
+    }
+    setAttachedMedia([{ id: `video_${Date.now()}_0`, type: 'video' as const, uri }]);
+  };
+  const abrirCamara = () => {
+    if (conAvatarEnVivo) setGrabadorAbierto(true);
+    else takePhoto();
   };
   const maxPollOptions = MAX_OPCIONES;
   const minPollOptions = MIN_OPCIONES;
@@ -981,7 +1020,7 @@ const CreateScreen: React.FC = () => {
    */
   const renderAcciones = () => (
     <View style={styles.acciones}>
-      <Accion icono="camera-outline" texto={t('composer.camera')} onPress={takePhoto} apagada={Platform.OS === 'web' || sinSitioParaMedios} />
+      <Accion icono="camera-outline" texto={t('composer.camera')} onPress={abrirCamara} apagada={Platform.OS === 'web' || sinSitioParaMedios} />
       {/*
         Una sola puerta para foto y vídeo: el selector ya acepta las dos cosas y
         deja elegir VARIAS de golpe. Cuando ya llevas alguna, dice cuántas y
@@ -1637,6 +1676,28 @@ const CreateScreen: React.FC = () => {
             )}
           </View>
         </View>
+      )}
+
+      {conAvatarEnVivo && (
+        <GrabadorConAvatar
+          visible={grabadorAbierto}
+          maxSegundos={maxSegundosAvatarEnVivo}
+          avatar={avatarWee}
+          imagenAvatar={imagenAvatarWee}
+          onCerrar={() => setGrabadorAbierto(false)}
+          onListo={(uri, segundos) => {
+            setGrabadorAbierto(false);
+            adjuntarVideoGrabado(uri, segundos);
+          }}
+          onFallo={() => {
+            setGrabadorAbierto(false);
+            notify(t('common.error'), t('avatarLive.errRecording'));
+          }}
+          onCamaraNormal={() => {
+            setGrabadorAbierto(false);
+            takePhoto();
+          }}
+        />
       )}
 
       {/* Face swap loading overlay */}

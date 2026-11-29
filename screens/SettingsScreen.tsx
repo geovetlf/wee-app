@@ -25,6 +25,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocation } from '../contexts/LocationContext';
 import { abrirAjustesDelSistema, hayAjustesDelSistema } from '../utils/ajustesDelSistema';
 import { ENGINE_ADMIN_FLAG } from './EngineAdminScreen';
+import { PRUEBA_AVATAR } from '../constants/pruebaAvatar';
 import TextoEnMayusculas from '../components/TextoEnMayusculas';
 
 type SettingsNavigationProp = StackNavigationProp<ProfileStackParamList, 'Settings'>;
@@ -367,6 +368,15 @@ const SettingsScreen: React.FC = () => {
                 'Weë AI Engine',
                 t('engine.rowSubtitle'),
                 () => (navigation as any).navigate('EngineAdmin')
+              )}
+
+            {/* Solo en desarrollo y en el APK de prueba del avatar en vivo (constants/pruebaAvatar.ts). */}
+            {PRUEBA_AVATAR &&
+              renderSettingItem(
+                'videocam-outline',
+                t('avatarLive.testTitle'),
+                t('avatarLive.testOpen'),
+                () => (navigation as any).navigate('PruebaAvatarEnVivo')
               )}
           </View>
         </View>

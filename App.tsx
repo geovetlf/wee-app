@@ -54,6 +54,7 @@ import { LocationProvider } from './contexts/LocationContext';
 import { TabBarProvider } from './contexts/TabBarContext';
 import { ComentariosProvider } from './contexts/ComentariosContext';
 import MainStackNavigator from './navigation/MainStackNavigator';
+import { PRUEBA_AVATAR } from './constants/pruebaAvatar';
 import { refNavegacion } from './navigation/refNavegacion';
 import {
   TIPOS_DE_PUBLICACION, esCreativo, esId, esLugar, esRespuesta, esRespuestas, escribirJson, leerJson, nuncaEnLaUrl, sinObjetosSueltos,
@@ -234,7 +235,7 @@ const linking: any = {
       /* Con la puerta de «Crear mundo 3D» cerrada, tampoco tiene enlace. Ni la foto (es local) ni las palabras de la persona viajan en la dirección. */
       ...(MUNDO_3D_EN_LA_APP ? { Mundo3D: { path: 'studio/mundo-3d', stringify: { imageUri: nuncaEnLaUrl, descripcion: nuncaEnLaUrl } } } : {}),
       /* Solo en desarrollo: en producción no hay ni ruta ni enlace. */
-      ...(__DEV__ ? { PruebaAvatarEnVivo: 'prueba-avatar' } : {}),
+      ...(PRUEBA_AVATAR ? { PruebaAvatarEnVivo: 'prueba-avatar' } : {}),
       Design: 'design',
       PostDetail: {
         path: 'post/:postId',

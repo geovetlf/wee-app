@@ -40,6 +40,8 @@ export interface GrabadorConAvatarProps {
   avatar: AvatarPreparado | null;
   /** La imagen del avatar del Perfil Weë (https://, file://…). */
   imagenAvatar: string | null;
+  /** Salida discreta hacia la cámara normal del teléfono. Solo se pinta si viene (quien llama cierra este grabador). */
+  onCamaraNormal?: () => void;
 }
 
 /** El avatar en vivo graba hasta 30 s (límite del módulo y decisión del dueño). */
@@ -70,7 +72,7 @@ function claveDeError(codigo: CodigoDeError): string {
 }
 
 const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
-  visible, onCerrar, onListo, onFallo, maxSegundos, avatar, imagenAvatar,
+  visible, onCerrar, onListo, onFallo, maxSegundos, avatar, imagenAvatar, onCamaraNormal,
 }) => {
   const tope = Math.max(1, Math.min(maxSegundos ?? TOPE_AVATAR_SEG, TOPE_AVATAR_SEG));
   const { t, locale } = useIdioma();
@@ -290,6 +292,18 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
             >
               <View style={grabando ? s.disparadorParar : s.disparadorGrabar} />
             </TouchableOpacity>
+            {onCamaraNormal && !grabando ? (
+              <TouchableOpacity
+                onPress={onCamaraNormal}
+                style={{ alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 }}
+                accessibilityRole="button"
+                accessibilityLabel={t('avatarLive.normalCamera')}
+              >
+                <Text style={{ color: '#D4D4D4', fontSize: 13, textDecorationLine: 'underline' }}>
+                  {t('avatarLive.normalCamera')}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
       )}
