@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="640" viewBox="0 0 512 640">
+  <!-- Avatar de muestra SIN cara humana: MediaPipe no la detecta y la prueba pasa al modo simple.
+       Dibujo propio, libre. La línea de la boca está al 72 % del alto (data-boca). -->
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f4f4f4"/>
+      <stop offset="1" stop-color="#b9bec6"/>
+    </linearGradient>
+  </defs>
+  <line x1="256" y1="70" x2="256" y2="140" stroke="#1f2937" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="256" cy="62" r="18" fill="#F5B731"/>
+  <rect x="96" y="130" width="320" height="400" rx="70" fill="url(#metal)" stroke="#1f2937" stroke-width="10"/>
+  <rect x="60" y="270" width="40" height="110" rx="16" fill="#1f2937"/>
+  <rect x="412" y="270" width="40" height="110" rx="16" fill="#1f2937"/>
+  <rect x="140" y="220" width="232" height="120" rx="40" fill="#1f2937"/>
+  <circle cx="200" cy="280" r="26" fill="#F5B731"/>
+  <circle cx="312" cy="280" r="26" fill="#F5B731"/>
+  <rect x="176" y="438" width="160" height="40" rx="14" fill="#1f2937"/>
+  <g stroke="#9aa1ab" stroke-width="5">
+    <line x1="208" y1="442" x2="208" y2="474"/><line x1="240" y1="442" x2="240" y2="474"/>
+    <line x1="272" y1="442" x2="272" y2="474"/><line x1="304" y1="442" x2="304" y2="474"/>
+  </g>
+</svg>

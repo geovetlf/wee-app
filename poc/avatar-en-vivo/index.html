@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weë · Avatar en vivo (prueba)</title>
+<style>
+  :root { --tinta: #111; --gris: #6b6b6b; --linea: #e4e4e4; --fondo: #fff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--fondo); color: var(--tinta); }
+  body { font: 13px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px 6px; max-width: 980px; margin: 0 auto; }
+  header b { font-size: 14px; letter-spacing: .01em; }
+  header span { color: var(--gris); font-size: 12px; }
+  main { max-width: 980px; margin: 0 auto; padding: 0 16px 32px; }
+  .escenario { position: relative; margin: 8px auto 10px; width: fit-content; max-width: 100%; }
+  #lienzo, #capaDepuracion { display: block; max-width: 100%; max-height: 70vh; border-radius: 14px; background: #000; }
+  #capaDepuracion { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; pointer-events: none; }
+  .aviso { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; background: rgba(0,0,0,.55);
+           padding: 8px 12px; border-radius: 999px; font-size: 12px; white-space: nowrap; pointer-events: none; }
+  .aviso:empty { display: none; }
+  .crono { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); color: #fff;
+           border-radius: 999px; padding: 3px 10px; font-variant-numeric: tabular-nums; font-size: 12px; }
+  .crono[hidden] { display: none; }
+  .crono::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ff3b30; margin-right: 6px; vertical-align: 1px; }
+  .estado { text-align: center; color: var(--gris); font-size: 12px; min-height: 18px; font-variant-numeric: tabular-nums; }
+  .controles { display: grid; gap: 10px; justify-content: center; margin-top: 8px; }
+  .fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: center; }
+  .etiqueta { color: var(--gris); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; min-width: 64px; text-align: right; }
+  .seg { display: inline-flex; border: 1px solid var(--linea); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+  .seg button { all: unset; cursor: pointer; padding: 5px 11px; border-radius: 999px; font-size: 12px; color: var(--tinta); }
+  .seg button[aria-pressed="true"] { background: var(--tinta); color: #fff; }
+  .seg button:focus-visible, .grabar:focus-visible { outline: 2px solid #F5B731; outline-offset: 2px; }
+  .grabar { all: unset; cursor: pointer; width: 54px; height: 54px; border-radius: 50%; border: 3px solid var(--tinta); display: grid; place-items: center; }
+  .grabar::after { content: ""; width: 38px; height: 38px; border-radius: 50%; background: var(--tinta); transition: all .15s; }
+  .grabar[aria-pressed="true"]::after { width: 20px; height: 20px; border-radius: 5px; background: #ff3b30; }
+  .grabar[disabled] { opacity: .3; cursor: default; }
+  .zona-grabar { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 4px; }
+  .nota { color: var(--gris); font-size: 11px; text-align: center; max-width: 520px; margin: 4px auto 0; }
+  .resultado { margin: 14px auto 0; max-width: 520px; border: 1px solid var(--linea); border-radius: 12px; padding: 10px; }
+  .resultado[hidden] { display: none; }
+  .resultado video { width: 100%; max-height: 50vh; border-radius: 8px; background: #000; }
+  .resultado a { color: var(--tinta); font-weight: 600; }
+  .resultado .meta { color: var(--gris); font-size: 12px; margin: 6px 0; }
+  .alerta { color: #8a5a00; }
+  details { margin: 18px auto 0; max-width: 720px; border-top: 1px solid var(--linea); padding-top: 8px; }
+  summary { cursor: pointer; color: var(--gris); font-size: 12px; }
+  .depuracion { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 18px; margin-top: 8px; font-size: 12px; }
+  .depuracion label { display: flex; align-items: center; gap: 6px; }
+  .depuracion input[type=range] { flex: 1; }
+  .depuracion pre { margin: 0; font: 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; grid-column: 1 / -1; color: #333; }
+  .boton { all: unset; cursor: pointer; border: 1px solid var(--linea); border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+  input[type=file] { display: none; }
+  @media (max-width: 520px) { .etiqueta { min-width: 0; width: 100%; text-align: center; } }
+</style>
+</head>
+<body>
+<header><b>Weë · Avatar en vivo</b><span>prueba de concepto web · todo se calcula en este dispositivo</span></header>
+<main>
+  <div class="escenario">
+    <canvas id="lienzo" width="640" height="480" aria-label="Vista previa con el avatar"></canvas>
+    <canvas id="capaDepuracion" width="640" height="480" aria-hidden="true"></canvas>
+    <div class="aviso" id="aviso">Elige una entrada para empezar</div>
+    <div class="crono" id="crono" hidden>00:00 / 00:30</div>
+  </div>
+  <div class="estado" id="estado">Cargando el detector de caras…</div>
+
+  <div class="controles">
+    <div class="fila">
+      <span class="etiqueta">Entrada</span>
+      <div class="seg" id="segEntrada">
+        <button data-v="camara">Cámara</button>
+        <button data-v="prueba">Cara de prueba</button>
+        <button data-v="archivo">Vídeo…</button>
+      </div>
+    </div>
+    <div class="fila">
+      <span class="etiqueta">Avatar</span>
+      <div class="seg" id="segAvatar">
+        <button data-v="ana" aria-pressed="true">Ana</button>
+        <button data-v="leo">Leo</button>
+        <button data-v="robot">Robot</button>
+        <button data-v="subir">Subir imagen…</button>
+      </div>
+    </div>
+    <div class="fila">
+      <span class="etiqueta">Filtro</span>
+      <div class="seg" id="segModo">
+        <button data-v="avatar" aria-pressed="true">Avatar</button>
+        <button data-v="cara">Solo cara</button>
+        <button data-v="off">Sin filtro</button>
+      </div>
+    </div>
+    <div class="zona-grabar">
+      <button class="grabar" id="grabar" aria-pressed="false" aria-label="Grabar Weël" disabled></button>
+      <span class="nota" id="notaGrabar">Hasta 30 s, con sonido.</span>
+    </div>
+  </div>
+
+  <div class="resultado" id="resultado" hidden>
+    <video id="videoResultado" controls playsinline></video>
+    <div class="meta" id="metaResultado"></div>
+    <a id="descargar" download>Descargar el vídeo</a>
+  </div>
+
+  <p class="nota">El análisis de la cara se hace aquí mismo con MediaPipe (Google, Apache 2.0). Ni la imagen de tu cara ni sus puntos salen de este dispositivo; solo existe el vídeo final, y únicamente si lo descargas.</p>
+
+  <details id="depuracion">
+    <summary>Depuración</summary>
+    <div class="depuracion">
+      <label><input type="checkbox" id="verPuntos"> Puntos de la persona</label>
+      <label><input type="checkbox" id="verMalla"> Malla del avatar</label>
+      <label><input type="checkbox" id="espejo" checked> Espejo (cámara)</label>
+      <label>Intensidad <input type="range" id="intensidad" min="0.5" max="1.8" step="0.05" value="1.1"></label>
+      <label>Tamaño <input type="range" id="escala" min="0.8" max="1.5" step="0.02" value="1"></label>
+      <label>Suavizado <input type="range" id="suavizado" min="0" max="0.9" step="0.05" value="0.45"></label>
+      <span><button class="boton" id="recalibrar">Recalibrar postura neutra</button></span>
+      <pre id="datos"></pre>
+    </div>
+  </details>
+
+  <video id="video" playsinline muted autoplay style="position:absolute;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0"></video>
+  <input type="file" id="archivoAvatar" accept="image/*">
+  <input type="file" id="archivoVideo" accept="video/*">
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
