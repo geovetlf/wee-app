@@ -495,7 +495,8 @@ console.log('\n── E · Estructura: lo que hay, y lo que a propósito no hay 
   check('111) UN índice nuevo y justificado —la cola: estado + antigüedad—, y los de antes siguen',
     deReportes.length === 1 && igual(deReportes[0].fields.map((c) => [c.fieldPath, c.order]), [['status', 'ASCENDING'], ['createdAt', 'ASCENDING']])
     /* 42: +1 de los motores de contenido (2026-11-26): «Weëls sobre esto» = posts por respondeA.postId + createdAt. */
-    && indices.length === 42,
+    /* 43: +1 de identidad (2026-11-28): entities por ownerAccountId + entitySequence (las caras y páginas de una cuenta, en orden). */
+    && indices.length === 43,
     `${deReportes.length} de reports, ${indices.length} en total`);
   check('112) el contrato de contenido ya tenía la costura: `moderationStatus` y `moderationCaseId` siguen ahí, sin tocar',
     /export type ModerationStatus = 'clear' \| 'pending' \| 'restricted' \| 'removed';/.test(leer('functions/src/core/content/content.ts')));
@@ -513,7 +514,7 @@ console.log('\n── F · La interfaz: el botón de siempre, ahora de verdad �
   check('116) es el MISMO botón, en el mismo sitio del menú, y abre la hoja común', /onPress=\{handleReportPost\}/.test(tarjeta) && /name="flag-outline"/.test(tarjeta) && /<ReportSheet/.test(tarjeta) && /setDenunciando\(true\)/.test(tarjeta));
   check('117) sin sesión, a registrarse, como el resto del menú', /const handleReportPost = \(\) => \{\s*setMenuVisible\(false\);\s*if \(!user\) \{ navigateToRegister\(\); return; \}/.test(tarjeta));
   check('118) se denuncia la publicación que se VE —en un repost, la original—, y lo propio no ofrece el botón',
-    /objetivo=\{\{ type: 'POST', id: displayPost\.id \}\}/.test(tarjeta) && /const esAjena = !\[user\?\.uid, realProfile\?\.uid, weeProfile\?\.uid\]/.test(tarjeta) && /const puedeDenunciar = esAjena && !esTitular;/.test(tarjeta) && /\{puedeDenunciar && \(/.test(tarjeta));
+    /objetivo=\{\{ type: 'POST', id: displayPost\.id \}\}/.test(tarjeta) && /const esAjena = !\[user\?\.uid, realProfile\?\.uid, weeProfile\?\.uid\]/.test(tarjeta) && /const puedeDenunciar = esAjena;/.test(tarjeta) && /\{puedeDenunciar && \(/.test(tarjeta));
   check('119) la hoja se monta solo al abrirse: un muro de cien tarjetas no lleva cien hojas', /\{denunciando && !!displayPost\.id && \(\s*<ReportSheet/.test(tarjeta));
   check('120) hay UNA hoja de denunciar, no una por pantalla', fs.readdirSync(path.resolve(RAIZ, 'components')).filter((n) => /report|denunc/i.test(n)).length === 1);
 
@@ -552,7 +553,12 @@ console.log('\n── F · La interfaz: el botón de siempre, ahora de verdad �
   check('132) accesible: grupo de opciones, cada motivo con su estado, cabecera, zona viva y anuncio al terminar',
     /accessibilityRole="radiogroup"/.test(hoja) && /accessibilityRole="radio"/.test(hoja) && /accessibilityState=\{\{ selected: elegido, checked: elegido/.test(hoja) && /accessibilityRole="header"/.test(hoja)
     && /accessibilityLiveRegion="polite"/.test(hoja) && /announceForAccessibility/.test(hoja) && /accessibilityViewIsModal/.test(hoja) && /busy: ocupado/.test(hoja));
-  check('133) la elección no depende solo del color: lleva su icono', /name=\{elegido \? 'radio-button-on' : 'radio-button-off'\}/.test(hoja));
+  /* Diseño monocromo del dueño (2026-11-28): sin círculos de radio; el motivo elegido lleva una marca de visto y su letra en seminegrita. */
+  check('133) la elección no depende solo del color: lleva su marca de visto', /\{elegido \? <IconoWee name="visto"/.test(hoja) && /elegido && styles\.textoElegido/.test(hoja));
+  check('133b) monocroma: sin Ionicons, sin dorado ni amarillo, sin botones rellenos de color; enviar es un contorno fino',
+    !/Ionicons|MARCA|#F5B731|primario|accent/.test(hoja) && /borderColor: puedeEnviar \? tinta : linea/.test(hoja) && !/backgroundColor: theme\.colors\.text/.test(hoja));
+  check('133c) cada motivo pinta su icono de línea fina (IconoWee) y todos existen en la familia de trazos',
+    /<IconoWee name=\{icono\}/.test(hoja) && mod.exports.MOTIVOS_DE_REPORTE.every((x) => typeof x.icono === 'string' && new RegExp(`\\n  ${x.icono}:`).test(leer('components/icons/trazosDeWee.ts'))));
   check('134) objetivos táctiles de 44 o más, y sin movimiento si la persona lo pidió',
     /const ALTO_DE_OPCION = Math\.max\(44, scale\(48\)\);/.test(hoja) && /const ALTO_DE_ENLACE = Math\.max\(44, scale\(44\)\);/.test(hoja) && /minHeight: ALTO_DE_OPCION/.test(hoja)
     && /minHeight: ALTO_DE_BOTON/.test(hoja) && /minHeight: ALTO_DE_ENLACE/.test(hoja) && /isReduceMotionEnabled/.test(hoja) && /sinMovimiento \? 'none' : 'slide'/.test(hoja));
@@ -572,7 +578,7 @@ console.log('\n── G · Idiomas: los que haya, y sin dar por hecho que se lee
   const clavesDe = (loc) => [...leer(`${DIR}/${loc}/moderation.ts`).matchAll(/^ {2}([A-Za-z][A-Za-z0-9_]*): '(.*)',$/gm)].map(([, k, v]) => [k, v]);
   const es = clavesDe('es');
   /* 24 de denunciar + 6 de bloquear (pauta 1.2 de Apple, 2026-11-27: functions/test/apple-ugc-legal.test.mjs). */
-  check('137) el español define cuarenta y dos claves (24 de denunciar, 6 de bloquear y, desde el 2026-11-28, 7 de motivos y pistas y 5 de «No quiero ver esto»), y todas con texto', es.length === 42 && es.every(([, v]) => v.trim().length > 0));
+  check('137) el español define cuarenta y cuatro claves (24 de denunciar, 6 de bloquear y, desde el 2026-11-28, 7 de motivos y pistas, 5 de «No quiero ver esto» y 2 del ⋯ de los titulares), y todas con texto', es.length === 44 && es.every(([, v]) => v.trim().length > 0));
   const sinModulo = locales.filter((l) => !existe(`${DIR}/${l}/moderation.ts`));
   check(`138) los ${locales.length} diccionarios que existen tienen el módulo`, sinModulo.length === 0 && locales.length >= 11, sinModulo.join(', '));
   const desparejos = locales.filter((l) => !igual(clavesDe(l).map(([k]) => k), es.map(([k]) => k)) || clavesDe(l).some(([, v]) => !v.trim()));
@@ -668,9 +674,16 @@ console.log('\n── H · Los motivos que faltaban (2026-11-28) y «No quiero v
     /puedeOcultar && \(/.test(menu) && /t\('moderation\.hide'\)/.test(menu) && /t\('moderation\.hideHint'\)/.test(menu) && /notify\(t\('moderation\.hideFailed'\)\)/.test(menu));
   check('166) PostCard: «No quiero ver esto» en el ⋯ y, al ocultar, en su sitio el aviso con «Deshacer»; lo de antes ya no se pinta',
     /handleHidePost\(displayPost\.id\)/.test(tarjeta) && /if \(!ocultaAhora\(idOculta\)\) return null;/.test(tarjeta) && /mostrar\(idOculta\)/.test(tarjeta) && /t\('moderation\.undoHide'\)/.test(tarjeta));
-  check('167) un titular de motor se puede ocultar pero no denunciar ni bloquear',
-    /const puedeDenunciar = esAjena && !esTitular;/.test(tarjeta) && /onMasOpciones=\{\(\) => setMenuVisible\(true\)\}/.test(tarjeta)
-    && /denuncia=\{esTitular \? null :/.test(sinComentarios(leer('screens/ReelsScreen.tsx'))) && /denuncia=\{esTitular \? null :/.test(sinComentarios(leer('components/wall/PublicacionInmersiva.tsx'))));
+  /*
+   * Decisión del dueño del 2026-11-28 (sustituye a la del 2026-11-27): un titular de motor TAMBIÉN se denuncia —«¿qué tal
+   * si alguien publica algo de los Beatles con su música? Tiene que haber la opción de reportar, si no me van a multar»—.
+   * Su cuenta oficial no se bloquea (no es una persona): en su lugar, «Ocultar la sección…» y «Compartir».
+   */
+  check('167) un titular de motor se oculta Y se denuncia; su cuenta oficial no se bloquea, se oculta su sección',
+    /const puedeDenunciar = esAjena;/.test(tarjeta) && /const puedeBloquear = esAjena && !esTitular;/.test(tarjeta) && /onMasOpciones=\{\(\) => setMenuVisible\(true\)\}/.test(tarjeta)
+    && /guardarNivelDeSeccion\(user\.uid, seccionDelTitular\.id, 'ninguna'\)/.test(tarjeta) && /handleShareHeadline/.test(tarjeta)
+    && /denuncia=\{\{ type: 'POST', id: post\.id \}\}/.test(sinComentarios(leer('screens/ReelsScreen.tsx'))) && /identidad=\{esTitular \? null : post\.userId\}/.test(sinComentarios(leer('screens/ReelsScreen.tsx')))
+    && /denuncia=\{\{ type: 'POST', id: visible\.id! \}\}/.test(sinComentarios(leer('components/wall/PublicacionInmersiva.tsx'))) && /identidad=\{esTitular \? null : visible\.userId\}/.test(sinComentarios(leer('components/wall/PublicacionInmersiva.tsx'))));
   check('168) el muro inmersivo y los Weëls dejan fuera lo oculto de antes y dejan el aviso de lo de ahora',
     /\.filter\(\(p\) => !debeQuitarse\(p\.id\)/.test(leer('screens/WallScreen.tsx')) && /\.filter\(\(p\) => !debeQuitarse\(p\.id\)\)/.test(leer('screens/ReelsScreen.tsx'))
     && /ocultar=\{post\.id\}/.test(leer('screens/ReelsScreen.tsx')) && /ocultar=\{visible\.id\}/.test(leer('components/wall/PublicacionInmersiva.tsx')));

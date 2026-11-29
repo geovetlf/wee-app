@@ -264,7 +264,7 @@ console.log('\n── D · El cableado: qué se escribe, y qué no ──');
 
   const cuenta = bd.docs.get('accounts/' + CUENTA);
   const entidad = bd.docs.get(bd.rutas('entities/')[0]);
-  check('22) la cuenta nace ACTIVE, con número de nueve dígitos y la serie de Páginas en 3',
+  check('22) la cuenta nace ACTIVE, con número de doce dígitos (…00) y la serie de Páginas en 3',
     C.esNumeroDeCuentaCanonico(cuenta.accountNumber) && cuenta.status === 'ACTIVE'
     && cuenta.nextPageSequence === 3 && cuenta.foundingPrincipalId === CUENTA
     && cuenta.weeProfileEntityId === undefined);

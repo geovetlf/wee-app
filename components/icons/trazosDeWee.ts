@@ -123,7 +123,15 @@ export type NombreDeIcono =
   | 'texto'
   | 'camaraCine'
   | 'plantillas'
-  | 'megafono';
+  | 'megafono'
+  /* Denunciar y sus motivos (diseño monocromo del dueño, 2026-11-28) */
+  | 'escudo'
+  | 'salvavidas'
+  | 'pastilla'
+  | 'anzuelo'
+  | 'derechos'
+  | 'balanza'
+  | 'visto';
 
 /*
  * El color se escribe como `%C%` y se sustituye al generar. Un icono que quiera
@@ -454,6 +462,28 @@ export const TRAZOS: Record<NombreDeIcono, string> = {
     '<path d="M3.5 10v4h3.2l7.8 4.2V5.8L6.7 10z"/><path d="M17.4 9.4a3.8 3.8 0 0 1 0 5.2"/><path d="M6.4 14l1.1 5h2.4l-1-4.3"/>',
   plantillas:
     '<rect x="3.5" y="3.5" width="10" height="17" rx="2.2"/><rect x="16" y="3.5" width="4.5" height="7.5" rx="1.6"/><rect x="16" y="13.5" width="4.5" height="7" rx="1.6"/><path d="M3.8 16.5l3.4-3.2 2.6 2.4 3.4-3.4"/>',
+  /* ── Denunciar (2026-11-28): un dibujo por motivo, con las mismas reglas que todos. ── */
+  /* Un escudo: proteger a un menor. */
+  escudo:
+    '<path d="M12 3.2 19 6v5.6c0 4.4-3 7.6-7 9.2-4-1.6-7-4.8-7-9.2V6z"/><path d="M9.2 12.2l2 2 3.6-3.8"/>',
+  /* Un salvavidas: alguien que puede estar en peligro. */
+  salvavidas:
+    '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6"/><path d="M6 6l3.4 3.4"/><path d="M18 6l-3.4 3.4"/><path d="M6 18l3.4-3.4"/><path d="M18 18l-3.4-3.4"/>',
+  /* Una cápsula: drogas y otros artículos que no se venden. */
+  pastilla:
+    '<path d="M10.2 4.9a4.6 4.6 0 0 1 6.5 6.5l-5.3 5.3a4.6 4.6 0 0 1-6.5-6.5z"/><path d="M7.6 7.6l5.2 5.2"/>',
+  /* Un anzuelo: el engaño de una estafa. */
+  anzuelo:
+    '<path d="M14 5v9.3a4.6 4.6 0 0 1-9.2 0v-2.6l2.4 2.2"/><circle cx="14" cy="3.6" r="1.4"/>',
+  /* Una ce dentro de un círculo: obra o marca de otra persona. */
+  derechos:
+    '<circle cx="12" cy="12" r="9"/><path d="M15 9.4a3.8 3.8 0 1 0 0 5.2"/>',
+  /* Una balanza: lo ilegal que no está en la lista. */
+  balanza:
+    '<path d="M12 4v16"/><path d="M7.5 20h9"/><path d="M5 7h14"/><path d="M5 7l-2.6 6a2.8 2.8 0 0 0 5.2 0z"/><path d="M19 7l-2.6 6a2.8 2.8 0 0 0 5.2 0z"/>',
+  /* Una marca de visto: el motivo elegido y el reporte recibido. */
+  visto:
+    '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
 
 /** Cuánto pesa el trazo. Uno solo para los veintidós: es lo que los hermana. */

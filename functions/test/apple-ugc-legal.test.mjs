@@ -62,11 +62,11 @@ console.log('\n── A · Denunciar todo lo que publica la gente, con la hoja �
   check('10) PUBLICACIONES: el botón de siempre sigue y se suma «Bloquear» a quien la firma',
     /onPress=\{handleReportPost\}/.test(tarjeta) && /handleBlockAuthor\(displayPost\.userId, postAuthor\?\.displayName\)/.test(tarjeta) && /t\('moderation\.block'\)/.test(tarjeta));
   check('11) MURO INMERSIVO: el ⋯ ya no se ofrece en lo propio y sin sesión pide entrar',
-    /\{!esPropia && \(\s*<BotonDelRail icono="ellipsis-horizontal"[^>]*onPress=\{conSesion\(/.test(inmersiva) && /denuncia=\{esTitular \? null : \{ type: 'POST', id: visible\.id! \}\}/.test(inmersiva));
+    /\{!esPropia && \(\s*<BotonDelRail icono="ellipsis-horizontal"[^>]*onPress=\{conSesion\(/.test(inmersiva) && /denuncia=\{\{ type: 'POST', id: visible\.id! \}\}/.test(inmersiva));
   /* 2026-11-28: la bandera y el círculo sueltos de la columna pasan a ser el ⋯ de siempre, que abre el menú común. */
   check('12) WEËLS: el ⋯ abre el menú común —denunciar el Weël y bloquear a quien lo firma—, solo con sesión y nunca lo propio (cualquier cara)',
     /user && !esMio && post\.id \? \(\s*<TouchableOpacity[^>]*t\('wall\.moreOptions'\)[^>]*onPress=\{\(\) => setOpciones\(true\)\}/.test(weels)
-    && /<MenuDeSeguridad/.test(weels) && /denuncia=\{esTitular \? null : \{ type: 'POST', id: post\.id \}\}/.test(weels) && /identidad=\{esTitular \? null : post\.userId\}/.test(weels)
+    && /<MenuDeSeguridad/.test(weels) && /denuncia=\{\{ type: 'POST', id: post\.id \}\}/.test(weels) && /identidad=\{esTitular \? null : post\.userId\}/.test(weels)
     && /surface="weels"/.test(weels) && /esCaraPropia\(post\.userId\)/.test(weels));
   check('12b) PUBLICACIONES: el ⋯ está en toda publicación y se anuncia al lector de pantalla',
     /accessibilityLabel=\{t\('wall\.moreOptions'\)\}/.test(tarjeta) && /name="ellipsis-vertical"/.test(tarjeta));
@@ -178,21 +178,24 @@ console.log('\n── B · Bloquear: privado, de la cuenta, y lo bloqueado no se
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-console.log('\n── C · Los titulares de terceros no se denuncian ni se moderan ──');
+console.log('\n── C · Los titulares de terceros se denuncian (dueño, 2026-11-28); su cuenta oficial no se bloquea ──');
 {
   const titular = leer('components/motores/TarjetaDeTitular.tsx');
   const tarjeta = leer('components/PostCard.tsx');
-  check('33) TarjetaDeTitular no lleva denunciar, bloquear ni moderación', !/ReportSheet|MenuDeSeguridad|moderation|useBloqueados|denunc|bloque/i.test(titular));
+  /* La tarjeta solo pinta el ⋯; el menú —con Denunciar desde el 2026-11-28— vive en PostCard, una sola vez para todo. */
+  check('33) TarjetaDeTitular no monta su propia moderación: su ⋯ abre el menú de PostCard', !/ReportSheet|MenuDeSeguridad|useBloqueados/.test(titular) && /onMasOpciones \? \(/.test(titular));
   /*
-   * El titular va dentro de PostCard desde el 2026-11-27 y su cabecera con el ⋯ de las publicaciones está dentro de
-   * `!esTitular`. Desde el 2026-11-28 el titular tiene su propio ⋯ (dueño: «sí pueden llevar No quiero ver esto»), que
-   * abre el mismo menú, pero en él Denunciar y Bloquear no aparecen nunca: `puedeDenunciar` exige `!esTitular`.
+   * DECISIÓN DEL DUEÑO DEL 2026-11-28, que sustituye a «los titulares no llevan Denunciar» (2026-11-27): «tiene que haber
+   * la opción de reportar… ¿qué tal si alguien publica algo de los Beatles con su música? … si no me van a multar». El ⋯
+   * del titular abre el menú de PostCard con No quiero ver esto, Ocultar la sección, Compartir y Denunciar (los 14
+   * motivos, propiedad intelectual incluida). Bloquear NO: la cuenta oficial no es una persona.
    */
   const sinNotas = sinComentarios(tarjeta);
-  check('34) un titular nunca llega a Denunciar ni a Bloquear: su ⋯ solo puede ocultar',
-    /\{!esTitular && \(<>/.test(tarjeta) && /const puedeDenunciar = esAjena && !esTitular;/.test(sinNotas)
+  check('34) un titular SE DENUNCIA (los 14 motivos) y no se bloquea; ofrece ocultar su sección y compartir',
+    /\{!esTitular && \(<>/.test(tarjeta) && /const puedeDenunciar = esAjena;/.test(sinNotas) && /const puedeBloquear = esAjena && !esTitular;/.test(sinNotas)
     && /\{puedeDenunciar && \(\s*<TouchableOpacity[\s\S]*?onPress=\{handleReportPost\}/.test(sinNotas)
-    && /\{puedeDenunciar && \(\s*<TouchableOpacity[\s\S]*?handleBlockAuthor\(/.test(sinNotas)
+    && /\{puedeBloquear && \(\s*<TouchableOpacity[\s\S]*?handleBlockAuthor\(/.test(sinNotas)
+    && /\{esTitular && !!seccionDelTitular && \(/.test(sinNotas) && /t\('moderation\.hideSection'/.test(sinNotas)
     && /\{!esTitular && \(\s*<TouchableOpacity[\s\S]*?republicarDesdeElMenu/.test(sinNotas));
 }
 

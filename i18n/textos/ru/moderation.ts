@@ -49,4 +49,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Вы больше не увидите эту публикацию.',
   undoHide: 'Отменить',
   hideFailed: 'Не удалось скрыть. Попробуйте ещё раз.',
+  hideSection: 'Скрыть раздел {{seccion}}',
+  sectionHidden: 'Вы больше не увидите заголовки из раздела {{seccion}}. Это можно изменить в разделе «{{ajustes}}».',
 };

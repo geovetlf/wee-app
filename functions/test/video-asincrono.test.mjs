@@ -345,6 +345,8 @@ const VIDEO = sinComentarios(VIDEO_SRC);
   /* + corrección P0 Seedance (2026-10-07), autorizada: aiPricing.ts 69/20, el precio del vídeo lee la petición efectiva del cuerpo. */
   /* + WITE (2026-11-26, «liquidar el consumo real»): aiPricing.ts +8 (69/20 → 77/20), `creditosDeUnCoste` = la MISMA `creditsOf` con nombre público. */
   const DE_LA_CORRECCION_P0 = '77\t20\tfunctions/src/credits/aiPricing.ts';
+  /* + número de cuenta de doce dígitos (2026-11-28, decisión del dueño): core/financial/account.ts 1/1, solo el comentario que decía «nueve dígitos». Ni saldo, ni movimientos, ni validación. */
+  const DEL_NUMERO_DE_DOCE = '1\t1\tfunctions/src/core/financial/account.ts';
   /*
    * + Consolidación W0 (2026-11-06, candidato/desplegable): la compra por importe (creditCosts 18/26 con la misión fal;
    *   credits/index 25/6 con el Harness) + F-06 y Gran Motor C+D (creditEngine 57/9 → 252/59) + el Guest AI Gate
@@ -356,7 +358,7 @@ const VIDEO = sinComentarios(VIDEO_SRC);
   const ordenadas = (s) => s.split('\n').sort().join('\n');
   check('A13) y el Credit Engine es el de 61d2cdf + 8e91daa, sin tocar — salvo el cierre de spendCredits del Harness (b878068), el servicio ai_world de la misión fal, la compra por importe (2026-11-04), F-06 y Gran Motor, el Guest AI Gate y el precio de vídeo de la corrección P0 de Seedance, del tamaño exacto',
     ordenadas(git(`diff --numstat ${ANTES} -- functions/src/credits functions/src/core/financial functions/src/core/router.ts`).trim().replace(/\r/g, ''))
-      === ordenadas(`${CREDITS_CON_LA_COMPRA_POR_IMPORTE}\n${DE_LA_CORRECCION_P0}`));
+      === ordenadas(`${CREDITS_CON_LA_COMPRA_POR_IMPORTE}\n${DE_LA_CORRECCION_P0}\n${DEL_NUMERO_DE_DOCE}`));
   const medios = sinComentarios(leer('functions/src/runtime/medios.ts'));
   const ayudante = medios.slice(medios.indexOf('export const trabajoDelMedio'), medios.indexOf('const sinNada'));
   check('A14) la pregunta nueva de la puerta es de SOLO lectura: `porIdempotencia`, y nada más',
@@ -789,7 +791,10 @@ console.log('\n── H · Legacy, F1-A y productions: intactos ──');
    * Y F1-A/productions, solo los ocho archivos del porte de Filmmaker (2026-11-18).
    */
   /* + moderación (2026-11-28, decisión del dueño): 14 motivos de reporte y «No quiero ver esto» en el contrato, 12/2. */
-  const CORE_DEL_PR50 = ['304\t10\tfunctions/src/core/account-identity.ts', '33\t5\tfunctions/src/core/identity.ts', '364\t0\tfunctions/src/core/model-capability.ts', '12\t2\tfunctions/src/core/moderation.ts',
+  /* + número de cuenta de doce dígitos (2026-11-28, decisión del dueño; docs/IDENTITY.md § 3): account-identity.ts 304/10 → 503/45 (forma 12 = base 10 + posición 2,
+   *   sorteo de 5 bytes, lectura del de nueve, numeroDeEntidad, tope 99, el primer Perfil Weë en la 02 y la ficha interna); identity.ts 33/5 → 37/9 (tres
+   *   comentarios); core/financial/account.ts 1/1 (un comentario). */
+  const CORE_DEL_PR50 = ['503\t45\tfunctions/src/core/account-identity.ts', '37\t9\tfunctions/src/core/identity.ts', '1\t1\tfunctions/src/core/financial/account.ts', '364\t0\tfunctions/src/core/model-capability.ts', '12\t2\tfunctions/src/core/moderation.ts',
     ...['332\t13\tauthority', '0\t3\tbudget', '10\t4\tcapability', '42\t11\tcontext-engine', '12\t26\tdecision-engine', '3\t0\tdecision',
       '6\t0\tdecomposition-engine', '0\t3\tdecomposition', '6\t5\tfeedback', '16\t9\tindex', '146\t17\tintegration-cycle', '33\t18\tintegration', '4\t2\tlearning',
       '3\t2\tobjective', '7\t5\toptimization-engine', '7\t7\tparallelization-engine', '2\t2\tscoring', '2\t1\tstrategy', '2\t0\tvalue', '40\t8\tverification-engine',

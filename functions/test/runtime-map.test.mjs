@@ -149,7 +149,9 @@ const MAPA = [
   { id: 'identity', canonico: ['core/account-identity.js', 'core/identity.js'], composicion: 'identity/cuentas.js', fabrica: 'nacerLoQueTocaDeUnPerfilNuevo', enUso: ['identity/nacimiento.js'], cargada: true,
     motor: 'CONNECTED', simbolos: ['asegurarCuenta', 'asegurarEntidadDeCaraWee', 'crearPagina', 'cuentaWeeValida', 'entidadDeCuentaValida', 'esIdDeCuenta', 'esIdDePrincipal', 'normalizarNumeroDeCuenta', 'resolverCuentaDelPrincipal',
       /* F4: los alter egos (crear, retirar, su límite, su rechazo) y la forma de su identificador. */
-      'AlterEgoRechazado', 'crearAlterEgo', 'esIdDeEntidad', 'limiteDeAlterEgos', 'retirarAlterEgo'] },
+      'AlterEgoRechazado', 'crearAlterEgo', 'esIdDeEntidad', 'limiteDeAlterEgos', 'retirarAlterEgo',
+      /* 2026-11-28: la ficha interna (número de doce y números de entidad) para la consola y el dueño. */
+      'fichaInternaDeCuenta'] },
   { id: 'registry', canonico: ['core/registry/capabilities.js', 'core/registry/registry.js', 'core/registry/validate.js'], composicion: 'registry/index.js', fabrica: 'registroDeWee', enUso: ['planner/index.js'], cargada: true,
     motor: 'CONNECTED', simbolos: ['CAPABILITY_CATALOG', 'crearRegistro', 'validarRegistro'] },
   /* Fase 12-A/B. Nació conectada: no hay una moderación «de antes» con la que convivir (docs/MODERATION.md). */

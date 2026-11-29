@@ -46,4 +46,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Bạn sẽ không thấy bài đăng này nữa.',
   undoHide: 'Hoàn tác',
   hideFailed: 'Không thể ẩn nội dung. Vui lòng thử lại.',
+  hideSection: 'Ẩn mục {{seccion}}',
+  sectionHidden: 'Bạn sẽ không thấy tiêu đề từ mục {{seccion}} nữa. Bạn có thể thay đổi trong {{ajustes}}.',
 };

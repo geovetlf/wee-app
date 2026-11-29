@@ -49,4 +49,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'អ្នកនឹងមិនឃើញការបង្ហោះនេះទៀតទេ។',
   undoHide: 'មិនធ្វើវិញ',
   hideFailed: 'យើងមិនអាចលាក់វាបានទេ។ សូមព្យាយាមម្តងទៀត។',
+  hideSection: 'លាក់ផ្នែក {{seccion}}',
+  sectionHidden: 'អ្នកនឹងមិនឃើញចំណងជើងពីផ្នែក {{seccion}} ទៀតទេ។ អ្នកអាចប្តូរវាបាននៅក្នុង {{ajustes}}។',
 };

@@ -2,7 +2,7 @@
  * FASE 11.x-5 — EL CONTRATO DE IDENTIDAD DE CUENTA, EJECUTADO.
  *
  *   A · Seis identificadores que no se pueden confundir.
- *   B · El número de cuenta: nueve dígitos, texto, sorteado sin sesgo.
+ *   B · El número de cuenta: doce dígitos (…00, decisión del dueño 2026-11-28), texto, base sorteada sin sesgo.
  *   C · El identificador de entidad: opaco, y sin el número dentro.
  *   D · Lo que se guarda cumple su contrato o no se guarda.
  *   E · Nacer una cuenta: idempotente, atómico y a prueba de concurrencia.
@@ -13,6 +13,7 @@
  *   J · Privacidad: lo que puede salir de una entidad hacia fuera.
  *   K · Lo que ya estaba cerrado sigue encajando: Financial Core y traspasos.
  *   L · Nada de esto está cableado todavía.
+ *   M · Doce dígitos (…00) y la guarda de privacidad de los números internos (2026-11-28).
  *
  * Necesita `functions/lib` recién compilado: `npm run build` antes.
  */
@@ -50,15 +51,19 @@ const dados = (semilla = 1) => {
     },
   };
 };
+const bytesDeLaBase = (numero) => {
+  /* Doce dígitos → los cinco bytes que sortean su base (sin sesgo, así que la base sale tal cual). */
+  let n = Number(String(numero).slice(0, 10)) - C.PRIMERA_BASE_SORTEABLE;
+  const out = new Uint8Array(5);
+  for (let i = 4; i >= 0; i--) { out[i] = n % 256; n = Math.floor(n / 256); }
+  return out;
+};
 /* Dados trucados: los primeros sorteos dan el número que se quiera. */
 const dadosQueRepiten = (numeros, resto) => {
   const cola = [...numeros];
   return {
     bytes: (cuantos) => {
-      if (cuantos === 4 && cola.length) {
-        const n = Number(cola.shift()) - C.PRIMER_NUMERO_SORTEABLE;
-        return new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
-      }
+      if (cuantos === C.BYTES_POR_SORTEO && cola.length) return bytesDeLaBase(cola.shift());
       return resto.bytes(cuantos);
     },
   };
@@ -123,7 +128,7 @@ const AHORA = 1750000000000;
 console.log('\n── A · Seis identificadores que no se confunden ──');
 // ════════════════════════════════════════════════════════════════════════════
 {
-  const numero = '008432175';
+  const numero = '500843217500';
   const entidad = C.idDeEntidadDesdeBytes(dados(7).bytes(26));
   const uidDeCara = `hidi_${CUENTA_A}`;
   const idDeDocumento = 'MGm5iErttc5AASia9xZV';
@@ -156,34 +161,48 @@ console.log('\n── A · Seis identificadores que no se confunden ──');
 console.log('\n── B · El número de cuenta ──');
 // ════════════════════════════════════════════════════════════════════════════
 {
-  check('8) nueve dígitos, ni ocho ni diez', C.ANCHO_DEL_NUMERO_DE_CUENTA === 9
-    && C.esNumeroDeCuentaCanonico('000000001') && !C.esNumeroDeCuentaCanonico('00843217') && !C.esNumeroDeCuentaCanonico('0084321756'));
-  check('9) es TEXTO: el cero de delante es parte del número', C.esNumeroDeCuentaCanonico('008432175')
-    && !C.esNumeroDeCuentaCanonico(8432175) && String(Number('008432175')) !== '008432175');
-  check('10) el cero entero no es una cuenta', !C.esNumeroDeCuentaCanonico('000000000'));
-  check('11) se normaliza lo que la gente copia', C.normalizarNumeroDeCuenta('008 432 175') === '008432175'
-    && C.normalizarNumeroDeCuenta('008-432-175') === '008432175' && C.normalizarNumeroDeCuenta(' 008.432.175 ') === '008432175');
+  check('8) doce dígitos terminados en 00, ni once ni trece', C.ANCHO_DEL_NUMERO_DE_CUENTA === 12
+    && C.esNumeroDeCuentaCanonico('000000000100') && !C.esNumeroDeCuentaCanonico('00843217500') && !C.esNumeroDeCuentaCanonico('0084321750000')
+    && !C.esNumeroDeCuentaCanonico('008432175001') && !C.esNumeroDeCuentaCanonico('008432175'));
+  check('9) es TEXTO: el cero de delante es parte del número', C.esNumeroDeCuentaCanonico('008432175000')
+    && !C.esNumeroDeCuentaCanonico(8432175000) && String(Number('008432175000')) !== '008432175000');
+  check('10) el cero entero no es una cuenta', !C.esNumeroDeCuentaCanonico('000000000000'));
+  check('11) se normaliza lo que la gente copia, también con el punto medio de la pantalla',
+    C.normalizarNumeroDeCuenta('0084 3217 50·00') === '008432175000'
+    && C.normalizarNumeroDeCuenta('0084-3217-5000') === '008432175000' && C.normalizarNumeroDeCuenta(' 0084.3217.50.00 ') === '008432175000');
   check('12) pero un número corto NO se rellena: sería el de otra persona',
-    C.normalizarNumeroDeCuenta('8432175') === undefined && C.normalizarNumeroDeCuenta('0084321') === undefined);
-  check('13) ni pasa nada que no sean dígitos', ['008432l75', '00843217a', '+008432175', '', null, 8432175, {}]
+    C.normalizarNumeroDeCuenta('84321750') === undefined && C.normalizarNumeroDeCuenta('08432175000') === undefined
+    && C.normalizarNumeroDeCuenta('008432175') === undefined);
+  check('13) ni pasa nada que no sean dígitos, ni un número de entidad', ['00843217500l', '00843217500a', '+008432175000', '', null, 8432175000, {}, '0084 3217 50·02']
     .every((v) => C.normalizarNumeroDeCuenta(v) === undefined));
-  check('14) se enseña en grupos de tres, y eso es presentación', C.formatearNumeroDeCuenta('008432175') === '008 432 175'
-    && C.normalizarNumeroDeCuenta(C.formatearNumeroDeCuenta('008432175')) === '008432175');
-  check('15) los cien mil primeros quedan reservados y no se sortean',
-    C.esNumeroDeCuentaReservado('000000001') && C.esNumeroDeCuentaReservado('000099999') && !C.esNumeroDeCuentaReservado('000100000'));
+  check('14) se enseña en grupos de cuatro con la posición aparte, y eso es presentación',
+    C.formatearNumeroDeCuenta('008432175000') === '0084 3217 50·00'
+    && C.normalizarNumeroDeCuenta(C.formatearNumeroDeCuenta('008432175000')) === '008432175000');
+  check('15) las bases que empiezan por 0 no se sortean: las cien mil primeras son de Weë',
+    C.esNumeroDeCuentaReservado('000000000100') && C.esNumeroDeCuentaReservado('000009999900') && !C.esNumeroDeCuentaReservado('000010000000')
+    && C.PRIMERA_BASE_SORTEABLE === 1000000000 && C.ULTIMA_BASE_SORTEABLE === 9999999999);
+  check('15b) número de entidad: la base y la secuencia en dos dígitos, de la 01 a la 99',
+    C.numeroDeEntidad('008432175000', 1) === '008432175001' && C.numeroDeEntidad('0084 3217 50·00', 2) === '008432175002'
+    && C.numeroDeEntidad('008432175000', 99) === '008432175099' && C.numeroDeEntidad('008432175000', 100) === undefined
+    && C.numeroDeEntidad('008432175000', 0) === undefined && C.numeroDeEntidad('008432175', 1) === undefined
+    && C.formatearNumeroDeEntidad('008432175002') === '0084 3217 50·02' && C.formatearNumeroDeEntidad('008432175000') === undefined);
+  check('15c) el de nueve se sigue LEYENDO, pasa a doce sin perder su base y nunca se sortea',
+    C.esNumeroDeCuentaHeredado('008432175') && !C.esNumeroDeCuentaCanonico('008432175') && C.esNumeroDeCuentaGuardable('008432175')
+    && C.numeroDeDoceDesdeElDeNueve('008432175') === '000843217500' && C.numeroDeDoceDesdeElDeNueve('000843217500') === undefined
+    && Number(C.numeroDeDoceDesdeElDeNueve('999999999').slice(0, 10)) < C.PRIMERA_BASE_SORTEABLE);
 
   const d = dados(12345);
   const sorteados = [];
-  for (let i = 0; i < 5000; i++) { const n = C.sortearNumeroDeCuenta(d.bytes(4)); if (n) sorteados.push(n); }
+  for (let i = 0; i < 5000; i++) { const n = C.sortearNumeroDeCuenta(d.bytes(C.BYTES_POR_SORTEO)); if (n) sorteados.push(n); }
   check('16) todo lo sorteado es un número canónico y no reservado', sorteados.length > 4000
     && sorteados.every((n) => C.esNumeroDeCuentaCanonico(n) && !C.esNumeroDeCuentaReservado(n)), `${sorteados.length} sorteos válidos`);
   check('17) el mismo sorteo con los mismos bytes da el mismo número',
-    C.sortearNumeroDeCuenta([1, 2, 3, 4]) === C.sortearNumeroDeCuenta([1, 2, 3, 4]));
+    C.sortearNumeroDeCuenta([1, 2, 3, 4, 5]) === C.sortearNumeroDeCuenta([1, 2, 3, 4, 5]));
   check('18) y con bytes que se salen del reparto justo, no da ninguno: se vuelve a sortear',
-    C.sortearNumeroDeCuenta([255, 255, 255, 255]) === undefined && C.sortearNumeroDeCuenta([1, 2, 3]) === undefined);
+    C.sortearNumeroDeCuenta([255, 255, 255, 255, 255]) === undefined && C.sortearNumeroDeCuenta([1, 2, 3, 4]) === undefined);
   /* Sin sesgo: en diez tramos iguales del rango, ninguno se lleva mucho más que otro. */
   const tramos = new Array(10).fill(0);
-  for (const n of sorteados) tramos[Math.min(9, Math.floor((Number(n) - C.PRIMER_NUMERO_SORTEABLE) / ((C.ULTIMO_NUMERO_SORTEABLE - C.PRIMER_NUMERO_SORTEABLE + 1) / 10)))]++;
+  for (const n of sorteados) tramos[Math.min(9, Math.floor((Number(n.slice(0, 10)) - C.PRIMERA_BASE_SORTEABLE) / ((C.ULTIMA_BASE_SORTEABLE - C.PRIMERA_BASE_SORTEABLE + 1) / 10)))]++;
   const esperado = sorteados.length / 10;
   check('19) el sorteo reparte parejo: ningún tramo del rango es favorito',
     tramos.every((t) => Math.abs(t - esperado) < esperado * 0.25), tramos.join('/'));
@@ -300,10 +319,10 @@ console.log('\n── E · Nacer una cuenta ──');
 
   /* Un número ya tomado no se reparte dos veces: se sortea otro dentro del mismo intento. */
   const bdc = new BaseDeMentira();
-  await C.asegurarCuenta(bdc, dadosQueRepiten(['000500000'], dados(11)), { principalId: CUENTA_A, at: AHORA });
-  const segundaCuenta = await C.asegurarCuenta(bdc, dadosQueRepiten(['000500000', '000600000'], dados(12)), { principalId: CUENTA_B, at: AHORA });
+  await C.asegurarCuenta(bdc, dadosQueRepiten(['500000000000'], dados(11)), { principalId: CUENTA_A, at: AHORA });
+  const segundaCuenta = await C.asegurarCuenta(bdc, dadosQueRepiten(['500000000000', '600000000000'], dados(12)), { principalId: CUENTA_B, at: AHORA });
   check('37) si el número sorteado ya estaba tomado, se sortea otro',
-    bdc.leer(`accounts/${CUENTA_A}`).accountNumber === '000500000' && segundaCuenta.cuenta.accountNumber === '000600000');
+    bdc.leer(`accounts/${CUENTA_A}`).accountNumber === '500000000000' && segundaCuenta.cuenta.accountNumber === '600000000000');
   check('38) y ningún número queda reservado sin cuenta detrás',
     bdc.rutas('accountNumbers/').every((r) => bdc.leer(`accounts/${bdc.leer(r).accountId}`) !== null)
     && bdc.rutas('accountNumbers/').length === 2);
@@ -311,7 +330,7 @@ console.log('\n── E · Nacer una cuenta ──');
   /* Ocho sorteos ocupados dentro del mismo intento: se rinde sin escribir nada. */
   const bdx = new BaseDeMentira();
   const ocupados = [];
-  for (let i = 0; i < C.SORTEOS_POR_INTENTO; i++) { const n = String(700000 + i).padStart(9, '0'); bdx.escribir(`accountNumbers/${n}`, { accountId: 'otra' }); ocupados.push(n); }
+  for (let i = 0; i < C.SORTEOS_POR_INTENTO; i++) { const n = String(7000000000 + i) + '00'; bdx.escribir(`accountNumbers/${n}`, { accountId: 'otra' }); ocupados.push(n); }
   const error = await lanza(() => C.asegurarCuenta(bdx, dadosQueRepiten(ocupados, dados(13)), { principalId: CUENTA_A, at: AHORA }));
   check('39) si todos los sorteos de un intento están ocupados, no se escribe nada y se avisa',
     !!error && bdx.rutas('accounts/').length === 0 && bdx.rutas('entities/').length === 0, error?.message?.slice(0, 60));
@@ -477,7 +496,7 @@ console.log('\n── K · Lo cerrado sigue encajando ──');
   const billetera = financiero.billeteraDe(cuentaFinanciera);
   check('68) una cuenta, una billetera, y su número es el de la cuenta',
     billetera.walletNumber === a.cuenta.accountNumber && billetera.accountId === a.cuenta.accountId
-    && billetera.walletNumber.length === 9 && !('walletNumber' in cuentaFinanciera));
+    && billetera.walletNumber.length === 12 && !('walletNumber' in cuentaFinanciera));
   check('69) el Financial Core toma el número de la cuenta y no guarda otro',
     C.esNumeroDeCuentaCanonico(a.cuenta.accountNumber)
     && identidad.esNumeroDeCuenta === undefined
@@ -561,6 +580,124 @@ console.log('\n── L · Lo cableado y lo que sigue sin cablearse ──');
     !/hidi/i.test(nucleo) && !/hidi/i.test(leer('functions/src/core/identity.ts'))
     && /hidi/.test(leer('functions/src/identity/compatibilidad.ts'))
     && !/hidi/i.test(composicion));
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+console.log('\n── M · Doce dígitos y su privacidad (decisión del dueño, 2026-11-28) ──');
+// ════════════════════════════════════════════════════════════════════════════
+{
+  const compat = lib('identity/compatibilidad.js');
+  const publico = lib('identity/perfilPublico.js');
+  const bd = new BaseDeMentira();
+  const { cuenta, entidadReal } = await C.asegurarCuenta(bd, dados(1201), { principalId: CUENTA_A, at: AHORA });
+  const cara = await C.crearAlterEgo(bd, dados(1202), {
+    accountId: CUENTA_A, clave: 'cara', at: AHORA, limite: 1,
+    perfilDe: (entityId) => compat.perfilNuevoDeAlterEgo(entityId, { displayName: 'Jay' }, AHORA),
+  });
+  const pagina = await C.crearPagina(bd, dados(1203), { accountId: CUENTA_A, clave: 'pagina', at: AHORA });
+  const guardada = bd.leer(`accounts/${CUENTA_A}`);
+  const base = guardada.accountNumber.slice(0, 10);
+
+  check('83) nace con doce dígitos terminados en 00, de base sorteada (empieza por 1–9)',
+    C.esNumeroDeCuentaCanonico(guardada.accountNumber) && /^[1-9]/.test(guardada.accountNumber)
+    && bd.leer(`accountNumbers/${guardada.accountNumber}`)?.accountId === CUENTA_A);
+  check('84) 01 Perfil Real, 02 Perfil Weë, 03 la primera Página',
+    entidadReal.entitySequence === 1 && bd.leer(`entities/${cara.entityId}`).entitySequence === 2
+    && pagina.entidad.entitySequence === 3 && guardada.weeProfileEntityId === cara.entityId && guardada.nextPageSequence === 4);
+
+  const ficha = C.fichaInternaDeCuenta(guardada, bd.rutas('entities/').map((r) => bd.leer(r)));
+  check('85) la ficha interna: número, billetera y el número de cada entidad, en orden',
+    ficha.accountNumber === guardada.accountNumber && ficha.walletNumber === guardada.accountNumber && !ficha.pendienteDeMigrar
+    && ficha.accountNumberFormateado === C.formatearNumeroDeCuenta(guardada.accountNumber)
+    && ficha.entidades.map((e) => e.numero).join() === ['01', '02', '03'].map((s) => base + s).join()
+    && ficha.entidades[1].numeroFormateado.endsWith('·02'));
+  const vieja = { ...guardada, accountNumber: '008432175' };
+  const fichaVieja = C.fichaInternaDeCuenta(vieja, bd.rutas('entities/').map((r) => bd.leer(r)));
+  check('86) una cuenta con el número de nueve se sigue leyendo, marcada para migrar y sin números de entidad',
+    C.cuentaWeeValida(vieja) && fichaVieja.pendienteDeMigrar && fichaVieja.accountNumber === '008432175'
+    && fichaVieja.entidades.every((e) => e.numero === undefined));
+  check('87) pero el nacimiento nunca escribe un número de nueve', (() => {
+    const fuente = sinComentarios(leer('functions/src/core/account-identity.ts'));
+    const nacer = fuente.slice(fuente.indexOf('export const asegurarCuenta'), fuente.indexOf('export interface BilleteraDeCuenta'));
+    return /esNumeroDeCuentaCanonico\(cuenta\.accountNumber\)/.test(nacer) && /sortearNumeroDeCuenta\(azar\.bytes\(BYTES_POR_SORTEO\)\)/.test(nacer);
+  })());
+
+  /*
+   * LA GUARDA DE PRIVACIDAD. Ni el número de la cuenta ni el de una entidad pueden aparecer en un documento que lea
+   * alguien más: `users` (que hoy se lee en público), `publicProfiles`, las publicaciones, las entidades. Se busca la
+   * BASE de diez dígitos, que es lo que delataría a la cuenta, en todo lo que el nacimiento escribió fuera de
+   * `accounts/` y `accountNumbers/`, y en la proyección pública de cada perfil.
+   */
+  const fueraDeLaCuenta = bd.rutas('').filter((r) => !r.startsWith('accounts/') && !r.startsWith('accountNumbers/'));
+  check('88) PRIVACIDAD: el número no está en ningún documento fuera de la cuenta y su índice (users, entities…)',
+    fueraDeLaCuenta.length >= 4 && fueraDeLaCuenta.every((r) => !JSON.stringify(bd.leer(r)).includes(base)),
+    fueraDeLaCuenta.filter((r) => JSON.stringify(bd.leer(r)).includes(base)).join(', '));
+  const conTodo = { uid: CUENTA_A, displayName: 'Ana', accountNumber: guardada.accountNumber, walletNumber: guardada.accountNumber,
+    numeroDeEntidad: base + '02', ficha, entitySequence: 2, ownerAccountId: CUENTA_A };
+  const proyectado = publico.proyectarPerfilPublico(conTodo);
+  check('89) PRIVACIDAD: publicProfiles no deja pasar el número aunque un perfil lo llevara',
+    proyectado.displayName === 'Ana' && !JSON.stringify(proyectado).includes(base)
+    && !publico.CAMPOS_PUBLICOS_DEL_PERFIL.some((c) => /number|numero|sequence|account/i.test(c)));
+  check('90) PRIVACIDAD: la vista pública de una entidad no lleva su número',
+    !JSON.stringify(C.vistaPublicaDeEntidad(pagina.entidad)).includes(base)
+    && Object.keys(C.vistaPublicaDeEntidad(pagina.entidad)).sort().join() === 'entityId,entityType,status');
+  check('91) PRIVACIDAD: un alter ego no nace con el número de la cuenta en su perfil',
+    !!(await lanza(() => C.crearAlterEgo(bd, dados(1204), {
+      accountId: CUENTA_A, clave: 'mal', at: AHORA, limite: 9,
+      perfilDe: (id) => ({ ...compat.perfilNuevoDeAlterEgo(id, { displayName: 'X' }, AHORA), accountNumber: guardada.accountNumber }),
+    }))));
+  /* En el servidor, solo estos archivos nombran el número; y la derivación de entidades, solo el Core y su composición. */
+  const servidor = (dir) => fs.readdirSync(path.resolve(here, '../src', dir), { withFileTypes: true }).flatMap((d) =>
+    d.isDirectory() ? servidor(path.join(dir, d.name)) : d.name.endsWith('.ts') ? [path.join(dir, d.name).replace(/\\/g, '/')] : []);
+  const archivos = servidor('');
+  const nombran = (re) => archivos.filter((f) => re.test(sinComentarios(fs.readFileSync(path.resolve(here, '../src', f), 'utf8')))).sort();
+  check('92) PRIVACIDAD: en el servidor, el número solo lo nombran la identidad, el dinero, la copia y el borrado',
+    nombran(/accountNumber|walletNumber/).every((f) => ['core/account-identity.ts', 'core/backup.ts', 'core/financial/account.ts',
+      'cuenta/borrado.ts', 'identity/cuentas.ts'].includes(f)), nombran(/accountNumber|walletNumber/).join(', '));
+  check('93) PRIVACIDAD: los números de entidad solo se derivan en el Core y en su composición; nada los escribe',
+    nombran(/numeroDeEntidad|fichaInternaDeCuenta|formatearNumeroDeEntidad/).join() === 'core/account-identity.ts,identity/cuentas.ts');
+  /* La migración de las cuentas de nueve: preparada, en simulación por defecto. Solo su plan, que es puro. */
+  const M = await import(new URL('../../scripts/migrar-numeros-de-cuenta.mjs', import.meta.url).href);
+  const ent = (id, owner, tipo, sec) => ({ id, datos: { entityId: id, ownerAccountId: owner, entityType: tipo, entitySequence: sec, status: 'ACTIVE' } });
+  const estado = {
+    cuentas: [
+      { id: 'vieja1', datos: { accountNumber: '008432175', createdAt: 1 } },
+      { id: 'vieja2', datos: { accountNumber: '512345678', createdAt: 2 } },
+      { id: 'nueva1', datos: { accountNumber: '512345678900', createdAt: 3 } },
+    ],
+    indices: [
+      { id: '008432175', datos: { accountId: 'vieja1', createdAt: 10 } },
+      { id: '512345678', datos: { accountId: 'vieja2', createdAt: 20 } },
+      { id: '512345678900', datos: { accountId: 'nueva1', createdAt: 30 } },
+      { id: '777777777', datos: { accountId: 'borrada', createdAt: 40 } },
+    ],
+    entidades: [ent('e1', 'vieja1', 'REAL_PROFILE', 1), ent('e2', 'vieja1', 'WEE_PROFILE', 2), ent('e3', 'vieja2', 'REAL_PROFILE', 1), ent('e4', 'vieja2', 'WEE_PROFILE', 3)],
+  };
+  const plan = M.planDeMigracion(estado);
+  check('95) migración: cada cuenta de nueve recibe su número con un 0 delante y 00 detrás, con sus entidades 01/02/03',
+    plan.migrar.length === 2 && plan.yaEnDoce.join() === 'nueva1'
+    && plan.migrar[0].nuevo === '000843217500' && plan.migrar[0].entidades.map((e) => e.numero).join() === '000843217501,000843217502'
+    && plan.migrar[1].nuevo === '051234567800' && plan.migrar[1].entidades.map((e) => e.numero).join() === '051234567801,051234567803'
+    && plan.migrar[1].avisos.some((a) => /03/.test(a)) && plan.migrar[0].creadoDelIndice === 10);
+  check('96) migración: el índice huérfano se informa y no se toca; ningún número de doce choca con uno sorteado',
+    plan.huerfanos.length === 1 && plan.huerfanos[0].numero === '777777777' && plan.conflictos.length === 0
+    && plan.migrar.every((p) => Number(p.nuevo.slice(0, 10)) < C.PRIMERA_BASE_SORTEABLE));
+  const repetida = M.planDeMigracion({ ...estado, cuentas: estado.cuentas.map((c) => (c.id === 'vieja1'
+    ? { id: c.id, datos: { ...c.datos, accountNumber: '000843217500', accountNumberAnterior: '008432175' } } : c)),
+  indices: [...estado.indices.map((i) => (i.id === '008432175' ? { id: i.id, datos: { ...i.datos, estado: 'MIGRADO' } } : i)),
+    { id: '000843217500', datos: { accountId: 'vieja1', migradoDesde: '008432175' } }] });
+  check('97) migración: idempotente (lo ya migrado no vuelve a entrar) y en simulación salvo con las dos banderas',
+    repetida.migrar.length === 1 && repetida.migrar[0].accountId === 'vieja2' && repetida.huerfanos.length === 1
+    && /bandera\('--ejecutar'\) && bandera\('--confirmo-autorizacion'\)/.test(leer('scripts/migrar-numeros-de-cuenta.mjs'))
+    && !/\.delete\(\)/.test(sinComentarios(leer('scripts/migrar-numeros-de-cuenta.mjs')).split('export const revertirUna')[0]));
+  const cliente = ['components', 'screens', 'services', 'hooks', 'contexts', 'utils', 'navigation', 'app'].flatMap((d) => {
+    const raiz = path.resolve(here, '../..', d);
+    const recorrer = (p) => fs.existsSync(p) ? fs.readdirSync(p, { withFileTypes: true }).flatMap((x) =>
+      x.isDirectory() ? recorrer(path.join(p, x.name)) : /\.(tsx?|jsx?)$/.test(x.name) ? [path.join(p, x.name)] : []) : [];
+    return recorrer(raiz);
+  });
+  check('98) PRIVACIDAD: la app no lee ni pinta números de cuenta o de entidad (la pantalla del dueño llegará por callable)',
+    cliente.length > 50 && cliente.every((f) => !/accountNumber|walletNumber|numeroDeEntidad/.test(sinComentarios(fs.readFileSync(f, 'utf8')))));
 }
 
 console.log(failures ? `\n✘ ${failures} fallos` : '\n✔ todo bien');

@@ -49,4 +49,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Nu vei mai vedea această postare.',
   undoHide: 'Anulează',
   hideFailed: 'Nu am reușit să o ascundem. Încearcă din nou.',
+  hideSection: 'Ascunde secțiunea {{seccion}}',
+  sectionHidden: 'Nu vei mai vedea titluri din {{seccion}}. Poți schimba asta în {{ajustes}}.',
 };

@@ -54,4 +54,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Du ser inte det här inlägget längre.',
   undoHide: 'Ångra',
   hideFailed: 'Vi kunde inte dölja det. Försök igen.',
+  hideSection: 'Dölj avsnittet {{seccion}}',
+  sectionHidden: 'Du ser inte längre rubriker från {{seccion}}. Du kan ändra det under {{ajustes}}.',
 };

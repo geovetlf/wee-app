@@ -56,6 +56,8 @@ import ImageViewer from './ImageViewer';
 import ReportSheet from './ReportSheet';
 import { useBloqueados } from '../hooks/useBloqueados';
 import { useOcultas } from '../hooks/useOcultas';
+import { guardarNivelDeSeccion } from '../hooks/usePreferenciasDeContenido';
+import { seccionVisible } from '../constants/motoresDeContenido';
 import Poll from './Poll';
 import TarjetaDeTitular from './motores/TarjetaDeTitular';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS, ICON_SIZE } from '../constants/design';
@@ -845,6 +847,29 @@ const PostCard: React.FC<PostCardProps> = ({
     try { await ocultar(postId); } catch { notify(t('moderation.hideFailed')); }
   };
 
+  /*
+   * EL ⋯ DE UN TITULAR (decisión del dueño, 2026-11-28: «tiene que haber la opción de reportar… si no me van a multar»).
+   * Una cuenta oficial no es una persona: no se bloquea. En su lugar, «Ocultar la sección…» guarda en Tus secciones el
+   * nivel «Ocultar» de esa sección (la misma preferencia que la pantalla de ajustes), y «Compartir» manda el enlace.
+   */
+  const seccionDelTitular = esTitular ? seccionVisible(post.motor?.seccion) : undefined;
+  const handleHideSection = async () => {
+    setMenuVisible(false);
+    if (!user) { navigateToRegister(); return; }
+    if (!seccionDelTitular) return;
+    try {
+      await guardarNivelDeSeccion(user.uid, seccionDelTitular.id, 'ninguna');
+      notify(t('moderation.sectionHidden', { seccion: t(seccionDelTitular.clave), ajustes: t('weels.motorPrefTitulo') }));
+    } catch {
+      notify(t('moderation.hideFailed'));
+    }
+  };
+  const handleShareHeadline = async () => {
+    setMenuVisible(false);
+    if (!post.id) return;
+    if (!(await compartirFueraDeWee(post.id, t('common.share'), idioma))) notify(t('wall.shareFailed'));
+  };
+
   const handleTextPress = (text: string) => {
     if (text.startsWith('#')) {
       // TODO: Navegar a búsqueda con hashtag
@@ -1213,8 +1238,13 @@ const PostCard: React.FC<PostCardProps> = ({
   /* Ninguna cara propia se denuncia a sí misma: ni el Real ni CUALQUIERA de los alter egos de la cuenta. */
   const esAjena = ![user?.uid, realProfile?.uid, weeProfile?.uid].filter(Boolean).includes(displayPost.userId)
     && !alterEgos.some((a) => a.uid === displayPost.userId);
-  /* Los titulares de los motores no se denuncian ni se bloquean (decisión del dueño); sí se pueden ocultar. */
-  const puedeDenunciar = esAjena && !esTitular;
+  /*
+   * Todo lo ajeno se denuncia, también un titular de motor (decisión del dueño del 2026-11-28, que sustituye a la del
+   * 2026-11-27: una noticia con la música de los Beatles tiene que poder reportarse). Lo que no se bloquea es la cuenta
+   * oficial, que no es una persona: para eso está «Ocultar la sección…».
+   */
+  const puedeDenunciar = esAjena;
+  const puedeBloquear = esAjena && !esTitular;
   const puedeOcultar = esAjena && !isOwnPost && !!displayPost?.id;
   const displayAuthor = isRepost && originalPost ? postAuthor : postAuthor;
 
@@ -1289,7 +1319,7 @@ const PostCard: React.FC<PostCardProps> = ({
    * El orden va de lo más usado a lo más raro, y "Reportar" cierra siempre la
    * lista, que es la única sin línea de separación debajo.
    */
-  const separadorDelMenu = { borderBottomColor: theme.colors.border, borderBottomWidth: 0.5 };
+  const separadorDelMenu = { borderBottomColor: theme.colors.border, borderBottomWidth: StyleSheet.hairlineWidth };
   const opcionesDelMenu = (
     <>
       {/* Republicar: lo mismo que hacía su botón, con la cuenta al lado. Un titular de motor no se republica desde aquí. */}
@@ -1300,7 +1330,7 @@ const PostCard: React.FC<PostCardProps> = ({
         disabled={isReposting}
         accessibilityLabel={hasReposted ? t('wall.undoRepostConfirm') : t('wall.repost')}
       >
-        <IconoDeTrazo name="repeat" size={20} color={hasReposted ? tinta : theme.colors.textSecondary} />
+        <IconoDeTrazo name="repeat" size={18} color={hasReposted ? tinta : theme.colors.textSecondary} />
         <Text style={[styles.menuOptionText, { color: tinta }]}>
           {hasReposted ? t('wall.undoRepost') : t('wall.repost')}
           {repostsCount > 0 ? `  ·  ${formatNumber(repostsCount, locale)}` : ''}
@@ -1315,7 +1345,7 @@ const PostCard: React.FC<PostCardProps> = ({
           onPress={enviarDesdeElMenu}
           accessibilityLabel={t('wall.sendByWeeTalk')}
         >
-          <IconoDeTrazo name="paper-plane-outline" size={20} color={theme.colors.textSecondary} />
+          <IconoDeTrazo name="paper-plane-outline" size={18} color={theme.colors.text} />
           <Text style={[styles.menuOptionText, { color: theme.colors.text }]}>{t('wall.sendByWeeTalk')}</Text>
         </TouchableOpacity>
       )}
@@ -1328,14 +1358,14 @@ const PostCard: React.FC<PostCardProps> = ({
           accessibilityRole="button"
           accessibilityLabel={t('boost.title')}
         >
-          <IconoDeTrazo name="rocket-outline" size={20} color={theme.colors.text} />
+          <IconoDeTrazo name="rocket-outline" size={18} color={theme.colors.text} />
           <Text style={[styles.menuOptionText, { color: theme.colors.text }]}>{t('boost.title')}</Text>
         </TouchableOpacity>
       )}
 
       {isOwnPost && (
         <TouchableOpacity style={[styles.menuOption, puedeDenunciar && separadorDelMenu]} onPress={handleDeletePost}>
-          <IconoDeTrazo name="trash-outline" size={20} color={tinta} />
+          <IconoDeTrazo name="trash-outline" size={18} color={tinta} />
           <Text style={[styles.menuOptionText, { color: tinta }]}>{t('wall.deletePost')}</Text>
         </TouchableOpacity>
       )}
@@ -1349,20 +1379,44 @@ const PostCard: React.FC<PostCardProps> = ({
           accessibilityLabel={t('moderation.hide')}
           accessibilityHint={t('moderation.hideHint')}
         >
-          <IconoDeTrazo name="eye-off-outline" size={20} color={theme.colors.textSecondary} />
+          <IconoDeTrazo name="eye-off-outline" size={18} color={theme.colors.text} />
           <Text style={[styles.menuOptionText, { color: theme.colors.text }]}>{t('moderation.hide')}</Text>
         </TouchableOpacity>
       )}
 
-      {/* Bloquear a quien la firma: solo lo ajeno, igual que denunciar. */}
-      {puedeDenunciar && (
+      {/* Titular: ocultar toda su sección (Tus secciones) y compartir su enlace. */}
+      {esTitular && !!seccionDelTitular && (
+        <TouchableOpacity
+          style={[styles.menuOption, separadorDelMenu]}
+          onPress={() => { void handleHideSection(); }}
+          accessibilityRole="button"
+          accessibilityLabel={t('moderation.hideSection', { seccion: t(seccionDelTitular.clave) })}
+        >
+          <IconoDeTrazo name="albums-outline" size={18} color={theme.colors.text} />
+          <Text style={[styles.menuOptionText, { color: theme.colors.text }]}>{t('moderation.hideSection', { seccion: t(seccionDelTitular.clave) })}</Text>
+        </TouchableOpacity>
+      )}
+      {esTitular && !!post.id && (
+        <TouchableOpacity
+          style={[styles.menuOption, separadorDelMenu]}
+          onPress={() => { void handleShareHeadline(); }}
+          accessibilityRole="button"
+          accessibilityLabel={t('wall.sharePost')}
+        >
+          <IconoDeTrazo name="share-outline" size={18} color={theme.colors.text} />
+          <Text style={[styles.menuOptionText, { color: theme.colors.text }]}>{t('wall.sharePost')}</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Bloquear a quien la firma: solo lo ajeno y nunca una cuenta oficial. */}
+      {puedeBloquear && (
         <TouchableOpacity
           style={[styles.menuOption, separadorDelMenu]}
           onPress={() => { void handleBlockAuthor(displayPost.userId, postAuthor?.displayName); }}
           accessibilityRole="button"
           accessibilityLabel={t('moderation.block')}
         >
-          <IconoDeTrazo name="ban-outline" size={20} color={theme.colors.textSecondary} />
+          <IconoDeTrazo name="ban-outline" size={18} color={theme.colors.text} />
           <Text style={[styles.menuOptionText, { color: theme.colors.text }]}>{t('moderation.block')}</Text>
         </TouchableOpacity>
       )}
@@ -1374,7 +1428,7 @@ const PostCard: React.FC<PostCardProps> = ({
           accessibilityRole="button"
           accessibilityLabel={t('moderation.report')}
         >
-          <IconoDeTrazo name="flag-outline" size={20} color={theme.colors.textSecondary} />
+          <IconoDeTrazo name="flag-outline" size={18} color={theme.colors.text} />
           <Text style={[styles.menuOptionText, { color: theme.colors.text }]}>{t('moderation.report')}</Text>
         </TouchableOpacity>
       )}
@@ -1695,14 +1749,15 @@ const PostCard: React.FC<PostCardProps> = ({
             />
           </View>
           {Platform.OS === 'web' ? (
-            <View style={[styles.menuDropdown, { backgroundColor: theme.colors.card }]}>
+            <View style={[styles.menuDropdown, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
               {opcionesDelMenu}
             </View>
           ) : (
             <Animated.View style={[
               styles.menuDropdown,
               {
-                backgroundColor: theme.colors.card,
+                backgroundColor: theme.colors.background,
+                borderColor: theme.colors.border,
                 opacity: menuOpacity,
                 transform: [
                   { scale: menuScale },
@@ -2019,30 +2074,33 @@ const styles = StyleSheet.create({
   textoDeOculta: { flex: 1, fontSize: FONT_SIZE.sm },
   botonDeshacer: { minHeight: 44, justifyContent: 'center', paddingHorizontal: SPACING.sm },
   textoDeshacer: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, textDecorationLine: 'underline' },
+  /* Menú ⋯ monocromo (diseño del dueño, 2026-11-28): blanco/negro, borde de pelo, letra pequeña, iconos de línea fina. */
   menuDropdown: {
     position: 'absolute',
     top: scale(50),
     right: SPACING.lg,
     borderRadius: BORDER_RADIUS.md,
-    minWidth: scale(200),
+    borderWidth: StyleSheet.hairlineWidth,
+    minWidth: scale(220),
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 6,
     zIndex: 1000,
     overflow: 'hidden',
   },
   menuOption: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
+    paddingVertical: SPACING.sm,
     gap: SPACING.md,
   },
   menuOptionText: {
-    fontSize: FONT_SIZE.base,
-    fontWeight: FONT_WEIGHT.regular,
+    fontSize: FONT_SIZE.sm,
+    fontWeight: FONT_WEIGHT.medium,
   },
   centered: {
     justifyContent: 'center',

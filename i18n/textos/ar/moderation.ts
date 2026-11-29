@@ -50,4 +50,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'لن ترى هذا المنشور بعد الآن.',
   undoHide: 'تراجع',
   hideFailed: 'تعذّر إخفاؤه. يُرجى المحاولة مرة أخرى.',
+  hideSection: 'إخفاء قسم {{seccion}}',
+  sectionHidden: 'لن ترى عناوين من قسم {{seccion}} بعد الآن. يمكنك تغيير ذلك من {{ajustes}}.',
 };

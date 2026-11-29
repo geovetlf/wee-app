@@ -137,6 +137,8 @@ console.log('\n── B · Ningún "Cancelar" hace de Back ──');
     'screens/ProjectScreen.tsx': 1, // alerta: eliminar un proyecto
     'screens/ProjectsScreen.tsx': 1, // cierra el formulario de proyecto nuevo (acción de SectionTitle)
     /* 2026-11-27, cancelaciones de verdad que llegaron con el rediseño y no vuelven a ninguna pantalla: */
+    'components/crear/GrabadorDeWeel.tsx': 1, // cancela la grabación del Weël (permiso de cámara denegado o se arrepiente): el "no" de grabar, no vuelve atrás (dueño, 2026-11-28)
+    'components/crear/GrabadorDeWeel.web.tsx': 1, // lo mismo en la web: cierra la cámara del navegador sin grabar
     'components/MenuDeSeguridad.tsx': 2, // UN botón (texto y etiqueta accesible): cierra el menú de denunciar/bloquear sin hacer nada; es el "no", como ReportSheet
     'screens/TransformarIdentidadScreen.tsx': 1, // cancela el trabajo de WITE en curso (witeService.cancelar): detiene una tarea, no sale de la pantalla
     'components/filmmaker/ImagenesDelUniverso.tsx': 2, // cancela la creación de imágenes en curso y descarta la propuesta antes de confirmar: el "no" de un gasto

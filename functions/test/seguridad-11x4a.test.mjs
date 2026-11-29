@@ -44,7 +44,7 @@ console.log('\n── A · Cuatro identificadores que no se confunden ──');
   const cuenta = lib('core/account-identity.js');
   const { esIdDeEntidad, esNumeroDeCuentaCanonico, sortearNumeroDeCuenta, idDeEntidadDesdeBytes } = cuenta;
   const uidDeFirebase = 'OEv4FAhfbAN0sFoFiHG0ZG2GK3r2';
-  const numero = sortearNumeroDeCuenta([0, 0, 0, 0]);
+  const numero = sortearNumeroDeCuenta([0, 0, 0, 0, 0]);
   const entidad = idDeEntidadDesdeBytes(new Uint8Array(26).fill(11));
   check('1) un uid de Firebase Auth es un Account ID', esIdDeCuenta(uidDeFirebase) && esIdDeCuenta('ana') && esIdDeCuenta('u1'));
   check('2) un número de cuenta NO es un Account ID', esNumeroDeCuentaCanonico(numero) && !esIdDeCuenta(numero), numero);

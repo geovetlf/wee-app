@@ -51,4 +51,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Allaaserisaq una takujunnaassavat.',
   undoHide: 'Utertiguk',
   hideFailed: 'Toqqorsinnaanngilarput. Misileqqiguk.',
+  hideSection: 'Immikkoortoq {{seccion}} toqqoruk',
+  sectionHidden: 'Immikkoortoq {{seccion}} qulequtaasa takujunnaassavatit. Allanngortissaguit takuuk: {{ajustes}}.',
 };

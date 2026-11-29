@@ -51,4 +51,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Više nećeš vidjeti ovu objavu.',
   undoHide: 'Poništi',
   hideFailed: 'Nismo uspjeli sakriti. Pokušaj ponovno.',
+  hideSection: 'Sakrij odjeljak {{seccion}}',
+  sectionHidden: 'Više nećeš vidjeti naslove iz odjeljka {{seccion}}. To možeš promijeniti u {{ajustes}}.',
 };

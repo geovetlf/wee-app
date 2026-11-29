@@ -1,7 +1,7 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "O Weë precisa de acesso à tua câmara para poderes tirar fotos e usá-las nas tuas publicações, no teu perfil, no WeeTalk e no Weë AI.",
-    "NSMicrophoneUsageDescription": "O Weë precisa de aceder ao teu microfone para poderes gravar ideias musicais, melodias trauteadas, referências vocais tuas e mensagens de voz. O áudio só é utilizado se decidires utilizá-lo.",
+    "NSCameraUsageDescription": "O Weë precisa de acesso à tua câmara para poderes tirar fotos e usá-las nas tuas publicações, no teu perfil, no WeeTalk e no Weë AI. Também é usada para gravares os vídeos dos teus Weëls.",
+    "NSMicrophoneUsageDescription": "O Weë precisa de aceder ao teu microfone para poderes gravar ideias musicais, melodias trauteadas, referências vocais tuas e mensagens de voz. O áudio só é utilizado se decidires utilizá-lo. Também é usado para gravares o som dos teus Weëls.",
     "NSPhotoLibraryUsageDescription": "O Weë precisa de acesso à tua galeria para poderes escolher fotos e vídeos e usá-los nas tuas publicações, no teu perfil, no WeeTalk e no Weë AI.",
     "NSPhotoLibraryAddUsageDescription": "O Weë precisa de permissão para guardar na tua galeria as imagens e os vídeos que transferires do Weë AI.",
     "NSLocationWhenInUseUsageDescription": "O Weë usa a tua localização aproximada só enquanto a app estiver aberta, para te sugerir lugares perto de ti e a tua zona quando adicionas uma localização a uma publicação. A tua localização exata nunca é mostrada publicamente."

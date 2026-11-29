@@ -61,7 +61,10 @@ const AGENDA = 'components/SelectorDeEContacts.tsx';
 const LUGAR = 'screens/AgregarUbicacionScreen.tsx';
 const BORRADOR = 'utils/pollDraft.ts';
 const FUENTE_DESTINOS = "utils/sectionFeed.ts";
-const PIEZAS = [HOJA, ENTRADA, CREAR, AGENDA, LUGAR, BORRADOR, FUENTE_DESTINOS];
+/* Las dos cámaras que graban el Weël (teléfono y web), 2026-11-28: también son el Composer. */
+const GRABADOR = 'components/crear/GrabadorDeWeel.tsx';
+const GRABADOR_WEB = 'components/crear/GrabadorDeWeel.web.tsx';
+const PIEZAS = [HOJA, ENTRADA, CREAR, AGENDA, LUGAR, BORRADOR, FUENTE_DESTINOS, GRABADOR, GRABADOR_WEB];
 const C = Object.fromEntries(PIEZAS.map((p) => [p, soloCodigo(leer(p))]));
 const TODO = Object.values(C).join('\n');
 

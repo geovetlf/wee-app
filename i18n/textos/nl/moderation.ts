@@ -45,4 +45,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Je ziet dit bericht niet meer.',
   undoHide: 'Ongedaan maken',
   hideFailed: 'We konden het niet verbergen. Probeer het opnieuw.',
+  hideSection: 'Rubriek {{seccion}} verbergen',
+  sectionHidden: 'Je ziet geen koppen uit {{seccion}} meer. Je kunt dit wijzigen in {{ajustes}}.',
 };

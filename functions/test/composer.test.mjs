@@ -186,7 +186,7 @@ console.log('\n── A · El compositor social, el mismo para todo Weë ──'
   check('110) el botón se enciende cuando ya lleva algo puesto', /activa=\{!!place \|\| !!ubicacion\}/.test(crear) && /activa=\{attachedMedia\.length > 0\}/.test(crear));
 
   // Publicar exige contenido: ni texto vacío ni una publicación en blanco.
-  check('111) no se publica sin contenido', /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid;/.test(crear));
+  check('111) no se publica sin contenido', /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid && \(!isWeel \|\| !!videoDelWeel\);/.test(crear));
   check('111) y el botón lo refleja', /disabled=\{!canPublish\}/.test(crear));
 
   // El contexto viaja con la publicación desde el muro de una sección.
@@ -459,11 +459,11 @@ console.log('\n── 127 · El workspace "Nueva publicación", rediseñado ─�
   check('127g) los destinos son una lista limpia de filas de ancho completo', /destino: \{\s*flexDirection: 'row',/.test(estilos) && /destinosLista: \{/.test(estilos) && !/destinosRejilla/.test(crudo));
 
   /* El botón de publicar, con sus estados. */
-  check('127h) el botón principal va al pie, dentro del espacio del teclado', crudo.indexOf('{renderPublicar()}') > crudo.indexOf('</ScrollView>') && crudo.indexOf('{renderPublicar()}') < crudo.indexOf('</EspacioDeEscritura>'));
+  check('127h) el botón principal va al pie, dentro del espacio del teclado', crudo.indexOf('renderPublicar()}') > crudo.indexOf('</ScrollView>') && crudo.indexOf('renderPublicar()}') < crudo.indexOf('</EspacioDeEscritura>'));
   check('127h) grande, redondo y con el avión de papel', /publicar: \{[\s\S]{0,160}minHeight: 56,\s*borderRadius: BORDER_RADIUS\.full,/.test(estilos) && /name="enviar"/.test(publicar));
   check('127h) apagado es superficie gris tenue; listo lleva el degradado de marca y sin sombra', /canPublish \? theme\.colors\.accent : tono/.test(publicar) && /<RellenoDeMarca/.test(publicar) && !/publicarListo|shadowColor/.test(publicar));
   check('127h) se hunde al tocarlo', /onPressIn=\{\(\) => canPublish && presionar\(0\.97\)\}/.test(publicar) && /onPressOut=\{\(\) => presionar\(1\)\}/.test(publicar));
-  check('127h) publicando enseña la rueda y no admite un segundo toque', /isPublishing \? \(\s*<ActivityIndicator/.test(publicar) && /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid;/.test(crudo) && /disabled=\{!canPublish\}/.test(publicar));
+  check('127h) publicando enseña la rueda y no admite un segundo toque', /isPublishing \? \(\s*<ActivityIndicator/.test(publicar) && /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid && \(!isWeel \|\| !!videoDelWeel\);/.test(crudo) && /disabled=\{!canPublish\}/.test(publicar));
   check('127h) y lo anuncia: disabled y busy', /accessibilityState=\{\{ disabled: !canPublish, busy: isPublishing \}\}/.test(publicar));
   check('127h) publica lo mismo de siempre y vuelve al muro', (crudo.match(/postsService\.create\(postData\)/g) || []).length === 1 && /navigation\.goBack\(\);\s*triggerRefresh\(\);\s*triggerScrollToTop\(\);/.test(crudo));
 
@@ -476,7 +476,69 @@ console.log('\n── 127 · El workspace "Nueva publicación", rediseñado ─�
   check('127j) el scroll deja pasar los toques con el teclado abierto', /keyboardShouldPersistTaps="handled"/.test(crudo));
   check('127j) contenido y botón comparten el mismo ancho máximo', /maxWidth: contentMaxWidth, alignSelf: 'center', width: '100%' \}/.test(crudo.slice(crudo.indexOf('<ScrollView'))) && /maxWidth: contentMaxWidth, alignSelf: 'center', width: '100%' \}\]/.test(publicar));
   check('127j) el orden de la pantalla: quién · qué · con qué · dónde · Publicar',
-    ['styles.identidad', '{renderTextInput()}', '{renderLugar()}', '{renderMediaPreview()}', '{renderPoll()}', '{renderAcciones()}', '{renderEContacts()}', '{renderDestinos()}', '{renderPublicar()}'].every((m, i, l) => i === 0 || crudo.indexOf(l[i - 1]) < crudo.indexOf(m)));
+    ['styles.identidad', '{renderTextInput()}', '{renderLugar()}', 'renderMediaPreview()}', '{renderPoll()}', '{renderAcciones()}', '{renderEContacts()}', '{renderDestinos()}', 'renderPublicar()}'].every((m, i, l) => i === 0 || crudo.indexOf(l[i - 1]) < crudo.indexOf(m)));
+}
+
+/*
+ * ─── UN WEËL ES UN VÍDEO (decisión del dueño, 2026-11-28) ─────────────────────────────────────────────────────────
+ * «Weël tiene que ser para un vídeo: o subir un vídeo, o la cámara, se filma él y lo sube. Y la publicación sí es para
+ * que escriba, como está ahora.» Vale para TODA entrada a crear un Weël (el + → Weël, «Publica sobre esto» → Weël en un
+ * titular, la fila de Weëls, Weëls): todas llegan a `Create` con `kind: 'weel'` y el compositor abre primero el vídeo.
+ * QA-15 (auditoría UX 2026-11-27): la cámara del compositor solo hacía fotos; ahora hay una que GRABA.
+ */
+{
+  console.log('\n── Un Weël es un vídeo (2026-11-28) ──');
+  const crudo = leerCrudo('screens/CreateScreen.tsx');
+  const codigo = soloCodigo(crudo);
+  const grab = soloCodigo(leerCrudo('components/crear/GrabadorDeWeel.tsx'));
+  const grabWeb = soloCodigo(leerCrudo('components/crear/GrabadorDeWeel.web.tsx'));
+  const elegir = codigo.slice(codigo.indexOf('const renderElegirVideo'), codigo.indexOf('const renderVideoDelWeel'));
+  const galeriaWeel = codigo.slice(codigo.indexOf('const elegirVideoDelWeel'), codigo.indexOf('const grabarVideoDelWeel'));
+  check('W1) entrar a crear un Weël abre PRIMERO la elección del vídeo; sin vídeo no hay texto ni Publicar',
+    /const eligiendoVideo = isWeel && !videoDelWeel;/.test(codigo) && /\{eligiendoVideo \? renderElegirVideo\(\) : \(/.test(codigo)
+    && /\{!eligiendoVideo && renderPublicar\(\)\}/.test(codigo));
+  check('W2) un Weël sin vídeo no se publica (y una Publicación sigue sin pedirlo)',
+    /&& \(!isWeel \|\| !!videoDelWeel\);/.test(codigo) && /const videoDelWeel = isWeel \? attachedMedia\.find\(\(m\) => m\.type === 'video'\) : undefined;/.test(codigo));
+  check('W3) dos caminos y nada más: Grabar y Subir de la galería, con la regla del formato fuera del campo',
+    /titulo=\{t\('composer\.weelRecord'\)\}[\s\S]{0,300}onPress=\{grabarVideoDelWeel\}/.test(elegir)
+    && /titulo=\{t\('composer\.weelUpload'\)\}[\s\S]{0,300}onPress=\{elegirVideoDelWeel\}/.test(elegir)
+    && /publicar\.formatoWeelDesc/.test(elegir) && (elegir.match(/<OpcionDeVideo/g) || []).length === 2);
+  check('W4) «Subir de la galería» elige SOLO vídeos, uno, con el tope en el selector',
+    /mediaTypes: \['videos'\]/.test(galeriaWeel) && /allowsMultipleSelection: false/.test(galeriaWeel)
+    && /videoMaxDuration: maxVideoDurationSeconds/.test(galeriaWeel) && /input\.accept = 'video\/mp4,video\/quicktime'/.test(galeriaWeel));
+  check('W5) el tope se comprueba en un solo sitio y avisa con la duración real (no se publica un Weël de más de 30 s)',
+    /const ponerVideoDelWeel = \(uri: string, segundos: number\) => \{\s*if \(segundos > maxVideoDurationSeconds \+ 0\.5\) \{\s*notifyVideoTooLong\(segundos\);/.test(codigo)
+    && (codigo.match(/ponerVideoDelWeel\(/g) || []).length === 3);
+  check('W6) «Grabar» en el teléfono: cámara en modo vídeo, frontal, que corta sola en MAX_WEEL_SEC y enseña el contador',
+    /<CameraView[^>]*mode="video"/.test(grab) && /useState<'front' \| 'back'>\('front'\)/.test(grab)
+    && /recordAsync\(\{ maxDuration: MAX_WEEL_SEC \}\)/.test(grab) && /t\('composer\.weelRecordCounter', \{ transcurrido: segs\(segundos\), maximo: segs\(MAX_WEEL_SEC\) \}\)/.test(grab)
+    && /useMicrophonePermissions/.test(grab));
+  check('W7) «Grabar» en la web: getUserMedia + MediaRecorder solo en MP4 (lo que acepta el Storage), corte a los MAX_WEEL_SEC y el mismo contador',
+    /navigator\.mediaDevices\.getUserMedia\(/.test(grabWeb) && /new MediaRecorder\(flujo\.current, \{ mimeType: tipo \}\)/.test(grabWeb)
+    && /export const puedeGrabarWeel = \(\): boolean =>[\s\S]{0,120}tipoMp4\(\) !== null/.test(grabWeb)
+    && /setTimeout\([\s\S]{0,80}MAX_WEEL_SEC \* 1000\)/.test(grabWeb) && /t\('composer\.weelRecordCounter'/.test(grabWeb)
+    && /getTracks\(\)\.forEach\(\(p\) => p\.stop\(\)\)/.test(grabWeb));
+  check('W8) donde el navegador no graba, «Grabar» se apaga y dice por qué (subir sigue)',
+    /apagada=\{!sePuedeGrabar\}/.test(elegir) && /'composer\.weelRecordUnavailable'/.test(elegir));
+  check('W9) con el vídeo puesto: se ve en vertical, se puede cambiar, y Cámara, Galería y Encuesta no se ofrecen',
+    /\{renderVideoDelWeel\(\)\}\s*\{renderTextInput\(\)\}/.test(codigo) && /onPress=\{\(\) => setAttachedMedia\(\[\]\)\}/.test(codigo)
+    && /\{!isWeel && <Accion icono="camara"/.test(codigo) && /\{!isWeel && <Accion\s+icono="galeria"/.test(codigo) && /\{!isWeel && <Accion icono="encuesta"/.test(codigo));
+  check('W10) «Publicación» sigue siendo el compositor de escribir, con foto opcional: su cámara hace fotos y su galería no cambia',
+    /const takePhoto[\s\S]{0,1600}mediaTypes: \['images'\]/.test(codigo) && /const pickImageFromGallery[\s\S]{0,5000}mediaTypes: \['images', 'videos'\]/.test(codigo));
+  const entradas = [
+    ['components/motores/TarjetaDeTitular.tsx', /const params = \{ kind, respondeA: \{ postId: post\.id, titular: post\.content \} \};[\s\S]{0,80}navegarEnLaRaiz\('Create', params\)/],
+    ['navigation/NavegacionGlobal.tsx', /irARaiz\('Create', \{ kind \}\)/],
+    ['screens/ReelsScreen.tsx', /navigate\(user \? 'Create' : 'Login', user \? \{ kind: 'weel' \} : undefined\)/],
+    ['screens/HomeImpactoScreen.tsx', /navigate\('Create', \{ kind: 'weel' \}\)/],
+  ];
+  const sueltas = entradas.filter(([f, re]) => !re.test(leerCrudo(f))).map(([f]) => f);
+  check('W11) toda entrada a crear un Weël llega al MISMO compositor con kind weel (sin compositores paralelos)', sueltas.length === 0, sueltas.join(' · '));
+  const idiomas = fs.readdirSync(path.resolve(here, '../../i18n/textos')).filter((d) => fs.existsSync(path.resolve(here, '../../i18n/textos', d, 'composer.ts')));
+  const claves = ['weelPickTitle', 'weelRecord', 'weelRecordDesc', 'weelRecordUnavailable', 'weelUpload', 'weelUploadDesc', 'weelNeedsVideo', 'weelChangeVideo', 'weelVideoLabel', 'weelRecordStart', 'weelRecordStop', 'weelRecordCounter', 'weelFlipCamera', 'weelCameraNeeded', 'weelAllow', 'weelRecordFailed', 'galleryForVideos'];
+  const huecos = idiomas.flatMap((l) => { const t = leerCrudo('i18n/textos/' + l + '/composer.ts'); return claves.filter((k) => !new RegExp('\\b' + k + ':').test(t)).map((k) => l + ':' + k); });
+  check('W12) los textos del paso del vídeo existen en los ' + idiomas.length + ' diccionarios, y «Weël» no se traduce',
+    idiomas.length === 42 && huecos.length === 0
+    && idiomas.every((l) => /weelPickTitle: '[^']*Weël/.test(leerCrudo('i18n/textos/' + l + '/composer.ts'))), huecos.slice(0, 6).join(' '));
 }
 
 console.log(failures ? `\n${failures} comprobación(es) fallaron` : '\nCompositor global: un compositor, diez fotos, quince segundos y los destinos que elija quien publica');

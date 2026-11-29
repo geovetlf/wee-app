@@ -49,4 +49,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Du siehst diesen Beitrag nicht mehr.',
   undoHide: 'Rückgängig',
   hideFailed: 'Wir konnten den Beitrag nicht ausblenden. Versuch es noch einmal.',
+  hideSection: 'Rubrik {{seccion}} ausblenden',
+  sectionHidden: 'Du siehst keine Schlagzeilen aus {{seccion}} mehr. Ändern kannst du das unter {{ajustes}}.',
 };

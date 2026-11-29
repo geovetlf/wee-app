@@ -49,4 +49,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Et näe tätä julkaisua enää.',
   undoHide: 'Kumoa',
   hideFailed: 'Piilottaminen ei onnistunut. Yritä uudelleen.',
+  hideSection: 'Piilota osio {{seccion}}',
+  sectionHidden: 'Et näe enää otsikoita osiosta {{seccion}}. Voit muuttaa tämän kohdassa {{ajustes}}.',
 };

@@ -44,4 +44,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Ezt a bejegyzést már nem fogod látni.',
   undoHide: 'Visszavonás',
   hideFailed: 'Nem sikerült elrejteni. Próbáld újra.',
+  hideSection: 'A(z) {{seccion}} rovat elrejtése',
+  sectionHidden: 'Többé nem látsz címeket a(z) {{seccion}} rovatból. Ezt itt módosíthatod: {{ajustes}}.',
 };

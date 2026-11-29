@@ -49,4 +49,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Já não vais ver esta publicação.',
   undoHide: 'Anular',
   hideFailed: 'Não conseguimos ocultar. Tenta novamente.',
+  hideSection: 'Ocultar a secção {{seccion}}',
+  sectionHidden: 'Já não vais ver títulos de {{seccion}}. Podes mudar isto em {{ajustes}}.',
 };

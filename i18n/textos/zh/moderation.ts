@@ -49,4 +49,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: '你将不会再看到这条帖子。',
   undoHide: '撤销',
   hideFailed: '无法隐藏，请再试一次。',
+  hideSection: '隐藏“{{seccion}}”版块',
+  sectionHidden: '你将不会再看到“{{seccion}}”的头条。可以在{{ajustes}}中更改。',
 };

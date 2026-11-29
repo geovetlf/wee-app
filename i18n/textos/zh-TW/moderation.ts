@@ -50,4 +50,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: '你將不會再看到這則貼文。',
   undoHide: '復原',
   hideFailed: '無法隱藏，請再試一次。',
+  hideSection: '隱藏「{{seccion}}」版面',
+  sectionHidden: '你將不會再看到「{{seccion}}」的頭條。可以在{{ajustes}}中變更。',
 };

@@ -107,7 +107,7 @@ const PublicacionInmersiva: React.FC<Props> = ({ post, activa, alto, ancho, marg
   const [denunciando, setDenunciando] = useState(false);
   const esCaraPropia = useEsCaraPropia();
   const esPropia = esCaraPropia(visible.userId);
-  /* Un titular de motor no se denuncia ni se bloquea (decisión del dueño); sí se puede ocultar. */
+  /* Un titular de motor se denuncia y se oculta como todo (dueño, 2026-11-28); su cuenta oficial no se bloquea. */
   const esTitular = !!(visible.motor && visible.enlace);
   /* «No quiero ver esto» recién tocado: en su sitio, el aviso con «Deshacer» (y el vídeo se para). */
   const { ocultaAhora, mostrar } = useOcultas();
@@ -304,7 +304,7 @@ const PublicacionInmersiva: React.FC<Props> = ({ post, activa, alto, ancho, marg
         <MenuDeSeguridad
           visible={denunciando}
           onClose={() => setDenunciando(false)}
-          denuncia={esTitular ? null : { type: 'POST', id: visible.id! }}
+          denuncia={{ type: 'POST', id: visible.id! }}
           identidad={esTitular ? null : visible.userId}
           nombre={autor?.displayName}
           ocultar={visible.id}

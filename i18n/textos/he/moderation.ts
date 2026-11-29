@@ -51,4 +51,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'הפוסט הזה לא יוצג לך יותר.',
   undoHide: 'ביטול',
   hideFailed: 'לא הצלחנו להסתיר. כדאי לנסות שוב.',
+  hideSection: 'הסתרת המדור {{seccion}}',
+  sectionHidden: 'כותרות מהמדור {{seccion}} לא יוצגו לך יותר. אפשר לשנות את זה ב{{ajustes}}.',
 };

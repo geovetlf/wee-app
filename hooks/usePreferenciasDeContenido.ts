@@ -8,6 +8,14 @@ import { NivelDeSeccion, PreferenciasDeContenido, leerPaisElegido, leerPreferenc
 import { paisDelAparato, paisEfectivo } from '../utils/paisDeContenido';
 
 /**
+ * Guarda el nivel de UNA sección sin suscribirse a nada: lo usa el ⋯ de un titular («Ocultar la sección…», 2026-11-28),
+ * donde montar una escucha por tarjeta sería una por cada titular del muro. El mismo documento y la misma forma que
+ * `cambiar` de abajo.
+ */
+export const guardarNivelDeSeccion = (cuenta: string, seccion: string, nivel: NivelDeSeccion) =>
+  setDoc(doc(db, 'users', cuenta, 'preferencias', 'contenido'), { secciones: { [seccion]: nivel }, updatedAt: Date.now() }, { merge: true });
+
+/**
  * Las preferencias de secciones de la CUENTA (las mismas con las dos caras): `users/{cuenta}/preferencias/contenido`,
  * que solo lee y escribe su dueño (firestore.rules). Sin sesión, todo «normal».
  */
@@ -31,7 +39,7 @@ export const usePreferenciasDeContenido = () => {
   const cambiar = useCallback(async (seccion: string, nivel: NivelDeSeccion) => {
     if (!cuenta || !db) return;
     setPrefs((p) => ({ ...p, [seccion]: nivel }));
-    await setDoc(doc(db, 'users', cuenta, 'preferencias', 'contenido'), { secciones: { [seccion]: nivel }, updatedAt: Date.now() }, { merge: true });
+    await guardarNivelDeSeccion(cuenta, seccion, nivel);
   }, [cuenta]);
 
   /** El país de los titulares elegido a mano; null vuelve al de la región del aparato. */

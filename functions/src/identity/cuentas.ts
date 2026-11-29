@@ -1,5 +1,5 @@
 /**
- * ACCOUNT IDENTITY — COMPOSICIÓN SOBRE FIRESTORE (Fase 11.x-5). NO CABLEADA.
+ * ACCOUNT IDENTITY — COMPOSICIÓN SOBRE FIRESTORE (Fase 11.x-5; número de doce desde 2026-11-28).
  *
  * El Core (`core/account-identity.ts`) sabe nacer una cuenta, numerarla y
  * darle entidades; aquí se le da lo único que no tiene: dónde guardarlo y de
@@ -29,8 +29,8 @@ import { randomBytes } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import {
   AccountId, AlmacenDeCuentas, AlterEgoCreado, AlterEgoRetirado, Azar, ConsultaDeCuentas, CuentaAsegurada, CuentaWee,
-  EntidadAsegurada, EntidadDeCuenta, EntityId, MembresiaDePrincipal, NumeroDeCuenta, PrincipalId, TransaccionDeCuentas,
-  asegurarCuenta, asegurarEntidadDeCaraWee, crearAlterEgo, crearPagina, cuentaWeeValida, entidadDeCuentaValida,
+  EntidadAsegurada, EntidadDeCuenta, EntityId, FichaInternaDeCuenta, MembresiaDePrincipal, NumeroDeCuenta, PrincipalId, TransaccionDeCuentas,
+  asegurarCuenta, asegurarEntidadDeCaraWee, crearAlterEgo, crearPagina, cuentaWeeValida, entidadDeCuentaValida, fichaInternaDeCuenta,
   limiteDeAlterEgos, normalizarNumeroDeCuenta, resolverCuentaDelPrincipal, retirarAlterEgo,
 } from '../core/account-identity';
 import { DatosDeAlterEgoNuevo, perfilHeredadoLeido, perfilNuevoDeAlterEgo } from './compatibilidad';
@@ -172,6 +172,27 @@ export const cuentaDelPrincipalEnWee = (db: Firestore, principalId: PrincipalId,
 export const entidadesDeLaCuenta = async (db: Firestore, accountId: AccountId): Promise<EntidadDeCuenta[]> => {
   const snap = await db.collection(ENTIDADES).where('ownerAccountId', '==', accountId).orderBy('entitySequence').get();
   return snap.docs.map((d) => d.data() as EntidadDeCuenta);
+};
+
+/**
+ * LA FICHA INTERNA DE UNA CUENTA (2026-11-28): su número de doce, su billetera y
+ * el número interno de cada entidad (…01 Perfil Real, …02 Perfil Weë, …03–…99
+ * Páginas). Dos lecturas —la cuenta y sus entidades por `ownerAccountId`, con
+ * el índice automático de un campo—, sin escribir nada.
+ *
+ * Es lo que leerá la consola de administración (solo administración: claim
+ * `admin` o `WEE_ADMIN_UIDS`, como `engineAdmin`) y la pantalla del propio dueño
+ * (solo su cuenta). Esta rama no tiene `functions/src/admin`: la callable que la
+ * sirva se añade con la consola, y su contrato está en docs/IDENTITY.md § 3.1.
+ * El resultado no se guarda en ningún documento ni se registra en los logs.
+ */
+export const fichaInternaDeCuentaEnWee = async (db: Firestore, accountId: AccountId): Promise<FichaInternaDeCuenta | null> => {
+  /* Solo la igualdad (índice automático de un campo): la ficha ordena por secuencia en memoria, son ≤99. */
+  const [cuenta, snap] = await Promise.all([
+    cuentaDeWee(db, accountId),
+    db.collection(ENTIDADES).where('ownerAccountId', '==', accountId).limit(100).get(),
+  ]);
+  return fichaInternaDeCuenta(cuenta ?? undefined, snap.docs.map((d) => d.data() as EntidadDeCuenta)) ?? null;
 };
 
 /** La entidad que encarna un perfil, buscada por el `uid` guardado de ese perfil. */

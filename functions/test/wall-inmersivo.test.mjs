@@ -38,7 +38,7 @@ check('7) guardar es useBookmarks', /useBookmarks\(\)/.test(PIEZA));
 check('8) comentar abre la hoja única de ComentariosContext', /useComentariosDeLaPublicacion\(\)/.test(PIEZA) && /abrirComentarios\(visible\)/.test(PIEZA));
 /* Desde la pauta 1.2 de Apple el ⋯ abre MenuDeSeguridad (denunciar + bloquear), que monta la misma ReportSheet. */
 check('9) denunciar es ReportSheet sobre la publicación (vía MenuDeSeguridad, que también bloquea)',
-  /<MenuDeSeguridad[\s\S]*?denuncia=\{esTitular \? null : \{ type: 'POST', id: visible\.id! \}\}/.test(PIEZA) && /<ReportSheet/.test(leer('components/MenuDeSeguridad.tsx')));
+  /<MenuDeSeguridad[\s\S]*?denuncia=\{\{ type: 'POST', id: visible\.id! \}\}/.test(PIEZA) && /<ReportSheet/.test(leer('components/MenuDeSeguridad.tsx')));
 check('10) el perfil se abre por la referencia pública, no por el uid', /referenciaPublicaDe\(perfil\) \?\? uid/.test(PIEZA) && /navigate\('UserProfile'/.test(PIEZA));
 check('11) un repost enseña la original y quién la compartió', /postsService\.getById\(post\.originalPostId!\)/.test(PIEZA) && /wall\.repostedBy/.test(PIEZA));
 check('12) sin sesión, las acciones piden entrar en vez de fallar', /const conSesion = /.test(PIEZA) && /conSesion\(\(\) => abrirComentarios/.test(PIEZA));

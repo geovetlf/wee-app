@@ -108,8 +108,8 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
   /*
    * EL ⋯ DE UN WEËL (2026-11-28, antes eran una bandera y un círculo sueltos en la columna): abre el menú común
    * (`MenuDeSeguridad`) con «No quiero ver esto», «Denunciar» —la hoja única de toda la app— y «Bloquear» —con
-   * confirmación—. Solo con sesión y nunca en lo propio (cualquier cara). Un titular de motor no se denuncia ni se
-   * bloquea (decisión del dueño): solo se puede ocultar.
+   * confirmación—. Solo con sesión y nunca en lo propio (cualquier cara). Un titular de motor se denuncia como todo lo
+   * demás (decisión del dueño del 2026-11-28), pero su cuenta oficial no se bloquea: no es una persona.
    */
   const [opciones, setOpciones] = useState(false);
   const esCaraPropia = useEsCaraPropia();
@@ -461,7 +461,7 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
         <MenuDeSeguridad
           visible={opciones}
           onClose={() => setOpciones(false)}
-          denuncia={esTitular ? null : { type: 'POST', id: post.id }}
+          denuncia={{ type: 'POST', id: post.id }}
           identidad={esTitular ? null : post.userId}
           nombre={postAuthor?.displayName}
           ocultar={post.id}

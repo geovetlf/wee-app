@@ -94,7 +94,7 @@ export const TarjetaDeTitular: React.FC<{ post: Post; enMuro?: boolean; incrusta
         <TouchableOpacity onPress={() => { if (!navegarEnLaRaiz('PreferenciasDeContenido')) navigation.navigate('PreferenciasDeContenido'); }} accessibilityRole="button" accessibilityLabel={t('weels.motorPrefAjustar')} hitSlop={8} style={styles.ajustar}>
           <IconoWee name="engranaje" size={18} color={theme.colors.textSecondary} />
         </TouchableOpacity>
-        {/* El ⋯ de la publicación que la pinta (PostCard): en un titular solo ofrece «No quiero ver esto» (decisión del dueño). */}
+        {/* El ⋯ de la publicación que la pinta (PostCard): ocultar, ocultar la sección, compartir y reportar (dueño, 2026-11-28). */}
         {onMasOpciones ? (
           <TouchableOpacity onPress={onMasOpciones} accessibilityRole="button" accessibilityLabel={t('wall.moreOptions')} hitSlop={8} style={styles.ajustar}>
             <IconoDeTrazo name="ellipsis-vertical" size={20} color={theme.colors.textSecondary} />

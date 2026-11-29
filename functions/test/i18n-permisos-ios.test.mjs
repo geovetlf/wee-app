@@ -16,7 +16,9 @@
  *      solo puede encoger —no puede nombrar un idioma que no estuviera en la del 2026-10-01—: un idioma listo
  *      nuevo llega con su archivo, como pide docs/I18N.md § 5, paso 7;
  *   F. las frases dicen el uso REAL: Apple exige que la frase de propósito describa para qué se usa el permiso, y
- *      aquí se ata al código que lo pide (micrófono = audios de WeeTalk; cámara = fotos, nunca vídeo).
+ *      aquí se ata al código que lo pide (micrófono = audios de WeeTalk, Weë Music y el sonido de un Weël; cámara = fotos
+ *      y, desde el 2026-11-28, el vídeo de un Weël —decisión del dueño: «Weël tiene que ser para un vídeo: o subir un
+ *      vídeo, o la cámara, se filma él y lo sube»—, en un único archivo: components/crear/GrabadorDeWeel.tsx).
  *
  * Historia de PENDIENTES. El 2026-10-01 solo había `locales/` para es/en/da y los otros trece idiomas listos veían el
  * español: sus catálogos no tenían un texto EQUIVALENTE para las cinco frases (lo que hay son avisos de después de
@@ -165,8 +167,9 @@ const grabanAudio = fuentesCliente.filter(([, s]) => /Audio\.Recording|requestRe
  * propias (hooks/useMusicAudio.ts, el único sitio de Music que toca el micrófono). La frase de propósito de iOS tiene
  * que cubrir los dos usos sin prometer nada más, y la excepción es ESTRECHA: un tercer archivo que grabe falla aquí.
  */
-const MIC_PERMITIDO = ['hooks/useMusicAudio.ts', 'screens/ConversationScreen.tsx'];
-check('F1) el micrófono solo lo piden las notas de voz de WeeTalk y la grabación de Weë Music (dos archivos, ni uno más)',
+/* Tercer uso (decisión del dueño, 2026-11-28): grabar un Weël con la cámara graba también su sonido. Un archivo más, con nombre. */
+const MIC_PERMITIDO = ['components/crear/GrabadorDeWeel.tsx', 'hooks/useMusicAudio.ts', 'screens/ConversationScreen.tsx'];
+check('F1) el micrófono solo lo piden las notas de voz de WeeTalk, la grabación de Weë Music y la cámara del Weël (tres archivos, ni uno más)',
   JSON.stringify([...grabanAudio].sort()) === JSON.stringify(MIC_PERMITIDO) && /Audio\.requestPermissionsAsync/.test(conversacion), grabanAudio.join(', '));
 const musica = existe('hooks/useMusicAudio.ts') ? leer('hooks/useMusicAudio.ts') : '';
 const empezar = (musica.match(/const empezar = useCallback\(async \(\) => \{[\s\S]*?\n  \}, \[parar\]\);/) || [''])[0];
@@ -190,8 +193,12 @@ check('F2c) CONTROL: un archivo nuevo que grabe sería detectado y la frase anti
   ![...grabanAudio, 'components/Otro.tsx'].every((f) => MIC_PERMITIDO.includes(f)) && !(menciona('Weë necesita acceso a tu micrófono para que puedas grabar y enviar audios en WeeTalk.') && !/WeeTalk/.test('Weë necesita acceso a tu micrófono para que puedas grabar y enviar audios en WeeTalk.')));
 const GRABA_VIDEO = /recordAsync\(|launchCameraAsync\(\{[^}]*(videos|MediaTypeOptions\.(All|Videos))/;
 const grabanVideo = fuentesCliente.filter(([, s]) => GRABA_VIDEO.test(s)).map(([f]) => f);
-check('F3) la cámara solo hace fotos: nadie graba vídeo con ella', grabanVideo.length === 0, grabanVideo.join(', '));
-check('F4) y la frase de la cámara no promete vídeos', !/v[ií]deo/i.test(base.NSCameraUsageDescription || ''));
+/* Desde el 2026-11-28 la cámara graba vídeo en UN sitio: la cámara del Weël (QA-15 de la auditoría UX). El resto, solo fotos. */
+check('F3) la cámara graba vídeo solo para un Weël: un único archivo lo hace', grabanVideo.join(',') === 'components/crear/GrabadorDeWeel.tsx', grabanVideo.join(', '));
+const camara = (l) => (l === 'es' ? base : archivos[l].ios).NSCameraUsageDescription || '';
+check('F4) y la frase de la cámara (y la del micrófono) lo dicen en todos los idiomas: nombran los Weëls',
+  /v[ií]deos de tus Weëls/.test(base.NSCameraUsageDescription || '') && todosMic.every((l) => /Weëls/.test(camara(l)) && /Weëls/.test(mic(l))),
+  todosMic.filter((l) => !(/Weëls/.test(camara(l)) && /Weëls/.test(mic(l)))).join(', '));
 const guardanEnGaleria = fuentesCliente.filter(([, s]) => /saveToLibraryAsync|createAssetAsync/.test(s)).map(([f]) => f);
 check('F5) a la galería solo se guarda al descargar una creación de Weë AI, y la frase lo dice',
   guardanEnGaleria.join(',') === 'services/assetDownload.ts' && /Weë AI/.test(base.NSPhotoLibraryAddUsageDescription || ''), guardanEnGaleria.join(', '));
@@ -205,8 +212,9 @@ check('X3) control: la variante china va por escritura', clavesIos.includes('zh-
 check('X4) control: meter en PENDIENTES un idioma que no estaba → E5 lo ve', !['ar'].every((c) => PENDIENTES_2026_10_01.includes(c)));
 check('X5) control: pt-PT con el texto de pt-BR → D3 lo ve',
   repetidasEn({ 'pt-BR': archivos['pt-BR'], 'pt-PT': archivos['pt-BR'] }).length === CLAVES.length);
-check('X6) control: una cámara que grabara vídeo → F3 lo ve',
-  GRABA_VIDEO.test("ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'] })") && GRABA_VIDEO.test('await camara.current.recordAsync()'));
+check('X6) control: otra cámara que grabara vídeo → F3 lo ve',
+  GRABA_VIDEO.test("ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'] })") && GRABA_VIDEO.test('await camara.current.recordAsync()')
+  && [...grabanVideo, 'components/Otra.tsx'].join(',') !== 'components/crear/GrabadorDeWeel.tsx');
 
 console.log(failures ? `\n✘ ${failures} fallo(s)` : '\n✔ todo bien');
 process.exit(failures ? 1 : 0);

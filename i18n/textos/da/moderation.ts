@@ -56,4 +56,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Du ser ikke dette opslag mere.',
   undoHide: 'Fortryd',
   hideFailed: 'Vi kunne ikke skjule det. Prøv igen.',
+  hideSection: 'Skjul sektionen {{seccion}}',
+  sectionHidden: 'Du ser ikke længere overskrifter fra {{seccion}}. Du kan ændre det under {{ajustes}}.',
 };

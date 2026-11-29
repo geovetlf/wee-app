@@ -50,4 +50,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'この投稿は今後表示されません。',
   undoHide: '元に戻す',
   hideFailed: '非表示にできませんでした。もう一度お試しください。',
+  hideSection: '{{seccion}}セクションを非表示にする',
+  sectionHidden: '今後、{{seccion}}の見出しは表示されません。{{ajustes}}で変更できます。',
 };

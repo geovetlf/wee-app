@@ -47,4 +47,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'دیگر این پست را نمی‌بینید.',
   undoHide: 'واگرد',
   hideFailed: 'نتوانستیم آن را پنهان کنیم. دوباره تلاش کنید.',
+  hideSection: 'پنهان کردن بخش {{seccion}}',
+  sectionHidden: 'دیگر تیترهای بخش {{seccion}} را نمی‌بینید. می‌توانید این را در {{ajustes}} تغییر دهید.',
 };

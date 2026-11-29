@@ -57,4 +57,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'अब आपको यह पोस्ट नहीं दिखेगी.',
   undoHide: 'पहले जैसा करें',
   hideFailed: 'हम इसे छिपा नहीं सके. फिर से कोशिश करें.',
+  hideSection: '{{seccion}} सेक्शन छिपाएँ',
+  sectionHidden: 'अब आपको {{seccion}} की हेडलाइन नहीं दिखेंगी. आप इसे {{ajustes}} में बदल सकते हैं.',
 };

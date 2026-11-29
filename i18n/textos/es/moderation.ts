@@ -52,4 +52,6 @@ export const moderation = {
   hiddenNotice: 'Ya no verás esta publicación.',
   undoHide: 'Deshacer',
   hideFailed: 'No pudimos ocultarla. Inténtalo nuevamente.',
+  hideSection: 'Ocultar la sección {{seccion}}',
+  sectionHidden: 'Ya no verás titulares de {{seccion}}. Puedes cambiarlo en {{ajustes}}.',
 };

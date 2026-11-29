@@ -49,4 +49,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Anda tidak akan melihat siaran ini lagi.',
   undoHide: 'Buat asal',
   hideFailed: 'Kami tidak dapat menyembunyikannya. Sila cuba lagi.',
+  hideSection: 'Sembunyikan bahagian {{seccion}}',
+  sectionHidden: 'Anda tidak akan melihat tajuk berita daripada {{seccion}} lagi. Anda boleh mengubahnya dalam {{ajustes}}.',
 };

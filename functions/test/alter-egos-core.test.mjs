@@ -164,7 +164,9 @@ console.log('\n── B · Crear: límite y techo ──');
     cuenta.identidadesWee.length === 5 && cuenta.weeProfileEntityIds.length === 5 && cuenta.contract === '2.1'
     && hechos.every((h) => cuenta.identidadesWee.includes(h.uid) && cuenta.weeProfileEntityIds.includes(h.entityId))
     && C.cuentaWeeValida(cuenta));
-  check('16) la ranura de la secuencia 2 no se toca', cuenta.weeProfileEntityId === undefined);
+  check('16) el primero ocupa la ranura de la secuencia 2 (2026-11-28: el Perfil Weë es el 02); los demás, desde la 3',
+    cuenta.weeProfileEntityId === hechos[0].entityId && bd.leer(`entities/${hechos[0].entityId}`).entitySequence === 2
+    && hechos.slice(1).every((h, i) => bd.leer(`entities/${h.entityId}`).entitySequence === 3 + i) && cuenta.nextPageSequence === 7);
 
   const e = bd.leer(`entities/${hechos[0].entityId}`);
   const u = bd.leer(`users/${hechos[0].uid}`);
@@ -235,13 +237,28 @@ console.log('\n── D · Secuencias que no se reutilizan ──');
   const p = await C.crearPagina(bd, dados(401), { accountId: CUENTA_A, clave: 'p', at: AHORA });
   const b = await crear(bd, 402, 'b');
   const sec = (x) => bd.leer(`entities/${x.entityId}`).entitySequence;
-  check('30) alter egos y Páginas comparten el contador común desde la 3',
-    sec(a) === 3 && p.entidad.entitySequence === 4 && sec(b) === 5 && bd.leer(`accounts/${CUENTA_A}`).nextPageSequence === 6);
+  check('30) el primer Perfil Weë es el 02; alter egos y Páginas comparten el contador común desde la 3',
+    sec(a) === 2 && p.entidad.entitySequence === 3 && sec(b) === 4 && bd.leer(`accounts/${CUENTA_A}`).nextPageSequence === 5);
   await C.retirarAlterEgo(bd, { accountId: CUENTA_A, entityId: a.entityId, clave: 'r-a', at: AHORA });
   const c = await crear(bd, 403, 'c');
-  check('31) retirar uno no devuelve su secuencia: el siguiente toma la 6', sec(c) === 6 && sec(a) === 3);
+  check('31) retirar uno no devuelve su secuencia: ni la 2 vuelve a darse, el siguiente toma la 5',
+    sec(c) === 5 && sec(a) === 2 && bd.leer(`accounts/${CUENTA_A}`).weeProfileEntityId === a.entityId);
+  /* Una cuenta con su cara heredada viva y sin entidad: la 2 la espera ella, y el alter ego va a la 3. */
+  const bdh = new BaseDeMentira();
+  await nacer(bdh);
+  const h = await crear(bdh, 405, 'h', { limite: 2, perfilHeredado: HEREDADA_A });
   check('32) la secuencia 2 sigue reservada para la cara heredada',
-    (await C.asegurarEntidadDeCaraWee(bd, dados(404), { accountId: CUENTA_A, perfilUid: HEREDADA_A, at: AHORA })).entidad.entitySequence === 2);
+    bdh.leer(`entities/${h.entityId}`).entitySequence === 3 && bdh.leer(`accounts/${CUENTA_A}`).weeProfileEntityId === undefined
+    && (await C.asegurarEntidadDeCaraWee(bdh, dados(404), { accountId: CUENTA_A, perfilUid: HEREDADA_A, at: AHORA })).entidad.entitySequence === 2);
+  /* Dos dígitos de posición: la 99 es la última. */
+  const bdt = new BaseDeMentira();
+  await nacer(bdt);
+  bdt.escribir(`accounts/${CUENTA_A}`, { ...bdt.leer(`accounts/${CUENTA_A}`), nextPageSequence: 99, weeProfileEntityId: undefined });
+  const ultima = await C.crearPagina(bdt, dados(406), { accountId: CUENTA_A, clave: 'p99', at: AHORA });
+  check('32b) la Página 99 cabe; la 100 no tiene número y no se crea',
+    ultima.entidad.entitySequence === 99 && C.numeroDeEntidad(bdt.leer(`accounts/${CUENTA_A}`).accountNumber, 99)?.endsWith('99')
+    && !!(await lanza(() => C.crearPagina(bdt, dados(407), { accountId: CUENTA_A, clave: 'p100', at: AHORA })))
+    && !C.entidadDeCuentaValida({ ...ultima.entidad, entitySequence: 100 }));
 }
 
 // ════════════════════════════════════════════════════════════════════════════

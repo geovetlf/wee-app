@@ -53,4 +53,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Bu gönderiyi artık görmeyeceksin.',
   undoHide: 'Geri al',
   hideFailed: 'Gizleyemedik. Yeniden dene.',
+  hideSection: '{{seccion}} bölümünü gizle',
+  sectionHidden: 'Artık {{seccion}} bölümünden başlık görmeyeceksin. Bunu {{ajustes}} içinden değiştirebilirsin.',
 };

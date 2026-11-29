@@ -56,4 +56,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Hindi mo na makikita ang post na ito.',
   undoHide: 'I-undo',
   hideFailed: 'Hindi namin ito naitago. Subukan ulit.',
+  hideSection: 'Itago ang seksyong {{seccion}}',
+  sectionHidden: 'Hindi mo na makikita ang mga headline mula sa {{seccion}}. Puwede mo itong baguhin sa {{ajustes}}.',
 };

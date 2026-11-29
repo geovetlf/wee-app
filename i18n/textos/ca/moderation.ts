@@ -47,4 +47,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Ja no veuràs aquesta publicació.',
   undoHide: 'Desfés',
   hideFailed: 'No l’hem pogut amagar. Torna-ho a provar.',
+  hideSection: 'Amaga la secció {{seccion}}',
+  sectionHidden: 'Ja no veuràs titulars de {{seccion}}. Ho pots canviar a {{ajustes}}.',
 };

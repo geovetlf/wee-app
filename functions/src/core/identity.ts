@@ -47,7 +47,7 @@ import { IDENTITY_CONTRACT_VERSION } from './contracts';
  * además contaba cuántas cuentas hay y en qué orden llegaron, y siete dígitos
  * no llegan a diez millones de cuentas.
  *
- * El contrato definitivo —nueve dígitos, texto, sorteados, con un documento
+ * El contrato definitivo —doce dígitos (2026-11-28), texto, base sorteada, con un documento
  * por número que garantiza la unicidad— está en `core/account-identity.ts`,
  * junto con el nacimiento de la cuenta, sus entidades y la membresía de su
  * principal. Lo que queda en este archivo es el VOCABULARIO de las entidades y
@@ -288,8 +288,8 @@ export const entidadValida = (e: EntityIdentity | undefined): boolean => {
  *   Account ID      el uid de Firebase Auth: letras y números, con al menos
  *                   una letra. Es lo que autoriza y lo que posee. OPACO: no se
  *                   descompone y de él no se deduce ningún otro identificador.
- *   Account Number  nueve dígitos, texto (`core/account-identity.ts`). Se lee
- *                   por teléfono; no autoriza nada.
+ *   Account Number  doce dígitos terminados en 00, texto (`core/account-identity.ts`).
+ *                   Uso interno; no autoriza nada.
  *   Entity ID       `ent_` y 26 caracteres sorteados. No lleva dentro la
  *                   cuenta, ni su número, ni la secuencia.
  *   Profile ID      el `uid` guardado en un documento de `users`. El del
@@ -318,7 +318,7 @@ export const esIdDeCuenta = (v: unknown): v is string =>
  * repartían ese número desde un contador global.
  *
  * Su sustituto es `core/account-identity.ts`, que es el contrato definitivo:
- * números de nueve dígitos sorteados con índice de unicidad, identificadores
+ * números de doce dígitos de base sorteada con índice de unicidad, identificadores
  * de entidad opacos, tipo y secuencia explícitos y la membresía del principal
  * como documento propio. Nada de lo retirado tenía datos detrás.
  */

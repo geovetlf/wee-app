@@ -11,7 +11,7 @@ import { useOcultas } from '../hooks/useOcultas';
 import { confirmAction, notify } from '../utils/notify';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
 import { scale } from '../utils/scale';
-import { IconoDeTrazo } from './icons/IconoDeTrazo';
+import { IconoWee } from './icons/IconoWee';
 import ReportSheet, { ObjetivoDeLaDenuncia } from './ReportSheet';
 
 /**
@@ -42,6 +42,8 @@ interface MenuDeSeguridadProps {
 }
 
 const ALTO_DE_OPCION = Math.max(48, scale(48));
+/* Diseño monocromo del dueño (2026-11-28): icono de línea fina pequeño, letra pequeña, todo en la tinta del tema. */
+const ICONO = 18;
 
 const MenuDeSeguridad: React.FC<MenuDeSeguridadProps> = ({ visible, onClose, denuncia, identidad, nombre, ocultar, surface }) => {
   const { theme } = useTheme();
@@ -116,7 +118,7 @@ const MenuDeSeguridad: React.FC<MenuDeSeguridadProps> = ({ visible, onClose, den
               accessibilityLabel={t('moderation.hide')}
               accessibilityHint={t('moderation.hideHint')}
             >
-              <IconoDeTrazo name="eye-off-outline" size={20} color={theme.colors.text} />
+              <IconoWee name="ojoCerrado" size={ICONO} color={theme.colors.text} />
               <View style={styles.textos}>
                 <Text style={[styles.texto, sentidoDelTexto, { color: theme.colors.text }]}>{t('moderation.hide')}</Text>
                 <Text style={[styles.pista, sentidoDelTexto, { color: theme.colors.textSecondary }]}>{t('moderation.hideHint')}</Text>
@@ -130,7 +132,7 @@ const MenuDeSeguridad: React.FC<MenuDeSeguridadProps> = ({ visible, onClose, den
               accessibilityRole="menuitem"
               accessibilityLabel={t('moderation.report')}
             >
-              <IconoDeTrazo name="flag-outline" size={20} color={theme.colors.text} />
+              <IconoWee name="bandera" size={ICONO} color={theme.colors.text} />
               <Text style={[styles.texto, sentidoDelTexto, { color: theme.colors.text }]}>{t('moderation.report')}</Text>
             </TouchableOpacity>
           )}
@@ -141,8 +143,8 @@ const MenuDeSeguridad: React.FC<MenuDeSeguridadProps> = ({ visible, onClose, den
               accessibilityRole="menuitem"
               accessibilityLabel={bloqueada ? t('moderation.unblock') : t('moderation.block')}
             >
-              <IconoDeTrazo name="ban-outline" size={20} color={bloqueada ? theme.colors.text : theme.colors.error} />
-              <Text style={[styles.texto, sentidoDelTexto, { color: bloqueada ? theme.colors.text : theme.colors.error }]}>
+              <IconoWee name="prohibido" size={ICONO} color={theme.colors.text} />
+              <Text style={[styles.texto, sentidoDelTexto, { color: theme.colors.text }]}>
                 {bloqueada ? t('moderation.unblock') : t('moderation.block')}
               </Text>
             </TouchableOpacity>
@@ -159,17 +161,17 @@ const MenuDeSeguridad: React.FC<MenuDeSeguridadProps> = ({ visible, onClose, den
 const styles = StyleSheet.create({
   contenedor: { flex: 1, justifyContent: 'flex-end' },
   contenedorDeEscritorio: { justifyContent: 'center', alignItems: 'center', padding: SPACING.lg },
-  fondo: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(31,41,55,0.45)' },
+  fondo: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(17,17,17,0.40)' },
   hoja: {
     borderTopLeftRadius: BORDER_RADIUS.xl,
     borderTopRightRadius: BORDER_RADIUS.xl,
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.sm,
-    maxWidth: 520,
+    maxWidth: 480,
     width: '100%',
     alignSelf: 'center',
   },
-  hojaDeEscritorio: { borderRadius: BORDER_RADIUS.xl, borderWidth: 1, paddingBottom: SPACING.sm, maxWidth: 360 },
+  hojaDeEscritorio: { borderRadius: BORDER_RADIUS.lg, borderWidth: StyleSheet.hairlineWidth, paddingBottom: SPACING.sm, maxWidth: 340 },
   opcion: {
     minHeight: ALTO_DE_OPCION,
     flexDirection: 'row',
@@ -177,11 +179,11 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  texto: { flex: 1, fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
+  texto: { flex: 1, fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.medium },
   textos: { flex: 1, paddingVertical: SPACING.sm, gap: 2 },
   pista: { fontSize: FONT_SIZE.xs },
   cancelar: { minHeight: ALTO_DE_OPCION, alignItems: 'center', justifyContent: 'center' },
-  textoDeCancelar: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
+  textoDeCancelar: { fontSize: FONT_SIZE.xs },
 });
 
 export default MenuDeSeguridad;

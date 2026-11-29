@@ -501,7 +501,7 @@ check('existe el chip', desdeChip > 0 && chip.length > 0);
 /* Dónde va: bajo lo que escribes, antes de las acciones, en la publicación. */
 check('el chip va justo debajo del campo de texto', crear.indexOf('{renderTextInput()}') < crear.indexOf('{renderLugar()}'));
 check('y antes de los botones de acciones', crear.indexOf('{renderLugar()}') < crear.indexOf('{renderAcciones()}'));
-check('y antes de la previsualización de medios, como parte del post', crear.indexOf('{renderLugar()}') < crear.indexOf('{renderMediaPreview()}'));
+check('y antes de la previsualización de medios, como parte del post', crear.indexOf('{renderLugar()}') < crear.indexOf('renderMediaPreview()}'));
 
 /* Lo que ya no existe. */
 check('no existe la tarjeta antigua', !/placeChosen|renderPlace\b/.test(crear));

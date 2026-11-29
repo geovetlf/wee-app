@@ -57,11 +57,13 @@ import {
 import AvatarDisplay from '../components/avatars/AvatarDisplay';
 import EspacioDeEscritura from '../components/EspacioDeEscritura';
 import { IconoWee } from '../components/icons/IconoWee';
+import IconoDireccional from '../components/IconoDireccional';
 import type { NombreDeIcono } from '../components/icons/trazosDeWee';
 import SelectorDeEContacts from '../components/SelectorDeEContacts';
 import { notify, confirmAction } from '../utils/notify';
 import type { UbicacionPublica } from '../utils/locationPrivacy';
 import { MARCA } from '../constants/marca';
+import GrabadorDeWeel, { puedeGrabarWeel } from '../components/crear/GrabadorDeWeel';
 import { RellenoDeMarca } from '../components/GradienteDeMarca';
 
 interface MediaItem {
@@ -87,7 +89,9 @@ const CreateScreen: React.FC = () => {
   const { t, locale } = useIdioma();
   const { user } = useAuth();
   const { userProfile } = useUserProfile();
-  const { contentMaxWidth } = useResponsive();
+  const { contentMaxWidth, width: anchoDePantalla } = useResponsive();
+  /* Grabar y Subir, uno al lado del otro cuando caben holgados (tableta y escritorio); apilados en el teléfono. */
+  const opcionesEnFila = anchoDePantalla >= 640;
   const navigation = useNavigation();
   const route = useRoute();
   const { triggerScrollToTop, triggerRefresh } = useScroll();
@@ -459,7 +463,18 @@ const CreateScreen: React.FC = () => {
    * mira `postText` cuando hay encuesta.
    */
   const hasContent = postText.trim().length > 0 || attachedMedia.length > 0 || poll !== null;
-  const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid;
+  /*
+   * UN WEËL ES UN VÍDEO (decisión del dueño, 2026-11-28): «Weël tiene que ser para un vídeo: o subir un vídeo, o la
+   * cámara, se filma él y lo sube. Y la publicación sí es para que escriba». Entrar a crear un Weël —el + → Weël,
+   * «Publica sobre esto» → Weël en un titular, la fila de Weëls, Weëls…— abre PRIMERO la elección del vídeo
+   * (`renderElegirVideo`: Grabar o Subir de la galería). Sin vídeo no hay texto que escribir ni Publicar que tocar.
+   * Quien llega con el vídeo ya puesto (un resultado de Weë AI con `prefill.media`) va directo a la descripción.
+   */
+  const videoDelWeel = isWeel ? attachedMedia.find((m) => m.type === 'video') : undefined;
+  const eligiendoVideo = isWeel && !videoDelWeel;
+  const [grabadorAbierto, setGrabadorAbierto] = useState(false);
+  const sePuedeGrabar = puedeGrabarWeel();
+  const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid && (!isWeel || !!videoDelWeel);
 
   const handleClose = () => {
     navigation.goBack();
@@ -619,6 +634,75 @@ const CreateScreen: React.FC = () => {
     } catch (error) {
       notify(t('common.error'), t('composer.pickImagesFailed'));
     }
+  };
+
+  /*
+   * ─── El vídeo del Weël ──────────────────────────────────────────────────────
+   *
+   * Un único sitio decide si un vídeo vale: si pasa del tope (MAX_WEEL_SEC) se avisa con su duración real y no se
+   * pone —el mismo aviso de siempre (`notifyVideoTooLong`)—; si cabe, es EL vídeo del Weël (va solo, sin fotos).
+   * Medio segundo de margen: una grabación cortada a los 30 s por la cámara puede medir 30,2.
+   */
+  const ponerVideoDelWeel = (uri: string, segundos: number) => {
+    if (segundos > maxVideoDurationSeconds + 0.5) {
+      notifyVideoTooLong(segundos);
+      if (Platform.OS === 'web' && uri.startsWith('blob:')) URL.revokeObjectURL(uri);
+      return;
+    }
+    setAttachedMedia([{ id: `video_${Date.now()}`, type: 'video', uri }]);
+  };
+
+  /* «Subir de la galería»: SOLO vídeos, uno. En iOS el selector deja recortarlo al tope antes de volver. */
+  const elegirVideoDelWeel = async () => {
+    try {
+      if (Platform.OS === 'web') {
+        const input = document.createElement('input');
+        input.type = 'file';
+        /* MP4 o MOV: lo que el Storage de Weë acepta para un vídeo (storage.rules, videos/posts). */
+        input.accept = 'video/mp4,video/quicktime';
+        input.onchange = async (e: any) => {
+          const file: File | undefined = e.target.files?.[0];
+          if (!file) return;
+          if (!file.type.startsWith('video/')) { notify(t('composer.notAvailable'), t('composer.weelNeedsVideo')); return; }
+          const uri = URL.createObjectURL(file);
+          const duracion = await new Promise<number>((res) => {
+            const el = document.createElement('video');
+            el.preload = 'metadata';
+            el.onloadedmetadata = () => res(el.duration);
+            el.onerror = () => res(0);
+            el.src = uri;
+          });
+          ponerVideoDelWeel(uri, duracion);
+        };
+        input.click();
+        return;
+      }
+      const permiso = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permiso.granted) {
+        const otraVez = await confirmAction(t('composer.permissionsNeeded'), t('composer.galleryForVideos'), t('composer.goToSettings'), false, t);
+        if (otraVez) ImagePicker.requestMediaLibraryPermissionsAsync();
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['videos'],
+        allowsMultipleSelection: false,
+        allowsEditing: Platform.OS === 'ios',
+        videoMaxDuration: maxVideoDurationSeconds,
+        videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+      });
+      const asset = !result.canceled ? result.assets?.[0] : undefined;
+      if (!asset) return;
+      if (asset.type && asset.type !== 'video') { notify(t('composer.notAvailable'), t('composer.weelNeedsVideo')); return; }
+      ponerVideoDelWeel(asset.uri, (asset.duration || 0) / 1000);
+    } catch {
+      notify(t('common.error'), t('composer.pickImagesFailed'));
+    }
+  };
+
+  /* «Grabar»: la cámara en modo vídeo, con su contador y el tope (`components/crear/GrabadorDeWeel`). */
+  const grabarVideoDelWeel = () => {
+    if (!sePuedeGrabar) { notify(t('composer.notAvailable'), t('composer.weelRecordUnavailable')); return; }
+    setGrabadorAbierto(true);
   };
 
   // Función para tomar foto con la cámara
@@ -1044,16 +1128,17 @@ const CreateScreen: React.FC = () => {
       contentContainerStyle={styles.acciones}
       keyboardShouldPersistTaps="handled"
     >
-      <Accion icono="camara" texto={t('composer.camera')} onPress={takePhoto} apagada={Platform.OS === 'web' || sinSitioParaMedios} />
+      {/* En un Weël el vídeo ya está elegido (paso 1): Cámara, Galería y Encuesta no aplican y no se enseñan (2026-11-28). */}
+      {!isWeel && <Accion icono="camara" texto={t('composer.camera')} onPress={takePhoto} apagada={Platform.OS === 'web' || sinSitioParaMedios} />}
       {/* Una sola puerta para foto y vídeo; ya puesta, dice cuántas caben ("3/10"). */}
-      <Accion
+      {!isWeel && <Accion
         icono="galeria"
         texto={t('composer.gallery')}
         insignia={fotosPuestas > 0 ? `${fotosPuestas}/${topeImagenes}` : undefined}
         onPress={pickImageFromGallery}
         apagada={sinSitioParaMedios}
         activa={attachedMedia.length > 0}
-      />
+      />}
       {/* ËContact es el nombre universal de la función en todos los idiomas. */}
       <Accion
         icono="econtact"
@@ -1063,7 +1148,7 @@ const CreateScreen: React.FC = () => {
         insignia={econtacts.length > 0 ? String(econtacts.length) : undefined}
       />
       <Accion icono="lugar" texto={t('composer.place')} onPress={abrirUbicacion} activa={!!place || !!ubicacion} />
-      <Accion icono="encuesta" texto={t('composer.poll')} onPress={handlePollPress} activa={!!poll} />
+      {!isWeel && <Accion icono="encuesta" texto={t('composer.poll')} onPress={handlePollPress} activa={!!poll} />}
       <Accion icono="carpeta" texto={t('composer.projects')} onPress={abrirProyectos} />
     </ScrollView>
   );
@@ -1273,6 +1358,101 @@ const CreateScreen: React.FC = () => {
    * su aspa y al final está el hueco punteado para seguir añadiendo, que es
    * donde la mano lo busca.
    */
+  /*
+   * ─── Paso 1 del Weël: el vídeo ──────────────────────────────────────────────
+   *
+   * Dos caminos y nada más, con su nombre y una línea que dice qué pasa al tocarlo: Grabar (la cámara en modo
+   * vídeo, frontal, con el tope a la vista) o Subir de la galería (solo vídeos). Encima, de qué titular hablará el
+   * Weël si se vino de uno, y la regla del formato —vertical, hasta 30 s— fuera de cualquier campo (leyes de UX
+   * §2.3). En la web, si el navegador no graba en MP4, «Grabar» se queda apagado y dice por qué.
+   */
+  const OpcionDeVideo: React.FC<{ icono: NombreDeIcono; titulo: string; detalle: string; onPress: () => void; apagada?: boolean }> = ({ icono, titulo, detalle, onPress, apagada }) => (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={apagada}
+      activeOpacity={0.8}
+      style={[styles.opcionVideo, { backgroundColor: tono }, apagada && styles.accionApagada]}
+      accessibilityRole="button"
+      accessibilityLabel={titulo}
+      accessibilityHint={detalle}
+      accessibilityState={{ disabled: !!apagada }}
+    >
+      <View style={[styles.opcionVideoIcono, { backgroundColor: apagada ? theme.colors.background : tinta }]}>
+        <IconoWee name={icono} size={scale(26)} color={apagada ? theme.colors.textSecondary : sobreTinta} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[styles.opcionVideoTitulo, { color: tinta }]} numberOfLines={2}>{titulo}</Text>
+        <Text style={[styles.opcionVideoDetalle, { color: theme.colors.textSecondary }]} numberOfLines={3}>{detalle}</Text>
+      </View>
+      {/* Direccional: en árabe, hebreo y persa apunta a la izquierda. */}
+      <IconoDireccional name="chevron-forward" size={scale(20)} color={theme.colors.textSecondary} />
+    </TouchableOpacity>
+  );
+
+  const renderElegirVideo = () => (
+    <View style={styles.elegirVideo}>
+      {respondeA ? (
+        <View style={[styles.sobreTitular, { backgroundColor: tono }]}>
+          <Text style={[styles.sobreTitularTexto, { color: tinta }]} numberOfLines={3}>
+            {t('weels.motorSobre', { titular: respondeA.titular })}
+          </Text>
+        </View>
+      ) : null}
+      <Text style={[styles.elegirVideoTitulo, { color: tinta }]} accessibilityRole="header">{t('composer.weelPickTitle')}</Text>
+      <Text style={[styles.elegirVideoPie, { color: theme.colors.textSecondary }]}>
+        {t('publicar.formatoWeelDesc', { segundos: maxVideoDurationSeconds })}
+      </Text>
+      <View style={[styles.opcionesVideo, opcionesEnFila && styles.opcionesVideoAncho]}>
+        <OpcionDeVideo
+          icono="camaraCine"
+          titulo={t('composer.weelRecord')}
+          detalle={t(sePuedeGrabar ? 'composer.weelRecordDesc' : 'composer.weelRecordUnavailable', { segundos: maxVideoDurationSeconds })}
+          onPress={grabarVideoDelWeel}
+          apagada={!sePuedeGrabar}
+        />
+        <OpcionDeVideo
+          icono="galeria"
+          titulo={t('composer.weelUpload')}
+          detalle={t('composer.weelUploadDesc', { segundos: maxVideoDurationSeconds })}
+          onPress={elegirVideoDelWeel}
+        />
+      </View>
+    </View>
+  );
+
+  /*
+   * ─── Paso 2 del Weël: el vídeo elegido, grande y en vertical ────────────────
+   * Se ve y se oye antes de publicar, y «Cambiar vídeo» devuelve al paso 1 sin perder lo escrito. Un vídeo que ya es
+   * material de Weë AI (trae `assetId`) no se cambia aquí: se cambia volviendo a su resultado.
+   */
+  const renderVideoDelWeel = () => videoDelWeel ? (
+    <View style={styles.videoDelWeel}>
+      <View style={[styles.videoDelWeelMarco, { backgroundColor: '#000' }]} accessible accessibilityLabel={t('composer.weelVideoLabel')}>
+        <Video
+          source={{ uri: videoDelWeel.uri }}
+          style={StyleSheet.absoluteFill}
+          /* En la web expo-av pinta el vídeo a su tamaño natural: sin esto, uno de 1080×1920 se recorta en el marco. */
+          videoStyle={{ width: '100%', height: '100%' }}
+          resizeMode={ResizeMode.CONTAIN}
+          shouldPlay={false}
+          useNativeControls
+          isLooping
+        />
+      </View>
+      {!videoDelWeel.assetId && (
+        <TouchableOpacity
+          onPress={() => setAttachedMedia([])}
+          activeOpacity={0.7}
+          style={[styles.cambiarVideo, { backgroundColor: tono }]}
+          accessibilityRole="button"
+        >
+          <IconoWee name="recargar" size={scale(18)} color={tinta} />
+          <Text style={[styles.cambiarVideoTexto, { color: tinta }]} numberOfLines={1}>{t('composer.weelChangeVideo')}</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  ) : null;
+
   const renderMediaPreview = () => {
     if (attachedMedia.length === 0) return null;
 
@@ -1606,23 +1786,23 @@ const CreateScreen: React.FC = () => {
             campo, bajo el título que dice el tipo. Y sin promesas que no existen (§2.4): `composer.weelHint` prometía un
             watermark que Weë no pone; se dice solo el formato y el tope (clave provisional `publicar.formatoWeelDesc`).
           */}
-          {isWeel ? (
-            <Text style={[styles.kindHint, { color: theme.colors.textSecondary }]}>
-              {t('publicar.formatoWeelDesc', { segundos: maxVideoDurationSeconds })}
-            </Text>
-          ) : null}
-          {renderTextInput()}
-          {renderLugar()}
-          {renderMediaPreview()}
-          {renderPoll()}
-          {renderAcciones()}
-          {renderEContacts()}
-          {renderCrearConIA()}
-          <View style={styles.separador} />
-          {renderDestinos()}
+          {eligiendoVideo ? renderElegirVideo() : (
+            <>
+              {renderVideoDelWeel()}
+              {renderTextInput()}
+              {renderLugar()}
+              {!isWeel && renderMediaPreview()}
+              {renderPoll()}
+              {renderAcciones()}
+              {renderEContacts()}
+              {renderCrearConIA()}
+              <View style={styles.separador} />
+              {renderDestinos()}
+            </>
+          )}
         </ScrollView>
 
-        {renderPublicar()}
+        {!eligiendoVideo && renderPublicar()}
       </EspacioDeEscritura>
 
       {/* Publishing overlay con animación de pulso */}
@@ -1670,11 +1850,37 @@ const CreateScreen: React.FC = () => {
         </View>
       )}
 
+      {/* La cámara del Weël (teléfono: expo-camera; web: getUserMedia + MediaRecorder). */}
+      {isWeel && (
+        <GrabadorDeWeel
+          visible={grabadorAbierto}
+          onCerrar={() => setGrabadorAbierto(false)}
+          onListo={(uri, segundos) => { setGrabadorAbierto(false); ponerVideoDelWeel(uri, segundos); }}
+          onFallo={() => { setGrabadorAbierto(false); notify(t('common.error'), t('composer.weelRecordFailed')); }}
+        />
+      )}
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  /* El paso 1 del Weël: título, la regla del formato y dos caminos grandes (Grabar · Subir). */
+  elegirVideo: { paddingTop: SPACING.sm },
+  sobreTitular: { borderRadius: BORDER_RADIUS.lg, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.lg },
+  sobreTitularTexto: { fontSize: FONT_SIZE.sm, lineHeight: 20, fontWeight: FONT_WEIGHT.medium },
+  elegirVideoTitulo: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold, letterSpacing: -0.3 },
+  elegirVideoPie: { fontSize: FONT_SIZE.sm, marginTop: 4, marginBottom: SPACING.lg },
+  opcionesVideo: { gap: SPACING.md },
+  opcionesVideoAncho: { flexDirection: 'row' },
+  opcionVideo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 88, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, borderRadius: BORDER_RADIUS.xl },
+  opcionVideoIcono: { width: scale(52), height: scale(52), borderRadius: scale(16), alignItems: 'center', justifyContent: 'center' },
+  opcionVideoTitulo: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
+  opcionVideoDetalle: { fontSize: FONT_SIZE.sm, lineHeight: 18, marginTop: 2 },
+  /* El paso 2: el vídeo en vertical (9:16), centrado, y «Cambiar vídeo» debajo. */
+  videoDelWeel: { alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.md },
+  videoDelWeelMarco: { width: '62%', maxWidth: 280, aspectRatio: 9 / 16, borderRadius: BORDER_RADIUS.xl, overflow: 'hidden' },
+  cambiarVideo: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: SPACING.lg, borderRadius: BORDER_RADIUS.full },
+  cambiarVideoTexto: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
   entradasWite: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.sm },
   entradaWite: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999, borderWidth: 1, minHeight: 44 },
   entradaWiteTexto: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },

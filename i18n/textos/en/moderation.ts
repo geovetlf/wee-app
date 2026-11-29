@@ -49,4 +49,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'You won’t see this post anymore.',
   undoHide: 'Undo',
   hideFailed: 'We could not hide it. Please try again.',
+  hideSection: 'Hide the {{seccion}} section',
+  sectionHidden: 'You won’t see headlines from {{seccion}} anymore. You can change this in {{ajustes}}.',
 };

@@ -45,4 +45,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Та энэ нийтлэлийг цаашид харахгүй.',
   undoHide: 'Буцаах',
   hideFailed: 'Нууж чадсангүй. Дахин оролдоно уу.',
+  hideSection: '{{seccion}} хэсгийг нуух',
+  sectionHidden: 'Та цаашид {{seccion}} хэсгийн гарчгийг харахгүй. Үүнийг {{ajustes}} хэсэгт өөрчилж болно.',
 };

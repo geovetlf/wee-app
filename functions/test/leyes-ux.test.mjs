@@ -81,8 +81,11 @@ check('P3) QA-11: la flecha de la caja no crea, y el botón que cobra lleva la c
   /onEnviar=\{\(\) => undefined\}/.test(PUBLICAR) && !/onEnviar=\{c\.crear\}/.test(PUBLICAR)
   && /textoBotonCrear = precio\.estado === 'listo' && precio\.credits != null[^;]*t\('studio\.worldCreateFor', \{ credits: n\(precio\.credits\) \}\)/.test(PUBLICAR));
 const campo = CREAR.slice(CREAR.indexOf('const renderTextInput'), CREAR.indexOf('const renderTextInput') + 3000);
-check('P4) la regla del Weël va fuera del campo de texto (antes del campo, bajo el título del tipo)',
-  !/formatoWeelDesc|weelHint/.test(campo.slice(0, campo.indexOf('weels.motorSobre'))) && /\{isWeel \? \([\s\S]{0,200}publicar\.formatoWeelDesc[\s\S]{0,200}\{renderTextInput\(\)\}/.test(CREAR));
+/* Desde el 2026-11-28 (un Weël es un vídeo, decisión del dueño) la regla va en el paso 1, bajo «Elige el vídeo», antes de cualquier campo. */
+const elegirVideo = CREAR.slice(CREAR.indexOf('const renderElegirVideo'), CREAR.indexOf('const renderVideoDelWeel'));
+check('P4) la regla del Weël va fuera del campo de texto (en el paso del vídeo, bajo su título)',
+  !/formatoWeelDesc|weelHint/.test(campo.slice(0, campo.indexOf('weels.motorSobre'))) && /composer\.weelPickTitle[\s\S]{0,200}publicar\.formatoWeelDesc/.test(elegirVideo)
+  && /\{eligiendoVideo \? renderElegirVideo\(\) : \([\s\S]{0,120}\{renderTextInput\(\)\}/.test(CREAR));
 check('P5) los avisos de permiso y de mención van junto a lo que explican, no apilados en el pie',
   !/avisoPermiso|seMencionara/.test(pie) && /avisoPermiso/.test(PUBLICAR) && /seMencionara/.test(PUBLICAR));
 

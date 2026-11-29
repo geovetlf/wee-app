@@ -49,4 +49,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Você não verá mais esta publicação.',
   undoHide: 'Desfazer',
   hideFailed: 'Não conseguimos ocultar. Tente novamente.',
+  hideSection: 'Ocultar a seção {{seccion}}',
+  sectionHidden: 'Você não verá mais manchetes de {{seccion}}. Dá para mudar isso em {{ajustes}}.',
 };

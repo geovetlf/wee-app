@@ -45,4 +45,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Δεν θα βλέπεις πια αυτή τη δημοσίευση.',
   undoHide: 'Αναίρεση',
   hideFailed: 'Δεν καταφέραμε να την κρύψουμε. Δοκίμασε ξανά.',
+  hideSection: 'Απόκρυψη της ενότητας {{seccion}}',
+  sectionHidden: 'Δεν θα βλέπεις πια τίτλους από την ενότητα {{seccion}}. Μπορείς να το αλλάξεις στο {{ajustes}}.',
 };

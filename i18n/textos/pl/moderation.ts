@@ -51,4 +51,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Nie zobaczysz już tego posta.',
   undoHide: 'Cofnij',
   hideFailed: 'Nie udało się tego ukryć. Spróbuj ponownie.',
+  hideSection: 'Ukryj sekcję {{seccion}}',
+  sectionHidden: 'Nie zobaczysz już nagłówków z sekcji {{seccion}}. Możesz to zmienić w {{ajustes}}.',
 };

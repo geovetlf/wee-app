@@ -16,6 +16,7 @@
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../config/firebase';
 import { esReferenciaDeEntidad } from '../utils/identidadPublica';
+import type { NombreDeIcono } from '../components/icons/trazosDeWee';
 
 /** Las clases de objetivo que el servidor atiende hoy. El contrato nombra más; se abren allí. */
 export type ObjetivoDenunciable = 'POST' | 'COMMENT' | 'ENTITY';
@@ -37,21 +38,22 @@ export type MotivoDeReporte =
  * `functions/test/moderation.test.mjs`). `pista`, si la hay, dice qué pasa después
  * y se ve al elegir el motivo.
  */
-export const MOTIVOS_DE_REPORTE: readonly { motivo: MotivoDeReporte; clave: string; pista?: string }[] = Object.freeze([
-  { motivo: 'MINOR_SAFETY', clave: 'moderation.reasonMinor', pista: 'moderation.hintMinor' },
-  { motivo: 'SELF_HARM', clave: 'moderation.reasonSelfHarm', pista: 'moderation.hintSelfHarm' },
-  { motivo: 'VIOLENCE', clave: 'moderation.reasonViolence' },
-  { motivo: 'HATE', clave: 'moderation.reasonHate' },
-  { motivo: 'HARASSMENT', clave: 'moderation.reasonHarassment' },
-  { motivo: 'SEXUAL_CONTENT', clave: 'moderation.reasonSexual' },
-  { motivo: 'RESTRICTED_GOODS', clave: 'moderation.reasonRestrictedGoods' },
-  { motivo: 'SCAM', clave: 'moderation.reasonScam' },
-  { motivo: 'IMPERSONATION', clave: 'moderation.reasonImpersonation' },
-  { motivo: 'FALSE_INFORMATION', clave: 'moderation.reasonFalseInfo' },
-  { motivo: 'INTELLECTUAL_PROPERTY', clave: 'moderation.reasonIntellectualProperty', pista: 'moderation.hintIntellectualProperty' },
-  { motivo: 'ILLEGAL_CONTENT', clave: 'moderation.reasonIllegal' },
-  { motivo: 'SPAM', clave: 'moderation.reasonSpam' },
-  { motivo: 'OTHER', clave: 'moderation.reasonOther' },
+/* `icono`: su dibujo de línea fina (components/icons/trazosDeWee.ts), uno por motivo (diseño monocromo, 2026-11-28). */
+export const MOTIVOS_DE_REPORTE: readonly { motivo: MotivoDeReporte; clave: string; icono: NombreDeIcono; pista?: string }[] = Object.freeze([
+  { motivo: 'MINOR_SAFETY', clave: 'moderation.reasonMinor', icono: 'escudo', pista: 'moderation.hintMinor' },
+  { motivo: 'SELF_HARM', clave: 'moderation.reasonSelfHarm', icono: 'salvavidas', pista: 'moderation.hintSelfHarm' },
+  { motivo: 'VIOLENCE', clave: 'moderation.reasonViolence', icono: 'alerta' },
+  { motivo: 'HATE', clave: 'moderation.reasonHate', icono: 'prohibido' },
+  { motivo: 'HARASSMENT', clave: 'moderation.reasonHarassment', icono: 'burbuja' },
+  { motivo: 'SEXUAL_CONTENT', clave: 'moderation.reasonSexual', icono: 'ojoCerrado' },
+  { motivo: 'RESTRICTED_GOODS', clave: 'moderation.reasonRestrictedGoods', icono: 'pastilla' },
+  { motivo: 'SCAM', clave: 'moderation.reasonScam', icono: 'anzuelo' },
+  { motivo: 'IMPERSONATION', clave: 'moderation.reasonImpersonation', icono: 'perfilReal' },
+  { motivo: 'FALSE_INFORMATION', clave: 'moderation.reasonFalseInfo', icono: 'info' },
+  { motivo: 'INTELLECTUAL_PROPERTY', clave: 'moderation.reasonIntellectualProperty', icono: 'derechos', pista: 'moderation.hintIntellectualProperty' },
+  { motivo: 'ILLEGAL_CONTENT', clave: 'moderation.reasonIllegal', icono: 'balanza' },
+  { motivo: 'SPAM', clave: 'moderation.reasonSpam', icono: 'megafono' },
+  { motivo: 'OTHER', clave: 'moderation.reasonOther', icono: 'puntosH' },
 ] as const);
 
 export interface DenunciaParaEnviar {

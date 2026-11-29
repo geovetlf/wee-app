@@ -49,4 +49,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Ní fheicfidh tú an postáil seo níos mó.',
   undoHide: 'Cealaigh',
   hideFailed: 'Níorbh fhéidir linn é a chur i bhfolach. Bain triail eile as.',
+  hideSection: 'Folaigh an chuid {{seccion}}',
+  sectionHidden: 'Ní fheicfidh tú ceannlínte ó {{seccion}} níos mó. Is féidir é seo a athrú in {{ajustes}}.',
 };

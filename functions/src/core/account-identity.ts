@@ -13,8 +13,8 @@ import {
  *                    Mañana puede haber varios en la misma cuenta.
  *   ACCOUNT ID       la identidad interna de la cuenta. Opaca. No se
  *                    interpreta, no se enseña y no cambia nunca.
- *   ACCOUNT NUMBER   el número visible de la cuenta. Nueve dígitos, texto.
- *                    Se lee por teléfono; no autoriza nada.
+ *   ACCOUNT NUMBER   el número interno de la cuenta. Doce dígitos, texto,
+ *                    terminado en 00 (2026-11-28). No autoriza nada.
  *   WALLET NUMBER    el mismo número, mirado desde el dinero. No se guarda
  *                    aparte: se deriva de la cuenta.
  *   ENTITY ID        la identidad de una cara o una Página. Opaca y sin
@@ -95,68 +95,156 @@ export type AccountId = string;
 /* ── El número de cuenta ────────────────────────────────────────────────── */
 
 /**
- * EL NÚMERO VISIBLE. Nueve dígitos, SIEMPRE texto.
+ * EL NÚMERO VISIBLE. Doce dígitos, SIEMPRE texto (decisión del dueño, 2026-11-28,
+ * que sustituye a los nueve dígitos de la Fase 11.x-5A).
  *
- * Nueve porque el sistema tiene que llegar a diez millones de cuentas sin
- * volver a tocar el ancho, y con nueve caben mil millones. Texto porque los
- * ceros de delante son parte del número: `008432175` metido en un `number`
- * vuelve como 8432175, que es el número de OTRA cuenta.
+ *     BBBBBBBBBB SS
+ *     └ base ──┘ └ posición
+ *
+ * Diez dígitos de BASE, sorteados, que son de la cuenta y de nadie más, y dos de
+ * POSICIÓN que dicen qué es cada número dentro de ella:
+ *
+ *     …00         la cuenta y su billetera (Credits): ESTE es el número de cuenta
+ *     …01         el Perfil Real
+ *     …02         el Perfil Weë
+ *     …03 a …99   las Páginas (y los Perfiles Weë adicionales, que comparten el contador)
+ *
+ * Lo que se GUARDA como `accountNumber` es el que termina en `00`. Los de las
+ * entidades no se guardan: se DERIVAN con `numeroDeEntidad`, y son de uso
+ * INTERNO —la consola de administración y la pantalla del propio dueño—. Nunca
+ * en un perfil público, una publicación, una URL o un aviso: el nombre público
+ * de una entidad sigue siendo su `ent_…` opaco, porque un número derivado de la
+ * cuenta enlazaría a simple vista las dos caras de una persona.
+ *
+ * Texto porque los ceros de delante son parte del número: `000843217500` metido
+ * en un `number` vuelve como 843217500, que es otro número.
  */
 export type NumeroDeCuenta = string;
 
-export const ANCHO_DEL_NUMERO_DE_CUENTA = 9;
-export const FORMA_DEL_NUMERO_DE_CUENTA = /^[0-9]{9}$/;
+export const ANCHO_DEL_NUMERO_DE_CUENTA = 12;
+export const ANCHO_DE_LA_BASE = 10;
+export const ANCHO_DE_LA_POSICION = 2;
+export const FORMA_DEL_NUMERO_DE_CUENTA = /^[0-9]{10}00$/;
+/** Cualquier número de la familia de una cuenta: la cuenta (`00`) o una de sus entidades (`01`–`99`). */
+export const FORMA_DEL_NUMERO_INTERNO = /^[0-9]{12}$/;
+/** La posición de la cuenta y su billetera. */
+export const POSICION_DE_LA_CUENTA = '00';
+/** La última secuencia que cabe en dos dígitos: hasta 97 Páginas (03–99). */
+export const ULTIMA_SECUENCIA_DE_ENTIDAD = 99;
 
 /**
- * Los cien mil primeros quedan RESERVADOS y no se sortean: son para cuentas
- * de Weë, para soporte y para las pruebas, que así nunca chocan con una real.
+ * Las BASES que se sortean: de 1 000 000 000 a 9 999 999 999 (nueve mil
+ * millones). Todas las que empiezan por 0 quedan fuera del sorteo:
+ *
+ *   0000000000 – 0000099999   reservadas para cuentas de Weë, soporte y pruebas.
+ *   0000100000 – 0999999999   las cuentas que nacieron con nueve dígitos: su base
+ *                             es su número de siempre con un 0 delante, así que
+ *                             la migración no choca nunca con una cuenta nueva.
  */
-export const PRIMER_NUMERO_SORTEABLE = 100000;
-export const ULTIMO_NUMERO_SORTEABLE = 999999999;
-const NUMEROS_SORTEABLES = ULTIMO_NUMERO_SORTEABLE - PRIMER_NUMERO_SORTEABLE + 1;
+export const PRIMERA_BASE_SORTEABLE = 1_000_000_000;
+export const ULTIMA_BASE_SORTEABLE = 9_999_999_999;
+const BASES_SORTEABLES = ULTIMA_BASE_SORTEABLE - PRIMERA_BASE_SORTEABLE + 1;
+/** Las bases por debajo de esta son de Weë: válidas, nunca sorteadas. */
+export const BASES_RESERVADAS = 100_000;
+/** Cuántos bytes al azar hacen falta para un sorteo: 40 bits cubren los nueve mil millones con poco rechazo. */
+export const BYTES_POR_SORTEO = 5;
 
 export const esNumeroDeCuentaCanonico = (v: unknown): v is NumeroDeCuenta =>
-  typeof v === 'string' && FORMA_DEL_NUMERO_DE_CUENTA.test(v) && v !== '000000000';
+  typeof v === 'string' && FORMA_DEL_NUMERO_DE_CUENTA.test(v) && v !== '000000000000';
 
 /** Un número del rango reservado: válido, pero nunca sorteado. */
 export const esNumeroDeCuentaReservado = (v: unknown): boolean =>
-  esNumeroDeCuentaCanonico(v) && Number(v) < PRIMER_NUMERO_SORTEABLE;
+  esNumeroDeCuentaCanonico(v) && Number(v.slice(0, ANCHO_DE_LA_BASE)) < BASES_RESERVADAS;
 
 /**
- * Lo que alguien escribe → el número canónico, o nada.
+ * EL NÚMERO DE NUEVE DÍGITOS de las cuentas que nacieron antes del 2026-11-28.
+ * Se sigue LEYENDO —una cuenta así no deja de existir porque cambie el ancho—,
+ * pero no se escribe nunca más: el nacimiento solo reparte números de doce, y
+ * las que ya lo tienen pasan a doce con `numeroDeDoceDesdeElDeNueve` en la
+ * migración (`scripts/migrar-numeros-de-cuenta.mjs`).
+ */
+export const FORMA_DEL_NUMERO_HEREDADO = /^[0-9]{9}$/;
+export const esNumeroDeCuentaHeredado = (v: unknown): v is string =>
+  typeof v === 'string' && FORMA_DEL_NUMERO_HEREDADO.test(v) && v !== '000000000';
+
+/** Lo que vale en una cuenta GUARDADA: el de doce o, hasta la migración, el de nueve. */
+export const esNumeroDeCuentaGuardable = (v: unknown): v is NumeroDeCuenta =>
+  esNumeroDeCuentaCanonico(v) || esNumeroDeCuentaHeredado(v);
+
+/** El de nueve → el de doce: un 0 delante (la base) y `00` detrás (la posición de la cuenta). Determinista. */
+export const numeroDeDoceDesdeElDeNueve = (v: unknown): NumeroDeCuenta | undefined =>
+  esNumeroDeCuentaHeredado(v) ? `0${v}${POSICION_DE_LA_CUENTA}` : undefined;
+
+const sinSeparadores = (v: string): string => v.replace(/[\s.\-·  ]/g, '');
+
+/**
+ * Lo que alguien escribe → el número canónico de la CUENTA, o nada.
  *
  * Se admiten los separadores con los que la gente lo copia —espacios, guiones,
- * puntos— y nada más. NO se rellenan ceros: ocho dígitos no son un número de
- * cuenta al que le falta uno, son un número que no existe, y completarlo
- * llevaría el dinero a otra persona.
+ * puntos y el punto medio de la presentación— y nada más. NO se rellenan
+ * ceros: once dígitos no son un número de cuenta al que le falta uno, son un
+ * número que no existe, y completarlo llevaría el dinero a otra persona. Un
+ * número de ENTIDAD (`01`–`99`) tampoco es un número de cuenta: el dinero va a
+ * la cuenta, no a una de sus caras.
  */
 export const normalizarNumeroDeCuenta = (v: unknown): NumeroDeCuenta | undefined => {
   if (typeof v !== 'string') return undefined;
-  const limpio = v.replace(/[\s.\- ]/g, '');
+  const limpio = sinSeparadores(v);
   return esNumeroDeCuentaCanonico(limpio) ? limpio : undefined;
 };
 
-/** Cómo se enseña: en grupos de tres. Presentación, nunca almacenamiento. */
+/** Cómo se enseña cualquier número de doce: `0084 3217 50·00`. Presentación, nunca almacenamiento. */
+const presentar = (n: string): string => `${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8, 10)}·${n.slice(10)}`;
+
+/** El número de la cuenta, en grupos de cuatro con la posición aparte: `0084 3217 50·00`. */
 export const formatearNumeroDeCuenta = (v: unknown): string | undefined => {
   const n = normalizarNumeroDeCuenta(v);
-  return n ? `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}` : undefined;
+  return n ? presentar(n) : undefined;
 };
 
 /**
- * UN NÚMERO SORTEADO A PARTIR DE CUATRO BYTES.
+ * EL NÚMERO INTERNO DE UNA ENTIDAD: la base de la cuenta y la secuencia en dos
+ * dígitos. `numeroDeEntidad('008432175000', 2)` → `'008432175002'`.
+ *
+ * SOLO para uso interno: la consola de administración y la pantalla del propio
+ * dueño. No se guarda en ningún documento, y una prueba (`cuenta-identidad` § M)
+ * falla si aparece en `publicProfiles`, en `users`, en una publicación o en
+ * cualquier documento que lea alguien más. El nombre público de una entidad es
+ * su `ent_…`.
+ *
+ * Una cuenta que todavía tiene el número de nueve no tiene números de entidad:
+ * eso llega con la migración.
+ */
+export const numeroDeEntidad = (numeroDeCuenta: unknown, secuencia: unknown): string | undefined => {
+  const cuenta = typeof numeroDeCuenta === 'string' ? sinSeparadores(numeroDeCuenta) : undefined;
+  if (!esNumeroDeCuentaCanonico(cuenta)) return undefined;
+  if (!Number.isSafeInteger(secuencia) || (secuencia as number) < 1 || (secuencia as number) > ULTIMA_SECUENCIA_DE_ENTIDAD) return undefined;
+  return cuenta.slice(0, ANCHO_DE_LA_BASE) + String(secuencia).padStart(ANCHO_DE_LA_POSICION, '0');
+};
+
+/** Un número interno de entidad (`01`–`99`), en la misma presentación. Solo pantalla interna. */
+export const formatearNumeroDeEntidad = (v: unknown): string | undefined => {
+  if (typeof v !== 'string') return undefined;
+  const n = sinSeparadores(v);
+  return FORMA_DEL_NUMERO_INTERNO.test(n) && !n.endsWith(POSICION_DE_LA_CUENTA) ? presentar(n) : undefined;
+};
+
+/**
+ * UNA BASE SORTEADA A PARTIR DE CINCO BYTES → el número de la cuenta (`…00`).
  *
  * Sin sesgo: si los bytes caen fuera del mayor múltiplo del rango que cabe en
- * 32 bits, se devuelve `undefined` y quien llama vuelve a sortear. Repartir el
- * resto con un módulo haría más probables los primeros números del rango, y un
+ * 40 bits, se devuelve `undefined` y quien llama vuelve a sortear. Repartir el
+ * resto con un módulo haría más probables las primeras bases del rango, y un
  * sorteo con favoritos deja de ser un sorteo.
  */
 export const sortearNumeroDeCuenta = (bytes: Uint8Array | readonly number[]): NumeroDeCuenta | undefined => {
   const b = Array.from(bytes ?? []);
-  if (b.length < 4 || b.some((x) => !Number.isInteger(x) || x < 0 || x > 255)) return undefined;
-  const valor = ((b[0] * 256 + b[1]) * 256 + b[2]) * 256 + b[3];
-  const tope = Math.floor(4294967296 / NUMEROS_SORTEABLES) * NUMEROS_SORTEABLES;
+  if (b.length < BYTES_POR_SORTEO || b.some((x) => !Number.isInteger(x) || x < 0 || x > 255)) return undefined;
+  let valor = 0;
+  for (let i = 0; i < BYTES_POR_SORTEO; i++) valor = valor * 256 + b[i];
+  const tope = Math.floor(2 ** (8 * BYTES_POR_SORTEO) / BASES_SORTEABLES) * BASES_SORTEABLES;
   if (valor >= tope) return undefined;
-  return String(PRIMER_NUMERO_SORTEABLE + (valor % NUMEROS_SORTEABLES)).padStart(ANCHO_DEL_NUMERO_DE_CUENTA, '0');
+  return String(PRIMERA_BASE_SORTEABLE + (valor % BASES_SORTEABLES)) + POSICION_DE_LA_CUENTA;
 };
 
 /* ── El identificador de una entidad ────────────────────────────────────── */
@@ -215,7 +303,11 @@ export interface CuentaWee {
   contract: VersionDelContratoDeCuenta;
   /** Opaco. Hoy, el uid del principal que la fundó. */
   accountId: AccountId;
-  /** Nueve dígitos. Inmutable desde que se asigna. */
+  /**
+   * Doce dígitos terminados en `00` (desde 2026-11-28). Las cuentas nacidas antes
+   * guardan todavía el de nueve hasta su migración: se leen, nunca se escriben.
+   * Inmutable salvo por esa migración, que conserva la base (`numeroDeDoceDesdeElDeNueve`).
+   */
   accountNumber: NumeroDeCuenta;
   status: EstadoDeCuenta;
   /** Quién la fundó. Historia, no autorización: quién manda hoy lo dice la membresía. */
@@ -223,9 +315,10 @@ export interface CuentaWee {
   /** La entidad del Perfil Real. Nace con la cuenta. */
   realProfileEntityId: EntityId;
   /**
-   * La del PRIMER Perfil Weë, el de la secuencia 2, si ya existe. Es la ranura
-   * de la cara heredada y se conserva aunque se retire, para que la secuencia 2
-   * no se vuelva a dar. Los alter egos nuevos NO la ocupan: van en las listas.
+   * La del PRIMER Perfil Weë, el de la secuencia 2 (número interno …02), si ya
+   * existe. La ocupa la cara heredada o, desde 2026-11-28, el primer alter ego de
+   * una cuenta que no la tenga; se conserva aunque se retire, para que la
+   * secuencia 2 no se vuelva a dar. Los siguientes van al contador común.
    */
   weeProfileEntityId?: EntityId;
   /**
@@ -315,7 +408,7 @@ export const cuentaWeeValida = (c: CuentaWee | undefined): boolean =>
   !!c && typeof c === 'object'
   && versionLeida(c.contract)
   && esIdDeCuenta(c.accountId)
-  && esNumeroDeCuentaCanonico(c.accountNumber)
+  && esNumeroDeCuentaGuardable(c.accountNumber)
   && (ESTADOS_DE_CUENTA as readonly string[]).includes(c.status)
   && esIdDePrincipal(c.foundingPrincipalId)
   && esIdDeEntidad(c.realProfileEntityId)
@@ -341,6 +434,7 @@ export const entidadDeCuentaValida = (e: EntidadDeCuenta | undefined): boolean =
   && esIdDeEntidad(e.entityId)
   && esIdDeCuenta(e.ownerAccountId)
   && esTipoDeEntidad(e.entityType)
+  && esEntero(e.entitySequence) && e.entitySequence <= ULTIMA_SECUENCIA_DE_ENTIDAD
   && entidadValida({
     contract: IDENTITY_CONTRACT_VERSION,
     entityId: e.entityId, entityType: e.entityType, entitySequence: e.entitySequence,
@@ -449,7 +543,7 @@ export const asegurarCuenta = async (
 
     let numero: NumeroDeCuenta | undefined;
     for (let i = 0; i < SORTEOS_POR_INTENTO && !numero; i++) {
-      const candidato = sortearNumeroDeCuenta(azar.bytes(4));
+      const candidato = sortearNumeroDeCuenta(azar.bytes(BYTES_POR_SORTEO));
       if (!candidato) continue;
       if (!(await tx.numeroTomado(candidato))) numero = candidato;
     }
@@ -490,7 +584,7 @@ export const asegurarCuenta = async (
       createdAt: datos.at,
       updatedAt: datos.at,
     });
-    if (!cuentaWeeValida(cuenta) || !entidadDeCuentaValida(entidadReal) || !membresiaValida(membresia)) {
+    if (!esNumeroDeCuentaCanonico(cuenta.accountNumber) || !cuentaWeeValida(cuenta) || !entidadDeCuentaValida(entidadReal) || !membresiaValida(membresia)) {
       throw new Error('asegurarCuenta: lo que iba a guardarse no cumple el contrato');
     }
 
@@ -589,7 +683,7 @@ export const asegurarEntidadDeCaraWee = async (
  * UNA PÁGINA DE LA CUENTA. Reservado: no hay producto detrás todavía.
  *
  * La secuencia sale del contador de la propia cuenta y NO se reutiliza cuando
- * una Página se retira: «la Página 4 de la cuenta 008432175» tiene que querer
+ * una Página se retira: «la Página 4 de la cuenta 0084 3217 50·00» tiene que querer
  * decir lo mismo dentro de cinco años, también en un registro de soporte.
  * `clave` hace la creación idempotente: la misma petición repetida devuelve la
  * misma Página en vez de abrir otra.
@@ -613,6 +707,8 @@ export const crearPagina = async (
       return { entidad, creada: false };
     }
     const secuencia = Math.max(cuenta.nextPageSequence, PRIMERA_SECUENCIA_DE_PAGE);
+    /* Dos dígitos de posición: de la 03 a la 99. La 100 no tiene número, así que no se crea. */
+    if (secuencia > ULTIMA_SECUENCIA_DE_ENTIDAD) throw new Error('crearPagina: la cuenta no tiene más secuencias libres');
     const entityId = idDeEntidadDesdeBytes(azar.bytes(LARGO_SORTEADO_DEL_ID_DE_ENTIDAD));
     if (!entityId) throw new Error('crearPagina: no se pudo formar el identificador');
     const entidad: EntidadDeCuenta = Object.freeze({
@@ -733,7 +829,8 @@ const perfilesWeeVivos = async (
  *
  * En UNA transacción, idempotente por `clave` como `crearPagina`:
  *   1. comprueba el límite (la cara heredada viva cuenta);
- *   2. toma la secuencia del contador común `nextPageSequence` (≥3, nunca se reutiliza);
+ *   2. toma la secuencia 2 si su ranura está libre (2026-11-28: el primer Perfil Weë es el 02);
+ *      si no, la del contador común `nextPageSequence` (3–99, nunca se reutiliza);
  *   3. crea la entidad WEE_PROFILE, ACTIVE, con `profileRef.uid == entityId`;
  *   4. crea `users/{entityId}` con el perfil que construye `perfilDe`;
  *   5. añade el uid a `identidadesWee` y la entidad a `weeProfileEntityIds`.
@@ -744,7 +841,7 @@ const perfilesWeeVivos = async (
  * al identificador sorteado y que no lleve ningún vínculo con la cuenta —el
  * documento de `users` se lee en público—.
  *
- * `weeProfileEntityId` no se toca: es la ranura de la secuencia 2.
+ * `weeProfileEntityId` solo se escribe cuando el alter ego ocupa la secuencia 2.
  */
 export const crearAlterEgo = async (
   almacen: AlmacenDeCuentas,
@@ -782,7 +879,15 @@ export const crearAlterEgo = async (
     const { identidades, entidades } = await perfilesWeeVivos(tx, cuenta, datos.perfilHeredado);
     if (identidades.length >= limite) throw new AlterEgoRechazado('limite-alcanzado');
 
-    const secuencia = Math.max(cuenta.nextPageSequence, PRIMERA_SECUENCIA_DE_PAGE);
+    /*
+     * EL PRIMER PERFIL WEË ES EL 02 (decisión del dueño, 2026-11-28). Si la ranura de la secuencia 2 está libre —la
+     * cuenta no la ha dado nunca y no hay una cara heredada esperándola—, el alter ego la ocupa: así la cuenta nueva
+     * queda 00 cuenta · 01 Perfil Real · 02 Perfil Weë. Si ya se dio (aunque esté retirada) o la espera la cara
+     * heredada, va al contador común desde la 3, como siempre. La 2 no se reutiliza nunca.
+     */
+    const ranuraLibre = !cuenta.weeProfileEntityId && identidades.length === 0;
+    const secuencia = ranuraLibre ? SECUENCIA_DE_PERFIL_WEE : Math.max(cuenta.nextPageSequence, PRIMERA_SECUENCIA_DE_PAGE);
+    if (secuencia > ULTIMA_SECUENCIA_DE_ENTIDAD) throw new AlterEgoRechazado('limite-alcanzado');
     const entityId = idDeEntidadDesdeBytes(azar.bytes(LARGO_SORTEADO_DEL_ID_DE_ENTIDAD));
     if (!entityId) throw new Error('crearAlterEgo: no se pudo formar el identificador');
 
@@ -811,7 +916,7 @@ export const crearAlterEgo = async (
     tx.guardarOperacion(datos.accountId, datos.clave, entityId, datos.at);
     tx.actualizarCuenta(datos.accountId, {
       contract: ACCOUNT_IDENTITY_CONTRACT_VERSION,
-      nextPageSequence: secuencia + 1,
+      ...(ranuraLibre ? { weeProfileEntityId: entityId } : { nextPageSequence: secuencia + 1 }),
       identidadesWee: [...identidades, entityId],
       weeProfileEntityIds: [...entidades, entityId],
       updatedAt: datos.at,
@@ -930,6 +1035,65 @@ export const buscarCuentaPorNumero = async (
  */
 export const vistaPublicaDeEntidad = (e: EntidadDeCuenta): { entityId: EntityId; entityType: EntityType; status: EntityStatus } =>
   Object.freeze({ entityId: e.entityId, entityType: e.entityType, status: e.status });
+
+/**
+ * LA FICHA INTERNA DE UNA CUENTA: lo que verán la consola de administración y
+ * la pantalla del propio dueño (decisión del dueño, 2026-11-28). Es lo ÚNICO
+ * que junta la cuenta con los números de sus entidades, y por eso no se guarda
+ * en ningún sitio: se compone al leer, desde la cuenta y sus entidades.
+ *
+ * Nunca viaja a un documento público, a una publicación, a una URL ni a un
+ * aviso; `cuenta-identidad` § M lo vigila.
+ */
+export interface FichaInternaDeCuenta {
+  accountId: AccountId;
+  /** El guardado: doce dígitos (`…00`) o, hasta la migración, el de nueve. */
+  accountNumber: NumeroDeCuenta;
+  /** `0084 3217 50·00`, o el de nueve tal cual si aún no se migró. */
+  accountNumberFormateado: string;
+  /** La billetera: el mismo número. Una cuenta, un número, una economía. */
+  walletNumber: NumeroDeCuenta;
+  /** true mientras la cuenta tenga el número de nueve. */
+  pendienteDeMigrar: boolean;
+  status: EstadoDeCuenta;
+  entidades: ReadonlyArray<{
+    entityId: EntityId;
+    entityType: EntityType;
+    entitySequence: number;
+    status: EntityStatus;
+    /** `…01`, `…02`, `…03`…; ausente mientras la cuenta no tenga el número de doce. */
+    numero?: string;
+    numeroFormateado?: string;
+  }>;
+}
+
+export const fichaInternaDeCuenta = (
+  cuenta: CuentaWee | undefined,
+  entidades: readonly EntidadDeCuenta[],
+): FichaInternaDeCuenta | undefined => {
+  if (!cuenta || !cuentaWeeValida(cuenta)) return undefined;
+  const pendiente = !esNumeroDeCuentaCanonico(cuenta.accountNumber);
+  const propias = entidades
+    .filter((e) => entidadDeCuentaValida(e) && e.ownerAccountId === cuenta.accountId)
+    .slice()
+    .sort((a, b) => a.entitySequence - b.entitySequence)
+    .map((e) => {
+      const numero = numeroDeEntidad(cuenta.accountNumber, e.entitySequence);
+      return Object.freeze({
+        entityId: e.entityId, entityType: e.entityType, entitySequence: e.entitySequence, status: e.status,
+        ...(numero ? { numero, numeroFormateado: formatearNumeroDeEntidad(numero) } : {}),
+      });
+    });
+  return Object.freeze({
+    accountId: cuenta.accountId,
+    accountNumber: cuenta.accountNumber,
+    accountNumberFormateado: formatearNumeroDeCuenta(cuenta.accountNumber) ?? cuenta.accountNumber,
+    walletNumber: cuenta.accountNumber,
+    pendienteDeMigrar: pendiente,
+    status: cuenta.status,
+    entidades: Object.freeze(propias),
+  });
+};
 
 /** El tipo que CORRESPONDE a una secuencia al crear. Nunca sirve para clasificar lo ya guardado. */
 export const tipoQueTocaPorSecuencia = tipoPorSecuencia;

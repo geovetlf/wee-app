@@ -1123,7 +1123,7 @@ console.log('\n── R4 · Fraude y riesgo — ARQUITECTURA LISTA, POLÍTICA NO
 
 console.log('\n── R5 · Cuenta, billetera y entidad — SEAM DE IDENTITY ──');
 {
-  const c = { ...cuenta(), accountNumber: '008432175', credits: 430 };
+  const c = { ...cuenta(), accountNumber: '008432175000', credits: 430 };
   const w = core.billeteraDe(c);
 
   check('195) la cuenta y la billetera comparten número y NO son el mismo objeto',
@@ -1132,9 +1132,9 @@ console.log('\n── R5 · Cuenta, billetera y entidad — SEAM DE IDENTITY ─
     'mismo referente, dos dominios: de quién es el dinero vs dónde está el saldo');
   check('196) la billetera se DEDUCE de la cuenta: no hay un segundo saldo que sincronizar',
     w.credits === c.credits && !/walletCredits|saldoDeBilletera|syncWallet/i.test(codigoCore));
-  check('197) el número es TEXTO de nueve dígitos, con sus ceros delante', (() => {
-    const n = '008432175';
-    return core.esNumeroDeCuentaCanonico(n) && n.length === 9 && String(Number(n)) !== n;
+  check('197) el número es TEXTO de doce dígitos (…00, 2026-11-28), con sus ceros delante', (() => {
+    const n = '008432175000';
+    return core.esNumeroDeCuentaCanonico(n) && n.length === 12 && String(Number(n)) !== n;
   })(), 'meterlo en un número le quita los ceros y lo convierte en otra cosa');
   check('198) y NO autoriza nada: no aparece en ninguna comprobación de propiedad',
     !/accountNumber ?===|walletNumber ?===/.test(sinComentarios(leer(`${DIR}/account.ts`))),

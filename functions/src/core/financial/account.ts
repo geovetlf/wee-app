@@ -78,7 +78,7 @@ export interface AccountLifetime {
  * `core/identity.ts` para las entidades y la propiedad, y
  * `core/account-identity.ts` para la cuenta y su número.
  *
- * El número de cuenta es `NumeroDeCuenta`: nueve dígitos, texto, el mismo tipo
+ * El número de cuenta es `NumeroDeCuenta`: doce dígitos (…00), texto, el mismo tipo
  * que asigna el nacimiento de la cuenta. Antes era un `AccountNumber` de cuatro
  * a veinte dígitos, retirado en la Fase 11.x-5A junto con el contador global
  * que lo repartía. El Financial Core NO cambia por esto: sigue sin generar

@@ -173,16 +173,16 @@ console.log('\n── C · El número de cuenta: se sortea, y ya no vive aquí �
   check('14) el número de cuenta ya no se forma desde una posición de una serie',
     core.numeroDeCuentaDesde === undefined && core.FORMA_DE_NUMERO_DE_CUENTA === undefined
     && !/AccountNumber|numeroDeCuentaDesde/.test(FUENTE_IDENTITY));
-  check('15) el número canónico son nueve dígitos, texto, y con sus ceros delante',
-    core.esNumeroDeCuentaCanonico('008432175') && core.ANCHO_DEL_NUMERO_DE_CUENTA === 9
-    && !core.esNumeroDeCuentaCanonico('8432175') && !core.esNumeroDeCuentaCanonico(8432175)
-    && !core.esNumeroDeCuentaCanonico('000000000'));
+  check('15) el número canónico son doce dígitos terminados en 00, texto, y con sus ceros delante (2026-11-28)',
+    core.esNumeroDeCuentaCanonico('008432175000') && core.ANCHO_DEL_NUMERO_DE_CUENTA === 12
+    && !core.esNumeroDeCuentaCanonico('8432175000') && !core.esNumeroDeCuentaCanonico(8432175000)
+    && !core.esNumeroDeCuentaCanonico('000000000000') && !core.esNumeroDeCuentaCanonico('008432175001'));
   check('16) lo corto NO se rellena con ceros: sería el número de otra cuenta',
-    core.normalizarNumeroDeCuenta('8432175') === undefined
-    && core.normalizarNumeroDeCuenta('008 432 175') === '008432175');
+    core.normalizarNumeroDeCuenta('8432175000') === undefined
+    && core.normalizarNumeroDeCuenta('0084 3217 50·00') === '008432175000');
   check('17) se sortea sin sesgo a partir de bytes, no de una posición',
-    core.sortearNumeroDeCuenta([0, 0, 0, 0]) === '000100000'
-    && core.sortearNumeroDeCuenta([1, 2, 3]) === undefined);
+    core.sortearNumeroDeCuenta([0, 0, 0, 0, 0]) === '100000000000'
+    && core.sortearNumeroDeCuenta([1, 2, 3, 4]) === undefined);
 
   /* 18 · El Core sigue sin repartir nada con estado: ni contador, ni serie. */
   check('18) el Core NO asigna la siguiente posición — eso tiene estado',

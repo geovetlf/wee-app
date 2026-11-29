@@ -50,4 +50,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Anda tidak akan melihat postingan ini lagi.',
   undoHide: 'Urungkan',
   hideFailed: 'Kami tidak dapat menyembunyikannya. Coba lagi.',
+  hideSection: 'Sembunyikan bagian {{seccion}}',
+  sectionHidden: 'Anda tidak akan melihat judul berita dari {{seccion}} lagi. Anda dapat mengubahnya di {{ajustes}}.',
 };

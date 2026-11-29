@@ -52,4 +52,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: 'Þú sérð ekki þessa færslu lengur.',
   undoHide: 'Afturkalla',
   hideFailed: 'Ekki tókst að fela þetta. Reyndu aftur.',
+  hideSection: 'Fela hlutann {{seccion}}',
+  sectionHidden: 'Þú sérð ekki lengur fyrirsagnir úr {{seccion}}. Þú getur breytt þessu í {{ajustes}}.',
 };

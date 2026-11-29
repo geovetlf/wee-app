@@ -167,15 +167,22 @@ check('F4 · exportada, en el mapa de funciones y SIN desplegar', /export \{ mot
     && /request\.resource\.data\.pais is string && request\.resource\.data\.pais\.size\(\) == 2/.test(leer('firestore.rules')));
 }
 
-/* ── J. Denunciar en los Weëls (2026-11-27): lo de la gente sí se denuncia; los titulares de Weë no se moderan ── */
+/* ── J. Denunciar en los Weëls (2026-11-27) y en los titulares (decisión del dueño del 2026-11-28: también se reportan) ── */
 {
   const reels = leer('screens/ReelsScreen.tsx');
   /* 2026-11-28: el ⋯ del Weël abre el menú común (MenuDeSeguridad → la hoja única ReportSheet), como en el resto de Weë. */
   check('J1 · la pantalla de Weëls tiene «Denunciar» (menú común → hoja única ReportSheet, tipo POST), solo con sesión y nunca en el propio',
     /import MenuDeSeguridad from '\.\.\/components\/MenuDeSeguridad';/.test(reels) && /user && !esMio && post\.id \?/.test(reels)
-    && /denuncia=\{esTitular \? null : \{ type: 'POST', id: post\.id \}\}/.test(reels) && /surface="weels"/.test(reels)
+    && /denuncia=\{\{ type: 'POST', id: post\.id \}\}/.test(reels) && /surface="weels"/.test(reels)
     && /<ReportSheet/.test(leer('components/MenuDeSeguridad.tsx')));
-  check('J2 · la tarjeta del titular NO lleva «Denunciar» (decisión del dueño: los titulares no se moderan)', !/ReportSheet/.test(leer('components/motores/TarjetaDeTitular.tsx')));
+  /*
+   * 2026-11-28, el dueño: «No tiene que decir no quiero ver esto nomás. También tiene que haber la opción de reportar…
+   * ¿qué tal si alguien publica algo de los Beatles con su música?». Sustituye al J2 anterior («los titulares no se moderan»).
+   * La tarjeta no monta una segunda hoja: su ⋯ abre el menú de PostCard, donde está Denunciar.
+   */
+  check('J2 · el titular SÍ se denuncia: su ⋯ abre el menú de PostCard (con Denunciar), sin una segunda hoja en la tarjeta',
+    !/ReportSheet/.test(leer('components/motores/TarjetaDeTitular.tsx')) && /onMasOpciones=\{\(\) => setMenuVisible\(true\)\}/.test(leer('components/PostCard.tsx'))
+    && /const puedeDenunciar = esAjena;/.test(leer('components/PostCard.tsx')));
 }
 
 /* ── K. Cada país, sus titulares en su idioma (decisión del dueño, 2026-11-27) ── */

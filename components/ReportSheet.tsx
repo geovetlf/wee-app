@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { IconoWee } from './icons/IconoWee';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../contexts/ThemeContext';
 import { useT } from '../contexts/IdiomaContext';
@@ -38,7 +38,10 @@ import {
  *
  * En el teléfono, la misma hoja inferior que el botón + (`CreateSheet`). En
  * escritorio, el mismo contenido centrado como diálogo. El motivo elegido se
- * marca con un icono además del color, y con movimiento reducido no se desliza.
+ * marca con un visto además del peso de la letra, y con movimiento reducido no se desliza.
+ *
+ * Desde el 2026-11-28 es MONOCROMA (petición del dueño): blanco y negro, letra pequeña, filas finas con un icono de
+ * línea por motivo (`IconoWee`) y el botón de enviar como un contorno, nunca un relleno de color.
  */
 export interface ObjetivoDeLaDenuncia {
   type: ObjetivoDenunciable;
@@ -130,6 +133,16 @@ const ReportSheet: React.FC<ReportSheetProps> = ({ visible, onClose, objetivo, s
   const terminado = paso === 'recibido' || paso === 'duplicado';
   const ocupado = paso === 'enviando';
 
+  /*
+   * DISEÑO MONOCROMO (dueño, 2026-11-28: «blanco y negro, letra elegante, chiquita, con iconos SVG, sin botones
+   * amarillos»). Tinta y fondo salen del tema —blanco con texto #1F2937, o la versión oscura con el Perfil Weë—; los
+   * grises, del secundario y del borde. Ningún botón relleno de color: enviar es un contorno fino.
+   */
+  const tinta = theme.colors.text;
+  const gris = theme.colors.textSecondary;
+  const linea = theme.colors.border;
+  const puedeEnviar = !!motivo && !ocupado;
+
   return (
     <Modal
       visible={visible}
@@ -145,68 +158,66 @@ const ReportSheet: React.FC<ReportSheetProps> = ({ visible, onClose, objetivo, s
             styles.hoja,
             isDesktop ? styles.hojaDeEscritorio : { paddingBottom: Math.max(insets.bottom, SPACING.lg) },
             sentido,
-            { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
+            { backgroundColor: theme.colors.background, borderColor: linea },
           ]}
         >
-          {!isDesktop && <View style={[styles.asa, { backgroundColor: theme.colors.border }]} />}
+          {!isDesktop && <View style={[styles.asa, { backgroundColor: linea }]} />}
 
           {terminado ? (
             <View style={styles.resultado} accessibilityLiveRegion="polite">
-              <Ionicons name="checkmark-circle-outline" size={scale(44)} color={theme.colors.text} />
-              <Text style={[styles.titulo, sentidoDelTexto, styles.centrado, { color: theme.colors.text }]} accessibilityRole="header">
+              <View style={[styles.sello, { borderColor: tinta }]}>
+                <IconoWee name="visto" size={scale(22)} color={tinta} />
+              </View>
+              <Text style={[styles.titulo, sentidoDelTexto, styles.centrado, { color: tinta }]} accessibilityRole="header">
                 {t(paso === 'duplicado' ? 'moderation.duplicateTitle' : 'moderation.successTitle')}
               </Text>
-              <Text style={[styles.subtitulo, sentidoDelTexto, styles.centrado, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.subtitulo, sentidoDelTexto, styles.centrado, { color: gris }]}>
                 {t(paso === 'duplicado' ? 'moderation.duplicateBody' : 'moderation.successBody')}
               </Text>
               <TouchableOpacity
-                style={[styles.boton, styles.ancho, { backgroundColor: theme.colors.text }]}
+                style={[styles.boton, styles.ancho, { borderColor: tinta }]}
                 onPress={onClose}
-                activeOpacity={0.85}
+                activeOpacity={0.6}
                 accessibilityRole="button"
                 accessibilityLabel={t('common.done')}
               >
-                <Text style={[styles.textoDelBoton, { color: theme.colors.background }]}>{t('common.done')}</Text>
+                <Text style={[styles.textoDelBoton, { color: tinta }]}>{t('common.done')}</Text>
               </TouchableOpacity>
             </View>
           ) : (
             <>
               <View style={styles.titulos}>
-                <Text style={[styles.titulo, sentidoDelTexto, { color: theme.colors.text }]} accessibilityRole="header">{t('moderation.report')}</Text>
-                <Text style={[styles.subtitulo, sentidoDelTexto, { color: theme.colors.textSecondary }]}>{t('moderation.subtitle')}</Text>
+                <Text style={[styles.titulo, sentidoDelTexto, { color: tinta }]} accessibilityRole="header">{t('moderation.report')}</Text>
+                <Text style={[styles.subtitulo, sentidoDelTexto, { color: gris }]}>{t('moderation.subtitle')}</Text>
               </View>
 
-              <Text style={[styles.etiqueta, sentidoDelTexto, { color: theme.colors.textSecondary }]}>{t('moderation.chooseReason')}</Text>
+              <Text style={[styles.etiqueta, sentidoDelTexto, { color: gris }]}>{t('moderation.chooseReason')}</Text>
               <ScrollView
-                style={{ maxHeight: Math.max(scale(200), Math.round(height * 0.46)) }}
-                contentContainerStyle={styles.motivos}
+                style={[styles.lista, { maxHeight: Math.max(scale(200), Math.round(height * 0.46)), borderTopColor: linea }]}
                 accessibilityRole="radiogroup"
                 accessibilityLabel={t('moderation.chooseReason')}
                 keyboardShouldPersistTaps="handled"
               >
-                {MOTIVOS_DE_REPORTE.map(({ motivo: m, clave }) => {
+                {MOTIVOS_DE_REPORTE.map(({ motivo: m, clave, icono }) => {
                   const elegido = motivo === m;
                   return (
                     <TouchableOpacity
                       key={m}
-                      style={[
-                        styles.motivo,
-                        { borderColor: elegido ? theme.colors.text : theme.colors.border, backgroundColor: elegido ? theme.colors.surface : 'transparent' },
-                      ]}
+                      style={[styles.motivo, sentido, { borderBottomColor: linea }]}
                       onPress={() => { if (!ocupado) setMotivo(m); }}
                       disabled={ocupado}
-                      activeOpacity={0.8}
+                      activeOpacity={0.6}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: elegido, checked: elegido, disabled: ocupado }}
                       aria-checked={elegido}
                       accessibilityLabel={t(clave)}
                     >
-                      <Text style={[styles.textoDelMotivo, sentidoDelTexto, { color: theme.colors.text }]}>{t(clave)}</Text>
-                      <Ionicons
-                        name={elegido ? 'radio-button-on' : 'radio-button-off'}
-                        size={scale(20)}
-                        color={elegido ? theme.colors.text : theme.colors.textSecondary}
-                      />
+                      <IconoWee name={icono} size={scale(18)} color={elegido ? tinta : gris} />
+                      <Text style={[styles.textoDelMotivo, sentidoDelTexto, { color: tinta }, elegido && styles.textoElegido]}>{t(clave)}</Text>
+                      {/* La elección no depende solo del peso de la letra: lleva su marca de visto. */}
+                      <View style={styles.marca}>
+                        {elegido ? <IconoWee name="visto" size={scale(18)} color={tinta} /> : null}
+                      </View>
                     </TouchableOpacity>
                   );
                 })}
@@ -214,39 +225,39 @@ const ReportSheet: React.FC<ReportSheetProps> = ({ visible, onClose, objetivo, s
 
               {/* Qué pasa después, solo en los motivos que lo necesitan (un menor o alguien en peligro, una obra ajena). */}
               {!!pista && (
-                <View style={[styles.pista, sentido, { backgroundColor: theme.colors.surface }]} accessibilityLiveRegion="polite">
-                  <Ionicons name="information-circle-outline" size={scale(18)} color={theme.colors.textSecondary} />
-                  <Text style={[styles.subtitulo, styles.textoDeLaPista, sentidoDelTexto, { color: theme.colors.text }]}>{t(pista)}</Text>
+                <View style={[styles.pista, sentido]} accessibilityLiveRegion="polite">
+                  <IconoWee name="info" size={scale(16)} color={gris} />
+                  <Text style={[styles.textoDeLaPista, sentidoDelTexto, { color: gris }]}>{t(pista)}</Text>
                 </View>
               )}
 
               {paso === 'fallo' && (
-                <View style={[styles.aviso, { borderColor: theme.colors.error }]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-                  <Ionicons name="alert-circle-outline" size={scale(18)} color={theme.colors.error} />
+                <View style={[styles.aviso, sentido, { borderColor: tinta }]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+                  <IconoWee name="alerta" size={scale(16)} color={tinta} />
                   <View style={styles.textosDelAviso}>
-                    <Text style={[styles.tituloDelAviso, sentidoDelTexto, { color: theme.colors.text }]}>{t('moderation.errorTitle')}</Text>
-                    <Text style={[styles.subtitulo, sentidoDelTexto, { color: theme.colors.textSecondary }]}>{t(CLAVE_DEL_FALLO[fallo])}</Text>
+                    <Text style={[styles.tituloDelAviso, sentidoDelTexto, { color: tinta }]}>{t('moderation.errorTitle')}</Text>
+                    <Text style={[styles.textoDeLaPista, sentidoDelTexto, { color: gris }]}>{t(CLAVE_DEL_FALLO[fallo])}</Text>
                   </View>
                 </View>
               )}
 
               <TouchableOpacity
-                style={[styles.boton, { backgroundColor: theme.colors.text, opacity: !motivo || ocupado ? 0.45 : 1 }]}
+                style={[styles.boton, { borderColor: puedeEnviar ? tinta : linea }]}
                 onPress={enviar}
                 disabled={!motivo || ocupado}
-                activeOpacity={0.85}
+                activeOpacity={0.6}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: !motivo || ocupado, busy: ocupado }}
                 aria-busy={ocupado}
                 accessibilityLabel={ocupado ? t('moderation.sending') : t('moderation.send')}
               >
                 {ocupado
-                  ? <ActivityIndicator color={theme.colors.background} />
-                  : <Text style={[styles.textoDelBoton, { color: theme.colors.background }]}>{t('moderation.send')}</Text>}
+                  ? <ActivityIndicator color={tinta} />
+                  : <Text style={[styles.textoDelBoton, { color: puedeEnviar ? tinta : gris }]}>{t('moderation.send')}</Text>}
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.cancelar} onPress={cerrar} disabled={ocupado} accessibilityRole="button" accessibilityLabel={t('common.cancel')}>
-                <Text style={[styles.textoDeCancelar, { color: theme.colors.textSecondary }]}>{t('common.cancel')}</Text>
+                <Text style={[styles.textoDeCancelar, { color: gris }]}>{t('common.cancel')}</Text>
               </TouchableOpacity>
             </>
           )}
@@ -268,105 +279,116 @@ const styles = StyleSheet.create({
   },
   fondo: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(31,41,55,0.45)',
+    backgroundColor: 'rgba(17,17,17,0.40)',
   },
   hoja: {
     borderTopLeftRadius: BORDER_RADIUS.xl,
     borderTopRightRadius: BORDER_RADIUS.xl,
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.sm,
-    gap: SPACING.md,
-    maxWidth: 520,
+    gap: SPACING.sm,
+    maxWidth: 480,
     width: '100%',
     alignSelf: 'center',
   },
   hojaDeEscritorio: {
-    borderRadius: BORDER_RADIUS.xl,
-    borderWidth: 1,
+    borderRadius: BORDER_RADIUS.lg,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingTop: SPACING.lg,
     paddingBottom: SPACING.lg,
-    maxWidth: 440,
+    maxWidth: 420,
   },
   asa: {
-    width: scale(40),
-    height: scale(4),
-    borderRadius: scale(2),
+    width: scale(36),
+    height: 3,
+    borderRadius: 2,
     alignSelf: 'center',
+    marginBottom: SPACING.xs,
   },
   titulos: {
-    gap: scale(2),
+    gap: 2,
   },
   titulo: {
-    fontSize: FONT_SIZE.lg,
-    fontWeight: FONT_WEIGHT.bold,
+    fontSize: FONT_SIZE.md,
+    fontWeight: FONT_WEIGHT.semibold,
   },
   subtitulo: {
-    fontSize: FONT_SIZE.sm,
+    fontSize: FONT_SIZE.xs,
+    lineHeight: Math.round(FONT_SIZE.xs * 1.45),
   },
   centrado: {
     textAlign: 'center',
   },
   etiqueta: {
     fontSize: FONT_SIZE.xs,
-    fontWeight: FONT_WEIGHT.semibold,
+    marginTop: SPACING.xs,
   },
-  motivos: {
-    gap: SPACING.xs,
+  lista: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   motivo: {
     minHeight: ALTO_DE_OPCION,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: SPACING.md,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1,
+    paddingVertical: SPACING.xs,
+    /* Aire al final para que la marca de visto no choque con la barra de desplazamiento (lado lógico: vale en RTL). */
+    paddingEnd: SPACING.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   textoDelMotivo: {
     flex: 1,
-    fontSize: FONT_SIZE.md,
+    fontSize: FONT_SIZE.sm,
+  },
+  textoElegido: {
+    fontWeight: FONT_WEIGHT.semibold,
+  },
+  marca: {
+    width: scale(18),
+    alignItems: 'center',
   },
   pista: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: SPACING.sm,
-    padding: SPACING.md,
-    borderRadius: BORDER_RADIUS.lg,
+    paddingVertical: SPACING.xs,
   },
   textoDeLaPista: {
     flex: 1,
+    fontSize: FONT_SIZE.xs,
+    lineHeight: Math.round(FONT_SIZE.xs * 1.45),
   },
   aviso: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: SPACING.sm,
     padding: SPACING.md,
-    borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1,
+    borderRadius: BORDER_RADIUS.md,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   textosDelAviso: {
     flex: 1,
-    gap: scale(2),
+    gap: 2,
   },
   tituloDelAviso: {
-    fontSize: FONT_SIZE.sm,
-    fontWeight: FONT_WEIGHT.bold,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: FONT_WEIGHT.semibold,
   },
   boton: {
     minHeight: ALTO_DE_BOTON,
     borderRadius: BORDER_RADIUS.full,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: SPACING.lg,
+    marginTop: SPACING.xs,
   },
   ancho: {
     alignSelf: 'stretch',
   },
   textoDelBoton: {
-    fontSize: FONT_SIZE.md,
-    fontWeight: FONT_WEIGHT.bold,
+    fontSize: FONT_SIZE.sm,
+    fontWeight: FONT_WEIGHT.semibold,
   },
   cancelar: {
     minHeight: ALTO_DE_ENLACE,
@@ -374,13 +396,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   textoDeCancelar: {
-    fontSize: FONT_SIZE.sm,
-    fontWeight: FONT_WEIGHT.semibold,
+    fontSize: FONT_SIZE.xs,
   },
   resultado: {
     alignItems: 'center',
-    gap: SPACING.md,
+    gap: SPACING.sm,
     paddingTop: SPACING.md,
+  },
+  sello: {
+    width: scale(44),
+    height: scale(44),
+    borderRadius: scale(22),
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 

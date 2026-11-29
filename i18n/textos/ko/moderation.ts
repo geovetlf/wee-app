@@ -50,4 +50,6 @@ export const moderation: typeof import('../es/moderation').moderation = {
   hiddenNotice: '이 게시물은 더 이상 표시되지 않습니다.',
   undoHide: '실행 취소',
   hideFailed: '숨기지 못했습니다. 다시 시도해 주세요.',
+  hideSection: '{{seccion}} 섹션 숨기기',
+  sectionHidden: '이제 {{seccion}}의 헤드라인이 표시되지 않습니다. {{ajustes}}에서 바꿀 수 있습니다.',
 };
