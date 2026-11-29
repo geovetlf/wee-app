@@ -11,41 +11,46 @@ import { PricingMode } from '../engine/types';
 /**
  * Precios en Credits. 100 Credits = USD 1.
  *
- * Desde el 2026-09-07 cada valor sale del coste oficial del proveedor por la
- * operación típica de esa categoría, con el margen por defecto del motor (30 %):
- *   Credits = techo( coste_USD × creditsPerUsd × (1 + margen) )
+ * REGLA GENERAL (decisión del dueño, 2026-11-28; docs/CREDITS.md § 6b): todo lo
+ * que se cobra con IA cuesta el DOBLE de lo que nos cobra el proveedor —margen del
+ * 100 %, uno solo para todos los servicios—, para cubrir las comisiones de pago
+ * (Mercado Pago, Google Play, Apple), la infraestructura y los demás gastos:
+ *   Credits = techo( coste_USD × creditsPerUsd × (1 + margen) ),  margen = 1
  * El cálculo exacto por operación vive en credits/aiPricing.ts. Estos valores son
- * el precio de catálogo (modo simulated) y el suelo del modo real.
+ * el SUELO del modo simulated: el doble del coste MÍNIMO real de cada servicio
+ * (la operación más barata que puede cobrar), para que nunca empujen el precio por
+ * encima de la regla. Donde todavía mandan, el comentario de la línea dice por qué.
  */
 export const CREDIT_COSTS = {
   // Imagen — Gemini (ai.google.dev/gemini-api/docs/pricing)
   ai_image_lite: 3,        // FLUX.2 klein 9B a 1K: USD 0.015 (imágenes sencillas, posts, borradores)
-  ai_image_enhance_lite: 3,// Edición con FLUX.2 klein 9B: USD 0.015
-  ai_image: 10,            // Nano Banana 2 a 1K: USD 0.067 (texto dentro de la imagen)
-  ai_image_enhance: 10,    // Edición con Nano Banana 2 a 1K: USD 0.067
-  ai_image_pro: 18,        // Nano Banana Pro (identidad, restauración, logos): USD 0.134
-  ai_tryon: 15,            // Prueba virtual de ropa (BFL): precio por megapíxel pendiente de medir
-  // Video — Seedance / BytePlus ModelArk (docs.byteplus.com/en/docs/ModelArk/1544106), 10 s
-  ai_video_draft: 75,      // Seedance 2.0 fast a 480p: USD 0.56
-  ai_video: 160,           // Seedance 2.0 fast a 720p: USD 1.20
-  ai_video_hd: 200,        // Seedance 2.0 a 720p: USD 1.51
-  ai_video_advanced: 300,  // Seedance 2.5 a 720p: USD 2.31
-  ai_video_max: 740,       // Seedance 2.5 a 1080p: USD 5.69
-  ai_video_edit: 20,       // Montaje propio con ffmpeg (no es IA)
+  ai_image_enhance_lite: 4,// Edición con FLUX.2 klein 9B: USD 0.017 (salida + 1 MP de entrada)
+  ai_image: 9,             // Nano Banana 2 a 512 px: USD 0.045 (a 1K, USD 0.067 → 14)
+  ai_image_enhance: 9,     // Edición con Nano Banana 2 a 512 px: USD 0.045 (a 1K, USD 0.067 → 14)
+  ai_image_pro: 27,        // Nano Banana Pro (identidad, restauración, logos): USD 0.134
+  ai_tryon: 15,            // Prueba virtual de ropa (BFL): coste por megapíxel SIN MEDIR → este suelo manda hasta medirlo
+  // Video — Seedance / BytePlus ModelArk (docs.byteplus.com/en/docs/ModelArk/1544106). Suelo = el clip más barato del
+  // tramo (4 s, 1:1, el modelo y la resolución más baratos que caen en él); el precio real lo da la regla por segundos.
+  ai_video_draft: 16,      // Seedance 2.0 mini a 480p, 4 s: USD 0.076 (10 s con 2.0 fast: USD 0.54 → 108)
+  ai_video: 35,            // Seedance 2.0 mini a 720p, 4 s: USD 0.17 (10 s con 2.0 fast: USD 1.21 → 242)
+  ai_video_hd: 31,         // Seedance 2.0 a 480p, 4 s: USD 0.15 (10 s a 720p: USD 1.51 → 303)
+  ai_video_advanced: 47,   // Seedance 2.5 a 480p, 4 s: USD 0.23 (10 s a 720p: USD 2.31 → 463)
+  ai_video_max: 169,       // Seedance 2.0 a 1080p, 4 s: USD 0.84 (10 s con 2.5 a 1080p: USD 5.69 → 1138)
+  ai_video_edit: 20,       // Montaje propio con ffmpeg (no es IA ni tiene proveedor: fuera de la regla)
   // WITE (Transformar identidad en Weëls), por WaveSpeed (wavespeed.ai, 2026-11-26). El suelo es el mínimo que cobra
   // WaveSpeed (3 s) con el margen por defecto; cada clip se cotiza por sus segundos medidos (wite/precio.ts).
   ai_identity_face: 4,     // Cambio de cara: USD 0.01 por segundo → 3 s = USD 0.03
   ai_identity_full: 16,    // Sustitución completa (Wan 2.2 Animate, 480p): USD 0.04 por segundo → 3 s = USD 0.12
   ai_identity_animate: 10, // Animar una foto (MiniMax H3 en WaveSpeed): 5 s a 480p = USD 0.10 (cobrado; 0.20 de lista)
   // Audio
-  ai_audio: 20,            // ElevenLabs: USD 0.10 por 1 000 caracteres
-  ai_transcribe: 2,        // Gemini 3.5 Transcribe: ≈ USD 0.005 por minuto
-  ai_music: 30,            // Weë Music pausada: sin proveedor activo
+  ai_audio: 4,             // ElevenLabs: USD 0.10 por 1 000 caracteres; mínimo facturado 200 caracteres = USD 0.02
+  ai_transcribe: 2,        // Gemini 3.5 Flash-Lite: lo mínimo (la salida) ≈ USD 0.006
+  ai_music: 30,            // Weë Music pausada: sin proveedor activo (cuando lo tenga, el doble de su coste)
   // 3D — un mundo explorable desde una imagen. Hunyuan World vía fal: USD 0.30 por petición
-  // (fal.ai/models/fal-ai/hunyuan_world/image-to-world, 2026-10-05) → techo(0.30 × 100 × 1.3) = 39.
+  // (fal.ai/models/fal-ai/hunyuan_world/image-to-world, 2026-10-05) → techo(0.30 × 100 × 2) = 60.
   // Hoy no se puede usar en ninguna jurisdicción: bloqueado en la UE, el Reino Unido y Corea del Sur por su licencia,
   // en revisión legal en el resto y desactivado (engine/providers/fal-modelos.ts).
-  ai_world: 39,
+  ai_world: 60,
   // Texto
   /*
    * WEË BRAIN TIENE SU PROPIO SERVICIO (decisión del usuario, 2026-09-16).
@@ -62,23 +67,25 @@ export const CREDIT_COSTS = {
    *
    * Este número es el precio de catálogo y el suelo del modo prueba; con
    * `pricingMode: 'real'` NO se usa como precio. Está en 1 porque es lo que da el
-   * cálculo real: DeepSeek-V4.1-Flash ≈ USD 0.0036 por respuesta, más un 20 %, son
-   * 0.43 Credits, y la moneda de Weë es entera.
+   * cálculo real: DeepSeek-V4.1-Flash ≈ USD 0.0036 por respuesta, por dos (la regla
+   * del 2026-11-28), son 0.72 Credits, y la moneda de Weë es entera.
    */
   ai_brain: 1,
-  ai_text: 2,              // Gemini 3.8 Flash: ≈ USD 0.005 por paso
-  ai_text_pro: 7,          // Modelo de razonamiento (novela, guion, plan de negocio): ≈ USD 0.046
+  ai_text: 1,              // El paso de texto más barato (nivel estándar): ≈ USD 0.0037 → 0.74; la moneda es entera
+  ai_text_pro: 2,          // Nivel máximo, lo mínimo ≈ USD 0.007; una novela o un plan largo ≈ USD 0.046 → 10 por la regla
   // Las primeras 5 000 búsquedas de Google al mes son gratis en los modelos Gemini 3.x;
-  // a partir de ahí, USD 14 por 1 000 consultas.
-  ai_search: 3,
-  ai_book: 100,
-  wee_avatar: 50,          // Nano Banana Pro, dos llamadas
+  // a partir de ahí, USD 14 por 1 000 consultas. Lo mínimo: la consulta más el texto ≈ USD 0.020.
+  ai_search: 5,
+  ai_book: 100,            // Sin proveedor propio (doc.render lo monta Weë): precio fijo, fuera de la regla
+  wee_avatar: 54,          // Precio FIJO: Nano Banana Pro, dos llamadas = USD 0.268 → el doble, 53.6
   /*
    * PASE DE AUTONOMÍA DEL PERSONAJE: 24 h de autonomía con IA del Perfil Weë.
    * Añadido con AUTORIZACIÓN EXPLÍCITA del dueño (2026-11-22) sobre el catálogo
    * congelado (functions/test/job-queue.test.mjs, comprobación 63). Precio
    * provisional dado por el dueño; se ajusta tras medir (creditCosts/{servicio}).
-   * Lo que el personaje encargue a Weë AI se cobra con su propio servicio.
+   * Lo que el personaje encargue a Weë AI se cobra con su propio servicio, ese sí
+   * con la regla del doble (2026-11-28). El pase es una tarifa plana del dueño, no
+   * un coste de proveedor: queda fuera de la regla hasta que él la revise.
    */
   wee_autonomy_pass: 30,
 } as const;
@@ -99,13 +106,23 @@ export const CREDIT_SERVICES = Object.keys(CREDIT_COSTS) as CreditService[];
  * Quien no aparezca aquí se comporta exactamente igual que siempre: catálogo y
  * margen global. Imagen, video, voz y búsqueda no aparecen, y por eso no cambian.
  *
+ * ── UN SOLO MARGEN (decisión del dueño, 2026-11-28) ──────────────────────────
+ *
+ * El precio es el DOBLE del coste del proveedor, para TODO, sin excepciones por
+ * servicio. Por eso ningún servicio declara aquí un `margin` propio —Weë Brain
+ * tenía un 20 %, y lo perdió ese día—: el margen es el global (1 = 100 %). El
+ * mecanismo se conserva y `creditCosts/{servicio}.margin` se sigue leyendo, pero
+ * dejarlo vacío es parte de la regla (scripts/margen-unico-produccion.mjs lo
+ * limpia en producción). `pricingMode` sí puede seguir siendo propio: no cambia
+ * cuánto se gana, solo si manda el suelo del catálogo o el coste.
+ *
  * ── Por qué Weë Brain está aquí ──────────────────────────────────────────────
  *
  * Brain es la experiencia de uso diario: se entra a preguntar cualquier cosa,
  * muchas veces al día. Su precio tiene que seguir a lo que de verdad cuesta, no
- * a un número de catálogo pensado para otro modelo —`ai_text: 2` se calculó con
- * Gemini 3.8 Flash, que ya no es el que responde—. Y su margen es el más bajo de
- * Weë a propósito: se gana con el volumen, no con el mensaje.
+ * a un número de catálogo pensado para otro modelo —`ai_text` se calculó con
+ * Gemini 3.8 Flash, que ya no es el que responde—. Hasta el 2026-11-28 tenía
+ * además el margen más bajo de Weë (20 %); desde entonces lleva el de todos.
  *
  * Los dos valores se sobreescriben desde Firestore (`creditCosts/{servicio}`,
  * campos `margin` y `pricingMode`) sin desplegar nada.
@@ -130,7 +147,7 @@ export interface PoliticaDeServicio {
  * `test/estimate-plan.test.mjs`). Por eso Weë Brain tiene servicio propio.
  */
 export const CREDIT_POLICY: Partial<Record<CreditService, PoliticaDeServicio>> = {
-  ai_brain: { margin: 0.2, pricingMode: 'real' },
+  ai_brain: { pricingMode: 'real' },
 };
 
 /** Nombre que ve la persona por cada servicio (historial, avisos). */

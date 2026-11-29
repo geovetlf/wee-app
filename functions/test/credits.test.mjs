@@ -171,20 +171,25 @@ await rejects('sin perfil no hay cuenta', () => engine.ensureAccount('nadie'), '
 check('getBalance devuelve el saldo real', (await engine.getBalance('ana')).balance === 340);
 
 console.log('\n── Gastar: monto del catálogo, atómico, nunca negativo ──');
+/*
+ * REGLA DEL DOBLE (decisión del dueño, 2026-11-28; docs/CREDITS.md § 6b): el catálogo pasó a ser el doble del coste
+ * MÍNIMO de cada servicio, así que ai_image vale 9 (antes 10) y ai_text 1 (antes 2). El libro no cambia: solo los
+ * números que se encadenan desde esos dos precios (240 − 9 = 231; 40 − 9 = 31; 240 − 1 = 239…).
+ */
 let spend = await engine.spendCredits({ userId: 'bea', service: 'ai_image', requestId: 'img_1', source: 'test' });
-check('cobra el costo del catálogo (ai_image)', spend.amount === CREDIT_COSTS.ai_image && spend.balanceBefore === 240 && spend.balanceAfter === 230 && spend.status === 'AUTHORIZED');
-check('el perfil refleja el saldo y lo gastado', balanceOf('bea') === 230 && db.read('users/doc_bea').creditsLifetimeSpent === 10);
+check('cobra el costo del catálogo (ai_image)', spend.amount === CREDIT_COSTS.ai_image && CREDIT_COSTS.ai_image === 9 && spend.balanceBefore === 240 && spend.balanceAfter === 231 && spend.status === 'AUTHORIZED');
+check('el perfil refleja el saldo y lo gastado', balanceOf('bea') === 231 && db.read('users/doc_bea').creditsLifetimeSpent === 9);
 let usage = db.read('creditTransactions/usage_img_1');
-check('transacción usage con saldo antes/después y estados PENDING→AUTHORIZED', usage.type === 'usage' && usage.amount === -10 && usage.balanceBefore === 240 && usage.balanceAfter === 230 && usage.statusHistory.map((s) => s.status).join('>') === 'PENDING>AUTHORIZED');
+check('transacción usage con saldo antes/después y estados PENDING→AUTHORIZED', usage.type === 'usage' && usage.amount === -9 && usage.balanceBefore === 240 && usage.balanceAfter === 231 && usage.statusHistory.map((s) => s.status).join('>') === 'PENDING>AUTHORIZED');
 let dup = await engine.spendCredits({ userId: 'bea', service: 'ai_image', requestId: 'img_1', source: 'test' });
-check('la misma operación repetida NO cobra dos veces', dup.duplicate && balanceOf('bea') === 230 && txs('bea').filter((t) => t.type === 'usage').length === 1);
+check('la misma operación repetida NO cobra dos veces', dup.duplicate && balanceOf('bea') === 231 && txs('bea').filter((t) => t.type === 'usage').length === 1);
 await engine.spendCredits({ userId: 'bea', service: 'ai_book', requestId: 'book_1', source: 'test' });
 await engine.spendCredits({ userId: 'bea', service: 'ai_book', requestId: 'book_2', source: 'test' });
-check('saldo tras dos libros', balanceOf('bea') === 30);
+check('saldo tras dos libros', balanceOf('bea') === 31);
 const before = txs('bea').length;
 const insufficient = await rejects('sin saldo suficiente se rechaza', () => engine.spendCredits({ userId: 'bea', service: 'ai_video', amount: 50, requestId: 'vid_1', source: 'test' }), 'INSUFFICIENT_CREDITS');
-check('el error dice cuánto hace falta', insufficient?.details?.required === 50 && insufficient?.details?.available === 30, JSON.stringify(insufficient?.details));
-check('nada cambia cuando se rechaza (sin transacción, saldo igual)', balanceOf('bea') === 30 && txs('bea').length === before);
+check('el error dice cuánto hace falta', insufficient?.details?.required === 50 && insufficient?.details?.available === 31, JSON.stringify(insufficient?.details));
+check('nada cambia cuando se rechaza (sin transacción, saldo igual)', balanceOf('bea') === 31 && txs('bea').length === before);
 check('el saldo nunca es negativo', balanceOf('bea') >= 0);
 await rejects('monto cero inválido', () => engine.spendCredits({ userId: 'bea', service: 'ai_text', requestId: 'zero_1', amount: 0, source: 'test' }), 'INVALID_AMOUNT');
 await rejects('monto negativo inválido', () => engine.spendCredits({ userId: 'bea', service: 'ai_text', requestId: 'neg_1', amount: -5, source: 'test' }), 'INVALID_AMOUNT');
@@ -235,17 +240,17 @@ check('forzado: reembolsa solo lo que quedó cobrado (30)', refund.amount === 30
 spend = await engine.spendCredits({ userId: 'dan', service: 'ai_text', requestId: 'gen_3', source: 'test' });
 await engine.completeCredits({ userId: 'dan', requestId: 'gen_3' });
 dup = await engine.spendCredits({ userId: 'dan', service: 'ai_text', requestId: 'gen_3', source: 'test' });
-check('repetir una operación COMPLETED responde duplicate sin cobrar', dup.duplicate && dup.status === 'COMPLETED' && balanceOf('dan') === 238);
+check('repetir una operación COMPLETED responde duplicate sin cobrar', dup.duplicate && dup.status === 'COMPLETED' && balanceOf('dan') === 239);
 
 console.log('\n── Otorgar / comprar: idempotente por purchaseId ──');
 let grant = await engine.grantCredits({ userId: 'dan', amount: 40, type: 'purchase', purchaseId: 'test_abc', reason: 'Compra', source: 'store:test', priceUsd: 4.99 });
-check('la compra acredita el paquete', grant.amount === 40 && balanceOf('dan') === 278 && db.read('users/doc_dan').creditsLifetimeEarned === 280);
+check('la compra acredita el paquete', grant.amount === 40 && balanceOf('dan') === 279 && db.read('users/doc_dan').creditsLifetimeEarned === 280);
 grant = await engine.grantCredits({ userId: 'dan', amount: 40, type: 'purchase', purchaseId: 'test_abc', reason: 'Compra', source: 'store:test' });
-check('la misma compra no se acredita dos veces', grant.duplicate && balanceOf('dan') === 278);
+check('la misma compra no se acredita dos veces', grant.duplicate && balanceOf('dan') === 279);
 await rejects('una compra sin purchaseId se rechaza', () => engine.grantCredits({ userId: 'dan', amount: 40, type: 'purchase', reason: 'x', source: 'x' }), 'INVALID_REQUEST');
 await rejects('un regalo con monto negativo se rechaza', () => engine.grantCredits({ userId: 'dan', amount: -40, requestId: 'gift_1', reason: 'x', source: 'admin' }), 'INVALID_AMOUNT');
 grant = await engine.grantCredits({ userId: 'dan', amount: 5, requestId: 'gift_1', reason: 'Regalo', source: 'admin' });
-check('regalo de administración', grant.amount === 5 && balanceOf('dan') === 283);
+check('regalo de administración', grant.amount === 5 && balanceOf('dan') === 284);
 
 console.log('\n── Historial: cada movimiento con saldo antes/después encadenado ──');
 const history = await engine.getCreditHistory('dan', 50);
@@ -265,14 +270,21 @@ check('el circulante coincide con la suma de saldos (cai ajustado a mano: +60 �
 
 console.log('\n── Precio de la IA: del coste oficial a los Credits ──');
 const elib = (p) => require(path.resolve(here, '../lib/engine/' + p));
-const { priceVideo, priceImage, videoServiceFor, imageServiceFor, needsProImage } = lib('aiPricing.js');
+const { priceVideo, priceImage, videoServiceFor, imageServiceFor, needsProImage, usdToCredits } = lib('aiPricing.js');
 const { SEEDANCE_MODEL_IDS: SM } = elib('providers/seedance.js');
 const { DEFAULT_SETTINGS: DS } = elib('registry.js');
 const simulated = { ...DS, pricingMode: 'simulated' };
-const real = { ...DS, pricingMode: 'real', creditsPerUsd: 100, margin: 0.3 };
+/*
+ * REGLA DEL DOBLE (decisión del dueño, 2026-11-28): el margen del motor es 1 —el precio es el doble del coste del
+ * proveedor— y el modo real ya no fija aquí un 30 % propio. `regla` es esa regla, con la fórmula de siempre
+ * (`usdToCredits`, sin tocar su redondeo); y desde ese día es también el SUELO del modo prueba y de la imagen.
+ */
+const real = { ...DS, pricingMode: 'real' };
+const regla = (usd) => usdToCredits(usd, DS);
+check('el margen por defecto del motor es 1: el precio es el doble del coste', DS.margin === 1 && DS.creditsPerUsd === 100);
 
 const v10 = priceVideo({ modelId: SM.SEEDANCE_2_0_FAST, durationSec: 10, resolution: '720p' }, real);
-check('video: 10 s a 720p con Seedance 2.0 fast cuesta USD 1.20 y son 156 Credits con 30 % de margen', Math.abs(v10.usd - 1.2096) < 0.001 && v10.credits === Math.ceil(1.2096 * 130) && v10.service === 'ai_video', `${v10.usd} → ${v10.credits} Credits`);
+check('video: 10 s a 720p con Seedance 2.0 fast cuesta USD 1.21 y son 242 Credits, el doble', Math.abs(v10.usd - 1.2096) < 0.001 && v10.credits === Math.ceil(1.2096 * 200) && v10.credits === 242 && v10.service === 'ai_video', `${v10.usd} → ${v10.credits} Credits`);
 const v20 = priceVideo({ modelId: SM.SEEDANCE_2_0, durationSec: 10, resolution: '720p' }, real);
 check('video: el mismo clip con Seedance 2.0 cuesta USD 1.51 y sube de tramo', Math.abs(v20.usd - 1.512) < 0.001 && v20.service === 'ai_video_hd', `${v20.usd}`);
 const v25 = priceVideo({ modelId: SM.SEEDANCE_2_5, durationSec: 10, resolution: '1080p' }, real);
@@ -282,7 +294,7 @@ const vRef = priceVideo({ modelId: SM.SEEDANCE_2_0, durationSec: 5, resolution: 
    entrada esa petición cotiza el techo del modelo (R22, 15 s en 2.0), no los segundos que declara quien llama. */
 check('video: con video de entrada se usa la tarifa reducida y se paga el techo de entrada del modelo (R22), como en la puerta', Math.abs(vRef.usd - (432000 * 4.3) / 1e6) < 0.001 && vRef.detail.inputVideoSec === 15, `${vRef.usd}`);
 const vSim = priceVideo({ modelId: SM.SEEDANCE_2_0_FAST, durationSec: 10, resolution: '720p' }, simulated);
-check('video: en modo prueba manda el catálogo del Credit Engine, no el coste', vSim.credits === CREDIT_COSTS.ai_video && vSim.usd > 0);
+check('video: en modo prueba el catálogo es solo un suelo; manda la regla (el doble del coste)', vSim.credits === regla(vSim.usd) && vSim.credits > CREDIT_COSTS.ai_video && vSim.usd > 0, `${vSim.credits} vs ${regla(vSim.usd)}`);
 check('video: la duración se recorta al máximo del modelo antes de cobrar', priceVideo({ modelId: SM.SEEDANCE_2_0, durationSec: 40, resolution: '480p' }, real).detail.durationSec === 15);
 check('video: cada modelo tiene su tramo de Credits', videoServiceFor(SM.SEEDANCE_2_0_MINI, '480p') === 'ai_video_draft' && videoServiceFor(SM.SEEDANCE_2_0_MINI, '720p') === 'ai_video' && videoServiceFor(SM.SEEDANCE_2_0, '720p') === 'ai_video_hd' && videoServiceFor(SM.SEEDANCE_2_5, '720p') === 'ai_video_advanced' && videoServiceFor(SM.SEEDANCE_2_5, '1080p') === 'ai_video_max');
 
@@ -338,14 +350,15 @@ const nadie = () => false;
 const simg = (input) => priceImage({ capability: 'image.generate', available: soloGemini, ...input }, simulated);
 
 check('el descuento comercial se aplica al precio, no al coste del proveedor', iTres.detail.volumeDiscount === 5 && iTres.detail.creditsBeforeDiscount >= iTres.credits && Math.abs(iTres.usd - 3 * iTres.detail.usdPerImage) < 1e-9);
-check('el suelo se calcula con el coste sin descuento', iTres.detail.costFloor === Math.ceil(3 * 0.015 * 100));
-check('ninguna operación de imagen se vende por debajo de su suelo', [{}, { count: 3 }, { count: 5 }, { kind: 'logo', count: 3 }, { kind: 'cover', count: 3 }, { capability: 'image.identity_edit', count: 2 }].every((c) => { const p = priceImage({ capability: c.capability || 'image.generate', available: soloGemini, ...c }, simulated); return p.credits >= Math.ceil(p.usd * 100); }));
+check('el suelo es la regla sobre el coste sin descuento (el doble)', iTres.detail.costFloor === regla(3 * 0.015));
+check('ninguna operación de imagen se vende por debajo de su suelo (el doble del coste)', [{}, { count: 3 }, { count: 5 }, { kind: 'logo', count: 3 }, { kind: 'cover', count: 3 }, { capability: 'image.identity_edit', count: 2 }].every((c) => { const p = priceImage({ capability: c.capability || 'image.generate', available: soloGemini, ...c }, simulated); return p.credits >= regla(p.usd); }));
 check('el precio usa el modelo que se puede ejecutar, no uno sin clave', simg({}).model === 'gemini-3.1-flash-lite-image' && priceImage({ capability: 'image.generate', available: todos }, simulated).model === 'flux-2-klein-9b');
 check('engine/pricing transmite la disponibilidad real a la estimación', creditsFor('image.generate', 0, simulated, false, { count: 3 }) === priceImage({ capability: 'image.generate', count: 3, available: readyReal }, simulated).credits);
 check('sin ningún proveedor configurado se sigue pudiendo cotizar (modo demo)', chooseImageModel({ capability: 'image.generate' }, nadie).model.modelId === 'flux-2-klein-9b' && simgNadie.credits > 0);
-check('Design, Photo y Home con 3 imágenes cuestan 11 Credits', [{ kind: 'design' }, { kind: 'photo' }, { kind: 'space' }].every((k) => simg({ ...k, count: 3 }).credits === 11), JSON.stringify([{ kind: 'design' }, { kind: 'photo' }, { kind: 'space' }].map((k) => simg({ ...k, count: 3 }).credits)));
-check('Writers con 3 portadas cuesta 21 Credits', simg({ kind: 'cover', count: 3 }).credits === 21, String(simg({ kind: 'cover', count: 3 }).credits));
-check('las de una sola imagen no cambian: Chef 4 y Business 10', simg({ kind: 'dish', count: 1 }).credits === 4 && simg({ kind: 'business', count: 1 }).credits === 10);
+// Regla del doble (2026-11-28): 3 × USD 0.0336 = 0.1008 → 21; 3 × 0.067 = 0.201 → 41; 0.0336 → 7; 0.067 → 14.
+check('Design, Photo y Home con 3 imágenes cuestan 21 Credits', [{ kind: 'design' }, { kind: 'photo' }, { kind: 'space' }].every((k) => simg({ ...k, count: 3 }).credits === 21), JSON.stringify([{ kind: 'design' }, { kind: 'photo' }, { kind: 'space' }].map((k) => simg({ ...k, count: 3 }).credits)));
+check('Writers con 3 portadas cuesta 41 Credits', simg({ kind: 'cover', count: 3 }).credits === 41, String(simg({ kind: 'cover', count: 3 }).credits));
+check('las de una sola imagen: Chef 7 y Business 14', simg({ kind: 'dish', count: 1 }).credits === 7 && simg({ kind: 'business', count: 1 }).credits === 14);
 
 // ── El mínimo técnico de un modelo no cambia su nivel comercial ──
 const { imageRequirements } = elib('imageModels.js');
@@ -356,12 +369,12 @@ const editar = (extra = {}) => priceImage({ capability: 'image.background_remove
 // mínimo técnico de 2K sigue sin cambiarle el nivel comercial.
 const conLite = (extra = {}) => editar({ modelId: 'seedream-5-0-lite-260128', resolution: '2K', resolutionFromEngine: true, ...extra });
 
-check('1) Seedream Lite editando a 2K cuesta 4 Credits', conLite().credits === 4, String(conLite().credits));
+check('1) Seedream Lite editando a 2K cuesta 8 Credits (USD 0.035, el doble)', conLite().credits === 8, String(conLite().credits));
 check('1) y el modelo elegido sigue siendo el suyo, en nivel estándar', conLite().model === 'seedream-5-0-lite-260128' && conLite().detail.tier === 'standard');
-// El análisis de la foto cuesta el precio de catálogo de texto (2), verificado más abajo
-check('2 y 3) la operación completa suma 6: análisis 2 más edición 4', CREDIT_COSTS.ai_text + conLite().credits === 6, String(CREDIT_COSTS.ai_text) + ' + ' + String(conLite().credits));
+// El análisis de la foto cuesta el precio de catálogo de texto (1 desde el 2026-11-28), verificado más abajo
+check('2 y 3) la operación completa suma 9: análisis 1 más edición 8', CREDIT_COSTS.ai_text + conLite().credits === 9, String(CREDIT_COSTS.ai_text) + ' + ' + String(conLite().credits));
 check('4) el precio mostrado antes de ejecutar no depende de la marca del motor', editar().credits === editar({ resolution: '2K', resolutionFromEngine: true }).credits, editar().credits + ' vs ' + editar({ resolution: '2K', resolutionFromEngine: true }).credits);
-check('8) el suelo de coste de esa edición sigue siendo 4', conLite().detail.costFloor === 4);
+check('8) el suelo de coste de esa edición es la regla: 8', conLite().detail.costFloor === 8);
 check('9) la resolución técnica 2K se sigue aplicando de verdad', conLite().detail.imageSize === '2K');
 
 // La resolución que SÍ pide la sección o la persona sigue subiendo el nivel
@@ -372,8 +385,8 @@ check('5) las demás razones de nivel no se tocan: rostro, texto y calidad pedid
 
 // 6, 7 y 10) Ningún otro modelo cambia de precio
 {
-  const otros = [[{ kind: 'logo', count: 3 }, 21], [{ kind: 'cover', count: 3 }, 21], [{ kind: 'design', count: 3 }, 11], [{ kind: 'dish', count: 1 }, 4], [{ kind: 'business', count: 1 }, 10]];
-  check('6, 7 y 10) los precios de los demás modelos siguen exactamente igual', otros.every(([i, esperado]) => simg(i).credits === esperado), JSON.stringify(otros.map(([i]) => simg(i).credits)));
+  const otros = [[{ kind: 'logo', count: 3 }, 41], [{ kind: 'cover', count: 3 }, 41], [{ kind: 'design', count: 3 }, 21], [{ kind: 'dish', count: 1 }, 7], [{ kind: 'business', count: 1 }, 14]];
+  check('6, 7 y 10) los precios de los demás modelos son el doble de su coste, cada uno el suyo', otros.every(([i, esperado]) => simg(i).credits === esperado), JSON.stringify(otros.map(([i]) => simg(i).credits)));
   const gem = priceImage({ capability: 'image.generate', kind: 'logo', count: 1, available: soloGemini }, simulated);
   check('6) Gemini conserva su modelo y su precio', gem.model === 'gemini-3.1-flash-image' && Math.abs(gem.usd - 0.067) < 1e-9);
   const fx = priceImage({ capability: 'image.generate', count: 1, available: () => true }, simulated);
@@ -405,12 +418,15 @@ check('5) las demás razones de nivel no se tocan: rostro, texto y calidad pedid
    * encima del catálogo (3) y lo tapaba. Con el 4.0 a 0.030 el suelo baja justo a 3
    * y vuelve a mandar el catálogo. En modo real, que es el que lleva el margen
    * configurado, la edición estándar sigue costando 4 Credits.
+   *
+   * Y DESDE LA REGLA DEL DOBLE (2026-11-28) los dos modos coinciden: el suelo es el doble del coste (0.030 → 6) en
+   * los dos, y el catálogo (4) ya no tapa a nadie.
    */
   const real = { ...simulated, pricingMode: 'real' };
   const std = (s) => priceImage({ capability: 'image.background_remove', kind: 'background', count: 1, references: 1, available: soloArk }, s);
-  check('con el margen aplicado (modo real) la edición estándar sigue costando 4 Credits', std(real).credits === 4, String(std(real).credits));
-  check('el coste protegido del 4.0 es 0.030 y su suelo baja a 3 Credits', Math.abs(std(simulated).usd - 0.03) < 1e-9 && std(simulated).detail.costFloor === 3);
-  check('en modo prueba manda el catálogo de 3, que el suelo ya no tapa', std(simulated).credits === CREDIT_COSTS.ai_image_enhance_lite && CREDIT_COSTS.ai_image_enhance_lite === 3, String(std(simulated).credits));
+  check('con el margen aplicado (modo real) la edición estándar cuesta el doble: 6 Credits', std(real).credits === 6, String(std(real).credits));
+  check('el coste protegido del 4.0 es 0.030 y su suelo es la regla: 6 Credits', Math.abs(std(simulated).usd - 0.03) < 1e-9 && std(simulated).detail.costFloor === 6);
+  check('en modo prueba el catálogo (4) queda por debajo de la regla y manda la regla: 6', std(simulated).credits === 6 && CREDIT_COSTS.ai_image_enhance_lite === 4, String(std(simulated).credits));
   check('en ninguno de los dos modos se vende por debajo del coste', std(real).credits >= std(real).detail.costFloor && std(simulated).credits >= std(simulated).detail.costFloor);
   check('el nivel comercial sigue siendo estándar: el 4.0 no sube de nivel a nadie', std(real).detail.tier === 'standard' && std(simulated).detail.tier === 'standard');
 }
@@ -430,8 +446,8 @@ check('5) las demás razones de nivel no se tocan: rostro, texto y calidad pedid
   check('E) el servicio canónico coincide con el que usa el cobro', canonico === precio.service, canonico + ' vs ' + precio.service);
   check('E) y es el tramo económico que corresponde al nivel estándar', canonico === 'ai_image_enhance_lite' && plan.choice.tier === 'standard');
   check('E) la conjetura previa, sin conocer el modelo, daba otro tramo', serviceForCapability('image.background_remove', paso) === 'ai_image_enhance');
-  check('E) el ingreso en Credits y el coste del proveedor siguen separados', precio.credits === 3 && Math.abs(precio.usd - 0.03) < 1e-9, precio.credits + ' Credits por $' + precio.usd);
-  check('E) no se ha renombrado ningún servicio del catálogo', CREDIT_COSTS.ai_image_enhance_lite === 3 && CREDIT_COSTS.ai_image_enhance === 10);
+  check('E) el ingreso en Credits y el coste del proveedor siguen separados', precio.credits === 6 && Math.abs(precio.usd - 0.03) < 1e-9, precio.credits + ' Credits por $' + precio.usd);
+  check('E) no se ha renombrado ningún servicio del catálogo', CREDIT_COSTS.ai_image_enhance_lite === 4 && CREDIT_COSTS.ai_image_enhance === 9);
 }
 
 // ── Ningún undefined puede llegar a Firestore en una reserva de Credits ──
@@ -460,7 +476,7 @@ check('dos imágenes: el descuento sigue siendo 0', simg({ count: 2 }).detail.vo
 check('tres imágenes: el descuento del 5 % se mantiene', simg({ count: 3 }).detail.volumeDiscount === 5);
 check('el presupuesto de 1, 2 y 3 imágenes no lleva ningún undefined', [1, 2, 3].every((n) => !hayUndefined(pasoDelPresupuesto(simg({ count: n })))));
 check('la etiqueta y la resolución siempre traen valor en una operación de imagen', [1, 2, 3].every((n) => { const p = pasoDelPresupuesto(simg({ count: n })); return typeof p.label === 'string' && p.label.length > 0 && typeof p.resolution === 'string' && p.resolution.length > 0; }));
-check('no tener descuento no cambia el precio ni el suelo', simg({ count: 1 }).credits === 4 && simg({ count: 1 }).detail.costFloor === 4 && simg({ count: 2 }).credits === 7 && simg({ count: 2 }).detail.costFloor === 7);
+check('no tener descuento no cambia el precio ni el suelo', simg({ count: 1 }).credits === 7 && simg({ count: 1 }).detail.costFloor === 7 && simg({ count: 2 }).credits === 14 && simg({ count: 2 }).detail.costFloor === 14);
 
 // Las cuatro secciones que el fallo dejaba bloqueadas
 const { TEMPLATES: PLANTILLAS } = require(path.resolve(here, '../lib/creator/templates.js'));
@@ -537,14 +553,14 @@ check('usdFor respeta el precio de edición cuando el proveedor lo cobra aparte'
   check('8) tres imágenes cuestan tres veces una: 0.045', Math.abs(tresImg.usd - 0.045) < 1e-9 && tresImg.detail.count === 3, String(tresImg.usd));
 
   const transformar = op('image.edit', 'transform', 2);
-  check('9) el suelo protege el coste real de las dos ediciones (0.034 -> 4 Credits)', Math.abs(transformar.usd - 0.034) < 1e-9 && transformar.detail.costFloor === 4 && transformar.credits === 4, transformar.usd + ' / ' + transformar.credits);
+  check('9) el suelo protege el coste real de las dos ediciones (0.034 -> 7 Credits, el doble)', Math.abs(transformar.usd - 0.034) < 1e-9 && transformar.detail.costFloor === 7 && transformar.credits === 7, transformar.usd + ' / ' + transformar.credits);
   const mejorar = op('image.edit', 'enhance', 1, '2K');
-  check('9) mejorar calidad a 2K protege sus 5 MP reales (0.090 -> suelo 9)', Math.abs(mejorar.usd - 0.09) < 1e-9 && mejorar.detail.costFloor === 9, mejorar.usd + ' / ' + mejorar.detail.costFloor);
+  check('9) mejorar calidad a 2K protege sus 5 MP reales (0.090 -> suelo 18, el doble)', Math.abs(mejorar.usd - 0.09) < 1e-9 && mejorar.detail.costFloor === 18, mejorar.usd + ' / ' + mejorar.detail.costFloor);
 
   {
     const todas = [op('image.generate', 'photo', 1), op('image.generate', 'photo', 3), op('image.background_remove', 'background', 1), op('image.object_remove', 'remove', 1), op('image.edit', 'colorize', 1), transformar, mejorar];
     check('10) ninguna operación de Weë Photo se vende por debajo del coste protegido', todas.every((r) => r.credits / simulated.creditsPerUsd >= r.usd - 1e-9), todas.map((r) => r.credits + 'Cr/\$' + r.usd.toFixed(3)).join(' '));
-    check('10) y el suelo nunca lleva descuento comercial aplicado', todas.every((r) => r.detail.costFloor === Math.ceil(r.usd * simulated.creditsPerUsd)));
+    check('10) y el suelo nunca lleva descuento comercial aplicado: es la regla sobre el coste', todas.every((r) => r.detail.costFloor === regla(r.usd)));
   }
 
   // 11 y 12) Nadie más se movió
@@ -713,7 +729,7 @@ check('usdFor respeta el precio de edición cuando el proveedor lo cobra aparte'
   {
     const todas = [cotizar({ quality: 'standard', aspectRatio: '1:1' }), cotizar({ capability: 'image.edit', quality: 'standard', count: 2, references: 1, referenceSizes: [{ width: 1024, height: 1024 }] }), cotizar({ quality: 'max', aspectRatio: '1:1' })];
     check('17) ninguna cotización queda por debajo del coste protegido', todas.every((r) => r.credits / simulated.creditsPerUsd >= r.usd - 1e-9), todas.map((r) => r.credits + 'Cr/$' + r.usd.toFixed(3)).join(' '));
-    check('17) y el suelo es el coste sin descuento comercial', todas.every((r) => r.detail.costFloor === Math.ceil(r.usd * simulated.creditsPerUsd)));
+    check('17) y el suelo es la regla sobre el coste sin descuento comercial', todas.every((r) => r.detail.costFloor === regla(r.usd)));
   }
 
   // 18) El mínimo técnico de un modelo no sube el nivel comercial
@@ -915,7 +931,7 @@ check('en modo real Brain también cubre su coste, con el margen configurado', c
 check('cambiar el input cambia el precio: la cotización previa y el cobro usan la misma función', brainPrice(brainInput('hola')).credits === brainPrice(brainInput('hola')).credits && brainPrice(brainInput('hola', hist(20))).usd !== brainPrice(brainInput('hola')).usd);
 
 const avatarCost = getCreditCost('wee_avatar');
-check('el precio del avatar lo da el Credit Engine y cubre sus dos llamadas al modelo de identidad', avatarCost === CREDIT_COSTS.wee_avatar && avatarCost >= Math.ceil(2 * 0.134 * 100), avatarCost + ' Credits');
+check('el precio del avatar lo da el Credit Engine y es el doble de sus dos llamadas al modelo de identidad', avatarCost === CREDIT_COSTS.wee_avatar && avatarCost === Math.ceil(2 * 0.134 * 100 * 2), avatarCost + ' Credits');
 
 console.log(failures ? `\n${failures} comprobación(es) fallaron` : '\nCredit Engine: todo en orden');
 process.exit(failures ? 1 : 0);
