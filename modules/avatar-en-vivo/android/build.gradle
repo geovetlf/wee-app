@@ -32,6 +32,8 @@ dependencies {
   implementation "androidx.camera:camera-core:${camerax_version}"
   implementation "androidx.camera:camera-camera2:${camerax_version}"
   implementation "androidx.camera:camera-lifecycle:${camerax_version}"
+  // LifecycleRegistry propio de la cámara (API Kotlin de lifecycle >= 2.6; la app ya trae 2.6+ por appcompat).
+  implementation "androidx.lifecycle:lifecycle-runtime:2.6.2"
 
   // MediaPipe Tasks Vision (Apache 2.0). 1.2.3 = misma serie que la PoC web (Google Maven, 2026-11-11).
   implementation "com.google.mediapipe:tasks-vision:1.2.3"
