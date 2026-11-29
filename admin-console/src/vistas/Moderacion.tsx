@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { leerDecision as LeerDecision } from '../api/consola';
-import { DECISIONES_DE_MODERACION, GRAVEDADES, type DecisionDeModeracion } from '../api/acciones';
+import { DECISIONES_DE_MODERACION, GRAVEDADES, type DecisionDeModeracion, type Gravedad } from '../api/acciones';
 import { leerCaso, leerCola, leerDecision, leerMetricas, type CasoDeColaVista, type CasoVista, type ColaVista, type IaDeModeracionVista } from '../api/consola';
 import { Cargable } from '../componentes/Cargable';
 import { BarrasEnElTiempo } from '../componentes/Graficos';
@@ -10,6 +10,7 @@ import { Procedencia } from '../componentes/Procedencia';
 import { Seccion, Tabla } from '../componentes/Piezas';
 import { Vista } from '../componentes/Vista';
 import { useAccion, useOperacion, useRefrescoPeriodico } from '../hooks';
+import { AvisoDeReautenticacion, useOperacionSensible } from '../componentes/Reautenticacion';
 import { useIdioma } from '../i18n/i18n';
 import { Revelar } from './Cuentas';
 
@@ -36,12 +37,25 @@ const Cuerpo = ({ casoId, permisos }: { casoId?: string; permisos: readonly stri
   const cola = useAccion('consolaAdmin.moderacion.cola', undefined, leerCola);
   useRefrescoPeriodico(cola.recargar, REFRESCO_MS);
   const caso = casoId ? decodeURIComponent(casoId) : undefined;
+  /*
+   * «Ver más» de una gravedad: el servidor ordena por gravedad y plazo y devuelve desde dónde seguir en cada una. Lo
+   * añadido se descarta cuando la cola se vuelve a pedir entera (cada minuto), para no mezclar lecturas de momentos distintos.
+   */
+  const mas = useOperacion('consolaAdmin.moderacion.cola', leerCola);
+  const [extra, setExtra] = useState<{ casos: CasoDeColaVista[]; siguiente: Partial<Record<Gravedad, string | null>> }>({ casos: [], siguiente: {} });
+  const leidoEn = cola.estado.fase === 'ok' ? cola.estado.leidoEn : 0;
+  useEffect(() => { setExtra({ casos: [], siguiente: {} }); }, [leidoEn]);
+  const verMas = async (g: Gravedad, cursor: string) => {
+    const r = await mas.ejecutar({ gravedad: g, cursor });
+    if (r) setExtra((e) => ({ casos: [...e.casos, ...r.casos.filter((x) => !e.casos.some((y) => y.casoId === x.casoId))], siguiente: { ...e.siguiente, [g]: r.siguiente[g] } }));
+  };
   return (
     <>
       <Cargable estado={cola.estado} recargar={cola.recargar} hijos={(c) => <Resumen c={c} />} />
       <div className={`moderacion${caso ? ' con-caso' : ''}`}>
         <Seccion titulo={t('admin.moderacion.cola')} ayuda={t('admin.moderacion.colaAyuda')} className="cola">
-          <Cargable estado={cola.estado} recargar={cola.recargar} vacio={t('admin.moderacion.colaVacia')} hijos={(c) => <Cola casos={c.casos} activo={caso} parcial={c.parcial || c.truncado} />} />
+          <Cargable estado={cola.estado} recargar={cola.recargar} vacio={t('admin.moderacion.colaVacia')} hijos={(c) => <Cola casos={[...c.casos, ...extra.casos.filter((x) => !c.casos.some((y) => y.casoId === x.casoId))]} activo={caso} parcial={c.parcial || c.truncado}
+            siguiente={{ ...c.siguiente, ...extra.siguiente }} cargando={mas.estado.fase === 'enviando'} alVerMas={(g, cur) => void verMas(g, cur)} />} />
         </Seccion>
         {caso
           ? <Caso key={caso} casoId={caso} permisos={permisos} alDecidir={cola.recargar} />
@@ -85,7 +99,7 @@ const useTiempo = () => {
   };
 };
 
-const Cola = ({ casos, activo, parcial }: { casos: CasoDeColaVista[]; activo?: string; parcial: boolean }) => {
+const Cola = ({ casos, activo, parcial, siguiente, cargando, alVerMas }: { casos: CasoDeColaVista[]; activo?: string; parcial: boolean; siguiente: Record<Gravedad, string | null>; cargando: boolean; alVerMas: (g: Gravedad, cursor: string) => void }) => {
   const { t } = useIdioma();
   const tiempo = useTiempo();
   const ahora = Date.now();
@@ -118,6 +132,11 @@ const Cola = ({ casos, activo, parcial }: { casos: CasoDeColaVista[]; activo?: s
           </li>
         ))}
       </ul>
+      {GRAVEDADES.filter((g) => (!gravedad || g === gravedad) && siguiente[g]).map((g) => (
+        <button key={g} type="button" className="boton ver-mas" disabled={cargando} onClick={() => alVerMas(g, siguiente[g] as string)}>
+          {t('admin.moderacion.verMas', { gravedad: t(`admin.moderacion.gravedad.${g}`) })}
+        </button>
+      ))}
       {parcial && <p className="nota">{t('admin.moderacion.colaParcial')}</p>}
     </>
   );
@@ -146,9 +165,10 @@ const Caso = ({ casoId, permisos, alDecidir }: { casoId: string; permisos: reado
             <Autor c={c} puedeRevelar={permisos.includes('moderation.identity.read')} />
           </div>
           {c.ia.sugerencia && <Sugerencia ia={c.ia} />}
-          {hecho ? <DecisionHecha r={hecho} />
-            : c.abierto ? <Decidir c={c} permisos={permisos} alDecidir={(r) => { setHecho(r); recargar(); alDecidir(); }} />
-              : <p className="estado vacio">{t('admin.moderacion.casoCerrado')}</p>}
+          {hecho && <DecisionHecha r={hecho} />}
+          {(!hecho || hecho.quedanAbiertos) && (c.abierto
+            ? <Decidir key={hecho ? 'otra' : 'primera'} c={c} permisos={permisos} alDecidir={(r) => { setHecho(r); recargar(); alDecidir(); }} />
+            : !hecho && <p className="estado vacio">{t('admin.moderacion.casoCerrado')}</p>)}
         </>
       )} />
     </section>
@@ -206,25 +226,32 @@ const Denuncias = ({ c }: { c: CasoVista }) => {
   );
 };
 
+/*
+ * Quien lo publicó: SUS faltas, las de esta cara (cuántas y de qué gravedad, sin fechas ni ids, que dejarían cruzar dos
+ * casos y unir las caras). La cuenta entera —las dos caras, la suspensión y la lista con fechas— solo la ve el dueño.
+ */
 const Autor = ({ c, puedeRevelar }: { c: CasoVista; puedeRevelar: boolean }) => {
   const { t, fecha } = useIdioma();
   const a = c.autor;
+  const cuenta = a.deLaCuenta;
+  const n = cuenta ? cuenta.faltas : a.faltasDeEstaCara;
   return (
     <div>
       <h3 className="subtitulo">{t('admin.moderacion.autor')}</h3>
       {!a.conocido ? <p className="nota">{t('admin.moderacion.autorDesconocido')}</p> : (
         <>
-          <div className="faltas" aria-label={t('admin.moderacion.faltasDe', { n: a.faltasVigentes, umbral: a.umbral })}>
-            {Array.from({ length: a.umbral }, (_, i) => <span key={i} className={`falta${i < a.faltasVigentes ? ' puesta' : ''}`} aria-hidden="true" />)}
-            <strong>{t('admin.moderacion.faltasDe', { n: a.faltasVigentes, umbral: a.umbral })}</strong>
+          <div className="faltas" aria-label={t(cuenta ? 'admin.moderacion.faltasDe' : 'admin.moderacion.faltasDeEstaCara', { n, umbral: a.umbral })}>
+            {Array.from({ length: a.umbral }, (_, i) => <span key={i} className={`falta${i < n ? ' puesta' : ''}`} aria-hidden="true" />)}
+            <strong>{t(cuenta ? 'admin.moderacion.faltasDe' : 'admin.moderacion.faltasDeEstaCara', { n, umbral: a.umbral })}</strong>
           </div>
-          {a.suspendida && <p className="estado error">{t('admin.moderacion.suspendida', { fecha: fecha(a.suspendidaHasta) })}</p>}
-          {a.faltas.length > 0 && (
+          {!cuenta && a.gravedades.length > 0 && <p className="nota">{a.gravedades.map((g) => t(`admin.moderacion.gravedad.${g}`)).join(' · ')}</p>}
+          {cuenta?.suspendida && <p className="estado error">{t('admin.moderacion.suspendida', { fecha: fecha(cuenta.suspendidaHasta) })}</p>}
+          {cuenta && cuenta.lista.length > 0 && (
             <ul className="lista-faltas">
-              {a.faltas.map((f) => <li key={f.id}>{t(`admin.moderacion.motivos.${f.motivo ?? 'OTHER'}`)} · {fecha(f.decididaEn)} · {t('admin.moderacion.caduca', { fecha: fecha(f.caducaEn) })}</li>)}
+              {cuenta.lista.map((f) => <li key={f.id}>{t(`admin.moderacion.motivos.${f.motivo ?? 'OTHER'}`)} · {fecha(f.decididaEn)} · {t('admin.moderacion.caduca', { fecha: fecha(f.caducaEn) })}</li>)}
             </ul>
           )}
-          <p className="nota">{t('admin.moderacion.faltasPorCuenta')}</p>
+          <p className="nota">{t(cuenta ? 'admin.moderacion.faltasPorCuenta' : 'admin.moderacion.faltasPorCara')}</p>
           {puedeRevelar && <Revelar casoId={c.casoId} />}
         </>
       )}
@@ -255,10 +282,11 @@ const Decidir = ({ c, permisos, alDecidir }: { c: CasoVista; permisos: readonly 
   const [motivo, setMotivo] = useState('');
   const [contarFalta, setContarFalta] = useState(true);
   const [confirmando, setConfirmando] = useState(false);
-  const op = useOperacion('consolaAdmin.moderacion.decidir', leerDecision);
+  const op = useOperacionSensible('consolaAdmin.moderacion.decidir', leerDecision);
   useEffect(() => { setContarFalta(decision === 'retirar' || decision === 'ocultar'); setConfirmando(false); }, [decision]);
   const conFalta = (decision === 'ocultar' || decision === 'retirar') && c.reglas.cuentaFalta && contarFalta;
-  const terceraFalta = conFalta && c.autor.faltasVigentes + 1 >= c.autor.umbral;
+  /* Solo el dueño sabe cuántas faltas tiene la cuenta; a quien modera se lo dirá el servidor si hace falta el dueño. */
+  const terceraFalta = conFalta && !!c.autor.deLaCuenta && c.autor.deLaCuenta.faltas + 1 >= c.autor.umbral;
   const puedeSuspender = permisos.includes('moderation.account.suspend');
   const valido = decision !== '' && motivo.trim().length >= 5 && motivo.trim().length <= 500 && !(terceraFalta && !puedeSuspender);
 
@@ -287,11 +315,12 @@ const Decidir = ({ c, permisos, alDecidir }: { c: CasoVista; permisos: readonly 
       </label>
       {(decision === 'ocultar' || decision === 'retirar') && (
         c.reglas.cuentaFalta
-          ? <label className="casilla"><input type="checkbox" checked={contarFalta} onChange={(e) => setContarFalta(e.target.checked)} />{t('admin.moderacion.contarFalta', { n: c.autor.faltasVigentes + 1, umbral: c.autor.umbral })}</label>
+          ? <label className="casilla"><input type="checkbox" checked={contarFalta} onChange={(e) => setContarFalta(e.target.checked)} />{c.autor.deLaCuenta ? t('admin.moderacion.contarFalta', { n: c.autor.deLaCuenta.faltas + 1, umbral: c.autor.umbral }) : t('admin.moderacion.contarFaltaCara', { n: c.autor.faltasDeEstaCara })}</label>
           : <p className="nota">{t('admin.moderacion.motivoSinFalta')}</p>
       )}
       {terceraFalta && <p className={`estado ${puedeSuspender ? 'atencion' : 'error'}`} role="alert">{t(puedeSuspender ? 'admin.moderacion.terceraFalta' : 'admin.moderacion.terceraFaltaSinPermiso')}</p>}
-      {op.estado.fase === 'error' && <p className="estado error" role="alert">{op.estado.error.codigo?.endsWith('failed-precondition') ? t('admin.moderacion.necesitaDueno') : t(`admin.errores.${op.estado.error.tipo}`)}</p>}
+      <AvisoDeReautenticacion motivo={op.motivo} reautenticar={op.reautenticar} pidiendo={op.pidiendo} puede={op.puedeReautenticar} />
+      {op.estado.fase === 'error' && op.motivo !== 'reautenticar' && op.motivo !== 'segundo-factor' && <p className="estado error" role="alert">{op.motivo === 'necesita-al-dueno' || op.motivo === 'necesita-permiso-de-suspension' || op.estado.error.codigo?.endsWith('failed-precondition') ? t('admin.moderacion.necesitaDueno') : t(`admin.errores.${op.estado.error.tipo}`)}</p>}
       {confirmando && decision !== '' && <p className="confirmar" role="alert">{t('admin.moderacion.confirmar', { decision: t(`admin.moderacion.decisiones.${decision}`) })}</p>}
       <div className="acciones-formulario">
         {confirmando && <button type="button" className="boton" onClick={() => setConfirmando(false)}>{t('admin.comun.cancelar')}</button>}
@@ -310,6 +339,7 @@ const DecisionHecha = ({ r }: { r: ReturnType<typeof LeerDecision> }) => {
       <Icono nombre="correcto" />
       <div>
         <strong>{t('admin.moderacion.decisionHecha', { n: r.reportesCerrados })}</strong>
+        {r.quedanAbiertos && <p className="estado atencion">{t('admin.moderacion.quedanAbiertos')}</p>}
         <p>{r.falta.contada ? t('admin.moderacion.faltaContada', { n: r.falta.vigentes, umbral: r.falta.umbral }) : r.falta.sinFalta ? t('admin.moderacion.motivoSinFalta') : t('admin.moderacion.sinFalta')}</p>
         {r.suspension.aplicada && <p className="estado error">{t('admin.moderacion.suspensionAplicada')}</p>}
         <p className="nota">{t('admin.moderacion.quedaEnAuditoria', { id: r.correlationId ?? '—' })}</p>

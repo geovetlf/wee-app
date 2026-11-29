@@ -97,6 +97,7 @@ const PAQUETES_PERMITIDOS = [/^react$/, /^react-dom(\/client)?$/, /^react\/jsx-r
 const ESPERADAS = [
   'accountsAdmin.buscar',
   'accountsAdmin.perfil',
+  'consolaAdmin.comunidad.recalcular',
   'consolaAdmin.comunidad.resumen',
   'consolaAdmin.config.puertas',
   'consolaAdmin.cuentas.revelarVinculo',
@@ -134,7 +135,7 @@ const ESPERADAS = [
   check('4a. la lista permitida es exactamente esta (una sola escritura: decidir un caso)', JSON.stringify(claves) === JSON.stringify(ESPERADAS), claves.join(','));
   check('4b. cada clave es «callable.accion» de verdad', pares.every((m) => m[1] === `${m[2]}.${m[3]}`));
   check('4c. solo estas seis callables', JSON.stringify([...new Set(pares.map((m) => m[2]))].sort()) === JSON.stringify(['accountsAdmin', 'consolaAdmin', 'creditsAdmin', 'engineAdmin', 'moderationAdmin', 'opsAdmin']));
-  check('4c2. la única escritura declarada es decidir un caso', /ACCIONES_DE_ESCRITURA[^=]*=\s*\['consolaAdmin\.moderacion\.decidir'\]/.test(acciones));
+  check('4c2. las únicas escrituras declaradas: decidir un caso y recalcular los agregados (solo dueño)', /ACCIONES_DE_ESCRITURA[^=]*=\s*\['consolaAdmin\.moderacion\.decidir',\s*'consolaAdmin\.comunidad\.recalcular'\]/.test(acciones));
   const conHttps = CODIGO_DE_LA_APP.filter((p) => /httpsCallable\s*\(/.test(sinComentarios(leer(p)))).map(rel);
   check('4d. httpsCallable solo está en firebase.ts', conHttps.join() === 'admin-console/src/firebase.ts', conHttps.join());
 
@@ -228,7 +229,10 @@ export const textosSueltos = (codigo) => {
 /* ── 12 · el acceso: solo correo y contraseña, sin dejar la sesión guardada para siempre ── */
 {
   const todo = sinComentarios(CODIGO_DE_LA_APP.map(leer).join('\n'));
-  const otros = todo.match(/signInAnonymously|signInWithPopup|signInWithRedirect|signInWithCustomToken|signInWithPhoneNumber|signInWithCredential|signInWithEmailLink|[A-Za-z]+AuthProvider|linkWith[A-Z]\w+|createUserWithEmailAndPassword/g) ?? [];
+  /* `EmailAuthProvider` solo vale para REAUTENTICAR con la misma contraseña (acciones sensibles), y solo en firebase.ts. */
+  const otros = (todo.match(/signInAnonymously|signInWithPopup|signInWithRedirect|signInWithCustomToken|signInWithPhoneNumber|signInWithCredential|signInWithEmailLink|[A-Za-z]+AuthProvider|linkWith[A-Z]\w+|createUserWithEmailAndPassword/g) ?? []).filter((m) => m !== 'EmailAuthProvider');
+  const conEmailProvider = CODIGO_DE_LA_APP.filter((p) => /EmailAuthProvider/.test(sinComentarios(leer(p)))).map(rel);
+  check('12a2. EmailAuthProvider solo en firebase.ts y solo para reautenticar', conEmailProvider.every((p) => p === 'admin-console/src/firebase.ts') && /reauthenticateWithCredential\(u, EmailAuthProvider\.credential\(u\.email, clave\)\)/.test(sinComentarios(leer(path.join(SRC, 'firebase.ts')))), conEmailProvider.join(','));
   check('12a. no hay login social, anónimo, por token ni creación de cuentas', otros.length === 0, otros.join(','));
   const firebase = sinComentarios(leer(path.join(SRC, 'firebase.ts')));
   check('12b. la sesión se liga a la pestaña: nada de getAuth ni de persistencia local', /initializeAuth\(app,\s*\{\s*persistence:\s*browserSessionPersistence\s*\}\)/.test(firebase) && !/\bgetAuth\b|browserLocalPersistence|indexedDBLocalPersistence/.test(firebase));

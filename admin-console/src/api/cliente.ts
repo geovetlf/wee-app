@@ -1,4 +1,4 @@
-import { ACCIONES, DECISIONES_DE_MODERACION, FORMA_DE_CASO, MOTIVOS_DE_REVELACION, ESTADOS_DE_CREACION, ESTADOS_DE_REPORTE, ESTADOS_DE_TRABAJO, EXPERIENCIAS_CON_SERVIDOR, FORMA_DE_ID_DE_REPORTE, LIMITE_MAXIMO, NombreDeAccion, ParametrosPorAccion } from './acciones';
+import { ACCIONES, DECISIONES_DE_MODERACION, FORMA_DE_CASO, GRAVEDADES, MOTIVOS_DE_REVELACION, ESTADOS_DE_CREACION, ESTADOS_DE_REPORTE, ESTADOS_DE_TRABAJO, EXPERIENCIAS_CON_SERVIDOR, FORMA_DE_ID_DE_REPORTE, LIMITE_MAXIMO, NombreDeAccion, ParametrosPorAccion } from './acciones';
 import { ErrorDeAdmin, clasificarError } from './errores';
 
 /*
@@ -51,6 +51,10 @@ const validar = (nombre: string, valor: unknown): unknown => {
     }
     case 'mes': {
       if (typeof valor !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(valor)) throw argumentoInvalido('mes');
+      return valor;
+    }
+    case 'gravedad': {
+      if (typeof valor !== 'string' || !(GRAVEDADES as readonly string[]).includes(valor)) throw argumentoInvalido('gravedad');
       return valor;
     }
     case 'casoId': {

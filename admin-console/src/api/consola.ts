@@ -69,8 +69,11 @@ export const leerComunidad = (crudo: unknown) => {
   const r = reg(crudo);
   const c = reg(r.cuentas), p = reg(r.perfiles), e = reg(r.econtacts), pa = reg(r.paises), a = reg(r.actividad), tw = reg(a.titularesConWeel);
   const id = reg(r.idiomas), pi = reg(r.paisIdioma), ps = reg(r.idiomasPorSemana);
+  const es = reg(r.estadisticas);
   return {
     ...comun(r),
+    /* Las cifras salen de agregados precalculados (`communityStats`), no de leer las colecciones en cada carga. */
+    estadisticas: { existe: r.estadisticas === undefined ? true : es.existe === true, calculadoEn: num(es.calculadoEn), parcial: es.parcial === true },
     cuentas: { total: num(c.total), hoy: num(c.altasHoy), d7: num(c.altas7d), d30: num(c.altas30d) },
     altasPorDia: lista(r.altasPorDia).map((d) => ({ dia: txt(d.dia) ?? '', altas: n0(d.altas ?? d.cuentas) })),
     perfiles: { reales: num(p.reales), wee: num(p.wee) },
@@ -144,6 +147,8 @@ export const leerCola = (crudo: unknown) => {
     ia: leerIa(r.ia),
     parcial: r.parcial === true,
     truncado: r.truncado === true,
+    /** Desde dónde seguir mirando cada gravedad (la cola se pide ordenada por gravedad y plazo en el servidor). */
+    siguiente: Object.fromEntries(GRAVEDADES.map((g) => [g, txt(reg(r.siguiente)[g]) ?? null])) as Record<Gravedad, string | null>,
   };
 };
 export type ColaVista = ReturnType<typeof leerCola>;
@@ -163,10 +168,19 @@ export const leerCaso = (crudo: unknown) => {
       autor: co.autor ? { perfilId: txt(au.perfilId), tipo: txt(au.tipo), nombre: txt(au.nombre), usuario: txt(au.usuario) } : null,
       creado: num(co.creado), estadoDeModeracion: (txt(co.estadoDeModeracion) ?? 'visible') as 'visible' | 'oculto' | 'retirado',
     },
+    /*
+     * Las faltas, POR CARA para quien modera (sin fechas ni ids, que permitirían cruzar dos casos y unir las caras). La
+     * cuenta entera (las dos caras, la suspensión y la lista con fechas) solo llega a quien puede revelar: el dueño.
+     */
     autor: {
       conocido: f.conocido !== false,
-      faltasVigentes: n0(f.faltasVigentes), umbral: num(f.umbral) ?? 3, suspendida: f.suspendida === true, suspendidaHasta: num(f.suspendidaHasta),
-      faltas: lista(f.faltas).map((x) => ({ id: txt(x.id) ?? '?', motivo: txt(x.motivo), gravedad: txt(x.gravedad), decision: txt(x.decision), decididaEn: num(x.decididaEn), caducaEn: num(x.caducaEn) })),
+      faltasDeEstaCara: n0(f.faltasDeEstaCara ?? f.faltasVigentes),
+      gravedades: textos(f.gravedades),
+      umbral: num(f.umbral) ?? 3,
+      deLaCuenta: f.faltasDeLaCuenta !== undefined ? {
+        faltas: n0(f.faltasDeLaCuenta), suspendida: f.suspendida === true, suspendidaHasta: num(f.suspendidaHasta),
+        lista: lista(f.faltas).map((x) => ({ id: txt(x.id) ?? '?', motivo: txt(x.motivo), gravedad: txt(x.gravedad), decididaEn: num(x.decididaEn), caducaEn: num(x.caducaEn) })),
+      } : null,
     },
     reglas: { cuentaFalta: reglas.cuentaFalta !== false, iaSoloTexto: reglas.iaSoloTexto === true },
     ia: leerIa(r.ia),
@@ -178,6 +192,8 @@ export const leerDecision = (crudo: unknown) => {
   const r = reg(crudo), f = reg(r.falta), s = reg(r.suspension);
   return {
     reportesCerrados: n0(r.reportesCerrados), estadoDelContenido: txt(r.estadoDelContenido),
+    /** Más de 150 denuncias sobre lo mismo: se cierran por lotes y hay que repetir la decisión. */
+    quedanAbiertos: r.quedanAbiertos === true || n0(r.quedanAbiertos) > 0,
     falta: { contada: f.contada === true, vigentes: n0(f.vigentes), umbral: num(f.umbral) ?? 3, sinFalta: !!f.motivoSinFalta },
     suspension: { aplicada: s.aplicada === true, hasta: num(s.hasta) },
     correlationId: txt(r.correlationId),

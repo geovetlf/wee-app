@@ -7,7 +7,7 @@ import { Icono, type NombreDeIcono } from '../componentes/Iconos';
 import { Marca, SelectorDeIdioma } from '../componentes/Marco';
 import { useAccion } from '../hooks';
 import { useIdioma, useT } from '../i18n/i18n';
-import { ContextoDeCliente } from '../servicios';
+import { ContextoDeCliente, ContextoDeSesion } from '../servicios';
 import { AccesoDenegado } from './AccesoDenegado';
 import { Credits } from './Credits';
 import { leerIdentidad } from '../api/operaciones';
@@ -115,9 +115,9 @@ export const Consola = ({ usuario, cliente, sesion }: { usuario: UsuarioDeSesion
   if (rechazo) return <AccesoDenegado motivo={rechazo} alSalir={() => void sesion.salir()} />;
 
   return (
-    <ContextoDeCliente.Provider value={vigilado}>
+    <ContextoDeCliente.Provider value={vigilado}><ContextoDeSesion.Provider value={sesion}>
       <ComprobacionDePermiso sesion={sesion} hijos={(identidad) => <Interior usuario={usuario} sesion={sesion} ruta={ruta} detalle={detalle} identidad={identidad} />} />
-    </ContextoDeCliente.Provider>
+    </ContextoDeSesion.Provider></ContextoDeCliente.Provider>
   );
 };
 
@@ -257,7 +257,7 @@ const Interior = ({ usuario, sesion, ruta: rutaPedida, detalle, identidad }: { u
         {subrutas.length > 1 && <SubNavegacion etiqueta={t(`admin.nav.secciones.${seccion.clave}`)} activa={ruta} rutas={subrutas.map((r) => ({ ruta: r, texto: t(`admin.nav.${r}`) }))} />}
         {ruta === 'panorama' && <Panorama permisos={permisos} rutaSinPermiso={rutaPedida !== ruta} />}
         {ruta === 'moderacion' && <Moderacion casoId={detalle} permisos={permisos} />}
-        {ruta === 'comunidad' && <Comunidad />}
+        {ruta === 'comunidad' && <Comunidad permisos={permisos} />}
         {ruta === 'cuentas' && <Cuentas permisos={permisos} />}
         {ruta === 'dinero' && <Dinero />}
         {ruta === 'gasto' && <GastoIa />}

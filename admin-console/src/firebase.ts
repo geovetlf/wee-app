@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { browserSessionPersistence, connectAuthEmulator, initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { EmailAuthProvider, browserSessionPersistence, connectAuthEmulator, initializeAuth, onAuthStateChanged, reauthenticateWithCredential, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import type { EntornoLocal } from './config/entorno';
 import type { Invocador } from './api/cliente';
@@ -41,6 +41,16 @@ export const conectarConLosEmuladores = (entorno: EntornoLocal): ServiciosDeFire
         }
       },
       salir: () => signOut(auth),
+      reautenticar: async (clave) => {
+        const u = auth.currentUser;
+        if (!u?.email) throw new Error('auth/no-current-user');
+        try {
+          /* Reautenticar renueva las credenciales de la sesión: el siguiente token lleva el `auth_time` de ahora, que es lo que mira el servidor. */
+          await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, clave));
+        } catch (error) {
+          throw new Error(String((error as { code?: unknown })?.code ?? 'auth/desconocido'));
+        }
+      },
     },
   };
 };

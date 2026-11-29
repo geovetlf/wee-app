@@ -37,7 +37,8 @@ export const ACCIONES = {
   'consolaAdmin.ia.gasto': { callable: 'consolaAdmin', accion: 'ia.gasto', parametros: ['mes'] },
   'consolaAdmin.comunidad.resumen': { callable: 'consolaAdmin', accion: 'comunidad.resumen', parametros: [] },
   'consolaAdmin.config.puertas': { callable: 'consolaAdmin', accion: 'config.puertas', parametros: [] },
-  'consolaAdmin.moderacion.cola': { callable: 'consolaAdmin', accion: 'moderacion.cola', parametros: [] },
+  'consolaAdmin.comunidad.recalcular': { callable: 'consolaAdmin', accion: 'comunidad.recalcular', parametros: [] },
+  'consolaAdmin.moderacion.cola': { callable: 'consolaAdmin', accion: 'moderacion.cola', parametros: ['gravedad', 'cursor'] },
   'consolaAdmin.moderacion.caso': { callable: 'consolaAdmin', accion: 'moderacion.caso', parametros: ['casoId'] },
   'consolaAdmin.moderacion.decidir': { callable: 'consolaAdmin', accion: 'moderacion.decidir', parametros: ['casoId', 'decision', 'motivo', 'contarFalta'] },
   'consolaAdmin.moderacion.metricas': { callable: 'consolaAdmin', accion: 'moderacion.metricas', parametros: [] },
@@ -46,7 +47,7 @@ export const ACCIONES = {
 } as const;
 
 /** Las únicas acciones que ESCRIBEN algo en Weë (además de la constancia). La consola pide confirmación y motivo antes. */
-export const ACCIONES_DE_ESCRITURA: readonly NombreDeAccion[] = ['consolaAdmin.moderacion.decidir'];
+export const ACCIONES_DE_ESCRITURA: readonly NombreDeAccion[] = ['consolaAdmin.moderacion.decidir', 'consolaAdmin.comunidad.recalcular'];
 
 export type NombreDeAccion = keyof typeof ACCIONES;
 
@@ -81,7 +82,8 @@ export interface ParametrosPorAccion {
   'consolaAdmin.ia.gasto': { mes?: string } | undefined;
   'consolaAdmin.comunidad.resumen': undefined;
   'consolaAdmin.config.puertas': undefined;
-  'consolaAdmin.moderacion.cola': undefined;
+  'consolaAdmin.moderacion.cola': { gravedad?: Gravedad; cursor?: string } | undefined;
+  'consolaAdmin.comunidad.recalcular': undefined;
   'consolaAdmin.moderacion.caso': { casoId: string };
   'consolaAdmin.moderacion.decidir': { casoId: string; decision: DecisionDeModeracion; motivo: string; contarFalta?: boolean };
   'consolaAdmin.moderacion.metricas': undefined;

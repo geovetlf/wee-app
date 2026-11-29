@@ -6,16 +6,16 @@ import { ErrorDeAdmin, clasificarError } from './errores';
 const ID_REPORTE = `rep_${'a'.repeat(32)}`;
 
 describe('la lista permitida de acciones', () => {
-  it('son exactamente estas, y la única que escribe es decidir un caso', () => {
+  it('son exactamente estas, y solo escriben decidir un caso y recalcular los agregados', () => {
     expect([...NOMBRES_DE_ACCION].sort()).toEqual([
       'accountsAdmin.buscar', 'accountsAdmin.perfil',
-      'consolaAdmin.comunidad.resumen', 'consolaAdmin.config.puertas', 'consolaAdmin.cuentas.revelarVinculo', 'consolaAdmin.dinero.resumen', 'consolaAdmin.ia.gasto',
+      'consolaAdmin.comunidad.recalcular', 'consolaAdmin.comunidad.resumen', 'consolaAdmin.config.puertas', 'consolaAdmin.cuentas.revelarVinculo', 'consolaAdmin.dinero.resumen', 'consolaAdmin.ia.gasto',
       'consolaAdmin.moderacion.caso', 'consolaAdmin.moderacion.cola', 'consolaAdmin.moderacion.decidir', 'consolaAdmin.moderacion.metricas', 'consolaAdmin.moderacion.sugerir',
       'creditsAdmin.balance', 'creditsAdmin.costs', 'creditsAdmin.failed', 'creditsAdmin.stats', 'creditsAdmin.userHistory',
       'engineAdmin.status', 'moderationAdmin.history', 'moderationAdmin.list',
       'opsAdmin.atascados', 'opsAdmin.auditoria', 'opsAdmin.capacidades', 'opsAdmin.cola', 'opsAdmin.creaciones', 'opsAdmin.creacionesAtascadas', 'opsAdmin.generaciones', 'opsAdmin.quienSoy', 'opsAdmin.reservas', 'opsAdmin.trabajos', 'opsAdmin.usoIa',
     ]);
-    expect(ACCIONES_DE_ESCRITURA).toEqual(['consolaAdmin.moderacion.decidir']);
+    expect(ACCIONES_DE_ESCRITURA).toEqual(['consolaAdmin.moderacion.decidir', 'consolaAdmin.comunidad.recalcular']);
   });
 
   it('ninguna de las escrituras antiguas (motor, costes, Credits, revisión antigua) está', () => {

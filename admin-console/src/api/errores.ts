@@ -6,8 +6,15 @@
  */
 export type TipoDeError = 'sin-sesion' | 'denegado' | 'no-encontrado' | 'argumento' | 'sin-conexion' | 'servidor' | 'desconocido';
 
+/**
+ * Por qué el servidor pide algo más antes de hacer una acción sensible (`details.motivo`). Solo estos valores pasan: el
+ * resto del detalle del servidor no se conserva.
+ */
+export const MOTIVOS_DE_SERVIDOR = ['reautenticar', 'segundo-factor', 'necesita-al-dueno', 'necesita-permiso-de-suspension', 'limite-de-revelaciones'] as const;
+export type MotivoDeServidor = (typeof MOTIVOS_DE_SERVIDOR)[number];
+
 export class ErrorDeAdmin extends Error {
-  constructor(readonly tipo: TipoDeError, readonly codigo?: string) {
+  constructor(readonly tipo: TipoDeError, readonly codigo?: string, readonly motivo?: MotivoDeServidor) {
     super(`admin:${tipo}`);
     this.name = 'ErrorDeAdmin';
   }
@@ -20,6 +27,7 @@ const POR_CODIGO: Record<string, TipoDeError> = {
   'invalid-argument': 'argumento',
   'failed-precondition': 'argumento',
   'out-of-range': 'argumento',
+  'resource-exhausted': 'argumento',
   unavailable: 'sin-conexion',
   'deadline-exceeded': 'sin-conexion',
   cancelled: 'sin-conexion',
@@ -33,5 +41,7 @@ export const clasificarError = (error: unknown): ErrorDeAdmin => {
   if (error instanceof ErrorDeAdmin) return error;
   const crudo = String((error as { code?: unknown } | null)?.code ?? '');
   const codigo = crudo.replace(/^functions\//, '');
-  return new ErrorDeAdmin(POR_CODIGO[codigo] ?? 'desconocido', crudo || undefined);
+  const detalle = (error as { details?: { motivo?: unknown } } | null)?.details?.motivo;
+  const motivo = (MOTIVOS_DE_SERVIDOR as readonly unknown[]).includes(detalle) ? detalle as MotivoDeServidor : undefined;
+  return new ErrorDeAdmin(POR_CODIGO[codigo] ?? 'desconocido', crudo || undefined, motivo);
 };

@@ -10,6 +10,11 @@ export interface ServicioDeSesion {
   /** Rechaza con un Error cuyo mensaje es el código de Auth (`auth/invalid-credential`…). */
   entrar(email: string, clave: string): Promise<void>;
   salir(): Promise<void>;
+  /**
+   * Vuelve a pedir la contraseña de la sesión abierta (acciones sensibles: revelar, retirar, suspender). El servidor
+   * comprueba que la autenticación es reciente; el segundo factor lo añadirá Identity Platform.
+   */
+  reautenticar?(clave: string): Promise<void>;
 }
 
 export type ErrorDeInicioDeSesion = 'credenciales' | 'correo' | 'demasiados' | 'red' | 'otro';

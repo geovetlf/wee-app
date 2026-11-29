@@ -227,3 +227,8 @@
   .buscador-fila { flex-direction: column; }
   .subnav { width: 100%; }
 }
+
+/* Auditoría 2026-11-29: «Ver más» por gravedad y la petición de reautenticación. */
+.ver-mas { width: 100%; margin-top: .5rem; justify-content: center; }
+.reautenticar { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--atencion-borde); border-radius: var(--radio); background: var(--atencion-fondo); }
+.reautenticar p { margin: 0; }

@@ -12,14 +12,14 @@ import { formatearNumeroDeCuenta, leerNumeroDeCuenta, tipoDeSecuencia } from '..
  * enseña y lo que PIDE (parámetros exactos), no el servidor (functions/test/admin-consola.test.mjs).
  */
 const ADMIN: UsuarioDeSesion = { uid: 'duena1', email: 'duena@demo.local' };
-const TODO = ['ops.read', 'ai.read', 'finance.read', 'accounts.read', 'audit.read', 'moderation.read', 'community.read', 'config.read', 'moderation.identity.read', 'moderation.review', 'moderation.content.hide', 'moderation.content.remove', 'moderation.content.restore', 'moderation.account.suspend'];
+const TODO = ['stats.recompute', 'ops.read', 'ai.read', 'finance.read', 'accounts.read', 'audit.read', 'moderation.read', 'community.read', 'config.read', 'moderation.identity.read', 'moderation.review', 'moderation.content.hide', 'moderation.content.remove', 'moderation.content.restore', 'moderation.account.suspend'];
 const DUENO = { rol: 'owner', permisos: TODO };
 const MODERADOR = { rol: 'moderation', permisos: ['moderation.read', 'moderation.review', 'moderation.content.hide', 'moderation.content.remove', 'moderation.content.restore'] };
 const ahora = Date.now();
 const H = 3_600_000;
 
 type Respuesta = unknown | ((d: Record<string, unknown>) => unknown);
-const montar = (respuestas: Record<string, Respuesta>, quien: unknown = DUENO) => {
+const montar = (respuestas: Record<string, Respuesta>, quien: unknown = DUENO, reautenticar?: (c: string) => Promise<void>) => {
   const invocar = vi.fn(async (callable: string, datos: Record<string, unknown>) => {
     if (callable === 'opsAdmin' && datos.action === 'quienSoy') return quien;
     const r = respuestas[`${callable}.${datos.action}`];
@@ -27,11 +27,11 @@ const montar = (respuestas: Record<string, Respuesta>, quien: unknown = DUENO) =
     if (v instanceof Error) throw v;
     return v ?? {};
   });
-  const sesion: ServicioDeSesion = { observar: (cb) => { cb(ADMIN); return () => undefined; }, entrar: vi.fn(), salir: vi.fn() };
+  const sesion: ServicioDeSesion = { observar: (cb) => { cb(ADMIN); return () => undefined; }, entrar: vi.fn(), salir: vi.fn(), ...(reautenticar ? { reautenticar } : {}) };
   render(<App servicios={{ cliente: crearCliente(invocar), sesion }} idiomaInicial="es" />);
   return { invocar, pedidas: () => invocar.mock.calls.map(([c, d]) => `${c}.${d.action}`) };
 };
-const falla = (code: string) => Object.assign(new Error('interno'), { code });
+const falla = (code: string, motivo?: string) => Object.assign(new Error('interno'), { code, ...(motivo ? { details: { motivo } } : {}) });
 
 const COLA = {
   casos: [
@@ -41,11 +41,11 @@ const COLA = {
   resumen: { abiertos: 2, criticos: 1, vencidos: 1, porVencer: 0, porGravedad: { critica: 1, alta: 0, media: 0, baja: 1 } },
   ia: { estado: 'apagada', modelo: 'claude-haiku-5-5', proveedor: 'anthropic', precio: { entradaUsdPorMillon: 0.1, salidaUsdPorMillon: 0.5 } },
 };
-const CASO = (faltas: number, motivo = 'SCAM', cuentaFalta = true) => ({
+const CASO = (faltas: number, motivo = 'SCAM', cuentaFalta = true, deLaCuenta?: number) => ({
   casoId: 'POST.p1', objetivo: { tipo: 'POST', id: 'p1' }, motivoPrincipal: motivo, gravedad: 'alta', primeroEn: ahora - H, venceEn: ahora + 20 * H, estado: 'en-plazo', abierto: true,
   reportes: [{ reportId: 'rep_1', motivo, gravedad: 'alta', detalles: 'Pide dinero por adelantado', estado: 'RECEIVED', creado: ahora - H, denunciante: 'per_abc123' }],
   contenido: { existe: true, tipo: 'publicacion', texto: 'Gana 500 USD al día', imagenes: [], video: null, esWeel: false, autor: { perfilId: 'ent_1', tipo: 'wee', nombre: 'Lobo', usuario: 'lobo' }, estadoDeModeracion: 'visible' },
-  autor: { faltasVigentes: faltas, umbral: 3, faltas: [], suspendida: false, conocido: true },
+  autor: { faltasDeEstaCara: faltas, gravedades: Array(faltas).fill('alta'), umbral: 3, conocido: true, ...(deLaCuenta !== undefined ? { faltasDeLaCuenta: deLaCuenta, suspendida: false, faltas: [] } : {}) },
   reglas: { cuentaFalta, iaSoloTexto: false },
   ia: COLA.ia,
 });
@@ -135,16 +135,72 @@ describe('Moderación', () => {
     await ir('#/moderacion');
   });
 
-  it('la 3.ª falta la confirma solo quien puede suspender: un moderador no puede enviarla', async () => {
+  it('quien modera ve las faltas de ESTA cara (sin fechas) y, si la decisión suspendería, el servidor pide al dueño', async () => {
     window.location.hash = '#/moderacion/POST.p1';
-    montar({ 'consolaAdmin.moderacion.cola': COLA, 'consolaAdmin.moderacion.caso': CASO(2) }, MODERADOR);
+    montar({ 'consolaAdmin.moderacion.cola': COLA, 'consolaAdmin.moderacion.caso': CASO(2), 'consolaAdmin.moderacion.decidir': falla('functions/failed-precondition', 'necesita-al-dueno') }, MODERADOR);
+    await screen.findByText('Gana 500 USD al día');
+    expect(screen.getByText('Esta cara: 2 falta(s) vigente(s)')).toBeInTheDocument();
+    expect(screen.queryByText(/caduca/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/de 3 faltas vigentes/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Revelar/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: /Ocultar/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: /Motivo/ }), 'Reincide');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar decisión' }));
+    expect(await screen.findByText('Esta decisión suspendería la cuenta: necesita al dueño.')).toBeInTheDocument();
+  });
+
+  it('el dueño ve el total de la cuenta y el aviso de la 3.ª falta', async () => {
+    window.location.hash = '#/moderacion/POST.p1';
+    montar({ 'consolaAdmin.moderacion.cola': COLA, 'consolaAdmin.moderacion.caso': CASO(1, 'SCAM', true, 2) });
     await screen.findByText('Gana 500 USD al día');
     expect(screen.getByText('2 de 3 faltas vigentes')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: /Ocultar/ }));
-    await userEvent.type(screen.getByRole('textbox', { name: /Motivo/ }), 'Reincide');
-    expect(screen.getByRole('alert')).toHaveTextContent('solo el dueño puede confirmarla');
-    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: /Revelar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('la cuenta quedará suspendida 30 días');
+  });
+
+  it('acción sensible: si el servidor pide reautenticar, se pide la contraseña y se repite la decisión una vez', async () => {
+    window.location.hash = '#/moderacion/POST.p1';
+    let n = 0;
+    const reautenticar = vi.fn(async () => undefined);
+    const { invocar } = montar({
+      'consolaAdmin.moderacion.cola': COLA, 'consolaAdmin.moderacion.caso': CASO(0),
+      'consolaAdmin.moderacion.decidir': () => (++n === 1 ? falla('functions/failed-precondition', 'reautenticar') : { reportesCerrados: 1, falta: { contada: true, vigentes: 1, umbral: 3 }, suspension: { aplicada: false } }),
+    }, DUENO, reautenticar);
+    await screen.findByText('Gana 500 USD al día');
+    await userEvent.click(screen.getByRole('radio', { name: /Retirar/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: /Motivo/ }), 'Estafa clara');
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar decisión' }));
+    expect(await screen.findByText(/vuelve a escribir tu contraseña/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'clave-de-prueba');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar y continuar' }));
+    expect(await screen.findByText('Decisión aplicada. Denuncias cerradas: 1.')).toBeInTheDocument();
+    expect(reautenticar).toHaveBeenCalledWith('clave-de-prueba');
+    expect(invocar.mock.calls.filter(([, d]) => d.action === 'moderacion.decidir')).toHaveLength(2);
+  });
+
+  it('si el servidor exige segundo factor, lo dice y no hace nada', async () => {
+    window.location.hash = '#/moderacion/POST.p1';
+    montar({ 'consolaAdmin.moderacion.cola': COLA, 'consolaAdmin.moderacion.caso': CASO(0), 'consolaAdmin.moderacion.decidir': falla('functions/failed-precondition', 'segundo-factor') });
+    await screen.findByText('Gana 500 USD al día');
+    await userEvent.click(screen.getByRole('radio', { name: /Retirar/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: /Motivo/ }), 'Estafa clara');
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar decisión' }));
+    expect(await screen.findByText(/exige el segundo factor/)).toBeInTheDocument();
+  });
+
+  it('la cola pide lo siguiente de una gravedad con su cursor («Ver más»)', async () => {
+    window.location.hash = '#/moderacion';
+    const { invocar } = montar({ 'consolaAdmin.moderacion.cola': (d: Record<string, unknown>) => (d.gravedad === 'baja'
+      ? { casos: [{ casoId: 'POST.p9', objetivo: { tipo: 'POST', id: 'p9' }, motivoPrincipal: 'OTHER', gravedad: 'baja', reportes: 1, denunciantes: 1, venceEn: ahora + H, estado: 'en-plazo' }], resumen: COLA.resumen, ia: COLA.ia, siguiente: { baja: null } }
+      : { ...COLA, siguiente: { critica: null, alta: null, media: null, baja: 'rep_ultimo' } }) });
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver más · Baja' }));
+    expect(await screen.findByRole('link', { name: /Otro/ })).toBeInTheDocument();
+    expect(invocar).toHaveBeenCalledWith('consolaAdmin', { gravedad: 'baja', cursor: 'rep_ultimo', action: 'moderacion.cola' });
+    expect(screen.queryByRole('button', { name: 'Ver más · Baja' })).not.toBeInTheDocument();
   });
 
   it('autolesiones: no ofrece contar falta', async () => {
@@ -219,6 +275,36 @@ describe('Cuentas y comunidad', () => {
     } });
     expect(await screen.findByText(/4 en Perú usan Weë en inglés/)).toBeInTheDocument();
     expect(screen.getByText('1 de los 3 idiomas de la app todavía no los usa nadie')).toBeInTheDocument();
+  });
+});
+
+describe('agregados y límites', () => {
+  it('Comunidad sin estadísticas calculadas: lo dice y el dueño puede lanzar el cálculo', async () => {
+    window.location.hash = '#/comunidad';
+    let calculado = false;
+    const { invocar } = montar({
+      'consolaAdmin.comunidad.resumen': () => (calculado ? { estadisticas: { existe: true, calculadoEn: ahora }, cuentas: { total: 9 } } : { estadisticas: { existe: false } }),
+      'consolaAdmin.comunidad.recalcular': () => { calculado = true; return { dias: 30 }; },
+    });
+    expect(await screen.findByText('Las cifras aún no se han calculado')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Recalcular ahora' }));
+    expect(await screen.findByText(/Cifras calculadas/)).toBeInTheDocument();
+    expect(invocar).toHaveBeenCalledWith('consolaAdmin', { action: 'comunidad.recalcular' });
+  });
+
+  it('la revelación con el límite del día agotado lo explica', async () => {
+    window.location.hash = '#/cuentas';
+    montar({
+      'accountsAdmin.perfil': { perfil: { id: 'ent_w', tipo: 'wee', nombre: 'Lobo', usuario: 'lobo' } },
+      'consolaAdmin.cuentas.revelarVinculo': falla('functions/resource-exhausted', 'limite-de-revelaciones'),
+    });
+    await userEvent.type(await screen.findByLabelText('Número de cuenta, @usuario o uid'), '@lobo');
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Revelar la cuenta (dueño)' }));
+    await userEvent.selectOptions(screen.getByLabelText('Motivo'), 'seguridad');
+    await userEvent.type(screen.getByLabelText(/Explicación/), 'Cuenta comprometida, verificación');
+    await userEvent.click(screen.getByRole('button', { name: 'Revelar y dejar constancia' }));
+    expect(await screen.findByText(/límite de revelaciones de hoy/)).toBeInTheDocument();
   });
 });
 

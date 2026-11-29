@@ -9,6 +9,8 @@ export interface Servicios {
 }
 
 export const ContextoDeCliente = createContext<ClienteDeAdmin | null>(null);
+/** La sesión, para las acciones sensibles que piden volver a escribir la contraseña. */
+export const ContextoDeSesion = createContext<ServicioDeSesion | null>(null);
 
 /** El cliente que usan las vistas: el que vigila las respuestas de acceso denegado (ver `Consola`). */
 export const useCliente = (): ClienteDeAdmin => {

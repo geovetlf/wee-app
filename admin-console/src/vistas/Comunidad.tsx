@@ -6,23 +6,36 @@ import { Cifra, Cifras } from '../componentes/Panel';
 import { Procedencia } from '../componentes/Procedencia';
 import { Seccion, Tabla } from '../componentes/Piezas';
 import { Vista } from '../componentes/Vista';
-import { useAccion } from '../hooks';
+import { useAccion, useOperacion } from '../hooks';
+import { Pendiente } from '../componentes/Panel';
 import { useIdioma } from '../i18n/i18n';
 
 /*
  * CUENTAS Y COMUNIDAD: cuántas personas hay, de dónde son, qué idioma usan y qué hacen. SOLO AGREGADOS: aquí no sale
  * ninguna persona, ni la relación entre un Perfil Real y un Perfil Weë (la ficha de una cuenta está en «Buscar cuenta»).
  */
-export const Comunidad = () => {
+export const Comunidad = ({ permisos }: { permisos: readonly string[] }) => {
   const { t } = useIdioma();
-  return <Vista titulo={t('admin.comunidad.titulo')} descripcion={t('admin.comunidad.descripcion')}><Lectura /></Vista>;
+  return <Vista titulo={t('admin.comunidad.titulo')} descripcion={t('admin.comunidad.descripcion')}><Lectura puedeRecalcular={permisos.includes('stats.recompute')} /></Vista>;
 };
 
-const Lectura = () => {
+const Lectura = ({ puedeRecalcular }: { puedeRecalcular: boolean }) => {
+  const { t, fecha } = useIdioma();
   const { estado, recargar } = useAccion('consolaAdmin.comunidad.resumen', undefined, leerComunidad);
+  const recalculo = useOperacion('consolaAdmin.comunidad.recalcular', (x) => x);
+  const recalcular = async () => { if (await recalculo.ejecutar(undefined)) recargar(); };
+  const boton = puedeRecalcular
+    ? <button type="button" className="boton" disabled={recalculo.estado.fase === 'enviando'} onClick={() => void recalcular()}>{recalculo.estado.fase === 'enviando' ? t('admin.comun.enviando') : t('admin.comunidad.recalcular')}</button>
+    : null;
   return (
     <>
-      <Cargable estado={estado} recargar={recargar} hijos={(c) => <Contenido c={c} />} />
+      <Cargable estado={estado} recargar={recargar} hijos={(c) => (!c.estadisticas.existe
+        ? <Pendiente titulo={t('admin.comunidad.sinEstadisticas')}><p>{t('admin.comunidad.sinEstadisticasTexto')}</p>{boton}</Pendiente>
+        : <>
+          <p className="nota">{t('admin.comunidad.calculadas', { fecha: fecha(c.estadisticas.calculadoEn) })}{c.estadisticas.parcial ? ` ${t('admin.comun.parcial')}` : ''} {boton}</p>
+          <Contenido c={c} />
+        </>)} />
+      {recalculo.estado.fase === 'error' && <p className="estado error" role="alert">{t(`admin.errores.${recalculo.estado.error.tipo}`)}</p>}
       <Procedencia fuente="consolaAdmin.comunidad.resumen (accounts, users, econtacts, posts)" estado={estado} />
     </>
   );

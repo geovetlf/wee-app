@@ -5,7 +5,8 @@ import { Cargable } from '../componentes/Cargable';
 import { Icono } from '../componentes/Iconos';
 import { Aviso, Seccion } from '../componentes/Piezas';
 import { Vista } from '../componentes/Vista';
-import { useAccion, useOperacion } from '../hooks';
+import { useAccion } from '../hooks';
+import { AvisoDeReautenticacion, useOperacionSensible } from '../componentes/Reautenticacion';
 import { useIdioma } from '../i18n/i18n';
 import { formatearNumeroDeCuenta, leerNumeroDeCuenta, tipoDeSecuencia } from '../numeroDeCuenta';
 
@@ -134,7 +135,7 @@ export const Revelar = ({ perfilId, casoId }: { perfilId?: string; casoId?: stri
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState<MotivoDeRevelacion | ''>('');
   const [detalle, setDetalle] = useState('');
-  const op = useOperacion('consolaAdmin.cuentas.revelarVinculo', leerRevelacion);
+  const op = useOperacionSensible('consolaAdmin.cuentas.revelarVinculo', leerRevelacion);
   const valido = motivo !== '' && detalle.trim().length >= 10 && detalle.trim().length <= 300;
   if (op.estado.fase === 'ok') {
     const r = op.estado.datos;
@@ -170,7 +171,8 @@ export const Revelar = ({ perfilId, casoId }: { perfilId?: string; casoId?: stri
         <textarea className="campo" rows={3} maxLength={300} value={detalle} onChange={(e) => setDetalle(e.target.value)} required />
         <small className="nota">{t('admin.cuentas.detalleAyuda', { n: detalle.trim().length })}</small>
       </label>
-      {op.estado.fase === 'error' && <p className="estado error" role="alert">{t(`admin.errores.${op.estado.error.tipo}`)}</p>}
+      <AvisoDeReautenticacion motivo={op.motivo} reautenticar={op.reautenticar} pidiendo={op.pidiendo} puede={op.puedeReautenticar} />
+      {op.estado.fase === 'error' && op.motivo !== 'reautenticar' && op.motivo !== 'segundo-factor' && <p className="estado error" role="alert">{op.motivo === 'limite-de-revelaciones' || op.estado.error.codigo?.endsWith('resource-exhausted') ? t('admin.cuentas.limiteRevelaciones') : t(`admin.errores.${op.estado.error.tipo}`)}</p>}
       <div className="acciones-formulario">
         <button type="button" className="boton" onClick={() => setAbierto(false)}>{t('admin.comun.cancelar')}</button>
         <button type="submit" className="boton primario" disabled={!valido || op.estado.fase === 'enviando'}>{op.estado.fase === 'enviando' ? t('admin.comun.enviando') : t('admin.cuentas.confirmarRevelar')}</button>
