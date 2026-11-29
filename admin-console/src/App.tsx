@@ -11,12 +11,14 @@ type Fase = { fase: 'cargando' } | { fase: 'fuera' } | { fase: 'dentro'; usuario
 const Raiz = ({ servicios }: { servicios: Servicios }) => {
   const t = useT();
   const [estado, setEstado] = useState<Fase>({ fase: 'cargando' });
+  /* Una cuenta que el servidor rechaza (sin rol, no es Google…): se cierra su sesión y la pantalla de acceso lo dice. */
+  const [aviso, setAviso] = useState<'sin-acceso' | undefined>();
 
   useEffect(() => servicios.sesion.observar((u) => setEstado(u ? { fase: 'dentro', usuario: u } : { fase: 'fuera' })), [servicios.sesion]);
 
   if (estado.fase === 'cargando') return <p className="estado centrado" role="status">{t('admin.comun.cargando')}</p>;
-  if (estado.fase === 'fuera') return <Login sesion={servicios.sesion} />;
-  return <Consola key={estado.usuario.uid} usuario={estado.usuario} cliente={servicios.cliente} sesion={servicios.sesion} />;
+  if (estado.fase === 'fuera') return <Login sesion={servicios.sesion} aviso={aviso} />;
+  return <Consola key={estado.usuario.uid} usuario={estado.usuario} cliente={servicios.cliente} sesion={servicios.sesion} alSinAcceso={() => { setAviso('sin-acceso'); void servicios.sesion.salir(); }} />;
 };
 
 export const App = ({ servicios, idiomaInicial }: { servicios: Servicios; idiomaInicial?: IdiomaDeLaConsola }) => (

@@ -319,7 +319,7 @@ const Decidir = ({ c, permisos, alDecidir }: { c: CasoVista; permisos: readonly 
           : <p className="nota">{t('admin.moderacion.motivoSinFalta')}</p>
       )}
       {terceraFalta && <p className={`estado ${puedeSuspender ? 'atencion' : 'error'}`} role="alert">{t(puedeSuspender ? 'admin.moderacion.terceraFalta' : 'admin.moderacion.terceraFaltaSinPermiso')}</p>}
-      <AvisoDeReautenticacion motivo={op.motivo} reautenticar={op.reautenticar} pidiendo={op.pidiendo} puede={op.puedeReautenticar} />
+      <AvisoDeReautenticacion motivo={op.motivo} reautenticar={op.reautenticar} pidiendo={op.pidiendo} puede={op.puedeReautenticar} conGoogle={op.conGoogle} />
       {op.estado.fase === 'error' && op.motivo !== 'reautenticar' && op.motivo !== 'segundo-factor' && <p className="estado error" role="alert">{op.motivo === 'necesita-al-dueno' || op.motivo === 'necesita-permiso-de-suspension' || op.estado.error.codigo?.endsWith('failed-precondition') ? t('admin.moderacion.necesitaDueno') : t(`admin.errores.${op.estado.error.tipo}`)}</p>}
       {confirmando && decision !== '' && <p className="confirmar" role="alert">{t('admin.moderacion.confirmar', { decision: t(`admin.moderacion.decisiones.${decision}`) })}</p>}
       <div className="acciones-formulario">

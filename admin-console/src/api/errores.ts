@@ -10,7 +10,7 @@ export type TipoDeError = 'sin-sesion' | 'denegado' | 'no-encontrado' | 'argumen
  * Por qué el servidor pide algo más antes de hacer una acción sensible (`details.motivo`). Solo estos valores pasan: el
  * resto del detalle del servidor no se conserva.
  */
-export const MOTIVOS_DE_SERVIDOR = ['reautenticar', 'segundo-factor', 'necesita-al-dueno', 'necesita-permiso-de-suspension', 'limite-de-revelaciones'] as const;
+export const MOTIVOS_DE_SERVIDOR = ['sin-acceso', 'reautenticar', 'segundo-factor', 'necesita-al-dueno', 'necesita-permiso-de-suspension', 'limite-de-revelaciones'] as const;
 export type MotivoDeServidor = (typeof MOTIVOS_DE_SERVIDOR)[number];
 
 export class ErrorDeAdmin extends Error {

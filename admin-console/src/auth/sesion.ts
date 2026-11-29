@@ -4,7 +4,18 @@ export interface UsuarioDeSesion {
   email: string | null;
 }
 
+/** Cómo se entra. En un proyecto real, SOLO Google (decisión del dueño, 2026-11-28); la contraseña solo en el emulador demo-*. */
+export type MetodoDeAcceso = 'google' | 'clave';
+
 export interface ServicioDeSesion {
+  /** Los métodos que ofrece la pantalla de acceso. Sin declarar = solo contraseña (los dobles de las pruebas antiguas). */
+  metodos?: readonly MetodoDeAcceso[];
+  /** Google: ventana emergente y, si el navegador la bloquea o es un móvil, redirección. */
+  entrarConGoogle?(): Promise<void>;
+  /** Con qué se entró en esta sesión: decide cómo se reautentica una acción sensible. */
+  proveedor?(): MetodoDeAcceso | null;
+  /** Reautenticación de una acción sensible con la misma cuenta de Google (ventana emergente). */
+  reautenticarConGoogle?(): Promise<void>;
   /** Avisa ya con el estado actual y luego en cada cambio. Devuelve cómo dejar de observar. */
   observar(alCambiar: (usuario: UsuarioDeSesion | null) => void): () => void;
   /** Rechaza con un Error cuyo mensaje es el código de Auth (`auth/invalid-credential`…). */
@@ -17,7 +28,7 @@ export interface ServicioDeSesion {
   reautenticar?(clave: string): Promise<void>;
 }
 
-export type ErrorDeInicioDeSesion = 'credenciales' | 'correo' | 'demasiados' | 'red' | 'otro';
+export type ErrorDeInicioDeSesion = 'credenciales' | 'correo' | 'demasiados' | 'red' | 'cancelado' | 'otro';
 
 /** El código de Auth, reducido a lo que se le dice a la persona (sin distinguir «no existe» de «clave mala»). */
 export const clasificarErrorDeInicio = (error: unknown): ErrorDeInicioDeSesion => {
@@ -26,6 +37,7 @@ export const clasificarErrorDeInicio = (error: unknown): ErrorDeInicioDeSesion =
   if (codigo === 'auth/invalid-email') return 'correo';
   if (codigo === 'auth/too-many-requests') return 'demasiados';
   if (codigo === 'auth/network-request-failed') return 'red';
+  if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'].includes(codigo)) return 'cancelado';
   return 'otro';
 };
 

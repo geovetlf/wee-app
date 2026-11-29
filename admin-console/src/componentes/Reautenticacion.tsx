@@ -22,11 +22,15 @@ export function useOperacionSensible<A extends NombreDeAccion, T>(accion: A, lee
     return r;
   }, [op]);
   const motivo = op.estado.fase === 'error' ? op.estado.error.motivo : undefined;
+  /* Con Google, la reautenticación es la ventana de Google (la consola no pide contraseñas); con contraseña, solo en la demo. */
+  const conGoogle = sesion?.proveedor?.() === 'google' && !!sesion?.reautenticarConGoogle;
   const reautenticar = useCallback(async (clave: string): Promise<boolean> => {
-    if (!sesion?.reautenticar || !ultimos.current) return false;
+    if (!ultimos.current || !sesion) return false;
+    if (!conGoogle && !sesion.reautenticar) return false;
     setPidiendo(true);
     try {
-      await sesion.reautenticar(clave);
+      if (conGoogle && sesion.reautenticarConGoogle) await sesion.reautenticarConGoogle();
+      else if (sesion.reautenticar) await sesion.reautenticar(clave);
     } catch {
       setPidiendo(false);
       return false;
@@ -34,16 +38,17 @@ export function useOperacionSensible<A extends NombreDeAccion, T>(accion: A, lee
     setPidiendo(false);
     await op.ejecutar(ultimos.current);
     return true;
-  }, [sesion, op]);
-  return { estado: op.estado as EstadoDeOperacion<T>, ejecutar, reiniciar: op.reiniciar, motivo, reautenticar, pidiendo, puedeReautenticar: !!sesion?.reautenticar };
+  }, [sesion, op, conGoogle]);
+  return { estado: op.estado as EstadoDeOperacion<T>, ejecutar, reiniciar: op.reiniciar, motivo, reautenticar, pidiendo, puedeReautenticar: conGoogle || !!sesion?.reautenticar, conGoogle };
 }
 
 /** El aviso que aparece cuando el servidor pide volver a autenticarse (o un segundo factor que aún no existe). */
-export const AvisoDeReautenticacion = ({ motivo, reautenticar, pidiendo, puede }: {
+export const AvisoDeReautenticacion = ({ motivo, reautenticar, pidiendo, puede, conGoogle = false }: {
   motivo?: string;
   reautenticar: (clave: string) => Promise<boolean>;
   pidiendo: boolean;
   puede: boolean;
+  conGoogle?: boolean;
 }) => {
   const t = useT();
   const [clave, setClave] = useState('');
@@ -51,6 +56,17 @@ export const AvisoDeReautenticacion = ({ motivo, reautenticar, pidiendo, puede }
   if (motivo === 'segundo-factor') return <p className="estado error" role="alert"><Icono nombre="candado" tamano={14} /> {t('admin.sensible.segundoFactor')}</p>;
   if (motivo !== 'reautenticar') return null;
   if (!puede) return <p className="estado error" role="alert">{t('admin.sensible.sinReautenticacion')}</p>;
+  if (conGoogle) {
+    return (
+      <div className="reautenticar" role="alert">
+        <p><Icono nombre="candado" tamano={14} /> {t('admin.sensible.reautenticarGoogle')}</p>
+        {fallo && <p className="estado error">{t('admin.sensible.googleFallo')}</p>}
+        <div className="acciones-formulario">
+          <button type="button" className="boton primario" disabled={pidiendo} onClick={() => void reautenticar('').then((ok) => setFallo(!ok))}>{pidiendo ? t('admin.comun.enviando') : t('admin.sensible.confirmarGoogle')}</button>
+        </div>
+      </div>
+    );
+  }
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     if (!clave) return;

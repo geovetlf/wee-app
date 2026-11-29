@@ -13,6 +13,11 @@ const MOTIVOS_ES = {
 export const esV2 = {
   admin: {
     app: { auditado: 'Todo queda auditado' },
+    login: {
+      conGoogle: 'Entrar con Google', explicacionGoogle: 'Solo para el dueño de Weë, con su cuenta de Google. El servidor decide quién entra.',
+      sinAcceso: 'Esta cuenta no tiene acceso. Se ha cerrado la sesión y el intento queda registrado.',
+      soloDemo: 'o, solo en la demo local, con correo y contraseña', cancelado: 'Se canceló el acceso con Google.',
+    },
     comun: { cancelar: 'Cancelar', enviando: 'Enviando…', parcial: '(datos parciales: se miró hasta el techo de lectura)', requiere: 'Hace falta:' },
     graficos: { dia: 'Día', sinMovimiento: 'Sin movimiento en este periodo.' },
     nav: {
@@ -136,6 +141,7 @@ export const esV2 = {
       reveladoAuditado: 'Revelación registrada: {{id}}', limiteRevelaciones: 'Has llegado al límite de revelaciones de hoy. Queda registrado; mañana se reinicia.', anomalia: 'Cuenta antigua con más de un Perfil Weë: anomalía heredada.',
     },
     sensible: {
+      reautenticarGoogle: 'Por seguridad, confirma que eres tú con tu cuenta de Google.', confirmarGoogle: 'Confirmar con Google', googleFallo: 'No se pudo confirmar con Google. Inténtalo de nuevo.',
       reautenticar: 'Por seguridad, vuelve a escribir tu contraseña para hacer esto.', confirmar: 'Confirmar y continuar', claveIncorrecta: 'La contraseña no es correcta.',
       segundoFactor: 'Esta acción exige el segundo factor (2FA). Se activará con Identity Platform; hasta entonces no se puede hacer desde aquí.',
       sinReautenticacion: 'Esta acción exige volver a iniciar sesión: cierra la sesión y entra de nuevo.',
@@ -212,6 +218,11 @@ type Paridad<T> = { [K in keyof T]: T[K] extends string ? string : Paridad<T[K]>
 export const enV2: Paridad<typeof esV2> = {
   admin: {
     app: { auditado: 'Everything is audited' },
+    login: {
+      conGoogle: 'Sign in with Google', explicacionGoogle: 'Only for the owner of Weë, with their Google account. The server decides who gets in.',
+      sinAcceso: 'This account has no access. The session has been closed and the attempt is recorded.',
+      soloDemo: 'or, only in the local demo, with email and password', cancelado: 'Google sign-in was cancelled.',
+    },
     comun: { cancelar: 'Cancel', enviando: 'Sending…', parcial: '(partial data: read up to the read ceiling)', requiere: 'Needed:' },
     graficos: { dia: 'Day', sinMovimiento: 'No activity in this period.' },
     nav: {
@@ -335,6 +346,7 @@ export const enV2: Paridad<typeof esV2> = {
       reveladoAuditado: 'Reveal recorded: {{id}}', limiteRevelaciones: 'You have reached today’s reveal limit. It is recorded; it resets tomorrow.', anomalia: 'Old account with more than one Weë Profile: inherited anomaly.',
     },
     sensible: {
+      reautenticarGoogle: 'For security, confirm it is you with your Google account.', confirmarGoogle: 'Confirm with Google', googleFallo: 'Could not confirm with Google. Try again.',
       reautenticar: 'For security, type your password again to do this.', confirmar: 'Confirm and continue', claveIncorrecta: 'The password is not correct.',
       segundoFactor: 'This action needs the second factor (2FA). It will be enabled with Identity Platform; until then it cannot be done from here.',
       sinReautenticacion: 'This action needs you to sign in again: sign out and back in.',

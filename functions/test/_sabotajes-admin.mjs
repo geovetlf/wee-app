@@ -77,6 +77,8 @@ const SABOTAJES = [
   ['mapa · una Function menos', 'functions/src/index.ts', "export { opsAdmin, accountsAdmin, consolaAdmin, estadisticasDeComunidad } from './admin';", "export { opsAdmin, accountsAdmin, consolaAdmin } from './admin';", ['runtime-map']],
   ['consola · una escritura en la lista permitida', 'admin-console/src/api/acciones.ts', "'creditsAdmin.costs': {", "'creditsAdmin.setCost': { callable: 'creditsAdmin', accion: 'setCost', parametros: [] },\n  'creditsAdmin.costs': {", ['admin-console-frontera']],
   ['consola · el menú sin la comprobación del servidor', 'admin-console/src/vistas/Consola.tsx', "useAccion('opsAdmin.quienSoy', undefined, leerIdentidad)", "useAccion('engineAdmin.status', undefined, leerIdentidad)", ['admin-console-frontera']],
+  ['consola · contraseña fuera de la demo', 'admin-console/src/firebase.ts', ": (['google'] as const);", ": (['google', 'clave'] as const);", ['admin-console-frontera']],
+  ['consola · acceso anónimo', 'admin-console/src/firebase.ts', '      salir: () => signOut(auth),', '      salir: () => signOut(auth),\n      anonimo: () => signInAnonymously(auth),', ['admin-console-frontera']],
   ['CI · la consola fuera de los niveles', '.github/workflows/ci.yml', 'npm test --prefix admin-console', 'true', [SEG]],
   ['CI · un quinto check que nadie exige', 'ops/despliegue/plan.mjs', "'Nivel 3 · seguridad y políticas']", "'Nivel 3 · seguridad y políticas', 'Consola']", ['ci-workflow']],
   ['índices · un compuesto en el Job Engine', 'firestore.indexes.json', '"collectionGroup": "jobQueue"', '"collectionGroup": "jobs"', [SEG]],

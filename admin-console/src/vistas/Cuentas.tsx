@@ -171,7 +171,7 @@ export const Revelar = ({ perfilId, casoId }: { perfilId?: string; casoId?: stri
         <textarea className="campo" rows={3} maxLength={300} value={detalle} onChange={(e) => setDetalle(e.target.value)} required />
         <small className="nota">{t('admin.cuentas.detalleAyuda', { n: detalle.trim().length })}</small>
       </label>
-      <AvisoDeReautenticacion motivo={op.motivo} reautenticar={op.reautenticar} pidiendo={op.pidiendo} puede={op.puedeReautenticar} />
+      <AvisoDeReautenticacion motivo={op.motivo} reautenticar={op.reautenticar} pidiendo={op.pidiendo} puede={op.puedeReautenticar} conGoogle={op.conGoogle} />
       {op.estado.fase === 'error' && op.motivo !== 'reautenticar' && op.motivo !== 'segundo-factor' && <p className="estado error" role="alert">{op.motivo === 'limite-de-revelaciones' || op.estado.error.codigo?.endsWith('resource-exhausted') ? t('admin.cuentas.limiteRevelaciones') : t(`admin.errores.${op.estado.error.tipo}`)}</p>}
       <div className="acciones-formulario">
         <button type="button" className="boton" onClick={() => setAbierto(false)}>{t('admin.comun.cancelar')}</button>

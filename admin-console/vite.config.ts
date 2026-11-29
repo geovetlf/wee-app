@@ -23,6 +23,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/pruebas/preparar.ts'],
+    /* Las pruebas de flujos largos (escribir, confirmar, repetir) pasan de 5 s con el portátil cargado de emuladores. */
+    testTimeout: 20_000,
     include: ['src/**/*.test.{ts,tsx}'],
   },
 });

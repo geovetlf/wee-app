@@ -229,13 +229,22 @@ export const textosSueltos = (codigo) => {
 /* ── 12 · el acceso: solo correo y contraseña, sin dejar la sesión guardada para siempre ── */
 {
   const todo = sinComentarios(CODIGO_DE_LA_APP.map(leer).join('\n'));
-  /* `EmailAuthProvider` solo vale para REAUTENTICAR con la misma contraseña (acciones sensibles), y solo en firebase.ts. */
-  const otros = (todo.match(/signInAnonymously|signInWithPopup|signInWithRedirect|signInWithCustomToken|signInWithPhoneNumber|signInWithCredential|signInWithEmailLink|[A-Za-z]+AuthProvider|linkWith[A-Z]\w+|createUserWithEmailAndPassword/g) ?? []).filter((m) => m !== 'EmailAuthProvider');
-  const conEmailProvider = CODIGO_DE_LA_APP.filter((p) => /EmailAuthProvider/.test(sinComentarios(leer(p)))).map(rel);
-  check('12a2. EmailAuthProvider solo en firebase.ts y solo para reautenticar', conEmailProvider.every((p) => p === 'admin-console/src/firebase.ts') && /reauthenticateWithCredential\(u, EmailAuthProvider\.credential\(u\.email, clave\)\)/.test(sinComentarios(leer(path.join(SRC, 'firebase.ts')))), conEmailProvider.join(','));
-  check('12a. no hay login social, anónimo, por token ni creación de cuentas', otros.length === 0, otros.join(','));
+  /*
+   * Decisión del dueño (2026-11-29): se entra con su cuenta de GOOGLE. Se permiten exactamente: GoogleAuthProvider,
+   * signInWithPopup / signInWithRedirect / getRedirectResult (entrar), reauthenticateWithPopup (acciones sensibles) y,
+   * solo para la demo del emulador, EmailAuthProvider + reauthenticateWithCredential. Todo en firebase.ts. Nada de acceso
+   * anónimo, por token, por teléfono, por enlace de correo, ni crear o enlazar cuentas.
+   */
+  const otros = todo.match(/signInAnonymously|signInWithCustomToken|signInWithPhoneNumber|signInWithCredential|signInWithEmailLink|linkWith[A-Z]\w+|createUserWithEmailAndPassword|(?:Facebook|Twitter|Github|Microsoft|Apple|OAuth|Phone|SAML)AuthProvider|OAuthProvider/g) ?? [];
+  check('12a. no hay acceso anónimo, por token, teléfono, enlace ni creación de cuentas, ni otros proveedores', otros.length === 0, otros.join(','));
+  const deGoogle = /GoogleAuthProvider|signInWithPopup|signInWithRedirect|getRedirectResult|reauthenticateWithPopup|EmailAuthProvider|reauthenticateWithCredential/;
+  const fueraDeFirebase = CODIGO_DE_LA_APP.filter((p) => deGoogle.test(sinComentarios(leer(p)))).map(rel).filter((p) => p !== 'admin-console/src/firebase.ts');
+  check('12a2. Google (y la contraseña de la demo) solo en firebase.ts', fueraDeFirebase.length === 0, fueraDeFirebase.join(','));
+  const fb = sinComentarios(leer(path.join(SRC, 'firebase.ts')));
+  check('12a3. la contraseña solo se ofrece en un proyecto demo-*: fuera de él, solo Google', /entorno\.proyecto\.startsWith\('demo-'\)\s*\?\s*\(\['google',\s*'clave'\]\s*as const\)\s*:\s*\(\['google'\]\s*as const\)/.test(fb));
+  check('12a4. las acciones sensibles con Google se reautentican con la ventana de Google', /reauthenticateWithPopup\(u, google\(\)\)/.test(fb));
   const firebase = sinComentarios(leer(path.join(SRC, 'firebase.ts')));
-  check('12b. la sesión se liga a la pestaña: nada de getAuth ni de persistencia local', /initializeAuth\(app,\s*\{\s*persistence:\s*browserSessionPersistence\s*\}\)/.test(firebase) && !/\bgetAuth\b|browserLocalPersistence|indexedDBLocalPersistence/.test(firebase));
+  check('12b. la sesión se liga a la pestaña: nada de getAuth ni de persistencia local', /initializeAuth\(app,\s*\{\s*persistence:\s*browserSessionPersistence,\s*popupRedirectResolver:\s*browserPopupRedirectResolver\s*\}\)/.test(firebase) && !/\bgetAuth\b|browserLocalPersistence|indexedDBLocalPersistence/.test(firebase));
   check('12c. el token no sale de Firebase: la consola no lo pide ni lo envía por su cuenta', !/getIdToken|getIdTokenResult|accessToken|refreshToken|['"]?[Aa]uthorization['"]?\s*:|Bearer /.test(todo));
   check('12d. el rol no sale del cliente: ni se lee del token ni se envía', !/\bclaims\b|weeRole/.test(todo));
   const login = sinComentarios(leer(path.join(SRC, 'vistas/Login.tsx')));

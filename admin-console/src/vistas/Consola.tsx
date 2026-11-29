@@ -90,7 +90,7 @@ const rutaDelHash = (): { ruta: Ruta; detalle?: string } => {
  * «sin sesión», la consola entera se sustituye por la pantalla de acceso denegado (las vistas se desmontan y con
  * ellas sus datos). La decisión de verdad la toma el servidor; esto solo la hace visible.
  */
-export const Consola = ({ usuario, cliente, sesion }: { usuario: UsuarioDeSesion; cliente: ClienteDeAdmin; sesion: ServicioDeSesion }) => {
+export const Consola = ({ usuario, cliente, sesion, alSinAcceso }: { usuario: UsuarioDeSesion; cliente: ClienteDeAdmin; sesion: ServicioDeSesion; alSinAcceso?: () => void }) => {
   const [{ ruta, detalle }, setRuta] = useState(rutaDelHash);
   const [rechazo, setRechazo] = useState<'denegado' | 'sin-sesion' | null>(null);
 
@@ -105,12 +105,15 @@ export const Consola = ({ usuario, cliente, sesion }: { usuario: UsuarioDeSesion
       try {
         return await cliente.llamar(accion, parametros);
       } catch (error) {
-        const tipo = clasificarError(error).tipo;
+        const clasificado = clasificarError(error);
+        const tipo = clasificado.tipo;
+        /* «Esta cuenta no tiene acceso»: fuera y con la sesión cerrada; una cuenta ajena no se queda dentro de la consola. */
+        if (clasificado.motivo === 'sin-acceso' && alSinAcceso) { alSinAcceso(); throw error; }
         if (tipo === 'denegado' || tipo === 'sin-sesion') setRechazo(tipo);
         throw error;
       }
     },
-  }), [cliente]);
+  }), [cliente, alSinAcceso]);
 
   if (rechazo) return <AccesoDenegado motivo={rechazo} alSalir={() => void sesion.salir()} />;
 
