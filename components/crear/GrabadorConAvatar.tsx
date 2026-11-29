@@ -25,6 +25,7 @@ import type {
   ModoAvatar,
 } from '../../modules/avatar-en-vivo';
 import { estilosGrabadorConAvatar as s } from './GrabadorConAvatar.estilos';
+import LimiteDelGrabador from './LimiteDelGrabador';
 
 /** Misma forma que `GrabadorDeWeelProps` (PR #50), más el avatar. */
 export interface GrabadorConAvatarProps {
@@ -311,4 +312,11 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
   );
 };
 
-export default GrabadorConAvatar;
+/* Cualquier fallo del avatar en vivo se queda dentro del grabador (aviso + cámara normal), nunca tumba la app. */
+const GrabadorConAvatarProtegido: React.FC<GrabadorConAvatarProps> = (props) => (
+  <LimiteDelGrabador visible={props.visible} onCerrar={props.onCerrar} onCamaraNormal={props.onCamaraNormal}>
+    <GrabadorConAvatar {...props} />
+  </LimiteDelGrabador>
+);
+
+export default GrabadorConAvatarProtegido;

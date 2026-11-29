@@ -12,6 +12,8 @@ android {
   defaultConfig {
     versionCode 1
     versionName "0.1.0"
+    // Reglas de R8 para la app que nos use (por si activa minify en release).
+    consumerProguardFiles "proguard-rules.pro"
   }
   // El modelo de MediaPipe no se versiona: se descarga al compilar (comprobando su SHA-256) a esta carpeta.
   sourceSets {
