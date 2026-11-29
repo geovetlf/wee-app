@@ -1,10 +1,17 @@
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { assertUserId } from '../credits/creditValidation';
-import { normalizarNumeroDeCuenta } from '../core/account-identity';
+import { leerNumeroDeCuenta } from './consola/numeros';
 import { crearAuditoria } from './auditoria';
 import { dependencias, lecturaAuditada, lecturaSinAuditar, sesionAdministrativa, type DepsDeOperacion } from './autorizacion';
 import { capacidades, crearLecturas, leerLimite, type Visibilidad } from './lecturas';
 import { soloFichas } from './operaciones';
+import { atenderConsola, type DepsDeConsola } from './consola';
+import { crearComunidad } from './consola/comunidad';
+import { crearConfig } from './consola/config';
+import { crearCuentas, leerPerfilId } from './consola/cuentas';
+import { crearDinero } from './consola/dinero';
+import { crearIa } from './consola/ia';
+import { crearModeracionDeConsola } from './consola/moderacion';
 import { permisosDe, rolDe, tienePermiso, type Permiso, type SesionDeAuth } from './permisos';
 
 /**
@@ -27,6 +34,8 @@ type Sesion = SesionDeAuth | undefined;
 
 export interface DepsDeAdministracion extends DepsDeOperacion {
   lecturas: ReturnType<typeof crearLecturas>;
+  /** Una cara de una cuenta (`accountsAdmin.perfil`). Por defecto, sobre la Firestore real. */
+  cuentas?: ReturnType<typeof crearCuentas>;
 }
 
 const deps = (): DepsDeAdministracion => ({
@@ -96,17 +105,38 @@ export const atenderOps = async (d: DepsDeAdministracion, auth: Sesion, data: Re
 
 export const atenderCuentas = async (d: DepsDeAdministracion, auth: Sesion, data: Record<string, unknown>): Promise<unknown> => {
   const action = accionDe(data);
+  if (action === 'perfil') {
+    /* UNA cara, por su id o su @usuario: nunca la cuenta que hay detrás ni la otra cara. */
+    const id = (() => { try { return leerPerfilId(data.perfilId); } catch { return undefined; } })();
+    return lecturaAuditada({ accion: 'accountsAdmin.perfil', permiso: 'accounts.read', recurso: { tipo: 'perfil', ...(id ? { id } : {}) } }, auth, () => (d.cuentas ?? crearCuentas({ db: dependencias.db() })).perfil(data), d);
+  }
   if (action !== 'buscar') {
     return lecturaSinAuditar({ accion: 'accountsAdmin.desconocida', permiso: 'accounts.read', recurso: { tipo: 'cuenta' } }, auth, () => {
       throw new HttpsError('invalid-argument', 'Acción desconocida');
     }, d);
   }
   /* El identificador consultado es justo lo que hay que poder auditar: quién miró a quién. Lo que no lo es, no se copia. */
-  const objetivo = uidValido(data.uid) ?? normalizarNumeroDeCuenta(data.numeroDeCuenta) ?? undefined;
+  /* Por número: el de la CUENTA (…00 o el de 9), nunca el `…02` que alguien haya tecleado. */
+  const objetivo = uidValido(data.uid) ?? leerNumeroDeCuenta(data.numeroDeCuenta)?.cuenta ?? undefined;
   return lecturaAuditada({ accion: 'accountsAdmin.buscar', permiso: 'accounts.read', recurso: { tipo: 'cuenta', ...(objetivo ? { id: objetivo } : {}) } }, auth, () => d.lecturas.buscarCuenta(data), d);
 };
 
 const entrada = (r: CallableRequest): Record<string, unknown> => (r.data && typeof r.data === 'object' ? r.data as Record<string, unknown> : {});
 
 export const opsAdmin = onCall(OPTS, async (request) => atenderOps(deps(), request.auth as Sesion, entrada(request)));
+
+const depsDeConsola = (): DepsDeConsola => {
+  const db = dependencias.db();
+  return {
+    auditoria: crearAuditoria({ db }),
+    dinero: crearDinero({ db }),
+    ia: crearIa({ db }),
+    comunidad: crearComunidad({ db }),
+    config: crearConfig({ db }),
+    cuentas: crearCuentas({ db }),
+    moderacion: crearModeracionDeConsola({ db }),
+  };
+};
+/** La consola v2 (`consola/index.ts`). No se despliega: `ops/despliegue/grupos.json` → `no_se_despliegan`. */
+export const consolaAdmin = onCall(OPTS, async (request) => atenderConsola(depsDeConsola(), request.auth as Sesion, entrada(request)));
 export const accountsAdmin = onCall(OPTS, async (request) => atenderCuentas(deps(), request.auth as Sesion, entrada(request)));

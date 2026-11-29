@@ -113,6 +113,13 @@ const autorizar = async (d: DepsDeOperacion, auth: SesionDeAuth | undefined, p: 
   }
 };
 
+/**
+ * Solo la autorización, para una operación que deja su constancia DENTRO de su propia transacción (la decisión de
+ * moderación de la consola v2): la sesión vigente con el permiso, o el rechazo, que queda en la auditoría como siempre.
+ */
+export const autorizarAdministracion = (d: DepsDeOperacion, auth: SesionDeAuth | undefined, p: Pick<PeticionDeOperacion, 'permiso' | 'accion' | 'recurso' | 'metadatos'>, correlationId: string): Promise<SesionDeAuth> =>
+  autorizar(d, auth, { permiso: p.permiso }, { accion: p.accion, recurso: p.recurso, metadatos: p.metadatos ?? {}, correlationId });
+
 /** ¿Sigue siendo administración AHORA? Sin ningún permiso concreto: para que la consola sepa qué enseñar. */
 export const sesionAdministrativa = async (auth: SesionDeAuth | undefined, d: Pick<DepsDeOperacion, 'vigente'> = {}): Promise<SesionDeAuth> => {
   const sesion = await (d.vigente ?? sesionVigente)(filtroPrevio(auth));
@@ -144,7 +151,8 @@ export interface PeticionDeOperacion {
  */
 export const lecturaAuditada = async <T extends object>(p: PeticionDeOperacion, auth: SesionDeAuth | undefined, leer: (sesion: SesionDeAuth) => Promise<T>, d: DepsDeOperacion = depsPorDefecto()): Promise<T & { correlationId: string; generadoEn: number }> => {
   const correlationId = nuevaCorrelacion();
-  const contexto = { accion: p.accion, recurso: p.recurso, metadatos: p.metadatos ?? {}, correlationId };
+  /* El motivo, si quien lee lo dio (revelar el vínculo entre caras lo exige): queda en la MISMA constancia. */
+  const contexto = { accion: p.accion, recurso: p.recurso, metadatos: p.metadatos ?? {}, correlationId, ...(p.motivo ? { motivo: p.motivo } : {}) };
   const sesion = await autorizar(d, auth, p, contexto);
   const actor = { actorUid: sesion.uid, actorRol: rolDe(sesion) };
   let datos: T;

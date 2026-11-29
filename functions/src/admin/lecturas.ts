@@ -3,7 +3,7 @@ import type { Auth } from 'firebase-admin/auth';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { assertLimit, assertUserId } from '../credits/creditValidation';
 import type { JobState } from '../core/job';
-import { normalizarNumeroDeCuenta } from '../core/account-identity';
+import { billeteraDe, cuentaPorNumero, entidadesDeCuenta, formatoDe, leerNumeroDeCuenta } from './consola/numeros';
 
 /**
  * LO QUE ADMINISTRACIÓN PUEDE LEER DE LA OPERACIÓN. Solo lectura: aquí no hay ni un `set`, `update`, `delete` ni `add`
@@ -390,16 +390,19 @@ export const crearLecturas = ({ db, auth, ahora = Date.now }: DepsDeLectura) => 
       let uid: string | null;
       if (dadoUid) uid = leerUid(d.uid);
       else {
-        const numero = normalizarNumeroDeCuenta(d.numeroDeCuenta);
+        /*
+         * 12 dígitos (con o sin separadores; los dos últimos se ignoran: cualquier `…NN` resuelve la CUENTA, también
+         * `…02`, sin confirmar que exista una cara Weë) o los 9 de antes (`consola/numeros.ts`).
+         */
+        const numero = leerNumeroDeCuenta(d.numeroDeCuenta);
         if (!numero) throw argumento('numeroDeCuenta inválido');
-        const indice = await db.collection('accountNumbers').doc(numero).get();
-        uid = indice.exists ? txt(indice.data()?.accountId) : null;
+        uid = await cuentaPorNumero(db, numero);
       }
       if (!uid) return { encontrada: false as const, fuente: 'accountNumbers' };
 
-      const [perfiles, caras, cuenta] = await Promise.all([
+      /* Solo lo de la cuenta y su cara real: la cara Weë ni se consulta aquí. */
+      const [perfiles, cuenta] = await Promise.all([
         db.collection('users').where('uid', '==', uid).limit(5).get(),
-        db.collection('users').where('linkedAccountId', '==', uid).limit(5).get(),
         db.collection('accounts').doc(uid).get(),
       ]);
       let acceso: Record<string, unknown> | null = null;
@@ -416,18 +419,26 @@ export const crearLecturas = ({ db, auth, ahora = Date.now }: DepsDeLectura) => 
       } catch (e) {
         if ((e as { code?: unknown })?.code !== 'auth/user-not-found') throw e;
       }
-      if (perfiles.empty && caras.empty && !cuenta.exists && !acceso) return { encontrada: false as const, fuente: 'users, accounts, auth' };
+      if (perfiles.empty && !cuenta.exists && !acceso) return { encontrada: false as const, fuente: 'users, accounts, auth' };
 
       const c = cuenta.data();
-      const perfil = (x: FirebaseFirestore.QueryDocumentSnapshot) => {
-        const p = x.data();
-        return { id: x.id, tipo: p.profileType === 'hidi' ? 'wee' : 'real', creado: ms(p.createdAt) };
-      };
+      const numeroDeCuenta = txt(c?.accountNumber);
+      /*
+       * SOLO el Perfil Real, que es la cara principal de la cuenta. El Perfil Weë NO sale aquí, ni su existencia: qué
+       * Perfil Weë es de qué cuenta solo lo ve el dueño, con motivo y auditado (`consolaAdmin.cuentas.revelarVinculo`).
+       */
+      const real = perfiles.docs.find((x) => x.data().profileType !== 'hidi');
       return {
         encontrada: true as const,
         uid,
-        fuente: 'users, accounts, auth',
-        perfiles: [...perfiles.docs, ...caras.docs].filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).map(perfil),
+        fuente: 'users, accounts, auth, entities',
+        numeroDeCuenta,
+        formatoNumero: formatoDe(numeroDeCuenta),
+        /* La cara real (secuencia 1) y las Páginas (3–99). La secuencia 2 no sale, ni hueco que la delate. */
+        entidades: await entidadesDeCuenta(db, uid, numeroDeCuenta, { incluirWee: false }),
+        billetera: billeteraDe(numeroDeCuenta, real?.data(), c),
+        perfilReal: real ? { id: real.id, creado: ms(real.data().createdAt) } : null,
+        vinculo: { protegido: true as const, revelarCon: 'moderation.identity.read' },
         cuenta: cuenta.exists ? { numero: txt(c?.accountNumber), estado: txt(c?.status), creada: ms(c?.createdAt) } : null,
         acceso,
         /* No existe ninguna operación que restrinja una cuenta: se dice, no se inventa. */

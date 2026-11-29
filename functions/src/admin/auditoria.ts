@@ -63,7 +63,28 @@ export interface DepsDeAuditoria {
   entorno?: string;
 }
 
-export const crearAuditoria = ({ db, ahora = Date.now, entorno = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || 'desconocido' }: DepsDeAuditoria) => {
+/**
+ * La entrada tal como se guarda. Pura, para quien tiene que escribirla DENTRO de su propia transacción (la decisión de
+ * moderación de la consola v2): mismo esquema, mismo saneado, misma colección.
+ */
+export const registroDeAuditoria = (e: EntradaDeAuditoria, { en, entorno }: { en: number; entorno: string }): RegistroDeAuditoria => ({
+  v: VERSION_DE_AUDITORIA,
+  en,
+  entorno,
+  actorUid: String(e.actorUid).slice(0, MAX_ACTOR),
+  actorRol: e.actorRol,
+  accion: sanitizeForLog(e.accion, MAX_TEXTO),
+  recurso: { tipo: sanitizeForLog(e.recurso.tipo, MAX_TEXTO), ...(e.recurso.id ? { id: sanitizeForLog(e.recurso.id, MAX_TEXTO) } : {}) },
+  resultado: e.resultado,
+  correlationId: sanitizeForLog(e.correlationId, MAX_TEXTO),
+  ...(e.codigoDeError ? { codigoDeError: sanitizeForLog(e.codigoDeError, MAX_TEXTO) } : {}),
+  ...(e.motivo ? { motivo: sanitizeForLog(e.motivo, MAX_TEXTO) } : {}),
+  metadatos: metadatosSeguros(e.metadatos),
+});
+
+export const entornoActual = (): string => process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || 'desconocido';
+
+export const crearAuditoria = ({ db, ahora = Date.now, entorno = entornoActual() }: DepsDeAuditoria) => {
   const coleccion = () => db.collection(COLECCION_DE_AUDITORIA);
   return {
     /**
@@ -71,20 +92,7 @@ export const crearAuditoria = ({ db, ahora = Date.now, entorno = process.env.GCL
      * ha quedado constancia, y una escritura no se hace si no ha podido dejar su `intento`.
      */
     async registrar(e: EntradaDeAuditoria): Promise<RegistroDeAuditoria> {
-      const registro: RegistroDeAuditoria = {
-        v: VERSION_DE_AUDITORIA,
-        en: ahora(),
-        entorno,
-        actorUid: String(e.actorUid).slice(0, MAX_ACTOR),
-        actorRol: e.actorRol,
-        accion: sanitizeForLog(e.accion, MAX_TEXTO),
-        recurso: { tipo: sanitizeForLog(e.recurso.tipo, MAX_TEXTO), ...(e.recurso.id ? { id: sanitizeForLog(e.recurso.id, MAX_TEXTO) } : {}) },
-        resultado: e.resultado,
-        correlationId: sanitizeForLog(e.correlationId, MAX_TEXTO),
-        ...(e.codigoDeError ? { codigoDeError: sanitizeForLog(e.codigoDeError, MAX_TEXTO) } : {}),
-        ...(e.motivo ? { motivo: sanitizeForLog(e.motivo, MAX_TEXTO) } : {}),
-        metadatos: metadatosSeguros(e.metadatos),
-      };
+      const registro = registroDeAuditoria(e, { en: ahora(), entorno });
       await coleccion().doc().create(registro);
       return registro;
     },

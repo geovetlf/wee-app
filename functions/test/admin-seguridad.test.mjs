@@ -316,7 +316,7 @@ await silenciar(async () => {
   check('C13) quienSoy también mira a Auth: la consola se entera de que ya no es administración', quien.code === 'permission-denied');
   reiniciar({ admin: true, weeRole: 'support' });
   const quien2 = await intentar(() => atenderOps(d(), OWNER, { action: 'quienSoy' }));
-  check('C14) y de que su rol cambió', quien2.ok && quien2.v.rol === 'support' && quien2.v.permisos.join() === 'accounts.read');
+  check('C14) y de que su rol cambió', quien2.ok && quien2.v.rol === 'support' && quien2.v.permisos.join() === 'accounts.read,community.read');
   reiniciar({ admin: true, weeRole: 'support' });
   const ops = await intentar(() => atenderOps(d(), OWNER, { action: 'trabajos' }));
   check('C15) opsAdmin con token antiguo de owner y rol rebajado: fuera', ops.code === 'permission-denied');
@@ -491,7 +491,7 @@ console.log('\n── F · Los scripts de roles ──');
   check('F13) un movimiento de administración sin constancia se ve', C.movimientosSinConstancia([{ id: 'grant_x', requestId: 'x' }, { id: 'grant_consta', requestId: 'consta' }], entradas).map((m) => m.transaccion).join() === 'grant_x');
   const fuentes = ['inventario', 'intentos-sin-cierre'].map((n) => fs.readFileSync(path.join(RAIZ, `ops/admin/${n}.mjs`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('');
   check('F14) las dos herramientas solo leen', !/\.(set|update|create|delete|add)\(|setCustomUserClaims|revokeRefreshTokens|updateUser|runTransaction/.test(fuentes.replace(/new Set\(|vistos\.add\(|\.set\(e\.correlationId|porCorrelacion\.set\([^)]*\)/g, '')));
-  check('F8) ninguna callable toca claims', !/setCustomUserClaims|revokeRefreshTokens/.test(fs.readdirSync(path.join(RAIZ, 'functions/src/admin')).map((f) => leer(`functions/src/admin/${f}`).replace(/\/\*[\s\S]*?\*\//g, '')).join('')));
+  check('F8) ninguna callable toca claims', !/setCustomUserClaims|revokeRefreshTokens/.test(fs.readdirSync(path.join(RAIZ, 'functions/src/admin'), { recursive: true }).filter((f) => /\.ts$/.test(String(f))).map((f) => leer(`functions/src/admin/${String(f).split(path.sep).join('/')}`).replace(/\/\*[\s\S]*?\*\//g, '')).join('')));
 }
 
 /* ── G ───────────────────────────────────────────────────────────────────── */
@@ -508,7 +508,7 @@ console.log('\n── G · Reglas, índices y documentos ──');
   const ci = leer('.github/workflows/ci.yml').replace(/\r/g, '');
   const trozo = (j) => ci.slice(ci.indexOf(`  ${j}:`), (ci.indexOf('\n  nivel-', ci.indexOf(`  ${j}:`) + 5) + 1 || ci.length + 1) - 1);
   check('G7) la consola corre dentro de los niveles que exige el despliegue: tipos y build en el 1, pruebas en el 2', /npm run build --prefix admin-console/.test(trozo('nivel-1')) && /npm test --prefix admin-console/.test(trozo('nivel-2-suites')) && (ci.match(/^  nivel-[a-z0-9-]+:$/gm) ?? []).length === 4);
-  check('G6) en móvil una tabla ancha no ensancha la página: el contenedor se desplaza, la página no', /\.consola \{ grid-template-columns: minmax\(0, 1fr\);/.test(leer('admin-console/src/estilos.css')) && /accionFija/.test(leer('admin-console/src/vistas/Moderacion.tsx')) && /accion-fija[^}]*position: sticky/.test(leer('admin-console/src/estilos.css')));
+  check('G6) en móvil una tabla ancha no ensancha la página: el contenedor se desplaza, la página no', /\.consola \{ grid-template-columns: minmax\(0, 1fr\);/.test(leer('admin-console/src/estilos.css')) && /accionFija/.test(leer('admin-console/src/vistas/Auditoria.tsx')) && /lista-casos/.test(leer('admin-console/src/vistas/Moderacion.tsx')) && !/<Tabla/.test(leer('admin-console/src/vistas/Moderacion.tsx').split('const Metricas')[0]) && /accion-fija[^}]*position: sticky/.test(leer('admin-console/src/estilos.css')));
   check('G5) la propuesta de retención existe y no toca nada', /adminAudit/.test(leer('docs/admin-console/WEE_ADMIN_CONSOLE_RETENTION_PROPOSAL.md')));
 }
 

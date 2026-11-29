@@ -1,0 +1,403 @@
+import { HttpsError } from 'firebase-functions/v2/https';
+import type { Firestore, Transaction } from 'firebase-admin/firestore';
+import { transicionarReporte, idDeEntrada, type Report, type ReportStatus } from '../../core/moderation';
+import { COLECCION_DE_AUDITORIA, registroDeAuditoria, entornoActual } from '../auditoria';
+import { rolDe, tienePermiso, type SesionDeAuth } from '../permisos';
+import { argumento, diaUtc, DIA_MS, ms, num, reg, seudonimo, txt, ultimosDias } from './comun';
+import { idVisibleDeCara } from './cuentas';
+import {
+  CADUCIDAD_DE_FALTA_MS, DECISIONES, DURACION_DE_SUSPENSION_MS, GRAVEDADES, ORDEN_DE_GRAVEDAD, PLAZOS, UMBRAL_DE_SUSPENSION,
+  estadoDePlazo, fichaDe, gravedadDeCaso, gravedadDe, motivoPrincipal, type Decision, type Gravedad,
+} from './catalogoDeModeracion';
+
+/**
+ * MODERACIÓN EN LA CONSOLA v2: la cola por gravedad con su plazo, el caso con lo denunciado, y DECIDIR.
+ *
+ * ── Es un PUENTE, con los verbos y los nombres del Moderation Core ──────────────────────────────────────────────────
+ * El Moderation Core (PR #41 + la política de `ejec/moderacion`) es el sistema de verdad y aún no está en `main`. Hasta
+ * que se integre, la consola necesita poder moderar. Este módulo hace lo MÍNIMO, sobre lo que ya existe y con las formas
+ * del Core para no crear un segundo sistema:
+ *   · lee `reports` (la colección de producción) y agrupa por objetivo en «casos» al vuelo, sin colección nueva;
+ *   · cambia el estado de cada reporte con `transicionarReporte` (el único sitio donde un reporte cambia de estado);
+ *   · deja el contenido «oculto» o «retirado» en `{colección}/{id}.moderacion` (la app tiene que respetarlo: pendiente
+ *     en el repo principal, ver 03-construccion.md);
+ *   · apunta las faltas por CUENTA (las dos caras) en `moderationStrikes/{cuenta}/faltas`, con caducidad;
+ *   · la 3.ª falta vigente escribe la suspensión en `moderationEnforcement/{cuenta}` con la MISMA forma que el ejecutor
+ *     del Core (`sancion: { level, until, operaciones, sanctionIds }`), así que lo que la app lea para restringir es lo
+ *     mismo hoy y con el Core. No toca Firebase Auth (como el Core: el corte de acceso es otra operación).
+ *   · la constancia va en `adminAudit` DENTRO de la misma transacción: si no se puede escribir, no se decide nada.
+ * Al integrar el Core: la consola cambia su adaptador a `moderationConsole` + las acciones del Core y este módulo se retira.
+ *
+ * Privacidad: la cola y el caso nunca devuelven la cuenta de nadie. Denunciantes = seudónimos estables (`per_…`); el autor
+ * se enseña por SU cara (la que publicó); sus faltas se cuentan por cuenta sin decir cuál.
+ */
+export const REPORTES = 'reports';
+export const HISTORIAL = 'history';
+export const FALTAS = 'moderationStrikes';
+export const EJECUCION = 'moderationEnforcement';
+const ABIERTOS: readonly ReportStatus[] = ['RECEIVED', 'REVIEWING', 'ESCALATED'];
+const TECHO_COLA = 500;
+const TECHO_METRICAS = 3000;
+const FORMA_DE_CASO = /^([A-Z_]+)\.([A-Za-z0-9_-]{1,128})$/;
+/** Lo que veda una suspensión, según la tabla PROPUESTA del Core (`VEDADAS_POR_DEFECTO.SUSPENDED`): WeeTalk no. */
+export const VEDADAS_AL_SUSPENDER = Object.freeze(['publicar', 'comentar', 'interactuar', 'econtact', 'paginas', 'comunidades']);
+
+const COLECCION_DEL_OBJETIVO: Readonly<Record<string, string>> = Object.freeze({ POST: 'posts', PUBLICATION: 'posts', COMMENT: 'comments', ENTITY: 'entities' });
+
+export const leerCasoId = (v: unknown): { casoId: string; tipo: string; id: string } => {
+  const m = typeof v === 'string' ? FORMA_DE_CASO.exec(v) : null;
+  if (!m) throw argumento('casoId inválido');
+  return { casoId: v as string, tipo: m[1], id: m[2] };
+};
+const casoIdDe = (r: { targetType?: unknown; targetId?: unknown }): string | null =>
+  typeof r.targetType === 'string' && typeof r.targetId === 'string' ? `${r.targetType}.${r.targetId}` : null;
+
+/** La cuenta dueña de lo denunciado: la que más reportes señalan (la leyó el servidor al recibir la denuncia). */
+const cuentaDelAutor = (reportes: readonly Record<string, unknown>[]): string | null => {
+  const n = new Map<string, number>();
+  for (const r of reportes) { const c = txt(r.targetOwnerAccountId); if (c) n.set(c, (n.get(c) ?? 0) + 1); }
+  return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+};
+
+export interface EntradaParaIa { casoId: string; motivo: string; gravedad: Gravedad; texto: string | null; detalles: string[]; imagenes: string[]; soloTexto: boolean }
+export interface SugerenciaDeIa { decision: Decision; gravedad: Gravedad; confianza: number; motivo: string; modelo: string }
+/**
+ * La IA de moderación (Claude Haiku) detrás de un puerto. El de por defecto NO llama a nada: la integración real pasa por
+ * el WEË AI ENGINE (`engine/providers/claude.ts`, modelo `claude-haiku-5-5`), con su registro en `aiGenerations`, cuando
+ * el dueño la autorice. Mientras la puerta `aiSettings/moderacionIa` esté cerrada, ni siquiera se consulta el puerto.
+ */
+export interface PuertoDeIaDeModeracion { sugerir(e: EntradaParaIa): Promise<SugerenciaDeIa | { estado: 'sin-conectar' }> }
+export const IA_SIN_CONECTAR: PuertoDeIaDeModeracion = { sugerir: async () => ({ estado: 'sin-conectar' as const }) };
+export const MODELO_DE_IA = 'claude-haiku-5-5';
+export const PRECIO_DE_IA = Object.freeze({ entradaUsdPorMillon: 0.1, salidaUsdPorMillon: 0.5, hastaTokensDePrompt: 100_000 });
+
+export interface DepsDeModeracion {
+  db: Firestore;
+  ahora?: () => number;
+  ia?: PuertoDeIaDeModeracion;
+  entorno?: string;
+}
+
+export const crearModeracionDeConsola = ({ db, ahora = Date.now, ia = IA_SIN_CONECTAR, entorno = entornoActual() }: DepsDeModeracion) => {
+  const leerEstadoDeIa = async () => {
+    const d = await db.collection('aiSettings').doc('moderacionIa').get();
+    const x = reg(d.data());
+    const activa = x.abierta === true;
+    const modo = x.modo === 'sugerir' ? 'sugerir' as const : 'sombra' as const;
+    return { estado: (activa ? (modo === 'sugerir' ? 'activa' : 'sombra') : 'apagada') as 'apagada' | 'sombra' | 'activa', activa, modo, modelo: MODELO_DE_IA, proveedor: 'anthropic', precio: PRECIO_DE_IA, configurada: d.exists };
+  };
+
+  const leerContenido = async (tipo: string, id: string) => {
+    const coleccion = COLECCION_DEL_OBJETIVO[tipo];
+    if (!coleccion) return { existe: false, tipo: 'otro' as const };
+    const snap = await db.collection(coleccion).doc(id).get();
+    if (!snap.exists) return { existe: false, tipo: tipo === 'COMMENT' ? 'comentario' as const : tipo === 'ENTITY' ? 'perfil' as const : 'publicacion' as const };
+    const c = snap.data() as Record<string, unknown>;
+    const estadoDeModeracion = (txt(reg(c.moderacion).estado) ?? 'visible') as 'visible' | 'oculto' | 'retirado';
+    const autorDe = async (perfilId: unknown) => {
+      const pid = txt(perfilId);
+      if (!pid) return null;
+      const u = await db.collection('users').doc(pid).get();
+      const p = reg(u.data());
+      return { perfilId: idVisibleDeCara(pid, p), tipo: p.profileType === 'hidi' ? 'wee' : p.profileType === 'real' ? 'real' : 'otra', nombre: txt(p.displayName), usuario: txt(p.username) };
+    };
+    if (tipo === 'ENTITY') {
+      const u = await db.collection('users').where('entityId', '==', id).limit(1).get();
+      const p = reg(u.docs[0]?.data());
+      return {
+        existe: true, tipo: 'perfil' as const, texto: txt(p.bio), imagenes: [txt(p.photoURL)].filter(Boolean) as string[], video: null, esWeel: false,
+        autor: u.empty ? null : { perfilId: idVisibleDeCara(u.docs[0].id, p), tipo: p.profileType === 'hidi' ? 'wee' : 'real', nombre: txt(p.displayName), usuario: txt(p.username) },
+        creado: ms(p.createdAt), estadoDeModeracion,
+      };
+    }
+    const imagenes = (Array.isArray(c.imageUrls) ? c.imageUrls : [c.imageUrl]).filter((x): x is string => typeof x === 'string' && /^https?:\/\//.test(x)).slice(0, 10);
+    return {
+      existe: true,
+      tipo: tipo === 'COMMENT' ? 'comentario' as const : 'publicacion' as const,
+      texto: txt(c.content) ?? txt(c.text),
+      imagenes,
+      video: typeof c.videoUrl === 'string' && /^https?:\/\//.test(c.videoUrl) ? c.videoUrl : null,
+      esWeel: c.isWeel === true,
+      autor: await autorDe(c.userId),
+      creado: ms(c.createdAt),
+      estadoDeModeracion,
+    };
+  };
+
+  const faltasVigentes = async (cuenta: string | null, t: number) => {
+    if (!cuenta) return [];
+    const snap = await db.collection(FALTAS).doc(cuenta).collection('faltas').where('caducaEn', '>', t).get();
+    return snap.docs.map((d) => { const f = d.data(); return { id: d.id, motivo: txt(f.motivo), gravedad: txt(f.gravedad), decision: txt(f.decision), decididaEn: ms(f.decididaEn), caducaEn: ms(f.caducaEn) }; });
+  };
+
+  return {
+    /** La cola: casos abiertos, lo más grave arriba y, a igual gravedad, lo que vence antes. */
+    async cola(d: Record<string, unknown>) {
+      const t = ahora();
+      const limit = d.limit === undefined ? 50 : (typeof d.limit === 'number' && Number.isInteger(d.limit) && d.limit >= 1 && d.limit <= 100 ? d.limit : (() => { throw argumento('limit inválido'); })());
+      const snaps = await Promise.all(ABIERTOS.map((s) => db.collection(REPORTES).where('status', '==', s).orderBy('createdAt', 'asc').limit(TECHO_COLA).get()));
+      const casos = new Map<string, Record<string, unknown>[]>();
+      for (const snap of snaps) for (const doc of snap.docs) {
+        const r = doc.data();
+        const id = casoIdDe(r);
+        if (!id) continue;
+        casos.set(id, [...(casos.get(id) ?? []), r]);
+      }
+      const ORDEN_DE_ESTADO: Record<string, number> = { ESCALATED: 0, REVIEWING: 1, RECEIVED: 2 };
+      const filas = [...casos.entries()].map(([casoId, rs]) => {
+        const motivos = rs.map((r) => String(r.reason));
+        const gravedad = gravedadDeCaso(motivos);
+        const primeroEn = Math.min(...rs.map((r) => num(r.createdAt)));
+        const venceEn = primeroEn + PLAZOS[gravedad].maximoMs;
+        const [tipo, ...resto] = casoId.split('.');
+        return {
+          casoId,
+          objetivo: { tipo, id: resto.join('.') },
+          motivoPrincipal: motivoPrincipal(motivos),
+          motivos: [...new Set(motivos)],
+          gravedad,
+          reportes: rs.length,
+          denunciantes: new Set(rs.map((r) => txt(r.reporterAccountId))).size,
+          primeroEn,
+          ultimoEn: Math.max(...rs.map((r) => num(r.createdAt))),
+          venceEn,
+          objetivoEn: primeroEn + PLAZOS[gravedad].objetivoMs,
+          estado: estadoDePlazo(venceEn, gravedad, t),
+          estadoDeReporte: rs.map((r) => String(r.status)).sort((a, b) => (ORDEN_DE_ESTADO[a] ?? 9) - (ORDEN_DE_ESTADO[b] ?? 9))[0],
+          modalidad: txt(rs.find((r) => r.targetModality)?.targetModality),
+          autoOculto: false,
+        };
+      }).sort((a, b) => (ORDEN_DE_GRAVEDAD[a.gravedad] - ORDEN_DE_GRAVEDAD[b.gravedad]) || a.venceEn - b.venceEn);
+      const porGravedad = Object.fromEntries(GRAVEDADES.map((g) => [g, filas.filter((f) => f.gravedad === g).length])) as Record<Gravedad, number>;
+      const examinados = snaps.reduce((n, s) => n + s.size, 0);
+      return {
+        casos: filas.slice(0, limit),
+        resumen: { abiertos: filas.length, criticos: porGravedad.critica, vencidos: filas.filter((f) => f.estado === 'vencido').length, porVencer: filas.filter((f) => f.estado === 'por-vencer').length, porGravedad },
+        examinados,
+        parcial: snaps.some((s) => s.size === TECHO_COLA),
+        truncado: filas.length > limit,
+        ia: await leerEstadoDeIa(),
+        fuente: 'reports',
+      };
+    },
+
+    /** Un caso entero: sus denuncias (con seudónimos), lo denunciado, las faltas del autor y el estado de la IA. */
+    async caso(d: Record<string, unknown>) {
+      const t = ahora();
+      const { casoId, tipo, id } = leerCasoId(d.casoId);
+      const snap = await db.collection(REPORTES).where('targetType', '==', tipo).where('targetId', '==', id).limit(100).get();
+      if (snap.empty) throw new HttpsError('not-found', 'No hay denuncias de ese objetivo');
+      const rs = snap.docs.map((x) => x.data());
+      const abiertos = rs.filter((r) => ABIERTOS.includes(r.status as ReportStatus));
+      const motivos = (abiertos.length ? abiertos : rs).map((r) => String(r.reason));
+      const gravedad = gravedadDeCaso(motivos);
+      const primeroEn = Math.min(...(abiertos.length ? abiertos : rs).map((r) => num(r.createdAt)));
+      const venceEn = primeroEn + PLAZOS[gravedad].maximoMs;
+      const cuenta = cuentaDelAutor(rs);
+      const [contenido, faltas, ejecucion, estadoIa, sugerencia] = await Promise.all([
+        leerContenido(tipo, id),
+        faltasVigentes(cuenta, t),
+        cuenta ? db.collection(EJECUCION).doc(cuenta).get() : Promise.resolve(null),
+        leerEstadoDeIa(),
+        db.collection('moderationAiSuggestions').doc(casoId).get(),
+      ]);
+      const sancion = reg(reg(ejecucion?.data()).sancion);
+      const s = reg(sugerencia.data());
+      return {
+        casoId,
+        objetivo: { tipo, id },
+        gravedad,
+        motivoPrincipal: motivoPrincipal(motivos),
+        primeroEn,
+        venceEn,
+        objetivoEn: primeroEn + PLAZOS[gravedad].objetivoMs,
+        estado: abiertos.length ? estadoDePlazo(venceEn, gravedad, t) : 'cerrado',
+        abierto: abiertos.length > 0,
+        reportes: rs.sort((a, b) => num(a.createdAt) - num(b.createdAt)).map((r) => ({
+          reportId: txt(r.reportId),
+          motivo: txt(r.reason),
+          gravedad: gravedadDe(r.reason),
+          detalles: txt(r.details),
+          superficie: txt(r.surface),
+          estado: txt(r.status),
+          creado: numOrNull(r.createdAt),
+          denunciante: seudonimo(r.reporterAccountId),
+          decision: r.decision ? { resultado: txt(reg(r.decision).outcome), en: numOrNull(reg(r.decision).at), nota: txt(reg(r.decision).reason) } : null,
+        })),
+        contenido,
+        autor: {
+          faltasVigentes: faltas.length,
+          umbral: UMBRAL_DE_SUSPENSION,
+          faltas,
+          suspendida: sancion.level === 'SUSPENDED' || sancion.level === 'BLOCKED' ? (num(sancion.until) === 0 || num(sancion.until) > t) : false,
+          suspendidaHasta: numOrNull(sancion.until),
+          conocido: cuenta !== null,
+        },
+        reglas: { cuentaFalta: fichaDe(motivoPrincipal(motivos)).cuentaFalta, iaSoloTexto: motivos.some((m) => fichaDe(m).iaSoloTexto) },
+        ia: { ...estadoIa, sugerencia: sugerencia.exists ? { decision: txt(s.decision), gravedad: txt(s.gravedad), confianza: numOrNull(s.confianza), motivo: txt(s.motivo), en: numOrNull(s.en) } : null },
+        fuente: 'reports, posts, comments, users, moderationStrikes',
+      };
+    },
+
+    /**
+     * DECIDIR. Una transacción: los reportes abiertos pasan a ACTIONED/DISMISSED con su historial, el contenido queda
+     * marcado, la falta (si cuenta) se apunta, la 3.ª falta suspende (solo con `moderation.account.suspend`) y la
+     * constancia se escribe en `adminAudit` dentro de la misma transacción.
+     */
+    async decidir(sesion: SesionDeAuth, p: PeticionDeDecision, correlationId: string) {
+      const t = ahora();
+      const { casoId, tipo, id } = leerCasoId(p.casoId);
+      const coleccion = COLECCION_DEL_OBJETIVO[tipo];
+      return db.runTransaction(async (tx: Transaction) => {
+        const rsSnap = await tx.get(db.collection(REPORTES).where('targetType', '==', tipo).where('targetId', '==', id).limit(100));
+        const todos = rsSnap.docs.map((x) => ({ ref: x.ref, r: x.data() as Report }));
+        const abiertos = todos.filter((x) => ABIERTOS.includes(x.r.status));
+        if (p.decision !== 'restaurar' && abiertos.length === 0) throw new HttpsError('failed-precondition', 'sin-reportes-abiertos');
+        if (todos.length === 0) throw new HttpsError('not-found', 'No hay denuncias de ese objetivo');
+        const contenidoRef = coleccion ? db.collection(coleccion).doc(id) : null;
+        const contenido = contenidoRef ? await tx.get(contenidoRef) : null;
+        const cuenta = cuentaDelAutor(todos.map((x) => x.r as unknown as Record<string, unknown>));
+        const motivo = motivoPrincipal((abiertos.length ? abiertos : todos).map((x) => String(x.r.reason)));
+        const ficha = fichaDe(motivo);
+        const vigentesSnap = cuenta ? await tx.get(db.collection(FALTAS).doc(cuenta).collection('faltas').where('caducaEn', '>', t)) : null;
+        const vigentes = vigentesSnap?.size ?? 0;
+
+        const pidioFalta = p.contarFalta ?? p.decision === 'retirar';
+        const contarFalta = (p.decision === 'ocultar' || p.decision === 'retirar') && pidioFalta && ficha.cuentaFalta && cuenta !== null;
+        const suspende = contarFalta && vigentes + 1 >= UMBRAL_DE_SUSPENSION;
+        if (suspende && !tienePermiso(sesion, 'moderation.account.suspend')) throw new HttpsError('failed-precondition', 'necesita-permiso-de-suspension');
+
+        /* Reportes: RECEIVED → REVIEWING → final, por el único camino que existe. */
+        const final: ReportStatus | null = p.decision === 'mantener' ? 'DISMISSED' : p.decision === 'restaurar' ? null : 'ACTIONED';
+        let cerrados = 0;
+        if (final) for (const { ref, r } of abiertos) {
+          let actual: Report = r;
+          const entradas = [];
+          if (actual.status === 'RECEIVED') {
+            const paso = transicionarReporte(actual, { to: 'REVIEWING', reviewerId: sesion.uid, at: t });
+            if (!paso.ok) throw new HttpsError('failed-precondition', paso.code);
+            actual = paso.report; entradas.push(...paso.entradas);
+          }
+          const paso = transicionarReporte(actual, {
+            to: final, reviewerId: sesion.uid, at: t, outcome: final === 'DISMISSED' ? 'ALLOW' : 'BLOCK',
+            ...(final === 'ACTIONED' ? { action: p.decision === 'ocultar' ? 'CONTENT_HIDDEN' as const : 'CONTENT_BLOCKED' as const } : {}),
+            reason: p.motivo.slice(0, 500),
+          });
+          if (!paso.ok) throw new HttpsError('failed-precondition', paso.code);
+          actual = paso.report; entradas.push(...paso.entradas);
+          tx.set(ref, { ...actual });
+          for (const e of entradas) tx.create(ref.collection(HISTORIAL).doc(idDeEntrada(e.seq)), { ...e });
+          cerrados += 1;
+        }
+
+        /* El contenido: oculto o retirado (se conserva, no se borra), o visible otra vez. */
+        const estado = p.decision === 'ocultar' ? 'oculto' : p.decision === 'retirar' ? 'retirado' : 'visible';
+        if (contenidoRef && contenido?.exists && (p.decision !== 'mantener' || reg(contenido.data()?.moderacion).estado)) {
+          tx.set(contenidoRef, { moderacion: { estado, casoId, decision: p.decision, decididoEn: t } }, { merge: true });
+        }
+
+        let faltaId: string | null = null;
+        if (contarFalta && cuenta) {
+          const ref = db.collection(FALTAS).doc(cuenta).collection('faltas').doc();
+          faltaId = ref.id;
+          tx.create(ref, { motivo, gravedad: ficha.gravedad, decision: p.decision, casoId, decididaEn: t, decididaPor: sesion.uid, caducaEn: t + CADUCIDAD_DE_FALTA_MS[ficha.gravedad] });
+          tx.set(db.collection(FALTAS).doc(cuenta), { cuenta, vigentesAlDecidir: vigentes + 1, actualizadoEn: t }, { merge: true });
+        }
+        const hasta = suspende ? t + DURACION_DE_SUSPENSION_MS : null;
+        if (suspende && cuenta && faltaId) {
+          const ids = [...(vigentesSnap?.docs.map((x) => x.id) ?? []), faltaId].sort();
+          tx.set(db.collection(EJECUCION).doc(cuenta), {
+            contract: '1.0', accountId: cuenta, origen: 'consola-v2-faltas',
+            sancion: { level: 'SUSPENDED', until: hasta, operaciones: [...VEDADAS_AL_SUSPENDER], sanctionIds: ids },
+            updatedAt: t,
+          }, { mergeFields: ['contract', 'accountId', 'origen', 'sancion', 'updatedAt'] });
+        }
+
+        /* La constancia, en la MISMA transacción. Sin cuenta: el caso y lo decidido bastan. */
+        tx.create(db.collection(COLECCION_DE_AUDITORIA).doc(), registroDeAuditoria({
+          actorUid: sesion.uid, actorRol: rolDe(sesion), accion: 'consolaAdmin.moderacion.decidir', recurso: { tipo: 'casoDeModeracion', id: casoId },
+          resultado: 'ok', correlationId, motivo: p.motivo,
+          metadatos: { decision: p.decision, reportesCerrados: cerrados, falta: contarFalta, suspension: suspende, gravedad: ficha.gravedad, motivoPrincipal: motivo },
+        }, { en: t, entorno }));
+
+        return {
+          casoId, decision: p.decision, reportesCerrados: cerrados, estadoDelContenido: estado,
+          falta: { contada: contarFalta, vigentes: vigentes + (contarFalta ? 1 : 0), umbral: UMBRAL_DE_SUSPENSION, motivoSinFalta: !ficha.cuentaFalta ? 'motivo-sin-falta' : null },
+          suspension: { aplicada: suspende, hasta },
+          correlationId,
+        };
+      });
+    },
+
+    /** Métricas de los últimos 30 días: denuncias por día y tiempo hasta la decisión, por gravedad. Solo cifras. */
+    async metricas() {
+      const t = ahora();
+      const dias = ultimosDias(t, 30);
+      const desde = t - 30 * DIA_MS;
+      const snap = await db.collection(REPORTES).where('createdAt', '>=', desde).orderBy('createdAt', 'desc').limit(TECHO_METRICAS).get();
+      const porDia = new Map(dias.map((d) => [d, { total: 0, criticas: 0 }]));
+      const tiempos: Record<Gravedad, number[]> = { critica: [], alta: [], media: [], baja: [] };
+      const enPlazo: Record<Gravedad, number> = { critica: 0, alta: 0, media: 0, baja: 0 };
+      for (const doc of snap.docs) {
+        const r = doc.data();
+        const c = num(r.createdAt);
+        const g = gravedadDe(r.reason);
+        const f = porDia.get(diaUtc(c));
+        if (f) { f.total += 1; if (g === 'critica') f.criticas += 1; }
+        const at = num(reg(r.decision).at);
+        if (at > c) { tiempos[g].push(at - c); if (at - c <= PLAZOS[g].maximoMs) enPlazo[g] += 1; }
+      }
+      const percentil = (xs: number[], q: number) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
+      return {
+        porDia: dias.map((dia) => ({ dia, ...(porDia.get(dia) ?? { total: 0, criticas: 0 }) })),
+        porGravedad: GRAVEDADES.map((g) => ({
+          gravedad: g, decididas: tiempos[g].length, medianaMs: percentil(tiempos[g], 0.5), p90Ms: percentil(tiempos[g], 0.9),
+          cumplimiento: tiempos[g].length ? enPlazo[g] / tiempos[g].length : null, plazoMs: PLAZOS[g].maximoMs, objetivoMs: PLAZOS[g].objetivoMs,
+        })),
+        total: snap.size,
+        parcial: snap.size === TECHO_METRICAS,
+        fuente: 'reports',
+      };
+    },
+
+    estadoDeIa: leerEstadoDeIa,
+
+    /** Pedir una sugerencia a la IA. Con la puerta cerrada no se consulta nada y se dice. Nunca decide: solo sugiere. */
+    async sugerir(d: Record<string, unknown>) {
+      const { casoId, tipo, id } = leerCasoId(d.casoId);
+      const estado = await leerEstadoDeIa();
+      if (!estado.activa) return { casoId, estado: 'apagada' as const, sugerencia: null };
+      const snap = await db.collection(REPORTES).where('targetType', '==', tipo).where('targetId', '==', id).limit(100).get();
+      const rs = snap.docs.map((x) => x.data());
+      const motivos = rs.map((r) => String(r.reason));
+      const soloTexto = motivos.some((m) => fichaDe(m).iaSoloTexto);
+      const contenido = await leerContenido(tipo, id);
+      const entrada: EntradaParaIa = {
+        casoId, motivo: motivoPrincipal(motivos), gravedad: gravedadDeCaso(motivos),
+        texto: 'texto' in contenido ? contenido.texto ?? null : null,
+        detalles: rs.map((r) => txt(r.details)).filter(Boolean) as string[],
+        /* Abuso infantil o contenido ilegal grave: NUNCA se envía una imagen a una IA externa. */
+        imagenes: soloTexto || !('imagenes' in contenido) ? [] : contenido.imagenes ?? [],
+        soloTexto,
+      };
+      const r = await ia.sugerir(entrada);
+      if ('estado' in r) return { casoId, estado: r.estado, sugerencia: null };
+      await db.collection('moderationAiSuggestions').doc(casoId).set({ ...r, en: ahora() });
+      return { casoId, estado: estado.estado, sugerencia: r };
+    },
+  };
+};
+
+const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : ms(v));
+
+export interface PeticionDeDecision { casoId: string; decision: Decision; motivo: string; contarFalta?: boolean }
+
+/** Valida ANTES de autorizar: lo que se audita es lo que se ejecuta. */
+export const leerDecision = (d: Record<string, unknown>): PeticionDeDecision => {
+  const { casoId } = leerCasoId(d.casoId);
+  if (typeof d.decision !== 'string' || !(DECISIONES as readonly string[]).includes(d.decision)) throw argumento('decision inválida');
+  const motivo = typeof d.motivo === 'string' ? d.motivo.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : '';
+  if (motivo.length < 5 || motivo.length > 500) throw argumento('motivo: entre 5 y 500 caracteres');
+  if (d.contarFalta !== undefined && typeof d.contarFalta !== 'boolean') throw argumento('contarFalta inválido');
+  return { casoId, decision: d.decision as Decision, motivo, ...(typeof d.contarFalta === 'boolean' ? { contarFalta: d.contarFalta } : {}) };
+};

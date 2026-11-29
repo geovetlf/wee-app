@@ -161,7 +161,7 @@ check('A1) owner tiene todos los permisos, por lista y sin comodín', JSON.strin
 check('A2) un rol sin ser administración no vale nada', P.rolDe(ROL_SIN_ADMIN) === null && P.permisosDe(ROL_SIN_ADMIN).length === 0);
 check('A3) administración sin rol no gana ningún permiso nuevo', P.rolDe(ADMIN_SIN_ROL) === null && P.permisosDe(ADMIN_SIN_ROL).length === 0);
 check('A4) un rol inventado no existe', P.permisosDe({ uid: 'x', token: { admin: true, weeRole: 'superadmin' } }).length === 0 && P.permisosDe({ uid: 'x', token: { admin: true, weeRole: '__proto__' } }).length === 0);
-check('A5) fuera de owner, ningún rol tiene un permiso de escritura: los demás solo leen su dominio', P.ROLES.filter((r) => r !== 'owner').every((r) => P.MATRIZ[r].every((p) => p.endsWith('.read'))) && P.PERMISOS_DE_ESCRITURA.every((p) => !p.endsWith('.read')));
+check('A5) fuera de owner, ningún rol escribe, salvo moderation, que solo modera contenido (consola v2: suspender, bloquear y revelar caras siguen siendo del dueño)', P.ROLES.filter((r) => r !== 'owner').every((r) => P.MATRIZ[r].every((p) => p.endsWith('.read') || (r === 'moderation' && P.ESCRITURAS_DE_MODERACION.includes(p)))) && !P.ESCRITURAS_DE_MODERACION.some((p) => ['moderation.account.suspend', 'moderation.account.block', 'moderation.sanction.lift', 'moderation.identity.read'].includes(p)) && P.PERMISOS_DE_ESCRITURA.every((p) => !p.endsWith('.read')));
 check('A6) cada rol de la matriz es de los declarados, con permisos declarados', P.ROLES.every((r) => Array.isArray(P.MATRIZ[r]) && P.MATRIZ[r].every((p) => P.PERMISOS.includes(p))));
 const antes = process.env.WEE_ADMIN_UIDS;
 process.env.WEE_ADMIN_UIDS = 'porLista';
@@ -268,8 +268,8 @@ await silenciar(async () => {
   const porCuentaOps = await intentar(() => m.ops(OPERACIONES, { action: 'creaciones', uid: 'cuentaLarga123' }));
   check('D5) sin ver cuentas no se puede buscar por cuenta (la máscara no se esquiva filtrando)', porCuentaOps.code === 'permission-denied');
   const b = await m.cuentas(OWNER, { action: 'buscar', uid: 'cuentaLarga123' });
-  check('D6) la cuenta: sus perfiles Real y Weë, su estado y su acceso, sin decir que existe una restricción que no existe',
-    b.encontrada === true && b.perfiles.map((p) => p.tipo).sort().join() === 'real,wee' && b.cuenta.estado === 'ACTIVE' && b.cuenta.numero === '123456789' && b.acceso.tieneCorreo === true && b.acceso.proveedores.join() === 'password' && b.restricciones.disponible === false);
+  check('D6) la cuenta: su Perfil Real (NUNCA su Perfil Weë: el vínculo solo lo revela el dueño con motivo), su estado y su acceso, sin decir que existe una restricción que no existe',
+    b.encontrada === true && b.perfilReal.id === 'r1' && !('perfiles' in b) && !/hidi_|CARA-PRIVADA/.test(JSON.stringify(b)) && b.vinculo.protegido === true && b.cuenta.estado === 'ACTIVE' && b.cuenta.numero === '123456789' && b.acceso.tieneCorreo === true && b.acceso.proveedores.join() === 'password' && b.restricciones.disponible === false);
   const porNumero = await m.cuentas(OWNER, { action: 'buscar', numeroDeCuenta: '123-456-789' });
   const noEsta = await m.cuentas(OWNER, { action: 'buscar', uid: 'nadie' });
   const numeroNo = await m.cuentas(OWNER, { action: 'buscar', numeroDeCuenta: '999999999' });

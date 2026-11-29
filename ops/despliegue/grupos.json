@@ -52,6 +52,10 @@
       "porque": "Está en el código y NO en producción: sería una función nueva. Lectura de administración de una cuenta (solo lee y deja constancia en adminAudit). Autorizada para construirse, no para desplegarse: se despliega solo con decisión del dueño, junto con el rol owner."
     },
     {
+      "funcion": "consolaAdmin",
+      "porque": "Está en el código y NO en producción: sería una función nueva. Consola v2 (dinero, gasto de IA, comunidad, puertas, moderación por gravedad y su decisión, revelar el vínculo entre caras solo el dueño). Escribe decisiones de moderación y faltas con auditoría en la misma transacción. Se despliega solo con decisión expresa del dueño, junto con el rol owner y la app que respete moderacion.estado."
+    },
+    {
       "funcion": "elements",
       "porque": "Está en el código de main y NO en producción: sería una función nueva. Es una capacidad de producto (Elements de Weë Studio/Filmmaker): se despliega solo con decisión del dueño."
     },

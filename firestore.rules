@@ -1108,6 +1108,20 @@ service cloud.firestore {
     match /adminAudit/{entradaId} {
       allow read, write: if false;
     }
+    // Consola v2 (functions/src/admin/consola/moderacion.ts): faltas por cuenta, la sanción materializada (misma forma
+    // que el ejecutor del Moderation Core) y las sugerencias de la IA de moderación. Solo el servidor.
+    match /moderationStrikes/{cuenta} {
+      allow read, write: if false;
+      match /faltas/{faltaId} {
+        allow read, write: if false;
+      }
+    }
+    match /moderationEnforcement/{cuenta} {
+      allow read, write: if false;
+    }
+    match /moderationAiSuggestions/{casoId} {
+      allow read, write: if false;
+    }
 
     match /aiGenerations/{generationId} {
       allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;

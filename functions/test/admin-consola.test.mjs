@@ -1,0 +1,577 @@
+/**
+ * LA CONSOLA v2: `consolaAdmin` (dinero, gasto de IA, comunidad, puertas, moderación) y los cambios de `accountsAdmin`.
+ *
+ *   node test/admin-consola.test.mjs        (después de `npm run build`: usa lib/)
+ *
+ * Firestore en memoria (con subcolecciones, `count()`, rangos, transacciones que se aplican enteras o no se aplican).
+ * Vigila:
+ *   A · la matriz: el rol `moderation` modera contenido y nada más; suspender, bloquear y revelar caras, solo el dueño;
+ *   B · autorización de cada acción: sin sesión, sin permiso, con permiso;
+ *   C · dinero: totales, compras por proveedor del mes, reservas; «otorgados» aparte; nada se escribe;
+ *   D · gasto de IA por cuenta de proveedor y proyección; saldos sin red;
+ *   E · comunidad: solo agregados, sin identificadores;
+ *   F · las dos caras: buscar no revela; perfil enseña una; revelar exige dueño + motivo y queda en adminAudit con él;
+ *   G · el catálogo de 14 motivos, gravedades y plazos;
+ *   H · cola y caso: orden por gravedad y plazo, seudónimos, sin cuentas;
+ *   I · decidir: reportes, contenido, falta, autolesiones sin falta, 3.ª falta exige suspender, auditoría en la misma
+ *       transacción (si no se puede escribir, no se decide nada);
+ *   J · IA de moderación: con la puerta cerrada no se llama a nada; nunca imágenes en lo crítico de menores;
+ *   K · puertas de configuración.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ = path.resolve(here, '../..');
+const require = createRequire(import.meta.url);
+const lib = (p) => require(path.resolve(here, '../lib', p));
+const leer = (p) => fs.readFileSync(path.join(RAIZ, p), 'utf8');
+
+let failures = 0;
+const check = (name, cond, extra = '') => {
+  if (!cond) failures++;
+  console.log(`${cond ? '✔' : '✘'} ${name}${extra ? ` — ${extra}` : ''}`);
+};
+
+const { FieldPath, Timestamp } = require(path.resolve(here, '../node_modules/firebase-admin/lib/firestore/index.js'));
+
+/* ── Firestore en memoria ─────────────────────────────────────────────────── */
+const crearDb = (semilla = {}) => {
+  /** ruta de colección → Map(id → datos) */
+  const datos = new Map();
+  for (const [c, docs] of Object.entries(semilla)) datos.set(c, new Map(Object.entries(docs)));
+  const escrituras = [];
+  let contador = 0;
+  const col = (c) => { if (!datos.has(c)) datos.set(c, new Map()); return datos.get(c); };
+  const valorDe = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : v);
+  const campo = (d, ruta) => String(ruta).split('.').reduce((o, k) => (o == null ? undefined : o[k]), d);
+  const esId = (f) => f instanceof FieldPath || String(f) === '__name__' || f?.isEqual?.(FieldPath.documentId());
+  const refDoc = (c, id) => ({
+    id, path: `${c}/${id}`, __ref: true, c,
+    get: async () => snapDoc(c, id),
+    collection: (sub) => colRef(`${c}/${id}/${sub}`),
+    set: async (d, o) => { escrituras.push({ c, id, op: 'set' }); aplicarSet(c, id, d, o); },
+    create: async (d) => {
+      if (c === 'adminAudit' && db.fallarAuditoria) throw new Error('firestore caído');
+      if (col(c).has(id)) throw new Error('ya existe');
+      escrituras.push({ c, id, op: 'create' }); col(c).set(id, d);
+    },
+    update: async () => { escrituras.push({ c, id, op: 'update' }); },
+    delete: async () => { escrituras.push({ c, id, op: 'delete' }); },
+  });
+  const snapDoc = (c, id) => { const d = col(c).get(id); return { id, exists: d !== undefined, data: () => (d === undefined ? undefined : structuredCloneSafe(d)), ref: refDoc(c, id) }; };
+  const structuredCloneSafe = (d) => d;
+  const aplicarSet = (c, id, d, o) => {
+    const antes = col(c).get(id) ?? {};
+    if (o?.mergeFields) { const n = { ...antes }; for (const k of o.mergeFields) n[k] = d[k]; col(c).set(id, n); }
+    else if (o?.merge) {
+      const fusion = (a, b) => { const r = { ...a }; for (const [k, v] of Object.entries(b)) r[k] = v && typeof v === 'object' && !Array.isArray(v) && typeof v.toMillis !== 'function' && a?.[k] && typeof a[k] === 'object' ? fusion(a[k], v) : v; return r; };
+      col(c).set(id, fusion(antes, d));
+    } else col(c).set(id, d);
+  };
+  const consulta = (c, filtros = [], orden = [], tope = Infinity, desde = null) => {
+    const q = {
+      __query: true, c,
+      where: (f, op, v) => consulta(c, [...filtros, { f, op, v }], orden, tope, desde),
+      orderBy: (f, dir = 'asc') => consulta(c, filtros, [...orden, { f, dir }], tope, desde),
+      limit: (n) => consulta(c, filtros, orden, n, desde),
+      startAfter: (cur) => consulta(c, filtros, orden, tope, cur),
+      select: () => q,
+      count: () => ({ get: async () => { db.conteos++; const s = await consulta(c, filtros, orden, Infinity, desde).get(); return { data: () => ({ count: s.size }) }; } }),
+      async get() {
+        db.lecturas++;
+        let filas = [...col(c).entries()].filter(([id, d]) => filtros.every(({ f, op, v }) => {
+          const a = esId(f) ? id : valorDe(campo(d, f)); const b = valorDe(v);
+          if (a === undefined) return false;
+          return op === '==' ? a === b : op === '<' ? a < b : op === '<=' ? a <= b : op === '>' ? a > b : op === '>=' ? a >= b : false;
+        }));
+        for (const o of [...orden].reverse()) {
+          filas = filas.sort(([ia, a], [ib, b]) => {
+            const x = esId(o.f) ? ia : valorDe(campo(a, o.f)); const y = esId(o.f) ? ib : valorDe(campo(b, o.f));
+            return (x < y ? -1 : x > y ? 1 : 0) * (o.dir === 'desc' ? -1 : 1);
+          });
+        }
+        if (desde) { const i = filas.findIndex(([id]) => id === (typeof desde === 'string' ? desde : desde.id)); filas = filas.slice(i + 1); }
+        filas = filas.slice(0, tope);
+        return { size: filas.length, empty: filas.length === 0, docs: filas.map(([id]) => snapDoc(c, id)) };
+      },
+    };
+    return q;
+  };
+  const colRef = (c) => ({ ...consulta(c), doc: (id) => refDoc(c, id ?? `auto_${++contador}`) });
+  const db = {
+    escrituras, datos, col, lecturas: 0, conteos: 0, fallarAuditoria: false,
+    collection: (c) => colRef(c),
+    async runTransaction(fn) {
+      const ops = [];
+      const tx = {
+        get: async (x) => (x.__query ? x.get() : x.get()),
+        set: (ref, d, o) => { ops.push({ op: 'set', ref, d, o }); return tx; },
+        create: (ref, d) => { ops.push({ op: 'create', ref, d }); return tx; },
+        update: (ref, d) => { ops.push({ op: 'update', ref, d }); return tx; },
+      };
+      const r = await fn(tx);
+      /* Todo o nada: primero se comprueba, después se aplica. */
+      for (const o of ops) {
+        if (o.op === 'create' && col(o.ref.c).has(o.ref.id)) throw new Error('ya existe');
+        if (o.op === 'create' && o.ref.c === 'adminAudit' && db.fallarAuditoria) throw new Error('firestore caído');
+      }
+      for (const o of ops) {
+        escrituras.push({ c: o.ref.c, id: o.ref.id, op: o.op, tx: true });
+        if (o.op === 'create') col(o.ref.c).set(o.ref.id, o.d);
+        else aplicarSet(o.ref.c, o.ref.id, o.d, o.o);
+      }
+      return r;
+    },
+  };
+  return db;
+};
+
+const { crearAuditoria } = lib('admin/auditoria.js');
+const { atenderConsola, ACCIONES_DE_CONSOLA } = lib('admin/consola/index.js');
+const { atenderCuentas } = lib('admin/index.js');
+const { crearLecturas } = lib('admin/lecturas.js');
+const { crearDinero } = lib('admin/consola/dinero.js');
+const { crearIa, proyectar, diasDelMes } = lib('admin/consola/ia.js');
+const { crearComunidad } = lib('admin/consola/comunidad.js');
+const { crearConfig } = lib('admin/consola/config.js');
+const { crearCuentas } = lib('admin/consola/cuentas.js');
+const { crearModeracionDeConsola, VEDADAS_AL_SUSPENDER } = lib('admin/consola/moderacion.js');
+const { ADAPTADORES_DE_SALDO, cuentaDeProveedor } = lib('admin/consola/saldos.js');
+const CAT = lib('admin/consola/catalogoDeModeracion.js');
+const P = lib('admin/permisos.js');
+
+const OWNER = { uid: 'duena', token: { admin: true, weeRole: 'owner' } };
+const MODERADOR = { uid: 'moder1', token: { admin: true, weeRole: 'moderation' } };
+const SOPORTE = { uid: 'soporte1', token: { admin: true, weeRole: 'support' } };
+const FINANZAS = { uid: 'fin1', token: { admin: true, weeRole: 'finance' } };
+const OPERACIONES = { uid: 'ops1', token: { admin: true, weeRole: 'operations' } };
+const NORMAL = { uid: 'persona', token: {} };
+
+/* 2027-01-15 12:00 UTC */
+const T0 = Date.UTC(2027, 0, 15, 12, 0, 0);
+const H = 3_600_000;
+const D = 24 * H;
+const ts = (ms) => Timestamp.fromMillis(ms);
+
+const SEMILLA = () => ({
+  creditStats: {
+    global: { totalPurchased: 5000, totalGranted: 7200, totalSpent: 3100, totalRefunded: 120, circulating: 9000, revenueUsd: 50 },
+    'daily_2027-01-15': { totalPurchased: 500, totalSpent: 90, totalRefunded: 10, revenueUsd: 5 },
+    'daily_2027-01-10': { totalPurchased: 1000, totalSpent: 200 },
+  },
+  creditTransactions: {
+    purchase_g1: { userId: 'cuentaA', type: 'purchase', source: 'google', amount: 500, status: 'COMPLETED', createdAt: ts(T0 - 2 * D) },
+    purchase_g2: { userId: 'cuentaB', type: 'purchase', source: 'google', amount: 1000, status: 'COMPLETED', createdAt: ts(T0 - 3 * D), meta: { amountUsd: 9.99 } },
+    purchase_a1: { userId: 'cuentaC', type: 'purchase', source: 'apple', amount: 500, status: 'COMPLETED', createdAt: ts(T0 - D) },
+    purchase_m1: { userId: 'cuentaD', type: 'purchase', source: 'mercadopago', amount: 2000, status: 'COMPLETED', createdAt: ts(T0 - 5 * D) },
+    purchase_viejo: { userId: 'cuentaE', type: 'purchase', source: 'apple', amount: 500, status: 'COMPLETED', createdAt: ts(Date.UTC(2026, 11, 20)) },
+    purchase_fallida: { userId: 'cuentaE', type: 'purchase', source: 'google', amount: 500, status: 'FAILED', createdAt: ts(T0 - D) },
+    usage_r1: { userId: 'cuentaA', type: 'usage', amount: -160, authorizedAmount: 160, status: 'AUTHORIZED', service: 'ai_video', createdAt: ts(T0 - 5 * H) },
+    usage_r2: { userId: 'cuentaB', type: 'usage', amount: -40, authorizedAmount: 40, status: 'AUTHORIZED', service: 'ai_image', createdAt: ts(T0 - 10 * 60_000) },
+  },
+  aiUsage: {
+    '2027-01-02': { updatedAt: ts(T0), 'video.generate': { seedance: { calls: 10, failed: 1, usd: 6, usdEnRiesgo: 0.5 } }, 'text.generate': { gemini: { calls: 100, failed: 0, usd: 0.4 } }, byProvider: { seedance: { calls: 10, usd: 6 } } },
+    '2027-01-14': { updatedAt: ts(T0), 'image.generate': { gemini: { calls: 20, failed: 2, usd: 0.8 } }, 'voice.tts': { elevenlabs: { calls: 5, failed: 0, usd: 0.3 } } },
+    '2026-12-31': { 'video.generate': { seedance: { calls: 99, usd: 99 } } },
+  },
+  accounts: Object.fromEntries([
+    ['cuentaA', { accountNumber: '008432175000', status: 'ACTIVE', createdAt: T0 - 1 * H }],
+    ['cuentaB', { accountNumber: '222222222', status: 'ACTIVE', createdAt: T0 - 3 * D }],
+    ['cuentaC', { accountNumber: '333333333', status: 'ACTIVE', createdAt: T0 - 20 * D }],
+    ['cuentaD', { accountNumber: '444444444', status: 'ACTIVE', createdAt: T0 - 60 * D }],
+  ]),
+  accountNumbers: { '008432175000': { accountId: 'cuentaA' }, 222222222: { accountId: 'cuentaB' } },
+  /* Las entidades de cuentaA: su Perfil Real (01), su Perfil Weë (02) y una Página (03). cuentaB es de 9 dígitos y sin entidades. */
+  entities: {
+    ent_real_a: { entityId: 'ent_real_a', ownerAccountId: 'cuentaA', entityType: 'REAL_PROFILE', entitySequence: 1, status: 'ACTIVE', createdAt: T0 - H },
+    ent_wee_a: { entityId: 'ent_wee_a', ownerAccountId: 'cuentaA', entityType: 'WEE_PROFILE', entitySequence: 2, status: 'ACTIVE', createdAt: T0 },
+    ent_pag_a: { entityId: 'ent_pag_a', ownerAccountId: 'cuentaA', entityType: 'PAGE', entitySequence: 3, pageId: 'pg1', status: 'ACTIVE', createdAt: T0 },
+  },
+  pages: { pg1: { name: 'Café Ana', handle: 'cafeana', type: 'business' } },
+  users: {
+    cuentaA: { uid: 'cuentaA', profileType: 'real', displayName: 'Ana Real', username: 'ana', country: 'PE', language: 'es-PE', creditsBalance: 250, createdAt: ts(T0 - H), email: 'ana@privado.com' },
+    hidi_cuentaA: { uid: 'hidi_cuentaA', profileType: 'hidi', linkedAccountId: 'cuentaA', displayName: 'Zorro Azul', username: 'zorroazul', language: 'pt-BR', createdAt: ts(T0) },
+    cuentaB: { uid: 'cuentaB', profileType: 'real', displayName: 'Beto', username: 'beto', country: 'MX', language: 'es-MX', createdAt: ts(T0) },
+    cuentaC: { uid: 'cuentaC', profileType: 'real', displayName: 'Cris', username: 'cris', country: 'PE', language: 'en-US', createdAt: ts(T0) },
+    cuentaD: { uid: 'cuentaD', profileType: 'real', displayName: 'Dani', username: 'dani', createdAt: ts(T0) },
+    hidi_cuentaD: { uid: 'hidi_cuentaD', profileType: 'hidi', linkedAccountId: 'cuentaD', entityId: 'ent_luna', displayName: 'Luna', username: 'luna', createdAt: ts(T0) },
+  },
+  econtacts: { e1: { status: 'accepted', users: ['cuentaA', 'cuentaB'] }, e2: { status: 'accepted', users: ['hidi_cuentaA', 'cuentaC'] }, e3: { status: 'pending', users: ['cuentaB', 'cuentaC'] } },
+  posts: {
+    p1: { userId: 'hidi_cuentaA', content: 'Gana 1000 USD al día, escríbeme', createdAt: ts(T0 - 2 * D), imageUrls: ['https://img/1.jpg'] },
+    p2: { userId: 'cuentaB', content: 'Mi Weël', isWeel: true, videoUrl: 'https://v/2.mp4', createdAt: ts(T0 - D), respondeA: { postId: 't1' } },
+    p3: { userId: 'cuentaC', content: 'Ayúdenme', createdAt: ts(T0 - 3 * H) },
+    p4: { userId: 'cuentaC', content: 'Antiguo', createdAt: ts(T0 - 40 * D) },
+    p5: { userId: 'cuentaD', content: 'foto', createdAt: ts(T0 - 4 * H), imageUrls: ['https://img/5.jpg'] },
+    t1: { userId: 'wee_motores', content: 'Titular', motor: { seccion: 'peru', fuenteId: 'f1', idioma: 'es', pais: 'PE' }, createdAt: ts(T0 - 2 * D) },
+    t2: { userId: 'wee_motores', content: 'Otro titular', motor: { seccion: 'mundo', fuenteId: 'f2', idioma: 'es', pais: null }, createdAt: ts(T0 - D) },
+  },
+  reports: {
+    /* SCAM (alta) sobre p1, dos denunciantes; dueño cuentaA (cara Weë). */
+    rep_a1: { reportId: 'rep_a1', reporterAccountId: 'cuentaB', targetType: 'POST', targetId: 'p1', targetOwnerAccountId: 'cuentaA', reason: 'SCAM', details: 'Es una estafa', status: 'RECEIVED', historyCount: 1, createdAt: T0 - 30 * H, updatedAt: T0 - 30 * H },
+    rep_a2: { reportId: 'rep_a2', reporterAccountId: 'cuentaC', targetType: 'POST', targetId: 'p1', targetOwnerAccountId: 'cuentaA', reason: 'SPAM', status: 'REVIEWING', historyCount: 2, createdAt: T0 - 2 * H, updatedAt: T0 - H },
+    /* SELF_HARM (crítico) sobre p3. */
+    rep_b1: { reportId: 'rep_b1', reporterAccountId: 'cuentaB', targetType: 'POST', targetId: 'p3', targetOwnerAccountId: 'cuentaC', reason: 'SELF_HARM', status: 'RECEIVED', historyCount: 1, createdAt: T0 - H, updatedAt: T0 - H },
+    /* MINOR_SAFETY (crítico, de los 4 nuevos) sobre p5, de una cuenta con 2 faltas vigentes. */
+    rep_c1: { reportId: 'rep_c1', reporterAccountId: 'cuentaA', targetType: 'POST', targetId: 'p5', targetOwnerAccountId: 'cuentaD', reason: 'MINOR_SAFETY', status: 'RECEIVED', historyCount: 1, createdAt: T0 - 14 * H, updatedAt: T0 - 14 * H },
+    /* SPAM (bajo) sobre p2. */
+    rep_d1: { reportId: 'rep_d1', reporterAccountId: 'cuentaC', targetType: 'POST', targetId: 'p2', targetOwnerAccountId: 'cuentaB', reason: 'SPAM', status: 'RECEIVED', historyCount: 1, createdAt: T0 - D, updatedAt: T0 - D },
+    /* Uno ya cerrado. */
+    rep_e1: { reportId: 'rep_e1', reporterAccountId: 'cuentaB', targetType: 'POST', targetId: 'p4', targetOwnerAccountId: 'cuentaC', reason: 'HATE', status: 'DISMISSED', historyCount: 4, createdAt: T0 - 5 * D, updatedAt: T0 - 4 * D, decision: { outcome: 'ALLOW', at: T0 - 4 * D } },
+  },
+  'moderationStrikes/cuentaD/faltas': {
+    f1: { motivo: 'SPAM', gravedad: 'baja', caducaEn: T0 + 10 * D, decididaEn: T0 - 80 * D },
+    f2: { motivo: 'HATE', gravedad: 'alta', caducaEn: T0 + 100 * D, decididaEn: T0 - 80 * D },
+    f0: { motivo: 'SPAM', gravedad: 'baja', caducaEn: T0 - D, decididaEn: T0 - 91 * D },
+  },
+  aiSettings: { runtime: { abierta: false, updatedAt: ts(T0 - D) }, autonomia: { abierta: true, apiKey: 'NO-DEBE-SALIR', topeDiario: 30 } },
+});
+
+const montar = ({ ia, saldos } = {}) => {
+  const db = crearDb(SEMILLA());
+  const ahora = () => T0;
+  const auth = { getUser: async (uid) => { if (!['cuentaA', 'cuentaB', 'cuentaC', 'cuentaD'].includes(uid)) throw Object.assign(new Error('no'), { code: 'auth/user-not-found' }); return { disabled: false, emailVerified: true, email: 'x@privado.com', providerData: [{ providerId: 'password' }], metadata: {} }; } };
+  const auditoria = crearAuditoria({ db, ahora, entorno: 'demo-prueba' });
+  const d = {
+    auditoria,
+    vigente: async (a) => a,
+    dinero: crearDinero({ db, ahora }),
+    ia: crearIa({ db, ahora, ...(saldos ? { saldos } : {}) }),
+    comunidad: crearComunidad({ db, ahora }),
+    config: crearConfig({ db }),
+    cuentas: crearCuentas({ db }),
+    moderacion: crearModeracionDeConsola({ db, ahora, entorno: 'demo-prueba', ...(ia ? { ia } : {}) }),
+  };
+  const dCuentas = { auditoria, vigente: async (a) => a, lecturas: crearLecturas({ db, auth: () => auth, ahora }), cuentas: crearCuentas({ db }) };
+  return { db, d, c: (ses, data) => atenderConsola(d, ses, data), cuentas: (ses, data) => atenderCuentas(dCuentas, ses, data) };
+};
+const intentar = (fn) => fn().then((v) => ({ ok: true, v }), (e) => ({ ok: false, code: e?.code, message: e?.message }));
+const silenciar = async (fn) => {
+  const { warn, error } = console; console.warn = () => {}; console.error = () => {};
+  try { return await fn(); } finally { console.warn = warn; console.error = error; }
+};
+const auditoriaDe = (db) => [...db.col('adminAudit').values()];
+
+/* Ninguna pieza de la consola llama a la red. */
+let llamadasDeRed = 0;
+globalThis.fetch = async () => { llamadasDeRed++; throw new Error('sin red en las pruebas'); };
+
+await silenciar(async () => {
+  /* ── A ─────────────────────────────────────────────────────────────────── */
+  console.log('\n── A · La matriz ──');
+  check('A1) owner lo tiene todo, por lista', JSON.stringify([...P.MATRIZ.owner].sort()) === JSON.stringify([...P.PERMISOS].sort()));
+  check('A2) los permisos de moderación tienen los nombres del Moderation Core', ['moderation.content.hide', 'moderation.content.restore', 'moderation.content.remove', 'moderation.account.suspend', 'moderation.account.block', 'moderation.sanction.lift', 'moderation.identity.read'].every((p) => P.PERMISOS.includes(p)));
+  check('A3) el rol moderation modera contenido y nada más', JSON.stringify(P.MATRIZ.moderation.filter((p) => !p.endsWith('.read')).sort()) === JSON.stringify([...P.ESCRITURAS_DE_MODERACION].sort()));
+  check('A4) suspender, bloquear, levantar sanciones y revelar caras: solo owner', ['moderation.account.suspend', 'moderation.account.block', 'moderation.sanction.lift', 'moderation.identity.read'].every((p) => P.ROLES.filter((r) => r !== 'owner').every((r) => !P.MATRIZ[r].includes(p))));
+  check('A5) fuera de owner y moderation nadie escribe nada', P.ROLES.filter((r) => r !== 'owner' && r !== 'moderation').every((r) => P.MATRIZ[r].every((p) => p.endsWith('.read'))));
+  check('A6) ningún permiso de Credits, configuración o roles fuera de owner', ['credits.grant', 'credits.refund', 'credits.spend', 'credits.cost', 'ai.config'].every((p) => P.ROLES.filter((r) => r !== 'owner').every((r) => !P.MATRIZ[r].includes(p))));
+
+  /* ── B ─────────────────────────────────────────────────────────────────── */
+  console.log('\n── B · Autorización de cada acción ──');
+  const CASOS_B = [
+    ['dinero.resumen', {}, FINANZAS, MODERADOR],
+    ['ia.gasto', {}, FINANZAS, SOPORTE],
+    ['comunidad.resumen', {}, SOPORTE, FINANZAS],
+    ['config.puertas', {}, OPERACIONES, MODERADOR],
+    ['cuentas.revelarVinculo', { perfilId: 'hidi_cuentaA', motivo: 'caso-de-moderacion', detalle: 'Caso de estafa repetida' }, OWNER, MODERADOR],
+    ['moderacion.cola', {}, MODERADOR, SOPORTE],
+    ['moderacion.caso', { casoId: 'POST.p1' }, MODERADOR, FINANZAS],
+    ['moderacion.metricas', {}, MODERADOR, SOPORTE],
+    ['moderacion.ia', {}, MODERADOR, OPERACIONES],
+    ['moderacion.decidir', { casoId: 'POST.p2', decision: 'mantener', motivo: 'No es spam: es un Weël normal' }, MODERADOR, SOPORTE],
+    ['moderacion.sugerir', { casoId: 'POST.p1' }, MODERADOR, FINANZAS],
+  ];
+  check('B0) las pruebas cubren todas las acciones', JSON.stringify(CASOS_B.map((x) => x[0]).sort()) === JSON.stringify([...ACCIONES_DE_CONSOLA].sort()));
+  for (const [action, extra, con, sin] of CASOS_B) {
+    const m = montar();
+    const a = await intentar(() => m.c(undefined, { action, ...extra }));
+    const b = await intentar(() => m.c(NORMAL, { action, ...extra }));
+    const c = await intentar(() => m.c(sin, { action, ...extra }));
+    const e = await intentar(() => m.c(con, { action, ...extra }));
+    check(`B) ${action}: sin sesión, sin admin y sin permiso se rechaza; con permiso responde`, a.code === 'unauthenticated' && b.code === 'permission-denied' && c.code === 'permission-denied' && e.ok, `${a.code}/${b.code}/${c.code}/${e.ok ? 'ok' : e.code + ' ' + e.message}`);
+  }
+  {
+    const m = montar();
+    await intentar(() => m.c(SOPORTE, { action: 'moderacion.decidir', casoId: 'POST.p2', decision: 'mantener', motivo: 'No es spam: es un Weël normal' }));
+    check('B1) un rechazo a alguien de administración queda en la auditoría', auditoriaDe(m.db).some((a) => a.resultado === 'denegado' && a.actorUid === 'soporte1'));
+    const desconocida = await intentar(() => m.c(OWNER, { action: 'borrarTodo' }));
+    check('B2) una acción desconocida no existe', desconocida.code === 'invalid-argument');
+  }
+
+  /* ── C ─────────────────────────────────────────────────────────────────── */
+  console.log('\n── C · Dinero ──');
+  {
+    const m = montar();
+    const r = await m.c(FINANZAS, { action: 'dinero.resumen' });
+    const g = r.compras.porProveedor.find((f) => f.proveedor === 'google');
+    const a = r.compras.porProveedor.find((f) => f.proveedor === 'apple');
+    const mp = r.compras.porProveedor.find((f) => f.proveedor === 'mercadopago');
+    check('C1) compras del mes por proveedor (sin las del mes pasado ni las fallidas)', g.compras === 2 && g.credits === 1500 && a.compras === 1 && mp.compras === 1 && mp.credits === 2000 && r.compras.total.compras === 4, JSON.stringify(r.compras.porProveedor));
+    check('C2) el importe en USD sale del metadato cuando está y, si no, de 1 USD = 100 Credits, y se dice', Math.abs(g.usd - (5 + 9.99)) < 1e-9 && r.compras.usdEstimado === true);
+    check('C3) totales del motor; la asignación de prueba histórica va aparte', r.totales.vendidos === 5000 && r.totales.otorgadosPrueba === 7200 && r.totales.gastados === 3100 && r.totales.reembolsados === 120 && !('otorgados' in r.totales));
+    check('C4) reservadas: cantidad, Credits y colgadas (> 2 h)', r.reservadas.cantidad === 2 && r.reservadas.credits === 200 && r.reservadas.colgadas === 1);
+    check('C5) serie de 30 días con el día de hoy al final', r.serie.length === 30 && r.serie[29].dia === '2027-01-15' && r.serie[29].vendidos === 500);
+    check('C6) suscripciones: hueco preparado, sin datos inventados', r.suscripciones.disponible === false);
+    check('C7) no se escribe nada (agregado: tampoco auditoría)', m.db.escrituras.length === 0);
+    check('C8) sin cuentas en la respuesta', !/cuenta[A-E]/.test(JSON.stringify(r)));
+  }
+
+  /* ── D ─────────────────────────────────────────────────────────────────── */
+  console.log('\n── D · Gasto de IA ──');
+  {
+    const m = montar();
+    const r = await m.c(FINANZAS, { action: 'ia.gasto' });
+    const bp = r.proveedores.find((p) => p.id === 'byteplus');
+    const go = r.proveedores.find((p) => p.id === 'google');
+    const an = r.proveedores.find((p) => p.id === 'anthropic');
+    const ot = r.proveedores.find((p) => p.id === 'otros');
+    check('D1) Seedance cuenta como BytePlus, Gemini como Google, ElevenLabs como «otros»', bp.usd === 6 && bp.llamadas === 10 && Math.abs(go.usd - 1.2) < 1e-9 && go.llamadas === 120 && ot.usd === 0.3, JSON.stringify(r.proveedores.map((p) => [p.id, p.usd])));
+    check('D2) solo el mes pedido (el 31 de diciembre no entra) y sin contar dos veces byProvider', r.total.llamadas === 135 && r.mes === '2027-01');
+    check('D3) proyección lineal: gasto ÷ días transcurridos × días del mes', r.diasTranscurridos === 15 && r.diasDelMes === 31 && Math.abs(bp.proyeccionUsd - (6 / 15) * 31) < 1e-9 && r.metodoDeProyeccion === 'lineal-dias-transcurridos');
+    check('D4) usdEnRiesgo aparte del medido', bp.usdEnRiesgo === 0.5);
+    check('D5) Anthropic aparece preparado, sin gasto', an && an.usd === 0 && an.preparado === true);
+    check('D6) saldos: sin conectar, diciendo qué hace falta', bp.saldo.estado === 'sin-conectar' && bp.saldo.requiere.includes('byteplus.akSk') && go.saldo.requiere.includes('google.billingBudget') && an.saldo.estado === 'sin-conectar' && ot.saldo === null);
+    check('D7) serie diaria de todo el mes', bp.serie.length === 31 && bp.serie[1].usd === 6);
+    check('D8) proyectar y días del mes (puras)', proyectar(10, 5, 30) === 60 && proyectar(10, 0, 30) === 0 && diasDelMes('2028-02') === 29);
+    check('D9) mapa de proveedores', cuentaDeProveedor('seedream') === 'byteplus' && cuentaDeProveedor('claude') === 'anthropic' && cuentaDeProveedor('gemini') === 'google' && cuentaDeProveedor('openai') === 'otros');
+    const mal = await intentar(() => m.c(FINANZAS, { action: 'ia.gasto', mes: '2027-13' }));
+    check('D10) un mes mal escrito se rechaza', mal.code === 'invalid-argument');
+    const conFallo = montar({ saldos: { ...ADAPTADORES_DE_SALDO, byteplus: { cuenta: 'byteplus', saldoDisponible: async () => { throw new Error('caído'); } } } });
+    const rf = await conFallo.c(FINANZAS, { action: 'ia.gasto' });
+    check('D11) si un adaptador de saldo falla, se dice «error» y el resto sigue', rf.proveedores.find((p) => p.id === 'byteplus').saldo.estado === 'error' && rf.proveedores.find((p) => p.id === 'google').saldo.estado === 'sin-conectar');
+    check('D12) nada llamó a la red', llamadasDeRed === 0);
+  }
+
+  /* ── E ─────────────────────────────────────────────────────────────────── */
+  console.log('\n── E · Comunidad ──');
+  {
+    const m = montar();
+    const r = await m.c(SOPORTE, { action: 'comunidad.resumen' });
+    check('E1) cuentas y altas', r.cuentas.total === 4 && r.cuentas.altasHoy === 1 && r.cuentas.altas7d === 2 && r.cuentas.altas30d === 3, JSON.stringify(r.cuentas));
+    check('E2) altas por día: 30 días, la de hoy al final', r.altasPorDia.length === 30 && r.altasPorDia[29].altas === 1);
+    check('E3) Perfiles Reales y Perfiles Weë contados', r.perfiles.reales === 4 && r.perfiles.wee === 2);
+    check('E4) ËContacts aceptados y pendientes', r.econtacts.aceptados === 2 && r.econtacts.pendientes === 1);
+    check('E5) países del Perfil Real (y los que no lo dicen)', JSON.stringify(r.paises.items) === JSON.stringify([{ pais: 'PE', cuentas: 2 }, { pais: 'MX', cuentas: 1 }]) && r.paises.sinPais === 1);
+    check('E6) actividad: publicaciones, Weëls y titulares', r.actividad.publicaciones === 7 && r.actividad.weels === 1 && r.actividad.titulares === 2 && r.actividad.titulares7d === 2 && r.actividad.weelsSobreTitulares === 1 && r.actividad.titularesConWeel.conWeel === 1, JSON.stringify(r.actividad));
+    const json = JSON.stringify(r);
+    check('E7) solo agregados: ni identificadores de cuenta o perfil, ni nombres, ni el vínculo', !/cuenta[A-E]|hidi_|linkedAccountId|Zorro|Ana Real/.test(json));
+    check('E8) los recuentos usan count()', m.db.conteos > 0);
+  }
+
+  /* ── F ─────────────────────────────────────────────────────────────────── */
+  console.log('\n── F · Las dos caras ──');
+  {
+    const m = montar();
+    const b = await m.cuentas(OWNER, { action: 'buscar', uid: 'cuentaA' });
+    const jb = JSON.stringify(b);
+    check('F1) buscar una cuenta da su Perfil Real y NUNCA su Perfil Weë (ni que exista)', b.perfilReal?.id === 'cuentaA' && !('perfiles' in b) && !/hidi_|Zorro|zorroazul/.test(jb) && b.vinculo.protegido === true);
+    const p = await m.cuentas(SOPORTE, { action: 'perfil', perfilId: 'hidi_cuentaA' });
+    const jp = JSON.stringify(p);
+    check('F2) ver una cara enseña esa cara y no la cuenta que hay detrás (tampoco el id heredado hidi_<cuenta>)', p.encontrado && p.perfil.tipo === 'wee' && p.perfil.usuario === 'zorroazul' && p.perfil.id === null && !/cuentaA|linkedAccountId|Ana/.test(jp), jp);
+    const pl = await m.cuentas(SOPORTE, { action: 'perfil', usuario: 'luna' });
+    check('F2b) una cara Weë con entidad se nombra por su entityId, opaco', pl.perfil.id === 'ent_luna' && !/cuentaD/.test(JSON.stringify(pl)));
+    const pu = await m.cuentas(SOPORTE, { action: 'perfil', usuario: '@zorroazul' });
+    check('F3) también por @usuario', pu.encontrado && pu.perfil.usuario === 'zorroazul');
+    check('F3b) y la consulta de una cara deja constancia', auditoriaDe(m.db).some((a) => a.accion === 'accountsAdmin.perfil' && a.recurso.id === 'hidi_cuentaA' && a.resultado === 'ok'));
+
+    const sinMotivo = await intentar(() => m.c(OWNER, { action: 'cuentas.revelarVinculo', perfilId: 'hidi_cuentaA' }));
+    const motivoCorto = await intentar(() => m.c(OWNER, { action: 'cuentas.revelarVinculo', perfilId: 'hidi_cuentaA', motivo: 'seguridad', detalle: 'corto' }));
+    const motivoInventado = await intentar(() => m.c(OWNER, { action: 'cuentas.revelarVinculo', perfilId: 'hidi_cuentaA', motivo: 'curiosidad', detalle: 'Quiero saber quién es' }));
+    check('F4) sin motivo de la lista y detalle escrito no hay revelación', sinMotivo.code === 'invalid-argument' && motivoCorto.code === 'invalid-argument' && motivoInventado.code === 'invalid-argument' && !auditoriaDe(m.db).some((a) => a.accion === 'consolaAdmin.cuentas.revelarVinculo' && a.resultado === 'ok'));
+    const r = await m.c(OWNER, { action: 'cuentas.revelarVinculo', perfilId: 'hidi_cuentaA', motivo: 'caso-de-moderacion', detalle: 'Estafa repetida desde la cara Weë', casoId: 'POST.p1' });
+    check('F5) el dueño, con motivo, ve la cuenta y la otra cara', r.cuenta === 'cuentaA' && r.numeroDeCuenta === '008432175000' && r.otrasCaras.length === 1 && r.otrasCaras[0].tipo === 'real' && r.anomalia === null);
+    const ent = auditoriaDe(m.db).find((a) => a.accion === 'consolaAdmin.cuentas.revelarVinculo' && a.resultado === 'ok');
+    check('F6) y queda en adminAudit: quién, qué cara, el motivo y el caso', ent && ent.actorUid === 'duena' && ent.recurso.id === 'hidi_cuentaA' && /caso-de-moderacion: Estafa repetida/.test(ent.motivo) && ent.metadatos.casoId === 'POST.p1');
+    const porCaso = await m.c(OWNER, { action: 'cuentas.revelarVinculo', casoId: 'POST.p5', motivo: 'peticion-legal', detalle: 'Orden de la autoridad competente' });
+    check('F5b) se puede revelar por el caso (la cara que publicó), sin conocer su id', porCaso.cuenta === 'cuentaD' && porCaso.perfil.tipo === 'real' && porCaso.otrasCaras[0].tipo === 'wee' && porCaso.otrasCaras[0].id === 'ent_luna');
+    const mod = await intentar(() => m.c(MODERADOR, { action: 'cuentas.revelarVinculo', perfilId: 'hidi_cuentaA', motivo: 'seguridad', detalle: 'Necesito saberlo para el caso' }));
+    check('F7) el moderador no puede revelar, y su intento consta', mod.code === 'permission-denied' && auditoriaDe(m.db).some((a) => a.accion === 'consolaAdmin.cuentas.revelarVinculo' && a.resultado === 'denegado' && a.actorUid === 'moder1'));
+    m.db.fallarAuditoria = true;
+    const sinConstancia = await intentar(() => m.c(OWNER, { action: 'cuentas.revelarVinculo', perfilId: 'hidi_cuentaA', motivo: 'seguridad', detalle: 'Prueba sin constancia posible' }));
+    check('F8) si no puede quedar constancia, no se revela nada', sinConstancia.code === 'unavailable');
+  }
+
+  /* ── G ─────────────────────────────────────────────────────────────────── */
+  console.log('\n── G · Catálogo de 14 motivos ──');
+  check('G1) son 14 y todos tienen ficha', CAT.MOTIVOS_DE_LA_CONSOLA.length === 14 && CAT.MOTIVOS_DE_LA_CONSOLA.every((m) => CAT.FICHAS[m]));
+  check('G2) menor en riesgo, autolesiones, violencia y contenido ilegal: críticos', ['MINOR_SAFETY', 'SELF_HARM', 'VIOLENCE', 'ILLEGAL_CONTENT'].every((m) => CAT.gravedadDe(m) === 'critica'));
+  check('G3) sexual, odio, acoso, estafa: altos; obra ajena, suplantación, artículos prohibidos, información falsa: medios; spam y otro: bajos',
+    ['SEXUAL_CONTENT', 'HATE', 'HARASSMENT', 'SCAM'].every((m) => CAT.gravedadDe(m) === 'alta') && ['INTELLECTUAL_PROPERTY', 'IMPERSONATION', 'RESTRICTED_GOODS', 'FALSE_INFORMATION'].every((m) => CAT.gravedadDe(m) === 'media') && ['SPAM', 'OTHER'].every((m) => CAT.gravedadDe(m) === 'baja'));
+  check('G4) plazos: crítico 12 h (objetivo 1 h), alto 24 h, medio 72 h, bajo 7 días', CAT.PLAZOS.critica.maximoMs === 12 * H && CAT.PLAZOS.critica.objetivoMs === H && CAT.PLAZOS.alta.maximoMs === 24 * H && CAT.PLAZOS.media.maximoMs === 72 * H && CAT.PLAZOS.baja.maximoMs === 7 * D);
+  check('G5) autolesiones nunca cuenta falta; menores e ilegal: la IA solo ve texto', CAT.FICHAS.SELF_HARM.cuentaFalta === false && CAT.FICHAS.MINOR_SAFETY.iaSoloTexto && CAT.FICHAS.ILLEGAL_CONTENT.iaSoloTexto);
+  check('G6) caducidad 90/180 y umbral 3', CAT.CADUCIDAD_DE_FALTA_MS.baja === 90 * D && CAT.CADUCIDAD_DE_FALTA_MS.alta === 180 * D && CAT.UMBRAL_DE_SUSPENSION === 3);
+  check('G7) un motivo desconocido cae en «otro» (bajo), no rompe', CAT.gravedadDe('LO_QUE_SEA') === 'baja');
+  check('G8) plazo: vencido, por vencer, en plazo', CAT.estadoDePlazo(T0 - 1, 'alta', T0) === 'vencido' && CAT.estadoDePlazo(T0 + 5 * H, 'alta', T0) === 'por-vencer' && CAT.estadoDePlazo(T0 + 20 * H, 'alta', T0) === 'en-plazo');
+
+  /* ── H ─────────────────────────────────────────────────────────────────── */
+  console.log('\n── H · Cola y caso ──');
+  {
+    const m = montar();
+    const r = await m.c(MODERADOR, { action: 'moderacion.cola' });
+    check('H1) cuatro casos abiertos (el cerrado no), agrupados por objetivo', r.casos.length === 4 && r.resumen.abiertos === 4 && r.casos.find((c) => c.casoId === 'POST.p1').reportes === 2);
+    check('H2) lo crítico arriba y, entre críticos, lo que vence antes', r.casos[0].casoId === 'POST.p5' && r.casos[1].casoId === 'POST.p3' && r.casos[2].casoId === 'POST.p1' && r.casos[3].casoId === 'POST.p2', r.casos.map((c) => c.casoId).join());
+    const p1 = r.casos.find((c) => c.casoId === 'POST.p1');
+    check('H3) la gravedad del caso es la del motivo más grave; el alto de hace 30 h está vencido', p1.gravedad === 'alta' && p1.motivoPrincipal === 'SCAM' && p1.estado === 'vencido' && p1.venceEn === T0 - 30 * H + 24 * H);
+    check('H4) el crítico de hace 14 h también vencido; el de hace 1 h, en plazo', r.casos[0].estado === 'vencido' && r.casos[1].estado === 'en-plazo');
+    check('H5) resumen para el aviso de arriba', r.resumen.criticos === 2 && r.resumen.vencidos === 2 && r.resumen.porGravedad.alta === 1 && r.resumen.porGravedad.baja === 1);
+    check('H6) la cola no lleva cuentas de nadie', !/cuenta[A-E]|reporterAccountId|targetOwnerAccountId/.test(JSON.stringify(r)));
+    check('H7) y deja constancia de que se miró', auditoriaDe(m.db).some((a) => a.accion === 'consolaAdmin.moderacion.cola' && a.resultado === 'ok'));
+    check('H7b) estado de la IA: apagada por defecto, con su modelo', r.ia.estado === 'apagada' && r.ia.modelo === 'claude-haiku-5-5' && r.ia.precio.entradaUsdPorMillon === 0.1 && r.ia.precio.salidaUsdPorMillon === 0.5);
+    const caso = await m.c(MODERADOR, { action: 'moderacion.caso', casoId: 'POST.p1' });
+    check('H8) el caso enseña lo denunciado: texto, imagen y la cara que lo publicó', caso.contenido.existe && /Gana 1000 USD/.test(caso.contenido.texto) && caso.contenido.imagenes[0] === 'https://img/1.jpg' && caso.contenido.autor.tipo === 'wee' && caso.contenido.autor.usuario === 'zorroazul' && caso.contenido.autor.perfilId === null);
+    check('H9) denunciantes como seudónimos estables, nunca su cuenta', caso.reportes.every((x) => /^per_[0-9a-f]{10}$/.test(x.denunciante)) && new Set(caso.reportes.map((x) => x.denunciante)).size === 2 && !/cuenta[A-E]/.test(JSON.stringify(caso)));
+    const caso5 = await m.c(MODERADOR, { action: 'moderacion.caso', casoId: 'POST.p5' });
+    check('H10) las faltas VIGENTES del autor se cuentan por cuenta (una caducada no)', caso5.autor.faltasVigentes === 2 && caso5.autor.umbral === 3 && caso5.reglas.iaSoloTexto === true);
+    check('H11) el caso consta con su identificador', auditoriaDe(m.db).some((a) => a.accion === 'consolaAdmin.moderacion.caso' && a.recurso.id === 'POST.p5'));
+    const mal = await intentar(() => m.c(MODERADOR, { action: 'moderacion.caso', casoId: 'posts/p1' }));
+    const noHay = await intentar(() => m.c(MODERADOR, { action: 'moderacion.caso', casoId: 'POST.nada' }));
+    check('H12) un caso mal escrito o sin denuncias', mal.code === 'invalid-argument' && noHay.code === 'not-found');
+    const met = await m.c(MODERADOR, { action: 'moderacion.metricas' });
+    check('H13) métricas: denuncias por día y tiempo hasta la decisión por gravedad', met.porDia.length === 30 && met.total === 6 && met.porGravedad.find((g) => g.gravedad === 'alta').decididas === 1 && met.porGravedad.find((g) => g.gravedad === 'alta').cumplimiento === 1);
+  }
+
+  /* ── I ─────────────────────────────────────────────────────────────────── */
+  console.log('\n── I · Decidir ──');
+  {
+    const m = montar();
+    const r = await m.c(MODERADOR, { action: 'moderacion.decidir', casoId: 'POST.p1', decision: 'retirar', motivo: 'Estafa: promete dinero fácil' });
+    const a1 = m.db.col('reports').get('rep_a1');
+    const a2 = m.db.col('reports').get('rep_a2');
+    check('I1) los reportes abiertos pasan a ACTIONED por el camino de siempre, con su historial', a1.status === 'ACTIONED' && a2.status === 'ACTIONED' && a1.historyCount === 4 && m.db.col('reports/rep_a1/history').size === 3 && a1.action.type === 'CONTENT_BLOCKED' && a1.action.status === 'REQUESTED');
+    check('I2) el contenido queda retirado (se conserva, no se borra)', m.db.col('posts').get('p1').moderacion.estado === 'retirado' && m.db.col('posts').get('p1').content);
+    const faltas = [...m.db.col('moderationStrikes/cuentaA/faltas').values()];
+    check('I3) retirar cuenta una falta a la CUENTA (aunque publicara la cara Weë), con caducidad', r.falta.contada && faltas.length === 1 && faltas[0].motivo === 'SCAM' && faltas[0].caducaEn === T0 + 180 * D && r.falta.vigentes === 1);
+    const aud = auditoriaDe(m.db).find((x) => x.accion === 'consolaAdmin.moderacion.decidir');
+    check('I4) la constancia se escribió en la MISMA transacción, con el motivo y lo decidido', aud && aud.resultado === 'ok' && aud.motivo === 'Estafa: promete dinero fácil' && aud.metadatos.decision === 'retirar' && aud.metadatos.reportesCerrados === 2 && m.db.escrituras.filter((e) => e.c === 'adminAudit').every((e) => e.tx));
+    check('I5) la respuesta no lleva la cuenta', !/cuentaA/.test(JSON.stringify(r)));
+    const otra = await intentar(() => m.c(MODERADOR, { action: 'moderacion.decidir', casoId: 'POST.p1', decision: 'retirar', motivo: 'Otra vez' }));
+    check('I6) un caso ya decidido no se decide dos veces', otra.code === 'failed-precondition');
+    const rest = await m.c(MODERADOR, { action: 'moderacion.decidir', casoId: 'POST.p1', decision: 'restaurar', motivo: 'Me equivoqué, era legítimo' });
+    check('I7) restaurar devuelve el contenido a la vista sin tocar los reportes', rest.estadoDelContenido === 'visible' && m.db.col('posts').get('p1').moderacion.estado === 'visible' && rest.reportesCerrados === 0);
+  }
+  {
+    const m = montar();
+    const r = await m.c(MODERADOR, { action: 'moderacion.decidir', casoId: 'POST.p3', decision: 'ocultar', motivo: 'Señal de autolesión: ocultar y ayudar', contarFalta: true });
+    check('I8) autolesiones nunca cuenta falta, aunque se pida', r.falta.contada === false && r.falta.motivoSinFalta === 'motivo-sin-falta' && m.db.col('moderationStrikes/cuentaC/faltas').size === 0 && m.db.col('posts').get('p3').moderacion.estado === 'oculto');
+    const man = await m.c(MODERADOR, { action: 'moderacion.decidir', casoId: 'POST.p2', decision: 'mantener', motivo: 'No es spam: es un Weël normal' });
+    check('I9) mantener descarta los reportes y no cuenta falta', man.reportesCerrados === 1 && m.db.col('reports').get('rep_d1').status === 'DISMISSED' && !man.falta.contada && m.db.col('posts').get('p2').moderacion === undefined);
+    const oc = await m.c(OWNER, { action: 'moderacion.decidir', casoId: 'POST.p5', decision: 'ocultar', motivo: 'Ocultar mientras se revisa' });
+    check('I10) ocultar no cuenta falta por defecto', oc.falta.contada === false);
+  }
+  {
+    const m = montar();
+    const antes = m.db.escrituras.length;
+    const r = await intentar(() => m.c(MODERADOR, { action: 'moderacion.decidir', casoId: 'POST.p5', decision: 'retirar', motivo: 'Contenido que pone en riesgo a un menor' }));
+    check('I11) la 3.ª falta suspende: el moderador no puede, y no se hace NADA (ni el reporte, ni el contenido, ni la falta)', r.code === 'failed-precondition' && r.message === 'necesita-permiso-de-suspension' && m.db.col('reports').get('rep_c1').status === 'RECEIVED' && !m.db.col('posts').get('p5').moderacion && m.db.col('moderationStrikes/cuentaD/faltas').size === 3 && m.db.escrituras.slice(antes).every((e) => e.c === 'adminAudit'));
+    check('I12) y el intento fallido consta (sin el texto libre)', auditoriaDe(m.db).some((a) => a.accion === 'consolaAdmin.moderacion.decidir' && a.resultado === 'error' && a.codigoDeError === 'necesita-permiso-de-suspension' && !a.motivo));
+    const d = await m.c(OWNER, { action: 'moderacion.decidir', casoId: 'POST.p5', decision: 'retirar', motivo: 'Contenido que pone en riesgo a un menor' });
+    const ej = m.db.col('moderationEnforcement').get('cuentaD');
+    check('I13) el dueño sí: se suspende 30 días con la forma del ejecutor del Core (WeeTalk no se veda)', d.suspension.aplicada && d.suspension.hasta === T0 + 30 * D && ej.sancion.level === 'SUSPENDED' && ej.sancion.until === T0 + 30 * D && ej.sancion.sanctionIds.length === 3 && JSON.stringify(ej.sancion.operaciones) === JSON.stringify(VEDADAS_AL_SUSPENDER) && !ej.sancion.operaciones.includes('mensajes') && ej.contract === '1.0');
+  }
+  {
+    const m = montar();
+    m.db.fallarAuditoria = true;
+    const r = await intentar(() => m.c(OWNER, { action: 'moderacion.decidir', casoId: 'POST.p1', decision: 'retirar', motivo: 'Estafa: promete dinero fácil' }));
+    check('I14) sin constancia no se decide: la transacción no aplica nada', !r.ok && m.db.col('reports').get('rep_a1').status === 'RECEIVED' && !m.db.col('posts').get('p1').moderacion && m.db.col('moderationStrikes/cuentaA/faltas').size === 0);
+    m.db.fallarAuditoria = false;
+    const corto = await intentar(() => m.c(OWNER, { action: 'moderacion.decidir', casoId: 'POST.p1', decision: 'retirar', motivo: 'no' }));
+    const rara = await intentar(() => m.c(OWNER, { action: 'moderacion.decidir', casoId: 'POST.p1', decision: 'borrar', motivo: 'Lo que sea largo' }));
+    check('I15) un motivo vacío o una decisión que no existe se rechazan sin tocar nada', corto.code === 'invalid-argument' && rara.code === 'invalid-argument' && m.db.col('reports').get('rep_a1').status === 'RECEIVED');
+  }
+
+  /* ── J ─────────────────────────────────────────────────────────────────── */
+  console.log('\n── J · IA de moderación ──');
+  {
+    let llamadas = 0;
+    let recibido = null;
+    const puerto = { sugerir: async (e) => { llamadas++; recibido = e; return { decision: 'retirar', gravedad: 'critica', confianza: 0.93, motivo: 'Riesgo para un menor', modelo: 'claude-haiku-5-5' }; } };
+    const m = montar({ ia: puerto });
+    const cerrada = await m.c(MODERADOR, { action: 'moderacion.sugerir', casoId: 'POST.p5' });
+    check('J1) con la puerta cerrada (por defecto) no se llama a la IA y se dice «apagada»', cerrada.estado === 'apagada' && cerrada.sugerencia === null && llamadas === 0);
+    m.db.col('aiSettings').set('moderacionIa', { abierta: true, modo: 'sombra' });
+    const abierta = await m.c(MODERADOR, { action: 'moderacion.sugerir', casoId: 'POST.p5' });
+    check('J2) abierta: sugiere (no decide) y en menores NUNCA recibe imágenes', abierta.estado === 'sombra' && abierta.sugerencia.decision === 'retirar' && llamadas === 1 && recibido.soloTexto === true && recibido.imagenes.length === 0 && m.db.col('reports').get('rep_c1').status === 'RECEIVED');
+    const p1 = await m.c(MODERADOR, { action: 'moderacion.sugerir', casoId: 'POST.p1' });
+    check('J3) en lo demás sí ve la imagen; sin cuentas en lo que se le envía', p1.sugerencia && recibido.imagenes.length === 1 && !/cuenta[A-E]|hidi_/.test(JSON.stringify(recibido)));
+    check('J4) pedir una sugerencia queda auditado como intento y cierre', auditoriaDe(m.db).filter((a) => a.accion === 'consolaAdmin.moderacion.sugerir').map((a) => a.resultado).join() === 'intento,ok,intento,ok,intento,ok');
+    const sin = montar();
+    sin.db.col('aiSettings').set('moderacionIa', { abierta: true });
+    const sc = await sin.c(OWNER, { action: 'moderacion.sugerir', casoId: 'POST.p1' });
+    check('J5) el puerto por defecto no está conectado: no inventa una sugerencia', sc.estado === 'sin-conectar' && sc.sugerencia === null && llamadasDeRed === 0);
+    const claude = leer('functions/src/engine/providers/claude.ts');
+    check('J6) el adaptador de Claude conoce claude-haiku-5-5 a 0,10/0,50 y ya no el Haiku retirado', /id: 'claude-haiku-5-5'.*usd: 0\.1, usdOutput: 0\.5/.test(claude) && !/claude-haiku-4-5/.test(claude));
+  }
+
+  /* ── K ─────────────────────────────────────────────────────────────────── */
+  console.log('\n── K · Puertas ──');
+  {
+    const m = montar();
+    const r = await m.c(OPERACIONES, { action: 'config.puertas' });
+    const run = r.items.find((p) => p.id === 'runtime');
+    const aut = r.items.find((p) => p.id === 'autonomia');
+    const mod = r.items.find((p) => p.id === 'moderacionIa');
+    check('K1) cada puerta: existe, abierta o cerrada; la que no existe está cerrada', run.existe && run.abierta === false && aut.abierta === true && mod.existe === false && mod.abierta === false && r.items.length === 8);
+    check('K2) nada que parezca una credencial sale', !/NO-DEBE-SALIR/.test(JSON.stringify(r)) && aut.valores.topeDiario === 30);
+  }
+
+
+  /* ── M · número de cuenta de 12 dígitos y entidades ───────────────────── */
+  console.log('\n── M · Número de cuenta y entidades ──');
+  {
+    const m = montar();
+    const quitar = (x) => { const { correlationId: _c, generadoEn: _g, ...resto } = x; return resto; };
+    const a = await m.cuentas(OWNER, { action: 'buscar', numeroDeCuenta: '0084 3217 50·00' });
+    check('M1) 12 dígitos con separadores de pantalla: la cuenta, su número (…00) y el formato', a.encontrada && a.uid === 'cuentaA' && a.numeroDeCuenta === '008432175000' && a.formatoNumero === '12');
+    check('M2) entidades: la cara real (01) y la Página (03), con su número; la cara Weë (02) NO sale ni deja hueco que la delate',
+      JSON.stringify(a.entidades.map((e) => [e.secuencia, e.tipo, e.numero])) === JSON.stringify([[1, 'real', '008432175001'], [3, 'pagina', '008432175003']])
+      && a.entidades[1].nombre === 'Café Ana' && !/ent_wee_a|WEE_PROFILE|008432175002|hidi_|Zorro/.test(JSON.stringify(a)) && a.vinculo.protegido === true);
+    check('M3) la billetera cuelga del número de la cuenta, con su saldo', a.billetera.numero === '008432175000' && a.billetera.saldo === 250);
+    const b = await m.cuentas(OWNER, { action: 'buscar', numeroDeCuenta: '008432175002' });
+    check('M4) buscar el …02 da EXACTAMENTE lo mismo que el …00: no confirma que exista una cara Weë', JSON.stringify(quitar(b)) === JSON.stringify(quitar(a)));
+    const c = await m.cuentas(OWNER, { action: 'buscar', numeroDeCuenta: '008432175057' });
+    check('M5) y cualquier otra posición, también la cuenta', c.uid === 'cuentaA' && c.numeroDeCuenta === '008432175000');
+    check('M6) la auditoría guarda el número de la CUENTA, no el …02 tecleado', auditoriaDe(m.db).filter((x) => x.accion === 'accountsAdmin.buscar').every((x) => x.recurso.id === '008432175000') && !auditoriaDe(m.db).some((x) => /008432175002/.test(JSON.stringify(x))));
+    const n9 = await m.cuentas(OWNER, { action: 'buscar', numeroDeCuenta: '222-222-222' });
+    check('M7) el formato antiguo de 9 dígitos sigue valiendo (sin números de entidad)', n9.uid === 'cuentaB' && n9.numeroDeCuenta === '222222222' && n9.formatoNumero === '9' && n9.entidades.length === 1 && n9.entidades[0].tipo === 'real' && n9.entidades[0].numero === null && n9.billetera.saldo === null);
+    const n12de9 = await m.cuentas(OWNER, { action: 'buscar', numeroDeCuenta: '0222 2222 22·00' });
+    check('M8) el de doce de una cuenta que aún tiene el de nueve (base 0 + los nueve) la encuentra', n12de9.uid === 'cuentaB');
+    const corto = await intentar(() => m.cuentas(OWNER, { action: 'buscar', numeroDeCuenta: '12345' }));
+    const ceros = await intentar(() => m.cuentas(OWNER, { action: 'buscar', numeroDeCuenta: '000000000000' }));
+    const raro = await intentar(() => m.cuentas(OWNER, { action: 'buscar', numeroDeCuenta: '0084a3217500' }));
+    check('M9) números que no lo son: rechazados (sin rellenar con ceros)', corto.code === 'invalid-argument' && ceros.code === 'invalid-argument' && raro.code === 'invalid-argument');
+    const r = await m.c(OWNER, { action: 'cuentas.revelarVinculo', perfilId: 'hidi_cuentaA', motivo: 'seguridad', detalle: 'Comprobación de la numeración' });
+    check('M10) la revelación sí da las entidades completas, con la cara Weë en la 02', r.numeroDeCuenta === '008432175000' && r.formatoNumero === '12' && JSON.stringify(r.entidades.map((e) => [e.secuencia, e.tipo, e.numero])) === JSON.stringify([[1, 'real', '008432175001'], [2, 'wee', '008432175002'], [3, 'pagina', '008432175003']]));
+  }
+
+  /* ── N · idiomas de las personas (solo agregados) ─────────────────────── */
+  console.log('\n── N · Idiomas ──');
+  {
+    const m = montar();
+    const r = await m.c(SOPORTE, { action: 'comunidad.resumen' });
+    check('N1) idiomas elegidos por las personas (su cara real; la cara Weë no cuenta dos veces)', JSON.stringify(r.idiomas.items) === JSON.stringify([{ locale: 'en-US', usuarios: 1 }, { locale: 'es-MX', usuarios: 1 }, { locale: 'es-PE', usuarios: 1 }]) && r.idiomas.sinIdioma === 1 && r.idiomas.examinados === 4, JSON.stringify(r.idiomas.items));
+    check('N2) el catálogo de la app y los locales que nadie usa todavía', r.idiomas.catalogo.length === 46 && r.idiomas.catalogo.includes('pt-BR') && r.idiomas.sinUsuarios.includes('pt-BR') && !r.idiomas.sinUsuarios.includes('es-PE') && r.idiomas.sinUsuarios.length === 43);
+    check('N3) país × idioma: se ve que en Perú alguien usa Weë en inglés', r.paisIdioma.items.some((x) => x.pais === 'PE' && x.locale === 'en-US' && x.usuarios === 1) && r.paisIdioma.items.some((x) => x.pais === 'PE' && x.locale === 'es-PE'));
+    const sem = r.idiomasPorSemana.semanas;
+    check('N4) altas por idioma de las últimas 8 semanas (de lunes a domingo)', sem.length === 8 && sem[7].inicio === '2027-01-11' && sem[0].inicio === '2026-11-23' && sem[7].items.length === 3 && sem[7].sinIdioma === 1 && sem.slice(0, 7).every((x) => x.items.length === 0));
+    check('N5) sin personas: ni ids, ni nombres, ni la cara Weë', !/cuenta[A-E]|hidi_|Zorro|Ana Real/.test(JSON.stringify({ i: r.idiomas, p: r.paisIdioma, s: r.idiomasPorSemana })));
+    const app = leer('i18n/idiomas.ts');
+    const deLaApp = [...app.slice(app.indexOf('export const LOCALES_CONTEMPLADOS')).split('];')[0].matchAll(/'([a-z]{2,3}-[A-Z]{2})'/g)].map((x) => x[1]);
+    check('N6) todos los locales de la app de este árbol están en el catálogo de la consola', deLaApp.length > 0 && deLaApp.every((l) => r.idiomas.catalogo.includes(l)), deLaApp.filter((l) => !r.idiomas.catalogo.includes(l)).join());
+  }
+
+  /* ── L · el código ─────────────────────────────────────────────────────── */
+  console.log('\n── L · El código ──');
+  const consola = fs.readdirSync(path.join(RAIZ, 'functions/src/admin/consola')).map((f) => leer(`functions/src/admin/consola/${f}`)).join('\n');
+  check('L1) la consola no llama a la red ni a ningún proveedor directamente', !/fetch\(|https?:\/\/api\.|x-api-key/.test(consola));
+  check('L2) no mueve Credits ni toca Auth ni claims', !/spendCredits|grantCredits|refundCredits|creditEngine|setCustomUserClaims|updateUser|revokeRefreshTokens/.test(consola));
+  check('L3) no mira isAdmin por su cuenta: usa la puerta común', !/isAdmin/.test(consola) && /autorizarAdministracion|lecturaAuditada|lecturaSinAuditar/.test(consola));
+  check('L4) consolaAdmin está exportada y marcada «no se despliega»', /consolaAdmin/.test(leer('functions/src/index.ts')) && JSON.parse(leer('ops/despliegue/grupos.json')).no_se_despliegan.some((g) => g.funcion === 'consolaAdmin'));
+  check('L5) reglas: faltas, sanciones y sugerencias cerradas a los clientes', /match \/moderationStrikes\/\{cuenta\} \{\s*allow read, write: if false;/.test(leer('firestore.rules')) && /match \/moderationEnforcement\/\{cuenta\} \{\s*allow read, write: if false;/.test(leer('firestore.rules')) && /match \/moderationAiSuggestions\/\{casoId\} \{\s*allow read, write: if false;/.test(leer('firestore.rules')));
+  check('L6) índice de compras por tipo y fecha', JSON.parse(leer('firestore.indexes.json')).indexes.some((i) => i.collectionGroup === 'creditTransactions' && i.fields.map((f) => f.fieldPath).join() === 'type,createdAt'));
+});
+
+console.log(failures === 0 ? '\n✅ admin-consola: todo en orden' : `\n❌ admin-consola: ${failures} fallo(s)`);
+process.exit(failures === 0 ? 0 : 1);

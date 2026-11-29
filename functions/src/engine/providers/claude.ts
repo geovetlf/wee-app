@@ -13,7 +13,7 @@ const API = 'https://api.anthropic.com/v1/messages';
 export const claudeModels: ModelSpec[] = [
   // Precios de lista oficiales (platform.claude.com/docs/en/about-claude/models/overview, sept. 2026), USD por millón de tokens.
   { id: 'claude-sonnet-5', provider: 'claude', capabilities: ['text.generate', 'text.structure', 'script.write', 'scene.split', 'subtitle.generate'], quality: 5, speed: 3, cost: { unit: 'mtoken', usd: 2, usdOutput: 10 }, tags: ['razonamiento', 'textos largos'], note: '1M de contexto y 128K de salida: guiones, novela y planes de negocio.', verified: false },
-  { id: 'claude-haiku-4-5-20251001', provider: 'claude', capabilities: ['text.generate', 'text.structure', 'subtitle.generate'], quality: 3, speed: 5, cost: { unit: 'mtoken', usd: 1, usdOutput: 5 }, tags: ['económico'], note: 'Retiro anunciado no antes del 15 de octubre de 2026.', verified: false },
+  { id: 'claude-haiku-5-5', provider: 'claude', capabilities: ['text.generate', 'text.structure', 'subtitle.generate'], quality: 3, speed: 5, cost: { unit: 'mtoken', usd: 0.1, usdOutput: 0.5 }, tags: ['económico', 'moderación'], note: 'Haiku vigente (sustituye al Haiku 4.5 retirado). 0,10 / 0,50 USD por millón hasta 100K tokens de prompt; por encima, 0,50 / 2,50. Previsto para la IA de moderación de la consola, apagada hasta que el dueño la active.', verified: false },
 ];
 
 export const claudeAdapter: ProviderAdapter = {
