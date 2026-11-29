@@ -205,15 +205,19 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
       if (!cerrado.get()) {
         // Puntos: solo los 468 primeros (el modelo devuelve 478 con el iris), en px del fotograma derecho.
         var puntos: FloatArray? = null
+        var profundidad: FloatArray? = null
         val caras = resultado.faceLandmarks()
         if (caras.isNotEmpty() && caras[0].size >= N_PUNTOS_CARA) {
           val l = caras[0]
           val p = FloatArray(N_PUNTOS_CARA * 2)
+          val pz = FloatArray(N_PUNTOS_CARA)
           for (k in 0 until N_PUNTOS_CARA) {
             p[2 * k] = l[k].x() * ancho
             p[2 * k + 1] = l[k].y() * alto
+            pz[k] = l[k].z() * ancho // v2: la z de MediaPipe va en la escala de x (px = z × ancho)
           }
           puntos = p
+          profundidad = pz
         }
 
         // Blendshapes por categoryName, sin suavizar.
@@ -236,7 +240,7 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
           alabeoPrev = (Math.atan2(m[1].toDouble(), m[0].toDouble()) * 180.0 / Math.PI).toFloat()
         }
 
-        construido = ResultadoDeCara(tiempoNs, ancho, alto, puntos, gestos, guinadaPrev, cabeceoPrev, alabeoPrev, ms)
+        construido = ResultadoDeCara(tiempoNs, ancho, alto, puntos, gestos, guinadaPrev, cabeceoPrev, alabeoPrev, ms, profundidad)
       }
     } catch (e: Throwable) {
       Log.w(ETIQUETA, "Resultado ilegible: ${e.message}")

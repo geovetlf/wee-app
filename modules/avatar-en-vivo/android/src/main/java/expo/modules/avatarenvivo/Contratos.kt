@@ -99,6 +99,8 @@ class ResultadoDeCara(
   val cabeceo: Float,
   val alabeo: Float,
   val msDeteccion: Float,
+  /** v2: z de MediaPipe de los 468 puntos, en px (z × ancho del fotograma derecho). null = no disponible. */
+  val profundidad: FloatArray? = null,
 )
 
 /**
@@ -119,6 +121,12 @@ class EstadoDeCara(
   val sinCara: Int,
   /** Sube cada vez que se recalibra o cambia la cámara: el motor recalcula T0 cuando cambia. */
   val generacion: Int,
+  /** v2: z (px) de la postura neutra (NuZ): media de la z cruda de los 15 fotogramas de calibración. */
+  val neutrosZ: FloatArray? = null,
+  /** v2: guiñada de la persona respecto a su neutra (estimarPose, suavizada 0,4/0,6), en RADIANES. */
+  val poseGuinada: Float = 0f,
+  /** v2: cabeceo de la persona respecto a su neutra, en RADIANES. */
+  val poseCabeceo: Float = 0f,
 )
 
 /** Pieza 2. Port EXACTO de detectar() de app.js (suavizado adaptativo + calibración). Kotlin puro, sin Android. */
@@ -148,6 +156,8 @@ class DeteccionNativa(
   val piel: IntArray?,
   val pestana: IntArray?,
   val transparente: Boolean,
+  /** v2: z de MediaPipe de los 468 puntos, en px (z × ancho de la imagen reducida). null si no hay cara. */
+  val profundidad: FloatArray? = null,
 )
 
 // ---------------------------------------------------------------- Pieza 3 · Render (OpenGL ES)
@@ -188,6 +198,18 @@ sealed class AvatarPreparadoNativo {
     val alfaCara: FloatArray, val alfaCabeza: FloatArray,
     val cDer: Int, val cIzq: Int,
     val piel: IntArray, val pestana: IntArray,
+    /** v2: z de cada vértice (px). */
+    val z: FloatArray,
+    /** v2: radio medio del óvalo (px). */
+    val radio: Float,
+    /** v2: los primeros nTriCara índices de triCara/triCabeza son la CARA; el resto, las tiras de anillos. */
+    val nTriCara: Int,
+    /** v2: triángulos del hueco de la boca, índices locales 0..19 a BOCA_INT. */
+    val triBoca: ShortArray,
+    /** v2: uv del párpado de la foto (16 del contorno + centro = 34 números). */
+    val uvParpadoDer: FloatArray, val uvParpadoIzq: FloatArray,
+    /** v2: uv de las bandas de dientes de la foto (2 filas × 11 = 44 números). */
+    val uvDientesSup: FloatArray, val uvDientesInf: FloatArray,
   ) : AvatarPreparadoNativo()
   class Simple(override val ancho: Int, override val alto: Int, val bocaY: Float, val recorteOvalo: Boolean) : AvatarPreparadoNativo()
 }

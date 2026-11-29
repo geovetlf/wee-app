@@ -1,15 +1,17 @@
 package expo.modules.avatarenvivo
 
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /*
- * Pruebas de Deformador (Deformador.kt) frente al fixture deformar-caso1.json, calculado con deformar() de la PoC
- * (poc/avatar-en-vivo/js/malla.js). Tolerancia 1e-3 px en las posiciones y en la opacidad de los párpados.
+ * Pruebas de Deformador v2 (Deformador.kt) frente a deformar-caso1.json, calculado con deformar() de la PoC
+ * (poc/avatar-en-vivo/js/malla.js): P, Zn, boca, dientesSup/Inf y párpados. Tolerancia 1e-3 px (1e-4 en Zn y alfa).
  */
 class DeformadorTest {
 
   private val tolerancia = 1e-3
+  private val toleranciaNormalizada = 1e-4
 
   private fun malla(): AvatarPreparadoNativo.Malla {
     val caso = Fixtures.leer("avatar-preparado-caso1.json")
@@ -17,69 +19,95 @@ class DeformadorTest {
     return avatar as AvatarPreparadoNativo.Malla
   }
 
-  @Test
-  fun deformarCoincideConLaPoc() {
-    val f = Fixtures.leer("deformar-caso1.json")
-    val e = f.getJSONObject("entrada")
-    val esperado = f.getJSONObject("salidaEsperada")
-
+  /** Deforma con la entrada del fixture y devuelve el deformador ya calculado. */
+  private fun deformado(): Deformador {
+    val e = Fixtures.leer("deformar-caso1.json").getJSONObject("entrada")
     val t = e.getJSONObject("T0")
-    val t0 = Similitud(t.getDouble("c"), t.getDouble("s"), t.getDouble("tx"), t.getDouble("ty"))
     val g = e.getJSONObject("gestos")
-
+    val pose = e.getJSONObject("pose")
     val deformador = Deformador(malla())
     deformador.deformar(
       Fixtures.floats(e.getJSONArray("U")),
       Fixtures.floats(e.getJSONArray("Nu")),
-      t0,
+      Fixtures.floats(e.getJSONArray("NuZ")),
+      Similitud(t.getDouble("c"), t.getDouble("s"), t.getDouble("tx"), t.getDouble("ty")),
       g.getDouble("cierreDer").toFloat(),
       g.getDouble("cierreIzq").toFloat(),
-      g.getDouble("guinada").toFloat(),
       e.getDouble("intensidad").toFloat(),
+      pose.getDouble("guinada"),
+      pose.getDouble("cabeceo"),
     )
+    return deformador
+  }
 
-    val P = esperado.getJSONArray("P")
-    assertEquals("número de coordenadas de P", P.length(), deformador.P.size)
-    for (i in 0 until P.length()) {
-      assertEquals("P[$i]", P.getDouble(i), deformador.P[i].toDouble(), tolerancia)
+  private fun esperado() = Fixtures.leer("deformar-caso1.json").getJSONObject("salidaEsperada")
+
+  private fun comparar(nombre: String, esperado: JSONArray, real: FloatArray, tol: Double, n: Int = esperado.length()) {
+    for (i in 0 until n) {
+      assertEquals("$nombre[$i]", esperado.getDouble(i), real[i].toDouble(), tol)
     }
   }
 
   @Test
+  fun posicionesCoincidenConLaPoc() {
+    val P = esperado().getJSONArray("P")
+    val deformador = deformado()
+    assertEquals("número de coordenadas de P", P.length(), deformador.P.size)
+    comparar("P", P, deformador.P, tolerancia)
+  }
+
+  @Test
+  fun profundidadNormalizadaCoincideConLaPoc() {
+    val zn = esperado().getJSONArray("Zn")
+    val deformador = deformado()
+    assertEquals("número de vértices de Zn", zn.length(), deformador.Zn.size)
+    comparar("Zn", zn, deformador.Zn, toleranciaNormalizada)
+  }
+
+  @Test
+  fun bocaCoincideConLaPoc() {
+    val boca = esperado().getJSONArray("boca")
+    val deformador = deformado()
+    assertEquals("número de coordenadas de boca", boca.length(), deformador.bocaPos.size)
+    comparar("boca", boca, deformador.bocaPos, tolerancia)
+  }
+
+  @Test
+  fun cavidadCoincideConLaPoc() {
+    val cav = esperado().getJSONArray("cavidad")
+    val deformador = deformado()
+    assertEquals("número de coordenadas de cavidad", cav.length(), deformador.cavidad.size)
+    comparar("cavidad", cav, deformador.cavidad, tolerancia)
+  }
+
+  @Test
+  fun dientesCoincidenConLaPoc() {
+    val f = esperado()
+    val deformador = deformado()
+    val sup = f.getJSONArray("dientesSup")
+    val inf = f.getJSONArray("dientesInf")
+    assertEquals("número de coordenadas de dientesSup", sup.length(), deformador.dientesSup.size)
+    assertEquals("número de coordenadas de dientesInf", inf.length(), deformador.dientesInf.size)
+    comparar("dientesSup", sup, deformador.dientesSup, tolerancia)
+    comparar("dientesInf", inf, deformador.dientesInf, tolerancia)
+  }
+
+  @Test
   fun parpadosCoincidenConLaPoc() {
-    val f = Fixtures.leer("deformar-caso1.json")
-    val e = f.getJSONObject("entrada")
-    val parpados = f.getJSONObject("salidaEsperada").getJSONArray("parpados")
-
-    val t = e.getJSONObject("T0")
-    val g = e.getJSONObject("gestos")
-    val deformador = Deformador(malla())
-    deformador.deformar(
-      Fixtures.floats(e.getJSONArray("U")),
-      Fixtures.floats(e.getJSONArray("Nu")),
-      Similitud(t.getDouble("c"), t.getDouble("s"), t.getDouble("tx"), t.getDouble("ty")),
-      g.getDouble("cierreDer").toFloat(),
-      g.getDouble("cierreIzq").toFloat(),
-      g.getDouble("guinada").toFloat(),
-      e.getDouble("intensidad").toFloat(),
-    )
-
+    val parpados = esperado().getJSONArray("parpados")
+    val deformador = deformado()
     for (w in 0 until parpados.length()) {
       val p = parpados.getJSONObject(w)
-      val pts = p.getJSONArray("pts")
       // parpadoPos guarda los n puntos del contorno y, al final, su centro: solo se comparan los n puntos.
-      for (i in 0 until pts.length()) {
-        assertEquals("párpado $w pts[$i]", pts.getDouble(i), deformador.parpadoPos[w][i].toDouble(), tolerancia)
-      }
-      assertEquals("alfa del párpado $w", p.getDouble("alfa"), deformador.parpadoAlfa[w].toDouble(), tolerancia)
+      comparar("párpado $w pts", p.getJSONArray("pts"), deformador.parpadoPos[w], tolerancia)
+      assertEquals("alfa del párpado $w", p.getDouble("alfa"), deformador.parpadoAlfa[w].toDouble(), toleranciaNormalizada)
     }
   }
 
   @Test
   fun ajustarRecuperaT0DelFixture() {
     // T0 = ajustar(A, Nu, RIGIDOS): comprobamos que la similitud de Kotlin coincide con la de la PoC.
-    val f = Fixtures.leer("deformar-caso1.json")
-    val e = f.getJSONObject("entrada")
+    val e = Fixtures.leer("deformar-caso1.json").getJSONObject("entrada")
     val caso = Fixtures.leer("avatar-preparado-caso1.json").getJSONObject("salidaEsperada")
     val A = Fixtures.floats(caso.getJSONArray("vertices"))
     val Nu = Fixtures.floats(e.getJSONArray("Nu"))
@@ -90,5 +118,25 @@ class DeformadorTest {
     assertEquals("s", t.getDouble("s"), calculado.s, tolerancia)
     assertEquals("tx", t.getDouble("tx"), calculado.tx, tolerancia)
     assertEquals("ty", t.getDouble("ty"), calculado.ty, tolerancia)
+  }
+
+  @Test
+  fun giroAvatarForzadoSustituyeAlDerivadoDeLaPose() {
+    // Con pose 0 y giroAvatar = [0, 0] el avatar no gira: Zn queda igual que sin giroAvatar.
+    val e = Fixtures.leer("deformar-caso1.json").getJSONObject("entrada")
+    val t = e.getJSONObject("T0")
+    val g = e.getJSONObject("gestos")
+    val args = { d: Deformador, giro: DoubleArray? ->
+      d.deformar(
+        Fixtures.floats(e.getJSONArray("U")), Fixtures.floats(e.getJSONArray("Nu")), Fixtures.floats(e.getJSONArray("NuZ")),
+        Similitud(t.getDouble("c"), t.getDouble("s"), t.getDouble("tx"), t.getDouble("ty")),
+        g.getDouble("cierreDer").toFloat(), g.getDouble("cierreIzq").toFloat(), e.getDouble("intensidad").toFloat(),
+        0.0, 0.0, giro,
+      )
+    }
+    val a = Deformador(malla()).also { args(it, null) }
+    val b = Deformador(malla()).also { args(it, doubleArrayOf(0.0, 0.0)) }
+    for (i in a.Zn.indices) assertEquals("Zn[$i]", a.Zn[i].toDouble(), b.Zn[i].toDouble(), 1e-6)
+    for (i in a.P.indices) assertEquals("P[$i]", a.P[i].toDouble(), b.P[i].toDouble(), 1e-3)
   }
 }

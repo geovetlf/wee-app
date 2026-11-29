@@ -88,14 +88,16 @@ final class ResultadoDeCara {
   let guinada: Float
   let cabeceo: Float
   let alabeo: Float
+  /// v2: 468 floats, `z × ancho` del fotograma derecho en px (z de MediaPipe; negativo = hacia la cámara). nil = sin cara.
+  let profundidad: [Float]?
   /// false si MediaPipe no devolvió matriz en este fotograma: el seguimiento conserva la pose anterior (como app.js).
   /// (Campo extra respecto a Contratos.kt: allí la pose llega siempre; aquí se evita pisarla con ceros.)
   let tienePose: Bool
   let msDeteccion: Float
 
-  init(tiempoMs: Int, ancho: Int, alto: Int, puntos: [Float]?, blendshapes: [String: Float],
+  init(tiempoMs: Int, ancho: Int, alto: Int, puntos: [Float]?, profundidad: [Float]?, blendshapes: [String: Float],
        guinada: Float, cabeceo: Float, alabeo: Float, tienePose: Bool, msDeteccion: Float) {
-    self.tiempoMs = tiempoMs; self.ancho = ancho; self.alto = alto; self.puntos = puntos
+    self.tiempoMs = tiempoMs; self.ancho = ancho; self.alto = alto; self.puntos = puntos; self.profundidad = profundidad
     self.blendshapes = blendshapes; self.guinada = guinada; self.cabeceo = cabeceo; self.alabeo = alabeo
     self.tienePose = tienePose; self.msDeteccion = msDeteccion
   }
@@ -109,18 +111,25 @@ final class EstadoDeCara {
   let puntos: [Float]?
   /// Postura neutra (Nu), media de los primeros 15 fotogramas con cara. nil mientras calibra.
   let neutros: [Float]?
+  /// v2: z (px) de la postura neutra (NuZ), media de la z cruda de los mismos 15 fotogramas. nil mientras calibra.
+  let neutrosZ: [Float]?
   /// Blendshapes suavizados: s = s·0,4 + nuevo·0,6.
   let blendshapes: [String: Float]
+  /// Grados, de la matriz de MediaPipe: solo lo usa el modo simple.
   let guinada: Float
+  /// v2: pose 3D respecto a la neutra (estimarPose, ya suavizada 0,4 / 0,6), en RADIANES y en Double (como la PoC).
+  let poseGuinada: Double
+  let poseCabeceo: Double
   /// Fotogramas seguidos sin cara (la PoC deja de pintar el avatar cuando > 8).
   let sinCara: Int
   /// Sube cada vez que se recalibra o cambia la cámara: el motor recalcula T0 cuando cambia.
   let generacion: Int
 
-  init(ancho: Int, alto: Int, puntos: [Float]?, neutros: [Float]?, blendshapes: [String: Float],
-       guinada: Float, sinCara: Int, generacion: Int) {
-    self.ancho = ancho; self.alto = alto; self.puntos = puntos; self.neutros = neutros
-    self.blendshapes = blendshapes; self.guinada = guinada; self.sinCara = sinCara; self.generacion = generacion
+  init(ancho: Int, alto: Int, puntos: [Float]?, neutros: [Float]?, neutrosZ: [Float]?, blendshapes: [String: Float],
+       guinada: Float, poseGuinada: Double, poseCabeceo: Double, sinCara: Int, generacion: Int) {
+    self.ancho = ancho; self.alto = alto; self.puntos = puntos; self.neutros = neutros; self.neutrosZ = neutrosZ
+    self.blendshapes = blendshapes; self.guinada = guinada; self.poseGuinada = poseGuinada; self.poseCabeceo = poseCabeceo
+    self.sinCara = sinCara; self.generacion = generacion
   }
 }
 
@@ -167,6 +176,21 @@ struct AvatarMalla {
   let cIzq: Int
   let piel: [Int]
   let pestana: [Int]
+  // ---- v2 (PLANO-V2 § 2) ----
+  /// z de cada vértice en px (V números).
+  let z: [Float]
+  /// Radio medio del óvalo en px.
+  let radio: Double
+  /// Los primeros nTriCara índices de triCara/triCabeza son la CARA; el resto, las tiras de anillos.
+  let nTriCara: Int
+  /// Triángulos del hueco de la boca, con índices LOCALES a BOCA_INT (0..19).
+  let triBoca: [UInt16]
+  /// 34 números cada uno: 16 del contorno + centro.
+  let uvParpadoDer: [Float]
+  let uvParpadoIzq: [Float]
+  /// 44 números cada uno: 2 filas × 11.
+  let uvDientesSup: [Float]
+  let uvDientesInf: [Float]
 }
 
 struct AvatarSimple {

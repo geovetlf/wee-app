@@ -8,12 +8,14 @@ package expo.modules.avatarenvivo
  *  - sin cara: solo cuenta `sinCara`; U, Nu, blendshapes y guiñada se conservan como en la PoC.
  *  - con cara: suavizado adaptativo de los puntos (U), blendshapes suavizados (s·0,4 + nuevo·0,6),
  *    guiñada, y calibración de la postura neutra (Nu) con la media de `raw` de los 15 primeros fotogramas.
- * Publica un EstadoDeCara NUEVO e inmutable por resultado (copia los arrays).
+ * v2: además calibra NuZ (media de la z cruda) y, ya calibrado, estima la pose pseudo-3D (estimarPose) con el
+ * suavizado 0,4 / 0,6 de app.js. Publica un EstadoDeCara NUEVO e inmutable por resultado (copia los arrays).
  */
 
 private const val N_PUNTOS = 468
 private const val FOTOGRAMAS_CALIBRACION_SEG = 15
 private const val TOPE_SIN_CARA = 1_000_000
+private val SIN_PROFUNDIDAD = FloatArray(N_PUNTOS)
 
 /** Puntos «rígidos» (RIGIDOS de malla.js): miden el movimiento global de la cabeza para el suavizado adaptativo. */
 private val RIGIDOS_SEG = intArrayOf(33, 133, 362, 263, 168, 6, 197, 195, 10, 151, 9, 109, 338, 234, 454, 127, 356, 8)
@@ -32,6 +34,13 @@ class Seguimiento : SeguimientoDeCara {
   private var u: FloatArray? = null
   private var nu: FloatArray? = null
   private var acumulado: FloatArray? = null
+  private var nuZ: FloatArray? = null
+  private var acumuladoZ: FloatArray? = null
+  private var tienePose = false
+  private var poseGuinada = 0.0
+  private var poseCabeceo = 0.0
+  private val estimador = EstimadorDePose()
+  private val poseTmp = DoubleArray(2)
   private var nCal = 0
   private val bs = HashMap<String, Float>()
   private var guinada = 0f
@@ -85,14 +94,27 @@ class Seguimiento : SeguimientoDeCara {
       bs[nombre] = previo * 0.4f + puntuacion * 0.6f
     }
     guinada = r.guinada
+    val rawZ = r.profundidad?.takeIf { it.size >= N_PUNTOS } ?: SIN_PROFUNDIDAD
 
     // Calibración de la postura neutra: media de raw (no de U) de los primeros fotogramas con cara.
     if (nu == null) {
       val acc = acumulado ?: FloatArray(N_PUNTOS * 2).also { acumulado = it }
+      val accZ = acumuladoZ ?: FloatArray(N_PUNTOS).also { acumuladoZ = it }
       for (i in 0 until N_PUNTOS * 2) acc[i] += raw[i]
+      for (k in 0 until N_PUNTOS) accZ[k] += rawZ[k]
       nCal++
       if (nCal >= FOTOGRAMAS_CALIBRACION_SEG) {
         nu = FloatArray(N_PUNTOS * 2) { acc[it] / nCal }
+        nuZ = FloatArray(N_PUNTOS) { accZ[it] / nCal }
+      }
+    } else {
+      // Pose pseudo-3D respecto a la neutra (solo con los puntos), suavizada a medias con la anterior.
+      estimador.estimar(nu!!, nuZ!!, u!!, tienePose, poseGuinada, poseCabeceo, poseTmp)
+      if (tienePose) {
+        poseGuinada = poseGuinada * 0.4 + poseTmp[0] * 0.6
+        poseCabeceo = poseCabeceo * 0.4 + poseTmp[1] * 0.6
+      } else {
+        poseGuinada = poseTmp[0]; poseCabeceo = poseTmp[1]; tienePose = true
       }
     }
     return publicar(r.ancho, r.alto)
@@ -107,7 +129,12 @@ class Seguimiento : SeguimientoDeCara {
 
   private fun reiniciarCalibracion() {
     nu = null
+    nuZ = null
     acumulado = null
+    acumuladoZ = null
+    tienePose = false
+    poseGuinada = 0.0
+    poseCabeceo = 0.0
     nCal = 0
     generacion++
   }
@@ -122,6 +149,9 @@ class Seguimiento : SeguimientoDeCara {
       guinada = guinada,
       sinCara = sinCara,
       generacion = generacion,
+      neutrosZ = nuZ?.copyOf(),
+      poseGuinada = poseGuinada.toFloat(),
+      poseCabeceo = poseCabeceo.toFloat(),
     )
     ultimoPublicado = e
     return e

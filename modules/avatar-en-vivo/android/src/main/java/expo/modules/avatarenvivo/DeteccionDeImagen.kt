@@ -59,8 +59,9 @@ object DeteccionDeImagen {
       cg.drawColor(0xFF9A9A9A.toInt())
       cg.drawBitmap(reducida, 0f, 0f, null)
 
-      val puntos = detectarPuntos(app, gris, ancho, alto, delegado)
+      val cara = detectarPuntos(app, gris, ancho, alto, delegado)
         ?: return DeteccionNativa(ancho, alto, null, null, null, transparente)
+      val puntos = cara.puntos
 
       return DeteccionNativa(
         ancho = ancho,
@@ -69,6 +70,7 @@ object DeteccionDeImagen {
         piel = muestrearPiel(px, ancho, alto, puntos),
         pestana = muestrearPestana(px, ancho, alto, puntos),
         transparente = transparente,
+        profundidad = cara.profundidad,
       )
     } finally {
       gris?.recycle()
@@ -77,7 +79,10 @@ object DeteccionDeImagen {
   }
 
   /** Landmarker IMAGE: el delegado pedido y, si falla, CPU. null = no hay cara. */
-  private fun detectarPuntos(app: Context, imagen: Bitmap, ancho: Int, alto: Int, delegado: String): FloatArray? {
+  /** Puntos (px) y profundidad (z × ancho, px) de los 468 puntos de la cara. */
+  private class Cara(val puntos: FloatArray, val profundidad: FloatArray)
+
+  private fun detectarPuntos(app: Context, imagen: Bitmap, ancho: Int, alto: Int, delegado: String): Cara? {
     try {
       return ejecutar(app, imagen, ancho, alto, if (delegado.equals("CPU", true)) Delegate.CPU else Delegate.GPU)
     } catch (e: Throwable) {
@@ -92,7 +97,7 @@ object DeteccionDeImagen {
     }
   }
 
-  private fun ejecutar(app: Context, imagen: Bitmap, ancho: Int, alto: Int, delegate: Delegate): FloatArray? {
+  private fun ejecutar(app: Context, imagen: Bitmap, ancho: Int, alto: Int, delegate: Delegate): Cara? {
     val base = BaseOptions.builder().setModelAssetPath("face_landmarker.task").setDelegate(delegate).build()
     val opciones = FaceLandmarker.FaceLandmarkerOptions.builder()
       .setBaseOptions(base)
@@ -111,11 +116,13 @@ object DeteccionDeImagen {
       if (caras.isEmpty() || caras[0].size < N_CARA) return null
       val l = caras[0]
       val p = FloatArray(N_CARA * 2)
+      val pz = FloatArray(N_CARA)
       for (k in 0 until N_CARA) {
         p[2 * k] = l[k].x() * ancho
         p[2 * k + 1] = l[k].y() * alto
+        pz[k] = l[k].z() * ancho // v2: z × ancho de la imagen reducida
       }
-      return p
+      return Cara(p, pz)
     } finally {
       lm.close()
     }

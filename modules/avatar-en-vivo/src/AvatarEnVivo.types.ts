@@ -5,8 +5,12 @@
  * Este archivo es la ÚNICA definición de los tipos; Kotlin (Contratos.kt) y Swift (Contratos.swift) la copian.
  */
 
-/** Versión del formato «avatar preparado». Si cambia la forma, se sube y los lectores rechazan lo que no conocen. */
-export const VERSION_AVATAR_PREPARADO = 1 as const;
+/**
+ * Versión del formato «avatar preparado». Si cambia la forma, se sube y los lectores rechazan lo que no conocen.
+ * v2 (2026-11-29): profundidad por vértice, giro pseudo-3D, dientes de la foto y párpado con la piel de la foto.
+ * Los lectores aceptan SOLO la versión 2: un v1 guardado se vuelve a preparar.
+ */
+export const VERSION_AVATAR_PREPARADO = 2 as const;
 
 export type RGB = [number, number, number];
 
@@ -23,6 +27,11 @@ export type DeteccionDeAvatar =
       alto: number;
       /** 468 puntos (sin iris) en PÍXELES de esa imagen, sin espejo: [x0, y0, x1, y1, …] (936 números). */
       puntos: number[];
+      /**
+       * Profundidad de cada uno de los 468 puntos: la `z` de MediaPipe multiplicada por el ancho, en PÍXELES.
+       * Negativa = más cerca de la cámara (la nariz). 468 números.
+       */
+      profundidad: number[];
       /** Color medio de piel alrededor de PUNTOS_PIEL (radio 4 px, ignorando píxeles con alfa < 200). */
       piel: RGB;
       /** Color más oscuro (luminancia 0,3R+0,59G+0,11B) cerca de PUNTOS_PESTANA (ventana x−2..x+2, y−3..y+2). */
@@ -49,7 +58,11 @@ export interface AvatarPreparadoMalla extends AvatarPreparadoBase {
   vertices: number[];
   /** Coordenadas de textura 0..1 de cada vértice (vertices / [ancho, alto]). [u, v]×V */
   uv: number[];
-  /** Índices de triángulos (UNSIGNED_SHORT) del modo «solo cara» y del modo «avatar» (cabeza entera). */
+  /**
+   * Triángulos ORIENTADOS (orientarTriangulos: producto cruzado ≥ 0 en coordenadas de imagen) del modo «solo cara»
+   * y del modo «avatar». Los primeros `nTriCara` índices son la CARA (teselación + abanicos de ojo); el resto son las
+   * tiras de pelo y cuello (anillos), que se pintan sin descarte de caras traseras.
+   */
   triCara: number[];
   triCabeza: number[];
   /** Alfa por vértice de cada modo (0 = borde difuminado). V números. */
@@ -61,6 +74,22 @@ export interface AvatarPreparadoMalla extends AvatarPreparadoBase {
   /** Colores leídos de la imagen para pintar el párpado cerrado (capa sin IA). */
   piel: RGB;
   pestana: RGB;
+  /** Profundidad de cada vértice en píxeles (V números). Los anillos van detrás del óvalo; los centros, la media de su contorno. */
+  z: number[];
+  /** Radio medio del óvalo, en píxeles. Escala la profundidad de los anillos y la normalización de Zn. Mayor que 0. */
+  radio: number;
+  /** Número de índices de triCara/triCabeza que son la cara (múltiplo de 3). El resto son anillos. */
+  nTriCara: number;
+  /** Triángulos del hueco de la boca con índices LOCALES a los 20 puntos del interior de la boca (0..19). Múltiplo de 3. */
+  triBoca: number[];
+  /** Piel de la foto para el párpado de la persona: 34 números (16 contorno + centro, [u, v]). Derecho. */
+  uvParpadoDer: number[];
+  /** Igual que uvParpadoDer, para el ojo izquierdo de la persona. 34 números. */
+  uvParpadoIzq: number[];
+  /** Bandas de dientes de la foto pegadas al labio superior: 2 filas × 11 puntos, [u, v] (44 números). */
+  uvDientesSup: number[];
+  /** Bandas de dientes de la foto pegadas al labio inferior: 2 filas × 11 puntos, [u, v] (44 números). */
+  uvDientesInf: number[];
 }
 
 export interface AvatarPreparadoSimple extends AvatarPreparadoBase {

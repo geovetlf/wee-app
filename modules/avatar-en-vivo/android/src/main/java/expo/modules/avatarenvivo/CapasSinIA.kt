@@ -12,11 +12,13 @@ import android.graphics.Shader
 
 /*
  * Avatar en vivo — capas de ojo cerrado e interior de boca, SIN IA (coste 0). Port de poc/avatar-en-vivo/js/capas.js
- * (texturaParpado, texturaBoca, uvBoca, uvParpado, abanico). Los Bitmap de Android son ARGB_8888 premultiplicado.
+ * (texturaSombraParpado, texturaBoca v2, uvBoca, uvParpado, abanico). Los Bitmap de Android son ARGB_8888 premultiplicado.
  */
 object CapasSinIA {
   /** Coordenadas de textura del interior de la boca para BOCA_INT (11 sup + 9 inf de vuelta) + centro: 21 puntos. */
   val UV_BOCA: FloatArray = uvBoca(11, 10)
+  /** Tira de la cavidad (malla.js UV_CAVIDAD): fila de arriba v=0,02, fila de abajo v=0,98. */
+  val UV_CAVIDAD: FloatArray = FloatArray(44).also { uv -> for (j in 0 until 11) { uv[2 * j] = j / 10f; uv[2 * j + 1] = 0.02f; uv[2 * (11 + j)] = j / 10f; uv[2 * (11 + j) + 1] = 0.98f } }
 
   /** Coordenadas de textura del párpado para el contorno del ojo (9 sup + 7 inf de vuelta) + centro: 17 puntos. */
   val UV_PARPADO: FloatArray = uvParpado(9, 7)
@@ -46,72 +48,75 @@ object CapasSinIA {
     return idx
   }
 
-  /** rgb(c·f) con el mismo truncado que `| 0` de la PoC. */
-  private fun rgb(c: IntArray, f: Double = 1.0): Int = Color.rgb(
-    minOf(255.0, c[0] * f).toInt(), minOf(255.0, c[1] * f).toInt(), minOf(255.0, c[2] * f).toInt(),
-  )
+  /** Índices de una tira entre dos filas de n puntos (fila 0 = 0..n-1, fila 1 = n..2n-1). Port de tiraDeFilas(). */
+  fun tiraDeFilas(n: Int): ShortArray {
+    val idx = ShortArray(6 * (n - 1))
+    var o = 0
+    for (j in 0 until n - 1) {
+      idx[o++] = j.toShort(); idx[o++] = (n + j).toShort(); idx[o++] = (j + 1).toShort()
+      idx[o++] = (j + 1).toShort(); idx[o++] = (n + j).toShort(); idx[o++] = (n + j + 1).toShort()
+    }
+    return idx
+  }
+
+  /** Math.round de JS (los .5 suben). */
+  private fun redondear(v: Double): Int = Math.floor(v + 0.5).toInt()
+
+  /** Alfa 0..1 del canvas → 0..255 (el canvas redondea). */
+  private fun alfa(a: Double): Int = redondear(a * 255.0)
 
   /**
-   * Textura del párpado cerrado (64×64): piel con un poco de sombra arriba y la línea de pestañas en el tercio
-   * inferior. Coordenadas: v=0 párpado superior, v=1 inferior.
+   * Capa que va ENCIMA del párpado hecho con la piel de la foto (v2): sombra suave en el pliegue (arriba), un poco
+   * de sombra junto a las pestañas y la línea de pestañas cerca del borde de abajo. Fuera de eso es transparente,
+   * así que la piel que se ve es la de la propia foto. 64×64; v=0 párpado superior, v=1 párpado inferior.
+   * Port de texturaSombraParpado() de capas.js.
    */
-  fun parpado(piel: IntArray, pestana: IntArray): Bitmap {
+  fun texturaSombraParpado(piel: IntArray, pestana: IntArray): Bitmap {
     val bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val relleno = Paint(Paint.ANTI_ALIAS_FLAG)
     relleno.shader = LinearGradient(
       0f, 0f, 0f, 64f,
-      intArrayOf(rgb(piel, 0.9), rgb(piel, 1.0), rgb(piel, 0.95)),
-      floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP,
+      intArrayOf(
+        Color.argb(alfa(0.30), 40, 20, 15), Color.argb(0, 40, 20, 15), Color.argb(0, 40, 20, 15),
+        Color.argb(alfa(0.22), 40, 20, 15), Color.argb(alfa(0.05), 40, 20, 15),
+      ),
+      floatArrayOf(0f, 0.32f, 0.7f, 0.86f, 1f), Shader.TileMode.CLAMP,
     )
     c.drawRect(0f, 0f, 64f, 64f, relleno)
+    // Pestañas: el color muestreado suele salir de la sombra (casi negro): se mezcla con la piel oscurecida.
+    val lp = IntArray(3) { redondear(pestana[it] * 0.7 + piel[it] * 0.5 * 0.3) }
     val trazo = Paint(Paint.ANTI_ALIAS_FLAG)
     trazo.style = Paint.Style.STROKE
-    trazo.color = rgb(pestana)
-    trazo.strokeWidth = 5f
+    trazo.color = Color.argb(alfa(0.9), lp[0], lp[1], lp[2])
+    trazo.strokeWidth = 3f
     trazo.strokeCap = Paint.Cap.ROUND
     val curva = Path()
-    curva.moveTo(2f, 40f)
-    curva.quadTo(32f, 52f, 62f, 40f)
+    curva.moveTo(3f, 52f)
+    curva.quadTo(32f, 60f, 61f, 52f)
     c.drawPath(curva, trazo)
     return bmp
   }
 
   /**
-   * Textura genérica y estilizada del interior de la boca (128×64): fondo oscuro, dientes de arriba, lengua.
-   * v=0 labio superior, v=1 labio inferior.
+   * Cavidad de la boca (v2, 128×64): SOLO fondo oscuro degradado y la lengua. Los dientes ya no se dibujan: si la
+   * foto los enseña en reposo, salen de la propia foto (bandas pegadas a cada labio). v=0 labio superior, v=1 inferior.
+   * Port de texturaBoca() de capas.js.
    */
   fun boca(): Bitmap {
     val bmp = Bitmap.createBitmap(128, 64, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    // Degradado radial del canvas: centro (64,36), radio interior 4 (color 0) y exterior 70 (color 1).
-    val c0 = Color.parseColor("#4a1418")
-    val c1 = Color.parseColor("#22070a")
-    p.shader = RadialGradient(64f, 36f, 70f, intArrayOf(c0, c0, c1), floatArrayOf(0f, 4f / 70f, 1f), Shader.TileMode.CLAMP)
+    // Degradado radial del canvas: centro (64,30), radio interior 4 (color 0) y exterior 72 (color 1).
+    val c0 = Color.parseColor("#2a0b0e")
+    val c1 = Color.parseColor("#120405")
+    p.shader = RadialGradient(64f, 30f, 72f, intArrayOf(c0, c0, c1), floatArrayOf(0f, 4f / 72f, 1f), Shader.TileMode.CLAMP)
     c.drawRect(0f, 0f, 128f, 64f, p)
-    p.shader = null
-    // lengua
-    p.style = Paint.Style.FILL
-    p.color = Color.parseColor("#a8434c")
-    c.drawOval(RectF(64f - 40f, 66f - 22f, 64f + 40f, 66f + 22f), p)
-    // dientes de arriba
-    p.color = Color.parseColor("#eeeae2")
-    val dientes = Path()
-    dientes.moveTo(18f, 0f)
-    dientes.lineTo(110f, 0f)
-    dientes.quadTo(64f, 26f, 18f, 0f)
-    dientes.close()
-    c.drawPath(dientes, p)
-    // separaciones entre dientes: rgba(120,100,90,0.35), 1 px
-    p.style = Paint.Style.STROKE
-    p.strokeWidth = 1f
-    p.color = Color.argb(89, 120, 100, 90)
-    var x = 34
-    while (x <= 94) {
-      c.drawLine(x.toFloat(), 0f, x.toFloat(), 9f - Math.abs(x - 64) / 12f, p)
-      x += 12
-    }
+    // lengua, al fondo y abajo, poco saturada: degradado centro (64,70), radios 4 → 44
+    val l0 = Color.parseColor("#8a3a41")
+    val l1 = Color.parseColor("#4a1a1e")
+    p.shader = RadialGradient(64f, 70f, 44f, intArrayOf(l0, l0, l1), floatArrayOf(0f, 4f / 44f, 1f), Shader.TileMode.CLAMP)
+    c.drawOval(RectF(64f - 42f, 70f - 22f, 64f + 42f, 70f + 22f), p)
     return bmp
   }
 }

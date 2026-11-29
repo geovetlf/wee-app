@@ -33,8 +33,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /*
- * Avatar en vivo — MOTOR de render (PLANO.md § 5.3). Hilo GL propio «avatar-gl», EGL14 con EGL_RECORDABLE_ANDROID,
- * GLES 2.0. Pinta cada fotograma de la cámara (onFrameAvailable → updateTexImage): fondo OES + avatar (port de
+ * Avatar en vivo — MOTOR de render (PLANO.md § 5.3). Hilo GL propio «avatar-gl», EGL14 con EGL_RECORDABLE_ANDROID
+ * y búfer de profundidad de 16 bits (v2: giro pseudo-3D), GLES 2.0. Pinta cada fotograma de la cámara (onFrameAvailable → updateTexImage): fondo OES + avatar (port de
  * pintarAvatar/pintarSimple de app.js) en la vista previa y, si hay grabación, en la superficie del codificador.
  *
  * Reglas de hilos: TODO el estado GL/EGL se toca solo en el hilo GL. Los métodos públicos pueden llamarse desde
@@ -74,6 +74,8 @@ class MotorGL : MotorDeAvatar {
   private var sRec: EGLSurface = EGL14.EGL_NO_SURFACE
   private var actual: EGLSurface? = null
   private var glListo = false
+  /** false si el dispositivo no ofreció ninguna config EGL con profundidad: el avatar se pinta sin test de profundidad. */
+  private var hayProfundidad = true
   private var errorDeFotogramaAvisado = false
 
   // Superficies de salida
@@ -126,10 +128,22 @@ class MotorGL : MotorDeAvatar {
   private var bUv: FloatBuffer? = null
   private var bAlfaCara: FloatBuffer? = null
   private var bAlfaCabeza: FloatBuffer? = null
-  private var bTriCara: ShortBuffer? = null
-  private var bTriCabeza: ShortBuffer? = null
-  private var nTriCara = 0
-  private var nTriCabeza = 0
+  private var bZn: FloatBuffer? = null
+  private var bUvParpDer: FloatBuffer? = null
+  private var bUvParpIzq: FloatBuffer? = null
+  private var bUvDientesSup: FloatBuffer? = null
+  private var bUvDientesInf: FloatBuffer? = null
+  private var bTriBoca: ShortBuffer? = null
+  private var nTriBoca = 0
+  // Triángulos de la cara (los primeros nTriCara índices) y de las tiras de anillos (el resto), de cada variante.
+  private var bFaceDeCara: ShortBuffer? = null
+  private var bAnilloDeCara: ShortBuffer? = null
+  private var bFaceDeCabeza: ShortBuffer? = null
+  private var bAnilloDeCabeza: ShortBuffer? = null
+  private var nFaceDeCara = 0
+  private var nAnilloDeCara = 0
+  private var nFaceDeCabeza = 0
+  private var nAnilloDeCabeza = 0
 
   // T0 (avatar → neutro) cacheado
   private var generacion = Int.MIN_VALUE
@@ -150,6 +164,11 @@ class MotorGL : MotorDeAvatar {
   private val bUvParp = bufF(CapasSinIA.UV_PARPADO.size).also { it.cargar(CapasSinIA.UV_PARPADO) }
   private val idxBoca = Geometria.BOCA_INT.size.let { n -> bufS(3 * n).also { it.cargar(CapasSinIA.abanico(n)) } }
   private val idxParp = Geometria.CONTORNO_DER.size.let { n -> bufS(3 * n).also { it.cargar(CapasSinIA.abanico(n)) } }
+  private val bDientesSup = bufF(4 * Geometria.LABIO_INT_SUP.size)
+  private val bCavidad = bufF(4 * Geometria.LABIO_INT_SUP.size)
+  private val bUvCavidad = bufF(CapasSinIA.UV_CAVIDAD.size).also { it.cargar(CapasSinIA.UV_CAVIDAD) }
+  private val bDientesInf = bufF(4 * Geometria.LABIO_INT_SUP.size)
+  private val idxDientes = Geometria.LABIO_INT_SUP.size.let { n -> bufS(6 * (n - 1)).also { it.cargar(CapasSinIA.tiraDeFilas(n)) } }
   private val bUnos = bufF(64).also { b -> b.cargar(FloatArray(64) { 1f }) }
   private val bQuadUv = bufF(8).also { it.cargar(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)) }
   private val bQuadIdx = bufS(6).also { it.cargar(shortArrayOf(0, 1, 2, 2, 1, 3)) }
@@ -287,7 +306,7 @@ class MotorGL : MotorDeAvatar {
     if (dpy == EGL14.EGL_NO_DISPLAY) throw ErrorAvatar(CodigoError.NO_SOPORTADO, "no egl display")
     val ver = IntArray(2)
     if (!EGL14.eglInitialize(dpy, ver, 0, ver, 1)) throw ErrorAvatar(CodigoError.NO_SOPORTADO, "egl init failed")
-    cfg = elegirConfig(true) ?: elegirConfig(false) ?: throw ErrorAvatar(CodigoError.NO_SOPORTADO, "no egl config")
+    cfg = elegirConfigCompleta()
     ctx = EGL14.eglCreateContext(dpy, cfg, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
     if (ctx == EGL14.EGL_NO_CONTEXT) throw ErrorAvatar(CodigoError.NO_SOPORTADO, "egl context failed")
     // pbuffer 1×1 para tener contexto actual cuando no hay vista previa (si no se puede, contexto sin superficie)
@@ -300,21 +319,47 @@ class MotorGL : MotorDeAvatar {
     GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
     GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
     for (i in 0..2) GLES20.glEnableVertexAttribArray(i)
+    // a_prof (atributo 3): desactivado con valor constante 0 salvo cuando se pinta con profundidad.
+    GLES20.glDisableVertexAttribArray(3)
+    GLES20.glVertexAttrib1f(3, 0f)
     GLES20.glEnable(GLES20.GL_BLEND)
     GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
     GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    GLES20.glDisable(GLES20.GL_CULL_FACE) // sin descarte de caras traseras: la profundidad decide qué tapa a qué
+    GLES20.glDepthFunc(GLES20.GL_LEQUAL)
+    GLES20.glDepthMask(true)
     glListo = true
   }
 
-  private fun elegirConfig(conPbuffer: Boolean): EGLConfig? {
+  /**
+   * Prefiere profundidad 16 + RECORDABLE; si no existe, reintenta sin RECORDABLE (se anota: la grabación puede no
+   * funcionar) y, como último recurso, sin profundidad (se pinta sin test de profundidad). Con pbuffer primero.
+   */
+  private fun elegirConfigCompleta(): EGLConfig {
+    for (prof in booleanArrayOf(true, false)) {
+      for (rec in booleanArrayOf(true, false)) {
+        val c = elegirConfig(true, rec, prof) ?: elegirConfig(false, rec, prof) ?: continue
+        if (!rec) Log.w(TAG, "no egl config with RECORDABLE (depth=$prof): recording may not work on this device")
+        if (!prof) Log.w(TAG, "no egl config with a depth buffer: avatar drawn without depth test")
+        hayProfundidad = prof
+        return c
+      }
+    }
+    throw ErrorAvatar(CodigoError.NO_SOPORTADO, "no egl config")
+  }
+
+  private fun elegirConfig(conPbuffer: Boolean, recordable: Boolean, profundidad: Boolean): EGLConfig? {
     val tipo = EGL14.EGL_WINDOW_BIT or (if (conPbuffer) EGL14.EGL_PBUFFER_BIT else 0)
-    val atrib = intArrayOf(
+    val a = ArrayList<Int>(24)
+    a.addAll(listOf(
       EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
       EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
       EGL14.EGL_SURFACE_TYPE, tipo,
-      EGL_RECORDABLE_ANDROID, 1,
-      EGL14.EGL_NONE,
-    )
+    ))
+    if (recordable) a.addAll(listOf(EGL_RECORDABLE_ANDROID, 1))
+    if (profundidad) a.addAll(listOf(EGL14.EGL_DEPTH_SIZE, 16))
+    a.add(EGL14.EGL_NONE)
+    val atrib = a.toIntArray()
     val configs = arrayOfNulls<EGLConfig>(1)
     val n = IntArray(1)
     if (!EGL14.eglChooseConfig(dpy, atrib, 0, configs, 0, 1, n, 0) || n[0] <= 0) return null
@@ -385,6 +430,7 @@ class MotorGL : MotorDeAvatar {
     GLES20.glBindAttribLocation(p, 0, "a_pos")
     GLES20.glBindAttribLocation(p, 1, "a_uv")
     GLES20.glBindAttribLocation(p, 2, "a_alfa")
+    GLES20.glBindAttribLocation(p, 3, "a_prof")
     GLES20.glLinkProgram(p)
     val ok = IntArray(1)
     GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
@@ -441,7 +487,9 @@ class MotorGL : MotorDeAvatar {
   private fun liberarAvatarGl() {
     borrarTextura(texAv); texAv = 0
     borrarTextura(texParp); texParp = 0
-    def = null; bP = null; bUv = null; bAlfaCara = null; bAlfaCabeza = null; bTriCara = null; bTriCabeza = null
+    def = null; bP = null; bUv = null; bAlfaCara = null; bAlfaCabeza = null; bZn = null
+    bUvParpDer = null; bUvParpIzq = null; bUvDientesSup = null; bUvDientesInf = null; bTriBoca = null
+    bFaceDeCara = null; bAnilloDeCara = null; bFaceDeCabeza = null; bAnilloDeCabeza = null
     av = null; t0Base = null; t0Esc = null; plan = PLAN_NADA
   }
 
@@ -461,11 +509,21 @@ class MotorGL : MotorDeAvatar {
         bUv = bufF(2 * vv).also { it.cargar(avatar.uv) }
         bAlfaCara = bufF(vv).also { it.cargar(avatar.alfaCara) }
         bAlfaCabeza = bufF(vv).also { it.cargar(avatar.alfaCabeza) }
-        bTriCara = bufS(avatar.triCara.size).also { it.cargar(avatar.triCara) }
-        bTriCabeza = bufS(avatar.triCabeza.size).also { it.cargar(avatar.triCabeza) }
-        nTriCara = avatar.triCara.size
-        nTriCabeza = avatar.triCabeza.size
-        texParp = subirTextura(CapasSinIA.parpado(avatar.piel, avatar.pestana))
+        bZn = bufF(vv)
+        bUvParpDer = bufF(avatar.uvParpadoDer.size).also { it.cargar(avatar.uvParpadoDer) }
+        bUvParpIzq = bufF(avatar.uvParpadoIzq.size).also { it.cargar(avatar.uvParpadoIzq) }
+        bUvDientesSup = bufF(avatar.uvDientesSup.size).also { it.cargar(avatar.uvDientesSup) }
+        bUvDientesInf = bufF(avatar.uvDientesInf.size).also { it.cargar(avatar.uvDientesInf) }
+        bTriBoca = bufS(avatar.triBoca.size).also { it.cargar(avatar.triBoca) }
+        nTriBoca = avatar.triBoca.size
+        val nc = avatar.nTriCara
+        bFaceDeCara = bufS(nc).also { it.cargar(avatar.triCara.copyOfRange(0, nc)) }
+        bAnilloDeCara = bufS(avatar.triCara.size - nc).also { it.cargar(avatar.triCara.copyOfRange(nc, avatar.triCara.size)) }
+        bFaceDeCabeza = bufS(nc).also { it.cargar(avatar.triCabeza.copyOfRange(0, nc)) }
+        bAnilloDeCabeza = bufS(avatar.triCabeza.size - nc).also { it.cargar(avatar.triCabeza.copyOfRange(nc, avatar.triCabeza.size)) }
+        nFaceDeCara = nc; nAnilloDeCara = avatar.triCara.size - nc
+        nFaceDeCabeza = nc; nAnilloDeCabeza = avatar.triCabeza.size - nc
+        texParp = subirTextura(CapasSinIA.texturaSombraParpado(avatar.piel, avatar.pestana))
       }
       is AvatarPreparadoNativo.Simple -> {}
     }
@@ -640,6 +698,7 @@ class MotorGL : MotorDeAvatar {
     when (a) {
       is AvatarPreparadoNativo.Malla -> {
         val Nu = e.neutros ?: return
+        val NuZ = e.neutrosZ ?: return
         val d = def ?: return
         val bp = bP ?: return
         var base = t0Base
@@ -654,11 +713,15 @@ class MotorGL : MotorDeAvatar {
           t0Esc = t0; t0Escala = esc
         }
         d.deformar(
-          U, Nu, t0,
+          U, Nu, NuZ, t0,
           cierreDeOjo(bs["eyeBlinkRight"] ?: 0f), cierreDeOjo(bs["eyeBlinkLeft"] ?: 0f),
-          e.guinada, intensidad,
+          intensidad, e.poseGuinada.toDouble(), e.poseCabeceo.toDouble(),
         )
         bp.cargar(d.P)
+        bZn?.cargar(d.Zn)
+        bDientesSup.cargar(d.dientesSup)
+        bCavidad.cargar(d.cavidad)
+        bDientesInf.cargar(d.dientesInf)
         bBoca.cargar(d.bocaPos)
         bParp[0].cargar(d.parpadoPos[0])
         bParp[1].cargar(d.parpadoPos[1])
@@ -727,7 +790,10 @@ class MotorGL : MotorDeAvatar {
     val ph = (lh * esc).roundToInt()
     GLES20.glViewport((vw - pw) / 2, (vh - ph) / 2, pw, ph)
     GLES20.glClearColor(0f, 0f, 0f, 1f)
-    GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+    GLES20.glClearDepthf(1f)
+    GLES20.glDepthMask(true) // sin esto el glClear no borraría la profundidad
+    GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
     val signo = if (espejo) -1f else 1f
 
     // 1) fondo: cámara
@@ -749,16 +815,35 @@ class MotorGL : MotorDeAvatar {
     GLES20.glUniform2f(mal.texPx, texW.toFloat(), texH.toFloat())
     if (plan == PLAN_MALLA) {
       val d = def ?: return
-      // interior de la boca, debajo
+      // 2) cavidad de la boca (fondo oscuro con lengua): abanico y, además, los triángulos del hueco (por si el
+      //    contorno se dobla al girar). Sin profundidad: va debajo de todo.
       capa(texBoca, bBoca, bUvBoca, bUnos, idxBoca, 3 * Geometria.BOCA_INT.size, 1f, false)
-      // el avatar deformado
-      if (planCara) capa(texAv, bP!!, bUv!!, bAlfaCara!!, bTriCara!!, nTriCara, 1f, false)
-      else capa(texAv, bP!!, bUv!!, bAlfaCabeza!!, bTriCabeza!!, nTriCabeza, 1f, false)
-      // párpados cerrados, encima
+      capa(texBoca, bCavidad, bUvCavidad, bUnos, idxDientes, 6 * (Geometria.LABIO_INT_SUP.size - 1), 1f, false)
+      capa(texBoca, bBoca, bUvBoca, bUnos, bTriBoca!!, nTriBoca, 1f, false)
+      // 3) dientes de la propia foto, cada mitad pegada a su labio (solo se ven por el hueco de la boca)
+      val nIdxDientes = 6 * (Geometria.LABIO_INT_SUP.size - 1)
+      capa(texAv, bDientesSup, bUvDientesSup!!, bUnos, idxDientes, nIdxDientes, 1f, false)
+      capa(texAv, bDientesInf, bUvDientesInf!!, bUnos, idxDientes, nIdxDientes, 1f, false)
+      // 4) y 5) PRIMERO la cara y DESPUÉS pelo y cuello (malla.js/app.js v2: los bordes transparentes de los anillos
+      //    no deben escribir profundidad antes que la cara), con profundidad LEQUAL y sin descarte
+      val zn = if (hayProfundidad) bZn else null
+      if (hayProfundidad) GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+      if (planCara) {
+        capa(texAv, bP!!, bUv!!, bAlfaCara!!, bFaceDeCara!!, nFaceDeCara, 1f, false, zn)
+        capa(texAv, bP!!, bUv!!, bAlfaCara!!, bAnilloDeCara!!, nAnilloDeCara, 1f, false, zn)
+      } else {
+        capa(texAv, bP!!, bUv!!, bAlfaCabeza!!, bFaceDeCabeza!!, nFaceDeCabeza, 1f, false, zn)
+        capa(texAv, bP!!, bUv!!, bAlfaCabeza!!, bAnilloDeCabeza!!, nAnilloDeCabeza, 1f, false, zn)
+      }
+      // 6) se quita la profundidad
+      GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+      // 7) párpados cerrados: la piel de la foto (uvParpado*) y encima la sombra del pliegue y las pestañas
+      val idxParpN = 3 * Geometria.CONTORNO_DER.size
       for (i in 0..1) {
         val a = d.parpadoAlfa[i]
         if (a < 0.01f) continue
-        capa(texParp, bParp[i], bUvParp, bUnos, idxParp, 3 * Geometria.CONTORNO_DER.size, a, false)
+        capa(texAv, bParp[i], (if (i == 0) bUvParpDer else bUvParpIzq)!!, bUnos, idxParp, idxParpN, a, false)
+        capa(texParp, bParp[i], bUvParp, bUnos, idxParp, idxParpN, a, false)
       }
     } else {
       if (planBoca) capa(texBoca, bQBoca, bQuadUv, bUnos, bQuadIdx, 6, 1f, false)
@@ -767,18 +852,29 @@ class MotorGL : MotorDeAvatar {
     }
   }
 
-  private fun capa(tex: Int, pos: FloatBuffer, uv: FloatBuffer, alfa: FloatBuffer, idx: ShortBuffer, n: Int, alfaGlobal: Float, ovalo: Boolean) {
+  private fun capa(
+    tex: Int, pos: FloatBuffer, uv: FloatBuffer, alfa: FloatBuffer, idx: ShortBuffer, n: Int,
+    alfaGlobal: Float, ovalo: Boolean, prof: FloatBuffer? = null,
+  ) {
     val mal = pMalla ?: return
+    if (n <= 0) return
     GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex)
     GLES20.glUniform1f(mal.alfa, alfaGlobal)
     GLES20.glUniform1f(mal.ovalo, if (ovalo) 1f else 0f)
-    trazar(pos, uv, alfa, idx, n)
+    trazar(pos, uv, alfa, idx, n, prof)
   }
 
-  private fun trazar(pos: FloatBuffer, uv: FloatBuffer, alfa: FloatBuffer, idx: ShortBuffer, n: Int) {
+  /** `prof` = profundidad normalizada por vértice (atributo a_prof) o null = desactivado, valor constante 0. */
+  private fun trazar(pos: FloatBuffer, uv: FloatBuffer, alfa: FloatBuffer, idx: ShortBuffer, n: Int, prof: FloatBuffer? = null) {
     GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, pos)
     GLES20.glVertexAttribPointer(1, 2, GLES20.GL_FLOAT, false, 0, uv)
     GLES20.glVertexAttribPointer(2, 1, GLES20.GL_FLOAT, false, 0, alfa)
+    if (prof != null) {
+      GLES20.glEnableVertexAttribArray(3)
+      GLES20.glVertexAttribPointer(3, 1, GLES20.GL_FLOAT, false, 0, prof)
+    } else {
+      GLES20.glDisableVertexAttribArray(3)
+    }
     GLES20.glDrawElements(GLES20.GL_TRIANGLES, n, GLES20.GL_UNSIGNED_SHORT, idx)
   }
 

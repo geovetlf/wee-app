@@ -1,9 +1,10 @@
 /**
  * Geometría de la malla del avatar: índices de MediaPipe Face Mesh (468 puntos), anillos alrededor
- * del óvalo y triangulación de la teselación. Port exacto de poc/avatar-en-vivo/js/malla.js.
+ * del óvalo y triangulación de la teselación. Port exacto de poc/avatar-en-vivo/js/malla.js (v2).
  *
  * Todo en píxeles de imagen SIN espejar; el espejo se aplica solo al pintar.
  * Sin dependencias: este módulo es TypeScript puro y no se importa desde React.
+ * La PoC es la fuente de verdad: si cambia malla.js, se porta aquí línea a línea (mismas constantes).
  */
 
 /** Arista no dirigida de la teselación: [inicio, fin], índices de punto. */
@@ -38,6 +39,9 @@ export const OVALO = [
 ];
 
 export const CEJAS = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46, 336, 296, 334, 293, 300, 276, 283, 282, 295, 285];
+// Borde inferior de cada ceja (para saber dónde está la piel del párpado de la foto).
+export const CEJA_INF_DER = [46, 53, 52, 65, 55];
+export const CEJA_INF_IZQ = [276, 283, 282, 295, 285];
 
 // Puntos que casi no se mueven con los gestos: sirven para separar «pose» de «gesto».
 export const RIGIDOS = [33, 133, 362, 263, 168, 6, 197, 195, 10, 151, 9, 109, 338, 234, 454, 127, 356, 8];
@@ -55,6 +59,17 @@ export const PESO_GESTO_ANILLO = [0.6, 0.3, 0.1, 0];
 export const PUNTOS_PIEL = [27, 257, 223, 443, 50, 280, 101, 330];
 /** Puntos de pestaña muestreados para el color más oscuro (capa sin IA). */
 export const PUNTOS_PESTANA = [159, 160, 158, 386, 385, 387];
+
+// Profundidad extra de cada anillo, en radios del óvalo (el pelo y el cuello quedan DETRÁS de la cara).
+export const PROF_ANILLO = [0.12, 0.35, 0.65, 1.0];
+
+// Giro pseudo-3D: el avatar gira como la persona hasta estos ángulos y luego se frena con suavidad (tanh).
+export const LIMITE_GUINADA = (35 * Math.PI) / 180;
+export const LIMITE_CABECEO = (25 * Math.PI) / 180;
+
+// Párpado de la foto: banda de piel entre el párpado y la ceja (fracciones de la distancia ojo-ceja).
+export const PARPADO_BANDA_ALTA = 0.62;
+export const PARPADO_BANDA_BAJA = 0.18;
 
 const SET_LABIO_INT = new Set<number>([...LABIO_INT_SUP, ...LABIO_INT_INF]);
 
@@ -85,4 +100,55 @@ export function triangulosDeTeselacion(aristas: ReadonlyArray<Arista>): number[]
     }
   }
   return tris;
+}
+
+/**
+ * Los triángulos del HUECO de la boca (los que triangulosDeTeselacion deja fuera), con índices LOCALES a BOCA_INT
+ * (0..19). La cavidad se pinta con ellos: rellena exactamente el hueco aunque el contorno se doble al girar.
+ * Port de triangulosDeBoca de malla.js; devuelve number[] (la PoC devuelve Uint16Array con los mismos valores).
+ */
+export function triangulosDeBoca(aristas: ReadonlyArray<Arista>): number[] {
+  const pos = new Map<number, number>(BOCA_INT.map((k, i) => [k, i]));
+  const vecinos: Set<number>[] = Array.from({ length: N_CARA }, () => new Set<number>());
+  for (const [inicio, fin] of aristas) {
+    if (inicio >= N_CARA || fin >= N_CARA) continue;
+    vecinos[inicio].add(fin);
+    vecinos[fin].add(inicio);
+  }
+  const tris: number[] = [];
+  for (let a = 0; a < N_CARA; a++) {
+    if (!pos.has(a)) continue;
+    for (const b of vecinos[a]) {
+      if (b <= a || !pos.has(b)) continue;
+      for (const c of vecinos[b]) {
+        if (c <= b || !pos.has(c) || !vecinos[a].has(c)) continue;
+        tris.push(pos.get(a)!, pos.get(b)!, pos.get(c)!);
+      }
+    }
+  }
+  return tris;
+}
+
+/**
+ * Orienta cada triángulo con producto cruzado ≥ 0 en coordenadas de imagen (x a la derecha, y hacia abajo).
+ * Así, al girar, los triángulos que se dan la vuelta (lado lejano) se descartan con el «face culling».
+ * Muta `tris` y lo devuelve (igual que la PoC). A = [x0, y0, x1, y1, …].
+ */
+export function orientarTriangulos(tris: number[], A: ArrayLike<number>): number[] {
+  for (let i = 0; i < tris.length; i += 3) {
+    const a = tris[i], b = tris[i + 1], c = tris[i + 2];
+    const cr = (A[2 * b] - A[2 * a]) * (A[2 * c + 1] - A[2 * a + 1]) - (A[2 * b + 1] - A[2 * a + 1]) * (A[2 * c] - A[2 * a]);
+    if (cr < 0) {
+      tris[i + 1] = c;
+      tris[i + 2] = b;
+    }
+  }
+  return tris;
+}
+
+/** Índices de una tira entre dos filas de n puntos (fila 0 = 0..n-1, fila 1 = n..2n-1). */
+export function tiraDeFilas(n: number): Uint16Array {
+  const idx: number[] = [];
+  for (let j = 0; j < n - 1; j++) idx.push(j, n + j, j + 1, j + 1, n + j, n + j + 1);
+  return new Uint16Array(idx);
 }

@@ -1,6 +1,6 @@
 // NO COMPILADO NI PROBADO (sin Mac, 2026-11-29). Ver COMPROBAR-EN-XCODE.md.
 //
-// LectorDeAvatar: lee y VALIDA el formato «avatar preparado» v1 (PLANO § 3) que llega de JS como Dictionary.
+// LectorDeAvatar: lee y VALIDA el formato «avatar preparado» v2 (PLANO-V2 § 2; un v1 se rechaza y se vuelve a preparar) que llega de JS como Dictionary.
 // Si algo no valida → ErrorAvatar(.avatarInvalido) y la vista pinta la cámara sin filtro.
 // CargadorDeImagen: decodifica la imagen del avatar (file:// o https:// del Storage de Weë) a RGBA premultiplicado.
 
@@ -8,7 +8,7 @@ import Foundation
 import UIKit
 
 enum LectorDeAvatar {
-  static let version = 1
+  static let version = 2
 
   static func leer(_ d: [String: Any]) throws -> AvatarPreparadoNativo {
     guard let v = entero(d["version"]), v == version else { throw invalido("version") }
@@ -38,9 +38,32 @@ enum LectorDeAvatar {
             cDer >= 0, cDer < V, cIzq >= 0, cIzq < V else { throw invalido("centros") }
       guard let piel = rgb(d["piel"]), let pestana = rgb(d["pestana"]) else { throw invalido("rgb") }
       guard vertices.allSatisfy({ $0.isFinite }), uv.allSatisfy({ $0.isFinite }) else { throw invalido("finito") }
+
+      // ---- campos nuevos de la v2 ----
+      guard let z = floats(d["z"]), z.count == V, z.allSatisfy({ $0.isFinite }) else { throw invalido("z") }
+      guard let radio = numero(d["radio"]), radio.isFinite, radio > 0 else { throw invalido("radio") }
+      // nTriCara: múltiplo de 3 y no mayor que ninguna de las dos listas de triángulos.
+      guard let nTriCara = entero(d["nTriCara"]), nTriCara >= 0, nTriCara % 3 == 0,
+            nTriCara <= triCara.count, nTriCara <= triCabeza.count else { throw invalido("nTriCara") }
+      // triBoca: índices LOCALES a BOCA_INT (0..19).
+      let nBoca = Geo.bocaInt.count
+      guard let triBocaD = floats(d["triBoca"]), triBocaD.count % 3 == 0, !triBocaD.isEmpty,
+            let triBoca = indices(triBocaD, nBoca) else { throw invalido("triBoca") }
+      let nUvParpado = 2 * (Geo.contornoDer.count + 1) // 16 del contorno + centro = 34
+      guard let uvParpadoDer = floats(d["uvParpadoDer"]), uvParpadoDer.count == nUvParpado, uvParpadoDer.allSatisfy({ $0.isFinite }),
+            let uvParpadoIzq = floats(d["uvParpadoIzq"]), uvParpadoIzq.count == nUvParpado, uvParpadoIzq.allSatisfy({ $0.isFinite })
+      else { throw invalido("uvParpado") }
+      let nUvDientes = 4 * Geo.labioIntSup.count // 2 filas × 11 puntos × 2 = 44
+      guard let uvDientesSup = floats(d["uvDientesSup"]), uvDientesSup.count == nUvDientes, uvDientesSup.allSatisfy({ $0.isFinite }),
+            let uvDientesInf = floats(d["uvDientesInf"]), uvDientesInf.count == nUvDientes, uvDientesInf.allSatisfy({ $0.isFinite })
+      else { throw invalido("uvDientes") }
+
       return .malla(AvatarMalla(ancho: ancho, alto: alto, vertices: vertices, uv: uv,
                                 triCara: triCara, triCabeza: triCabeza, alfaCara: alfaCara, alfaCabeza: alfaCabeza,
-                                cDer: cDer, cIzq: cIzq, piel: piel, pestana: pestana))
+                                cDer: cDer, cIzq: cIzq, piel: piel, pestana: pestana,
+                                z: z, radio: radio, nTriCara: nTriCara, triBoca: triBoca,
+                                uvParpadoDer: uvParpadoDer, uvParpadoIzq: uvParpadoIzq,
+                                uvDientesSup: uvDientesSup, uvDientesInf: uvDientesInf))
     default:
       throw invalido("tipo-desconocido")
     }

@@ -122,15 +122,18 @@ final class DetectorMediaPipeIOS: NSObject, DetectorDeCara, FaceLandmarkerLiveSt
 
     // Sin cara en este fotograma.
     guard let cara = result.faceLandmarks.first, cara.count >= Geo.nCara else {
-      salida(ResultadoDeCara(tiempoMs: timestampInMilliseconds, ancho: ancho, alto: alto, puntos: nil, blendshapes: [:],
+      salida(ResultadoDeCara(tiempoMs: timestampInMilliseconds, ancho: ancho, alto: alto, puntos: nil, profundidad: nil, blendshapes: [:],
                              guinada: 0, cabeceo: 0, alabeo: 0, tienePose: false, msDeteccion: ms))
       return
     }
     // Puntos normalizados × (ancho, alto) del fotograma derecho = píxeles directamente. Sin espejo.
+    // v2: profundidad = z normalizada × ancho (px), igual que `L[k].z * W` de app.js.
     var puntos = [Float](repeating: 0, count: 2 * Geo.nCara)
+    var profundidad = [Float](repeating: 0, count: Geo.nCara)
     for k in 0..<Geo.nCara {
       puntos[2 * k] = Float(Double(cara[k].x) * Double(ancho))
       puntos[2 * k + 1] = Float(Double(cara[k].y) * Double(alto))
+      profundidad[k] = Float(Double(cara[k].z) * Double(ancho))
     }
     var bs: [String: Float] = [:]
     if let primero = result.faceBlendshapes.first { // VERIFICAR: faceBlendshapes: [Classifications]
@@ -145,7 +148,7 @@ final class DetectorMediaPipeIOS: NSObject, DetectorDeCara, FaceLandmarkerLiveSt
       (guinada, cabeceo, alabeo) = DetectorMediaPipeIOS.pose(m)
       tienePose = true
     }
-    salida(ResultadoDeCara(tiempoMs: timestampInMilliseconds, ancho: ancho, alto: alto, puntos: puntos, blendshapes: bs,
+    salida(ResultadoDeCara(tiempoMs: timestampInMilliseconds, ancho: ancho, alto: alto, puntos: puntos, profundidad: profundidad, blendshapes: bs,
                            guinada: guinada, cabeceo: cabeceo, alabeo: alabeo, tienePose: tienePose, msDeteccion: ms))
   }
 
@@ -197,15 +200,18 @@ enum DeteccionDeImagen {
       return ["tipo": "sin-cara", "ancho": W, "alto": H, "transparente": transparente]
     }
     var A = [Float](repeating: 0, count: 2 * Geo.nCara)
+    var Z = [Float](repeating: 0, count: Geo.nCara) // v2: z × W (px), como `L[k].z * W` de prepararAvatar
     for k in 0..<Geo.nCara {
       A[2 * k] = Float(Double(cara[k].x) * Double(W))
       A[2 * k + 1] = Float(Double(cara[k].y) * Double(H))
+      Z[k] = Float(Double(cara[k].z) * Double(W))
     }
     let piel = muestrearPiel(imagen, A, Geo.puntosPiel, radio: 4)
     let pestana = muestrearPestana(imagen, A, Geo.puntosPestana)
     return [
       "tipo": "cara", "ancho": W, "alto": H,
       "puntos": A.map { Double($0) },
+      "profundidad": Z.map { Double($0) },
       "piel": piel, "pestana": pestana,
       "transparente": transparente,
     ]

@@ -5,7 +5,8 @@
 //
 //  - Fondo: el CVPixelBuffer BGRA de la cámara se vuelve textura 2D con CVOpenGLESTextureCache y se pinta con malla.frag.
 //  - Avatar: port de pintarAvatar() y pintarSimple() de app.js, MISMO orden de pintado:
-//    interior de boca → malla del avatar (triCara/alfaCara o triCabeza/alfaCabeza) → párpados con su alfa.
+//    v2 (PLANO-V2 § 3): fondo → cavidad (abanico + triBoca) → dientes Sup/Inf → cara (profundidad) → anillos (profundidad)
+//    → sin profundidad → por ojo: piel de la foto y sombra.
 //  - Salidas: la vista previa (CAEAGLLayer, con center-crop si la proporción es otra) y, si hay grabación, un CVPixelBuffer
 //    del codificador (720×1280) en el que se vuelve a pintar la misma escena. El espejo (u_espejo = -1) se aplica solo al pintar.
 //  - Texturas con alfa premultiplicado y glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA).
@@ -41,7 +42,7 @@ final class MotorGLES: NSObject, MotorDeAvatar {
   private var programa: GLuint = 0
   private var locRes: GLint = -1, locEspejo: GLint = -1, locTex: GLint = -1
   private var locAlfa: GLint = -1, locOvalo: GLint = -1, locTexPx: GLint = -1
-  private var vboPos: GLuint = 0, vboUv: GLuint = 0, vboAlfa: GLuint = 0, vboIdx: GLuint = 0
+  private var vboPos: GLuint = 0, vboUv: GLuint = 0, vboAlfa: GLuint = 0, vboIdx: GLuint = 0, vboProf: GLuint = 0
 
   private var cacheTex: CVOpenGLESTextureCache?
   private var texFondoRef: CVOpenGLESTexture?
@@ -53,9 +54,12 @@ final class MotorGLES: NSObject, MotorDeAvatar {
   private var imgAncho: Float = 1, imgAlto: Float = 1
 
   private var fboVista: GLuint = 0, rbVista: GLuint = 0
+  private var rbProfVista: GLuint = 0 // v2: búfer de profundidad de 16 bits de la vista
   private var vistaAncho: GLint = 0, vistaAlto: GLint = 0
   private var hayVista = false
   private var fboGrab: GLuint = 0
+  private var rbProfGrab: GLuint = 0  // v2: búfer de profundidad de 16 bits de la grabación
+  private var profGrabAncho = 0, profGrabAlto = 0
 
   // T0 (avatar → neutro de la persona) con su caché
   private var t0Base: Similitud?
@@ -66,7 +70,6 @@ final class MotorGLES: NSObject, MotorDeAvatar {
   private enum Dibujo { case nada, malla, simple }
   private var dibujo: Dibujo = .nada
   private var dibujoCara = false                 // modo .cara (triCara/alfaCara) o .avatar (triCabeza/alfaCabeza)
-  private var bocaPos = [Float](repeating: 0, count: 2 * (Geo.bocaInt.count + 1))
   private var parpadoPos = [[Float]](repeating: [Float](repeating: 0, count: 2 * (Geo.contornoDer.count + 1)), count: 2)
   private var parpadoAlfa: [Float] = [0, 0]
   private var hayBocaSimple = false
@@ -78,9 +81,12 @@ final class MotorGLES: NSObject, MotorDeAvatar {
 
   // Constantes de la PoC
   private let uvBoca = CapasSinIA.uvBoca(11, 10)
+  /// Tira de la cavidad (malla.js UV_CAVIDAD): fila de arriba v=0,02, fila de abajo v=0,98.
+  private let uvCavidad: [Float] = (0..<11).flatMap { [Float($0) / 10, 0.02] } + (0..<11).flatMap { [Float($0) / 10, 0.98] }
   private let idxBoca = CapasSinIA.abanico(Geo.bocaInt.count)
   private let uvParpado = CapasSinIA.uvParpado(9, 7)
   private let idxParpado = CapasSinIA.abanico(Geo.contornoDer.count)
+  private let idxDientes = Geo.tiraDeFilas(Geo.labioIntSup.count) // tiraDeFilas(11): 2 filas × 11 puntos
   private let quadUv: [Float] = [0, 0, 1, 0, 0, 1, 1, 1]
   private let quadIdx: [UInt16] = [0, 1, 2, 2, 1, 3]
   private let unos = [Float](repeating: 1, count: 4096)
@@ -115,6 +121,7 @@ final class MotorGLES: NSObject, MotorDeAvatar {
     glBindAttribLocation(p, 0, "a_pos")
     glBindAttribLocation(p, 1, "a_uv")
     glBindAttribLocation(p, 2, "a_alfa")
+    glBindAttribLocation(p, 3, "a_prof")
     glLinkProgram(p)
     var ok: GLint = 0
     glGetProgramiv(p, GLenum(GL_LINK_STATUS), &ok)
@@ -125,9 +132,9 @@ final class MotorGLES: NSObject, MotorDeAvatar {
     locTex = glGetUniformLocation(p, "u_tex"); locAlfa = glGetUniformLocation(p, "u_alfa")
     locOvalo = glGetUniformLocation(p, "u_ovalo"); locTexPx = glGetUniformLocation(p, "u_texPx")
 
-    var b: [GLuint] = [0, 0, 0, 0]
-    glGenBuffers(4, &b)
-    vboPos = b[0]; vboUv = b[1]; vboAlfa = b[2]; vboIdx = b[3]
+    var b: [GLuint] = [0, 0, 0, 0, 0]
+    glGenBuffers(5, &b)
+    vboPos = b[0]; vboUv = b[1]; vboAlfa = b[2]; vboIdx = b[3]; vboProf = b[4]
 
     guard CVOpenGLESTextureCacheCreate(kCFAllocatorDefault, nil, ctx, nil, &cacheTex) == kCVReturnSuccess else { return false }
     texBoca = crearTextura(CapasSinIA.texturaBoca())
@@ -141,10 +148,11 @@ final class MotorGLES: NSObject, MotorDeAvatar {
       glFinish()
       borrarVista()
       if fboGrab != 0 { glDeleteFramebuffers(1, &fboGrab); fboGrab = 0 }
+      if rbProfGrab != 0 { glDeleteRenderbuffers(1, &rbProfGrab); rbProfGrab = 0; profGrabAncho = 0; profGrabAlto = 0 }
       borrarTexturasDeAvatar()
       if texBoca != 0 { glDeleteTextures(1, &texBoca); texBoca = 0 }
-      var b = [vboPos, vboUv, vboAlfa, vboIdx]
-      glDeleteBuffers(4, &b)
+      var b = [vboPos, vboUv, vboAlfa, vboIdx, vboProf]
+      glDeleteBuffers(5, &b)
       if programa != 0 { glDeleteProgram(programa); programa = 0 }
       texFondoRef = nil
       if let c = cacheTex { CVOpenGLESTextureCacheFlush(c, 0) }
@@ -190,6 +198,13 @@ final class MotorGLES: NSObject, MotorDeAvatar {
       if glCheckFramebufferStatus(GLenum(GL_FRAMEBUFFER)) != GLenum(GL_FRAMEBUFFER_COMPLETE) || vistaAncho <= 0 || vistaAlto <= 0 {
         borrarVista(); return
       }
+      // v2: búfer de profundidad de 16 bits del tamaño del color (el test de profundidad del giro pseudo-3D).
+      glGenRenderbuffers(1, &rbProfVista)
+      glBindRenderbuffer(GLenum(GL_RENDERBUFFER), rbProfVista)
+      glRenderbufferStorage(GLenum(GL_RENDERBUFFER), GLenum(GL_DEPTH_COMPONENT16), vistaAncho, vistaAlto)
+      glFramebufferRenderbuffer(GLenum(GL_FRAMEBUFFER), GLenum(GL_DEPTH_ATTACHMENT), GLenum(GL_RENDERBUFFER), rbProfVista)
+      glBindRenderbuffer(GLenum(GL_RENDERBUFFER), rbVista) // el de color vuelve a estar activo (presentRenderbuffer)
+      if glCheckFramebufferStatus(GLenum(GL_FRAMEBUFFER)) != GLenum(GL_FRAMEBUFFER_COMPLETE) { borrarVista(); return }
       hayVista = true
     }
   }
@@ -198,6 +213,7 @@ final class MotorGLES: NSObject, MotorDeAvatar {
     hayVista = false
     if fboVista != 0 { glDeleteFramebuffers(1, &fboVista); fboVista = 0 }
     if rbVista != 0 { glDeleteRenderbuffers(1, &rbVista); rbVista = 0 }
+    if rbProfVista != 0 { glDeleteRenderbuffers(1, &rbProfVista); rbProfVista = 0 }
     vistaAncho = 0; vistaAlto = 0
   }
 
@@ -213,7 +229,7 @@ final class MotorGLES: NSObject, MotorDeAvatar {
       texAvatar = crearTextura(imagen)
       imgAncho = Float(imagen.ancho); imgAlto = Float(imagen.alto)
       if case .malla(let m) = avatar {
-        texParpado = crearTextura(CapasSinIA.texturaParpado(piel: m.piel, pestana: m.pestana))
+        texParpado = crearTextura(CapasSinIA.texturaSombraParpado(piel: m.piel, pestana: m.pestana))
       }
       self.avatar = avatar
     }
@@ -285,6 +301,7 @@ final class MotorGLES: NSObject, MotorDeAvatar {
         glBindTexture(CVOpenGLESTextureGetTarget(texG), CVOpenGLESTextureGetName(texG))
         parametrosDeTextura()
         glBindFramebuffer(GLenum(GL_FRAMEBUFFER), fboGrab)
+        asegurarProfundidadDeGrabacion(rw, rh)
         glFramebufferTexture2D(GLenum(GL_FRAMEBUFFER), GLenum(GL_COLOR_ATTACHMENT0), GLenum(GL_TEXTURE_2D),
                                CVOpenGLESTextureGetName(texG), 0)
         if glCheckFramebufferStatus(GLenum(GL_FRAMEBUFFER)) == GLenum(GL_FRAMEBUFFER_COMPLETE) {
@@ -322,7 +339,7 @@ final class MotorGLES: NSObject, MotorDeAvatar {
 
     switch av {
     case .malla(let m):
-      guard let Nu = e.neutros else { t0Base = nil; return } // calibrando: nada (y T0 se recalcula al terminar)
+      guard let Nu = e.neutros, let NuZ = e.neutrosZ else { t0Base = nil; return } // calibrando: nada (y T0 se recalcula al terminar)
       if t0Base == nil || t0Generacion != e.generacion {
         t0Base = ajustar(m.vertices, Nu, Geo.rigidos)
         t0Generacion = e.generacion
@@ -333,17 +350,10 @@ final class MotorGLES: NSObject, MotorDeAvatar {
       let T0 = t0Base!.escalarAlrededor(Double(esc), cx / n, cy / n)
       let cierreDer = Geo.cierreDeOjo(e.blendshapes["eyeBlinkRight"] ?? 0)
       let cierreIzq = Geo.cierreDeOjo(e.blendshapes["eyeBlinkLeft"] ?? 0)
-      deformador.deformar(m, U: U, Nu: Nu, T0: T0, cierreDer: cierreDer, cierreIzq: cierreIzq,
-                          guinada: e.guinada, intensidad: inten)
-      let P = deformador.P
-      // 1) interior de la boca: BOCA_INT + centro (media)
-      var mx = 0.0, my = 0.0
-      for (i, k) in Geo.bocaInt.enumerated() {
-        bocaPos[2 * i] = P[2 * k]; bocaPos[2 * i + 1] = P[2 * k + 1]
-        mx += Double(P[2 * k]); my += Double(P[2 * k + 1])
-      }
-      let nb = Geo.bocaInt.count
-      bocaPos[2 * nb] = Float(mx / Double(nb)); bocaPos[2 * nb + 1] = Float(my / Double(nb))
+      // v2: la pose 3D (radianes, ya suavizada) viene del seguimiento; sin giroAvatar (es solo de pruebas).
+      deformador.deformar(m, U: U, Nu: Nu, NuZ: NuZ, T0: T0, cierreDer: cierreDer, cierreIzq: cierreIzq,
+                          intensidad: inten, pose: PoseAV(guinada: e.poseGuinada, cabeceo: e.poseCabeceo))
+      // La cavidad (deformador.boca), los dientes y la profundidad (Zn) los entrega el deformador tal cual.
       // 3) párpados cerrados: contorno + centro (media)
       for w in 0..<2 {
         parpadoAlfa[w] = deformador.parpadoAlfa[w]
@@ -403,7 +413,10 @@ final class MotorGLES: NSObject, MotorDeAvatar {
     glUniform2f(locRes, GLfloat(W), GLfloat(H))
     glUniform1f(locEspejo, espejo ? -1 : 1)
     glClearColor(0, 0, 0, 1)
-    glClear(GLbitfield(GL_COLOR_BUFFER_BIT))
+    glClearDepthf(1)
+    glDepthMask(GLboolean(GL_TRUE)) // el borrado de profundidad exige escritura activa
+    glClear(GLbitfield(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT))
+    tresD(false)
     glEnable(GLenum(GL_BLEND))
     glBlendFunc(GLenum(GL_ONE), GLenum(GL_ONE_MINUS_SRC_ALPHA))
 
@@ -415,13 +428,30 @@ final class MotorGLES: NSObject, MotorDeAvatar {
       break
     case .malla:
       guard case .malla(let m)? = avatar else { return }
-      // 1) interior de la boca, debajo
-      malla(tex: texBoca, pos: bocaPos, uv: uvBoca, alfa: nil, idx: idxBoca)
-      // 2) el avatar deformado
-      malla(tex: texAvatar, pos: deformador.P, uv: m.uv,
-            alfa: dibujoCara ? m.alfaCara : m.alfaCabeza, idx: dibujoCara ? m.triCara : m.triCabeza)
-      // 3) párpados cerrados, encima
+      // Orden de pintado de la v2 (PLANO-V2 § 3), igual que pintarAvatar() de app.js:
+      // 2) cavidad: abanico desde el centro (caso normal) + los triángulos del hueco (si el contorno se dobla al girar)
+      malla(tex: texBoca, pos: deformador.boca, uv: uvBoca, alfa: nil, idx: idxBoca)
+      malla(tex: texBoca, pos: deformador.cavidad, uv: uvCavidad, alfa: nil, idx: idxDientes)
+      malla(tex: texBoca, pos: deformador.boca, uv: uvBoca, alfa: nil, idx: m.triBoca)
+      // 3) dientes de la propia foto, cada mitad pegada a su labio (solo se ven por el hueco de la boca)
+      malla(tex: texAvatar, pos: deformador.dientesSup, uv: m.uvDientesSup, alfa: nil, idx: idxDientes)
+      malla(tex: texAvatar, pos: deformador.dientesInf, uv: m.uvDientesInf, alfa: nil, idx: idxDientes)
+      // 4) y 5) el avatar deformado con profundidad, SIN descarte de caras traseras: PRIMERO la cara y DESPUÉS los
+      // anillos (sus bordes transparentes no deben escribir profundidad antes que la cara); Zn decide qué tapa a qué.
+      let tris = dibujoCara ? m.triCara : m.triCabeza
+      let alfa = dibujoCara ? m.alfaCara : m.alfaCabeza
+      let nC = m.nTriCara
+      tresD(true)
+      malla(tex: texAvatar, pos: deformador.P, uv: m.uv, alfa: alfa, idx: tris, prof: deformador.Zn,
+            desde: 0, cuenta: nC)
+      malla(tex: texAvatar, pos: deformador.P, uv: m.uv, alfa: alfa, idx: tris, prof: deformador.Zn,
+            desde: nC, cuenta: tris.count - nC)
+      // 6) se quita la profundidad
+      tresD(false)
+      // 7) párpados cerrados, encima: por cada ojo, la piel de la foto y luego la sombra del pliegue y las pestañas
       for w in 0..<2 where parpadoAlfa[w] >= 0.01 {
+        malla(tex: texAvatar, pos: parpadoPos[w], uv: w == 0 ? m.uvParpadoDer : m.uvParpadoIzq, alfa: nil, idx: idxParpado,
+              alfaGlobal: parpadoAlfa[w])
         malla(tex: texParpado, pos: parpadoPos[w], uv: uvParpado, alfa: nil, idx: idxParpado, alfaGlobal: parpadoAlfa[w])
       }
     case .simple:
@@ -432,9 +462,34 @@ final class MotorGLES: NSObject, MotorDeAvatar {
     }
   }
 
-  /// Pinta una malla: pos en px, uv 0..1, alfa por vértice (o nil = 1). Igual que Pintor.malla de render.js.
+  /// Activa o no el modo 3D (tresD de render.js): test de profundidad LEQUAL con escritura. Nunca hay descarte de caras
+  /// traseras (la app llama a tresD(true, false) y el descarte solo existe como opción de prueba en la PoC).
+  private func tresD(_ on: Bool) {
+    glDisable(GLenum(GL_CULL_FACE))
+    if on {
+      glEnable(GLenum(GL_DEPTH_TEST)); glDepthFunc(GLenum(GL_LEQUAL)); glDepthMask(GLboolean(GL_TRUE))
+    } else {
+      glDisable(GLenum(GL_DEPTH_TEST))
+    }
+  }
+
+  /// Búfer de profundidad de 16 bits del framebuffer de grabación, del tamaño del buffer del codificador.
+  /// Se crea una vez y se rehace solo si cambia el tamaño. Con fboGrab ya enlazado.
+  private func asegurarProfundidadDeGrabacion(_ w: Int, _ h: Int) {
+    if rbProfGrab != 0 && profGrabAncho == w && profGrabAlto == h { return }
+    if rbProfGrab == 0 { glGenRenderbuffers(1, &rbProfGrab) }
+    glBindRenderbuffer(GLenum(GL_RENDERBUFFER), rbProfGrab)
+    glRenderbufferStorage(GLenum(GL_RENDERBUFFER), GLenum(GL_DEPTH_COMPONENT16), GLsizei(w), GLsizei(h))
+    glFramebufferRenderbuffer(GLenum(GL_FRAMEBUFFER), GLenum(GL_DEPTH_ATTACHMENT), GLenum(GL_RENDERBUFFER), rbProfGrab)
+    profGrabAncho = w; profGrabAlto = h
+  }
+
+  /// Pinta una malla: pos en px, uv 0..1, alfa por vértice (o nil = 1), profundidad por vértice (o nil = 0, atributo
+  /// desactivado con valor constante). Igual que Pintor.malla de render.js. `desde`/`cuenta` = tramo de `idx` a pintar
+  /// (en índices, no en bytes): equivale al `tris.subarray(...)` de la PoC.
   private func malla(tex: GLuint, pos: [Float], uv: [Float], alfa: [Float]?, idx: [UInt16],
-                     alfaGlobal: Float = 1, ovalo: Bool = false) {
+                     alfaGlobal: Float = 1, ovalo: Bool = false, prof: [Float]? = nil,
+                     desde: Int = 0, cuenta: Int? = nil) {
     let n = pos.count / 2
     glActiveTexture(GLenum(GL_TEXTURE0))
     glBindTexture(GLenum(GL_TEXTURE_2D), tex)
@@ -458,13 +513,26 @@ final class MotorGLES: NSObject, MotorDeAvatar {
     glEnableVertexAttribArray(2)
     glVertexAttribPointer(2, 1, GLenum(GL_FLOAT), GLboolean(GL_FALSE), 0, nil)
 
+    if let p = prof {
+      glBindBuffer(GLenum(GL_ARRAY_BUFFER), vboProf)
+      p.withUnsafeBytes { glBufferData(GLenum(GL_ARRAY_BUFFER), $0.count, $0.baseAddress, GLenum(GL_DYNAMIC_DRAW)) }
+      glEnableVertexAttribArray(3)
+      glVertexAttribPointer(3, 1, GLenum(GL_FLOAT), GLboolean(GL_FALSE), 0, nil)
+    } else {
+      glDisableVertexAttribArray(3)
+      glVertexAttrib1f(3, 0)
+    }
+
     glBindBuffer(GLenum(GL_ELEMENT_ARRAY_BUFFER), vboIdx)
     idx.withUnsafeBytes { glBufferData(GLenum(GL_ELEMENT_ARRAY_BUFFER), $0.count, $0.baseAddress, GLenum(GL_DYNAMIC_DRAW)) }
 
     glUniform1f(locAlfa, alfaGlobal)
     glUniform1f(locOvalo, ovalo ? 1 : 0)
     glUniform2f(locTexPx, imgAncho, imgAlto)
-    glDrawElements(GLenum(GL_TRIANGLES), GLsizei(idx.count), GLenum(GL_UNSIGNED_SHORT), nil)
+    let n2 = cuenta ?? (idx.count - desde)
+    guard n2 > 0 else { return }
+    // Con un búfer de índices enlazado, el último argumento es un desplazamiento en BYTES (2 por UInt16).
+    glDrawElements(GLenum(GL_TRIANGLES), GLsizei(n2), GLenum(GL_UNSIGNED_SHORT), UnsafeRawPointer(bitPattern: desde * 2))
   }
 
   // ---------------------------------------------------------------- utilidades GL

@@ -29,7 +29,7 @@ export interface ResultadoAvatarPreparado {
   estado: EstadoAvatarPreparado;
 }
 
-const PREFIJO_CLAVE = 'avatarPreparado:v1:';
+const PREFIJO_CLAVE = 'avatarPreparado:v2:';
 
 /** Caché de la sesión: evita volver a leer disco o a detectar al reabrir el compositor. */
 const enMemoria = new Map<string, AvatarPreparado>();

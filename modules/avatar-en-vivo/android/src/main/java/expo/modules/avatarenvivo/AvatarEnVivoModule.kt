@@ -38,6 +38,7 @@ class AvatarEnVivoModule : Module() {
               "ancho" to d.ancho,
               "alto" to d.alto,
               "puntos" to puntos.map { it.toDouble() },
+              "profundidad" to (d.profundidad ?: FloatArray(puntos.size / 2)).map { it.toDouble() },
               "piel" to (d.piel ?: intArrayOf(214, 170, 140)).toList(),
               "pestana" to (d.pestana ?: intArrayOf(40, 28, 24)).toList(),
               "transparente" to d.transparente,

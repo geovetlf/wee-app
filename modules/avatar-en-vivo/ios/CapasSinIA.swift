@@ -1,7 +1,7 @@
 // NO COMPILADO NI PROBADO (sin Mac, 2026-11-29). Ver COMPROBAR-EN-XCODE.md.
 //
-// Capas de ojo cerrado e interior de boca, SIN IA (coste 0). Port de poc/avatar-en-vivo/js/capas.js con CoreGraphics:
-// texturaParpado(piel, pestana) 64×64 y texturaBoca() 128×64, idénticas al Canvas 2D de la PoC.
+// Capas de ojo cerrado e interior de boca, SIN IA (coste 0), v2. Port de poc/avatar-en-vivo/js/capas.js con CoreGraphics:
+// texturaSombraParpado(piel, pestana) 64×64 y texturaBoca() 128×64, idénticas al Canvas 2D de la PoC.
 // Los bitmaps salen con ALFA PREMULTIPLICADO y la fila 0 = arriba (v = 0), como los que sube la PoC a WebGL.
 
 import Foundation
@@ -38,68 +38,67 @@ enum CapasSinIA {
     return CGColor(srgbRed: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: a)
   }
 
-  // ---------- texturas ----------
+  // ---------- texturas (v2) ----------
 
-  /// Textura del párpado cerrado: piel con un poco de sombra arriba y la línea de pestañas en el tercio inferior.
-  /// Coordenadas de textura: v=0 párpado superior, v=1 párpado inferior.
-  static func texturaParpado(piel: [Int], pestana: [Int]) -> ImagenRGBA {
+  /// JS Math.round: el .5 sube.
+  private static func redondear(_ v: Double) -> Int { return Int((v + 0.5).rounded(.down)) }
+
+  /// Capa que va ENCIMA del párpado hecho con la piel de la foto (v2): sombra suave en el pliegue (arriba), un poco de
+  /// sombra junto a las pestañas y la línea de pestañas cerca del borde de abajo. Fuera de eso es transparente, así que
+  /// la piel que se ve es la de la propia foto. Port de texturaSombraParpado de capas.js (64×64).
+  /// Coordenadas: v=0 párpado superior, v=1 párpado inferior.
+  static func texturaSombraParpado(piel: [Int], pestana: [Int]) -> ImagenRGBA {
     return lienzo(64, 64) { ctx in
       let espacio = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-      if let g = CGGradient(colorsSpace: espacio,
-                            colors: [rgb(piel, 0.9), rgb(piel, 1.0), rgb(piel, 0.95)] as CFArray,
-                            locations: [0, 0.6, 1]) {
+      // rgba(40,20,15, a) con los 5 topes de capas.js
+      let sombra: [CGColor] = [0.30, 0, 0, 0.22, 0.05].map { hex(40, 20, 15, CGFloat($0)) }
+      if let g = CGGradient(colorsSpace: espacio, colors: sombra as CFArray, locations: [0, 0.32, 0.7, 0.86, 1]) {
         ctx.saveGState()
         ctx.clip(to: CGRect(x: 0, y: 0, width: 64, height: 64))
         ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: 64),
                                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         ctx.restoreGState()
       }
-      ctx.setStrokeColor(rgb(pestana))
-      ctx.setLineWidth(5)
+      // Pestañas: el color muestreado suele salir de la sombra (casi negro): se mezcla con la piel oscurecida.
+      let lp = (0..<3).map { redondear(Double(pestana[$0]) * 0.7 + Double(piel[$0]) * 0.5 * 0.3) }
+      ctx.setStrokeColor(hex(lp[0], lp[1], lp[2], 0.9))
+      ctx.setLineWidth(3)
       ctx.setLineCap(.round)
       ctx.beginPath()
-      ctx.move(to: CGPoint(x: 2, y: 40))
-      ctx.addQuadCurve(to: CGPoint(x: 62, y: 40), control: CGPoint(x: 32, y: 52))
+      ctx.move(to: CGPoint(x: 3, y: 52))
+      ctx.addQuadCurve(to: CGPoint(x: 61, y: 52), control: CGPoint(x: 32, y: 60))
       ctx.strokePath()
     }
   }
 
-  /// Textura genérica y estilizada del interior de la boca: fondo oscuro, dientes de arriba, lengua.
+  /// Cavidad de la boca (v2): SOLO fondo oscuro degradado y la lengua. Los dientes ya no se dibujan: si la foto los enseña
+  /// en reposo, salen de la propia foto (bandas pegadas a cada labio). Port de texturaBoca de capas.js (128×64).
   /// v=0 labio superior, v=1 labio inferior.
   static func texturaBoca() -> ImagenRGBA {
     return lienzo(128, 64) { ctx in
       let espacio = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-      // fondo: gradiente radial #4a1418 → #22070a, centro (64,36), radios 4 → 70
+      // fondo: gradiente radial #2a0b0e → #120405, centro (64,30), radios 4 → 72
       if let g = CGGradient(colorsSpace: espacio,
-                            colors: [hex(0x4a, 0x14, 0x18), hex(0x22, 0x07, 0x0a)] as CFArray,
+                            colors: [hex(0x2a, 0x0b, 0x0e), hex(0x12, 0x04, 0x05)] as CFArray,
                             locations: [0, 1]) {
         ctx.saveGState()
         ctx.clip(to: CGRect(x: 0, y: 0, width: 128, height: 64))
-        ctx.drawRadialGradient(g, startCenter: CGPoint(x: 64, y: 36), startRadius: 4,
-                               endCenter: CGPoint(x: 64, y: 36), endRadius: 70,
+        ctx.drawRadialGradient(g, startCenter: CGPoint(x: 64, y: 30), startRadius: 4,
+                               endCenter: CGPoint(x: 64, y: 30), endRadius: 72,
                                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         ctx.restoreGState()
       }
-      // lengua: elipse centro (64,66), radios 40 × 22
-      ctx.setFillColor(hex(0xa8, 0x43, 0x4c))
-      ctx.fillEllipse(in: CGRect(x: 24, y: 44, width: 80, height: 44))
-      // dientes de arriba
-      ctx.setFillColor(hex(0xee, 0xea, 0xe2))
-      ctx.beginPath()
-      ctx.move(to: CGPoint(x: 18, y: 0))
-      ctx.addLine(to: CGPoint(x: 110, y: 0))
-      ctx.addQuadCurve(to: CGPoint(x: 18, y: 0), control: CGPoint(x: 64, y: 26))
-      ctx.fillPath()
-      // separaciones entre dientes
-      ctx.setStrokeColor(hex(120, 100, 90, 0.35))
-      ctx.setLineWidth(1)
-      var x = 34
-      while x <= 94 {
-        ctx.beginPath()
-        ctx.move(to: CGPoint(x: x, y: 0))
-        ctx.addLine(to: CGPoint(x: CGFloat(x), y: CGFloat(9) - CGFloat(abs(x - 64)) / 12))
-        ctx.strokePath()
-        x += 12
+      // lengua, al fondo y abajo, poco saturada: elipse centro (64,70), radios 42 × 22, gradiente radial #8a3a41 → #4a1a1e (4 → 44)
+      if let gl = CGGradient(colorsSpace: espacio,
+                             colors: [hex(0x8a, 0x3a, 0x41), hex(0x4a, 0x1a, 0x1e)] as CFArray,
+                             locations: [0, 1]) {
+        ctx.saveGState()
+        ctx.addEllipse(in: CGRect(x: 64 - 42, y: 70 - 22, width: 84, height: 44))
+        ctx.clip()
+        ctx.drawRadialGradient(gl, startCenter: CGPoint(x: 64, y: 70), startRadius: 4,
+                               endCenter: CGPoint(x: 64, y: 70), endRadius: 44,
+                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        ctx.restoreGState()
       }
     }
   }

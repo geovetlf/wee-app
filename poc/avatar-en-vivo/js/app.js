@@ -7,7 +7,7 @@ import { Pintor, Pintor2D } from './render.js';
 import { crearAvatarDeMuestra, crearCaraDePrueba } from './caras.js';
 import {
   N_CARA, RIGIDOS, OVALO, BOCA_INT, CONTORNO_DER, CONTORNO_IZQ,
-  construirMalla, deformar, ajustar, escalarAlrededor, cierreDeOjo, estimarPose, tiraDeFilas, LABIO_INT_SUP, limiteSuave, LIMITE_GUINADA, LIMITE_CABECEO,
+  construirMalla, deformar, ajustar, escalarAlrededor, cierreDeOjo, estimarPose, tiraDeFilas, LABIO_INT_SUP, limiteSuave, LIMITE_GUINADA, LIMITE_CABECEO, UV_CAVIDAD,
 } from './malla.js';
 import { muestrearPiel, muestrearPestana, texturaSombraParpado, texturaBoca, uvBoca, uvParpado, abanico } from './capas.js';
 
@@ -336,19 +336,21 @@ function pintarAvatar() {
     const o = deformar(a.malla, st.U, st.Nu, st.NuZ, T0, gestos, Number($('intensidad').value), pose, st.salida, giroAvatar);
     // 1) interior de la boca, debajo
     pintor.malla(texBoca, o.boca, UV_BOCA, null, IDX_BOCA);       // abanico desde el centro (caso normal)
-    pintor.malla(texBoca, o.boca, UV_BOCA, null, a.malla.triBoca); // + triángulos del hueco (si el contorno se dobla)
+    pintor.malla(texBoca, o.cavidad, UV_CAVIDAD, null, IDX_DIENTES); // + tira entre labios (si el contorno se dobla)
+    pintor.malla(texBoca, o.boca, UV_BOCA, null, a.malla.triBoca);  // + triángulos del hueco (hoy vacío)
     // 1b) dientes de la propia foto, cada mitad pegada a su labio (solo se ven por el hueco de la boca)
     pintor.malla(a.tex, o.dientesSup, a.malla.uvDientesSup, null, IDX_DIENTES);
     pintor.malla(a.tex, o.dientesInf, a.malla.uvDientesInf, null, IDX_DIENTES);
-    // 2) el avatar deformado, en pseudo-3D (profundidad + descarte del lado que se da la vuelta)
+    // 2) el avatar deformado, en pseudo-3D: test de profundidad, sin descarte de caras traseras.
+    //    PRIMERO la cara y DESPUÉS pelo y cuello: los anillos tienen bordes transparentes que, pintados antes,
+    //    escribirían profundidad y taparían trozos de la cara al girar.
     const cara = st.modo === 'cara';
     const tris = cara ? a.malla.triCara : a.malla.triCabeza;
     const alfa = cara ? a.malla.alfaCara : a.malla.alfaCabeza;
     const nC = a.malla.nTriCara;
-    pintor.tresD(true, false);                       // pelo y cuello: profundidad, sin descarte
-    pintor.malla(a.tex, o.P, a.malla.uv, alfa, tris.subarray(nC), 1, o.Zn);
-    pintor.tresD(true, window.__descartar === true); // cara: profundidad (el descarte queda como opción de prueba)
+    pintor.tresD(true, false);
     pintor.malla(a.tex, o.P, a.malla.uv, alfa, tris.subarray(0, nC), 1, o.Zn);
+    pintor.malla(a.tex, o.P, a.malla.uv, alfa, tris.subarray(nC), 1, o.Zn);
     pintor.tresD(false);
     // 3) párpados cerrados, encima: piel de la foto + sombra del pliegue y pestañas
     for (const p of o.parpados) {

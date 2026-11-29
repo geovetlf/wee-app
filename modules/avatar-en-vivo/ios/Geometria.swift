@@ -31,7 +31,26 @@ enum Geo {
   static let anillos: [Double] = [1.1, 1.45, 1.9, 2.4]
   static let pesoGestoAnillo: [Double] = [0.6, 0.3, 0.1, 0]
 
-  static let puntosPiel = [27, 257, 223, 443, 50, 280, 101, 330]
+  // v2: giro pseudo-3D. El avatar gira como la persona hasta estos ángulos y luego se frena con suavidad (tanh).
+  static let limiteGuinada: Double = 35 * .pi / 180
+  static let limiteCabeceo: Double = 25 * .pi / 180
+  /// Más allá de este giro de la persona, el gesto residual se amortigua (ya no es fiable).
+  static let giroAmortigua: Double = 30 * .pi / 180
+
+  /// Límite suave: igual que x para ángulos pequeños, nunca pasa de L.
+  static func limiteSuave(_ x: Double, _ L: Double) -> Double { return L * tanh(x / L) }
+
+  /// Índices de una tira entre dos filas de n puntos (fila 0 = 0..n-1, fila 1 = n..2n-1). Igual que tiraDeFilas de malla.js.
+  static func tiraDeFilas(_ n: Int) -> [UInt16] {
+    var idx: [UInt16] = []
+    for j in 0..<(n - 1) {
+      idx.append(UInt16(j)); idx.append(UInt16(n + j)); idx.append(UInt16(j + 1))
+      idx.append(UInt16(j + 1)); idx.append(UInt16(n + j)); idx.append(UInt16(n + j + 1))
+    }
+    return idx
+  }
+
+  static let puntosPiel =[27, 257, 223, 443, 50, 280, 101, 330]
   static let puntosPestana = [159, 160, 158, 386, 385, 387]
   static let fotogramasCalibracion = 15
 

@@ -271,6 +271,14 @@ function uvDientes(uv) {
   return { uvDientesSup: new Float32Array(sup), uvDientesInf: new Float32Array(inf) };
 }
 
+/** Coordenadas de textura de la tira de la cavidad: fila de arriba v=0,02, fila de abajo v=0,98. */
+export const UV_CAVIDAD = (() => {
+  const n = LABIO_INT_SUP.length, uv = [];
+  for (let j = 0; j < n; j++) uv.push(j / (n - 1), 0.02);
+  for (let j = 0; j < n; j++) uv.push(j / (n - 1), 0.98);
+  return new Float32Array(uv);
+})();
+
 /** Índices de una tira entre dos filas de n puntos (fila 0 = 0..n-1, fila 1 = n..2n-1). */
 export function tiraDeFilas(n) {
   const idx = [];
@@ -431,7 +439,8 @@ export function deformar(m, U, Nu, NuZ, T0, gestos, intensidad, pose, out, giroA
   for (let v = 0; v < m.V; v++) {
     P[2 * v] = ax(Tcur, D[2 * v], D[2 * v + 1]);
     P[2 * v + 1] = ay(Tcur, D[2 * v], D[2 * v + 1]);
-    Zn[v] = Math.max(-1, Math.min(1, (ZR[v] - cA.z) / (4 * m.radio)));
+    // Profundidad para el test de GL: margen holgado (8 radios) y nunca en ±1, donde GL recorta el triángulo.
+    Zn[v] = Math.max(-0.95, Math.min(0.95, (ZR[v] - cA.z) / (8 * m.radio)));
   }
   out.Tcur = Tcur;
 
@@ -455,7 +464,7 @@ export function deformar(m, U, Nu, NuZ, T0, gestos, intensidad, pose, out, giroA
   }
 
   // 3b) Cavidad: contorno interior de los labios (+ centro). Se pinta con m.triBoca (los mismos
-  //     triángulos del hueco), así la rellena exactamente aunque el contorno se doble al girar.
+  //     triángulos del hueco; con la teselación actual sale vacío) y además la tira «cavidad» de abajo.
   const nB = BOCA_INT.length;
   const boca = out.boca || (out.boca = new Float32Array(2 * nB + 2));
   let bx = 0, by = 0;
@@ -463,6 +472,14 @@ export function deformar(m, U, Nu, NuZ, T0, gestos, intensidad, pose, out, giroA
   bx /= nB; by /= nB;
   BOCA_INT.forEach((k, i) => { boca[2 * i] = P[2 * k]; boca[2 * i + 1] = P[2 * k + 1]; });
   boca[2 * nB] = bx; boca[2 * nB + 1] = by;
+  // Tira entre el labio interior de arriba y el de abajo (pareja j con j): cubre el hueco aunque el contorno se
+  // doble al girar, donde el abanico desde el centro deja huecos. Se pinta con UV_CAVIDAD y tiraDeFilas(11).
+  const cav = out.cavidad || (out.cavidad = new Float32Array(4 * nL));
+  for (let j = 0; j < nL; j++) {
+    const a = LABIO_INT_SUP[j], b = LABIO_INT_INF[j];
+    cav[2 * j] = P[2 * a]; cav[2 * j + 1] = P[2 * a + 1];
+    cav[2 * (nL + j)] = P[2 * b]; cav[2 * (nL + j) + 1] = P[2 * b + 1];
+  }
 
   // 4) Párpados cerrados: polígono del ojo NEUTRO (girado, sin el cierre), un poco más grande.
   out.parpados = [[CONTORNO_DER, gestos.cierreDer], [CONTORNO_IZQ, gestos.cierreIzq]].map(([cont, c], i) => {

@@ -3,13 +3,16 @@ package expo.modules.avatarenvivo
 import kotlin.math.roundToInt
 
 /*
- * Avatar en vivo — lector y validador del formato «avatar preparado» v1 (PLANO.md § 3, AvatarPreparado en TS).
+ * Avatar en vivo — lector y validador del formato «avatar preparado» v2 (PLANO.md § 3, AvatarPreparado en TS).
  * El Map llega de Expo: números como Double (o Int), listas como List<*>. Si no valida lanza
  * ErrorAvatar(AVATAR_INVALIDO) con un motivo técnico en inglés que NUNCA incluye valores del avatar.
  */
 object LectorDeAvatar {
-  private const val VERSION = 1
+  private const val VERSION = 2 // solo v2: un v1 guardado se vuelve a preparar
   private const val MAX_VERTICES = 65535
+  /** uv del párpado: 16 del contorno + el centro = 17 puntos. uv de los dientes: 2 filas × 11 puntos. */
+  private const val UV_PARPADO_N = 34
+  private const val UV_DIENTES_N = 44
 
   fun leer(m: Map<String, Any?>): AvatarPreparadoNativo {
     val version = entero(m, "version")
@@ -49,7 +52,22 @@ object LectorDeAvatar {
     if (cDer < 0 || cDer >= v || cIzq < 0 || cIzq >= v) invalido("eye center index out of range")
     val piel = color(m, "piel")
     val pestana = color(m, "pestana")
-    return AvatarPreparadoNativo.Malla(ancho, alto, vertices, uv, triCara, triCabeza, alfaCara, alfaCabeza, cDer, cIzq, piel, pestana)
+    // v2
+    val z = floats(m, "z")
+    if (z.size != v) invalido("z length does not match vertex count")
+    val radio = numero(m, "radio").toFloat()
+    if (radio <= 0f) invalido("radio must be positive")
+    val nTriCara = entero(m, "nTriCara")
+    if (nTriCara < 0 || nTriCara % 3 != 0 || nTriCara > triCara.size || nTriCara > triCabeza.size) invalido("nTriCara out of range")
+    val triBoca = indices(m, "triBoca", Geometria.BOCA_INT.size)
+    val uvParpadoDer = floatsDeLongitud(m, "uvParpadoDer", UV_PARPADO_N)
+    val uvParpadoIzq = floatsDeLongitud(m, "uvParpadoIzq", UV_PARPADO_N)
+    val uvDientesSup = floatsDeLongitud(m, "uvDientesSup", UV_DIENTES_N)
+    val uvDientesInf = floatsDeLongitud(m, "uvDientesInf", UV_DIENTES_N)
+    return AvatarPreparadoNativo.Malla(
+      ancho, alto, vertices, uv, triCara, triCabeza, alfaCara, alfaCabeza, cDer, cIzq, piel, pestana,
+      z, radio, nTriCara, triBoca, uvParpadoDer, uvParpadoIzq, uvDientesSup, uvDientesInf,
+    )
   }
 
   // ---------------------------------------------------------------- utilidades
@@ -86,6 +104,12 @@ object LectorDeAvatar {
       r[i] = f
     }
     return r
+  }
+
+  private fun floatsDeLongitud(m: Map<String, Any?>, clave: String, n: Int): FloatArray {
+    val f = floats(m, clave)
+    if (f.size != n) invalido("field $clave must have $n numbers")
+    return f
   }
 
   /** Índices de triángulos como ShortArray (sin signo de 16 bits): longitud múltiplo de 3 y cada índice < V. */

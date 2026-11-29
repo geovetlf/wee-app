@@ -38,9 +38,27 @@ object Geometria {
   /** Contorno del interior de la boca (20 puntos). */
   val BOCA_INT: IntArray = LABIO_INT_SUP + LABIO_INT_INF.copyOfRange(1, LABIO_INT_INF.size - 1).reversedArray()
 
+  /** Borde inferior de cada ceja (v2: dónde está la piel del párpado de la foto). */
+  val CEJA_INF_DER = intArrayOf(46, 53, 52, 65, 55)
+  val CEJA_INF_IZQ = intArrayOf(276, 283, 282, 295, 285)
+
   /** Anillos alrededor del óvalo (múltiplos del radio) para que pelo, orejas y cuello acompañen a la cara. */
   val ANILLOS = floatArrayOf(1.1f, 1.45f, 1.9f, 2.4f)
   val PESO_GESTO_ANILLO = floatArrayOf(0.6f, 0.3f, 0.1f, 0f)
+
+  /** v2: profundidad extra de cada anillo, en radios del óvalo (pelo y cuello quedan DETRÁS de la cara). */
+  val PROF_ANILLO = floatArrayOf(0.12f, 0.35f, 0.65f, 1.0f)
+
+  /** v2: el avatar gira como la persona hasta estos ángulos y luego se frena con suavidad (tanh). Radianes. */
+  const val LIMITE_GUINADA = 35.0 * kotlin.math.PI / 180.0
+  const val LIMITE_CABECEO = 25.0 * kotlin.math.PI / 180.0
+
+  /** v2: más allá de este giro de la persona, el gesto residual se amortigua. Radianes. */
+  const val GIRO_AMORTIGUA = 30.0 * kotlin.math.PI / 180.0
+
+  /** v2: banda de piel entre el párpado y la ceja (fracciones de la distancia ojo-ceja). */
+  const val PARPADO_BANDA_ALTA = 0.62
+  const val PARPADO_BANDA_BAJA = 0.18
 
   /** Vértices de un avatar «malla»: 468 + 4 anillos × 36 + 2 centros de ojo. */
   const val N_ANILLOS = 4

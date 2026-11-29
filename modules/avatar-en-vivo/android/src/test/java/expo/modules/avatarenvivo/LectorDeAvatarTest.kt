@@ -28,12 +28,44 @@ class LectorDeAvatarTest {
     assertEquals(malla.vertices.size, malla.uv.size)
     assertEquals(612, malla.cDer)
     assertEquals(613, malla.cIzq)
+    // campos de la v2
+    assertEquals(614, malla.z.size)
+    assertEquals(casoSano().getDouble("radio"), malla.radio.toDouble(), 1e-3)
+    assertEquals(casoSano().getInt("nTriCara"), malla.nTriCara)
+    assertEquals(casoSano().getJSONArray("triBoca").length(), malla.triBoca.size)
+    assertEquals(34, malla.uvParpadoDer.size)
+    assertEquals(34, malla.uvParpadoIzq.size)
+    assertEquals(44, malla.uvDientesSup.size)
+    assertEquals(44, malla.uvDientesInf.size)
   }
 
   @Test
   fun rechazaVersionNoSoportada() {
-    val caso = casoSano().apply { put("version", 2) }
+    // un v1 guardado se vuelve a preparar: el lector solo acepta la versión 2
+    rechazado(casoSano().apply { put("version", 1) })
+    rechazado(casoSano().apply { put("version", 3) })
+  }
+
+  @Test
+  fun rechazaZDeLongitudDistinta() {
+    val caso = casoSano()
+    val z = caso.getJSONArray("z")
+    val recortado = JSONArray()
+    for (i in 0 until z.length() - 1) recortado.put(z.get(i))
+    caso.put("z", recortado)
     rechazado(caso)
+  }
+
+  @Test
+  fun rechazaCamposNuevosAusentesOMalFormados() {
+    rechazado(casoSano().apply { remove("z") })
+    rechazado(casoSano().apply { remove("radio") })
+    rechazado(casoSano().apply { put("radio", 0) })
+    rechazado(casoSano().apply { put("nTriCara", 1) }) // no es múltiplo de 3
+    rechazado(casoSano().apply { put("nTriCara", getJSONArray("triCara").length() + 3) }) // más que los índices
+    rechazado(casoSano().apply { put("uvDientesSup", JSONArray(listOf(0.1, 0.2))) })
+    rechazado(casoSano().apply { put("uvParpadoDer", JSONArray(listOf(0.1, 0.2))) })
+    rechazado(casoSano().apply { put("triBoca", JSONArray(listOf(0, 1, 20))) }) // el índice local máximo es 19
   }
 
   @Test
