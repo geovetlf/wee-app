@@ -1,0 +1,8 @@
+{
+  "name": "avatar-en-vivo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Weë: avatar en vivo en la cámara (MediaPipe en el dispositivo). Módulo Expo local, no se publica.",
+  "main": "index.ts",
+  "license": "UNLICENSED"
+}

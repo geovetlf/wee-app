@@ -105,3 +105,7 @@ ops/harness/.cache/
 # Salidas de la CI cuando se ejecuta en local (scripts/ci-local.mjs): el informe de la revisión determinista y los registros de políticas.
 /revision-determinista.md
 /politica-*.log
+
+# Módulo nativo local del avatar en vivo: su android/ e ios/ SÍ se versionan
+!modules/avatar-en-vivo/android/
+!modules/avatar-en-vivo/ios/
