@@ -468,7 +468,7 @@ const CreateScreen: React.FC = () => {
    * cámara, se filma él y lo sube. Y la publicación sí es para que escriba». Entrar a crear un Weël —el + → Weël,
    * «Publica sobre esto» → Weël en un titular, la fila de Weëls, Weëls…— abre PRIMERO la elección del vídeo
    * (`renderElegirVideo`: Grabar o Subir de la galería). Sin vídeo no hay texto que escribir ni Publicar que tocar.
-   * Quien llega con el vídeo ya puesto (un resultado de Weë AI con `prefill.media`) va directo a la descripción.
+   * Quien llega con el vídeo ya puesto (un resultado de Weë AI con `prefill.media`) salta a la descripción.
    */
   const videoDelWeel = isWeel ? attachedMedia.find((m) => m.type === 'video') : undefined;
   const eligiendoVideo = isWeel && !videoDelWeel;
