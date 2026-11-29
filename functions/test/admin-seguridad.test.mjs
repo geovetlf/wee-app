@@ -79,8 +79,10 @@ const LLAMADAS = {
   'mediaCanary.procesar': [mediaCanary, { accion: 'procesar', operationId: 'operacion-1' }],
   'mediaCanary.entregar': [mediaCanary, { accion: 'entregar', operationId: 'operacion-1' }],
 };
-const OWNER = { uid: 'duena', token: { admin: true, weeRole: 'owner', auth_time: 2_000_000_000, firebase: { sign_in_provider: 'google.com' } } };
-const conRol = (rol) => ({ uid: `u-${rol}`, token: { admin: true, weeRole: rol, auth_time: 2_000_000_000 } });
+/* Ronda 2 (M-11): las escrituras exigen una autenticación reciente; las sesiones de prueba acaban de entrar. */
+const AHORA_S = Math.floor(Date.now() / 1000) - 30;
+const OWNER = { uid: 'duena', token: { admin: true, weeRole: 'owner', auth_time: AHORA_S, firebase: { sign_in_provider: 'google.com' } } };
+const conRol = (rol) => ({ uid: `u-${rol}`, token: { admin: true, weeRole: rol, auth_time: AHORA_S } });
 
 const A = administracionDePrueba(lib);
 const reiniciar = (claims = { admin: true }) => {
@@ -136,19 +138,32 @@ await silenciar(async () => {
   check('A7) el owner conserva las operaciones antiguas', (await intentar(() => credits.grantCredits.run({ auth: OWNER, data: { userId: 'bea', amount: 5, requestId: 'r1' } }))).ok && motor.llamadas === 1);
   reiniciar({ admin: true });
   motor.llamadas = 0;
-  const legado = await intentar(() => credits.grantCredits.run({ auth: { uid: 'a', token: { admin: true, auth_time: 2_000_000_000 } }, data: { userId: 'bea', amount: 5, requestId: 'r1' } }));
-  check('A8) administración sin rol conserva las antiguas, auditada igual', legado.ok && A.entradas.map((e) => e.resultado).join() === 'intento,ok' && A.entradas[0].actorRol === null);
+  /* Ronda 2 (M-10): el puente legado está CERRADO por defecto; solo WEE_ADMIN_SIN_ROL=abierto lo abre. */
+  const porDefecto = await intentar(() => credits.grantCredits.run({ auth: { uid: 'a', token: { admin: true, auth_time: AHORA_S } }, data: { userId: 'bea', amount: 5, requestId: 'r1' } }));
+  check('A8a) por defecto, administración sin rol ya no puede las antiguas', porDefecto.code === 'permission-denied' && motor.llamadas === 0);
+  process.env.WEE_ADMIN_SIN_ROL = 'abierto';
+  reiniciar({ admin: true });
+  const legado = await intentar(() => credits.grantCredits.run({ auth: { uid: 'a', token: { admin: true, auth_time: AHORA_S } }, data: { userId: 'bea', amount: 5, requestId: 'r1' } }));
+  delete process.env.WEE_ADMIN_SIN_ROL;
+  check('A8) con el puente abierto a propósito, administración sin rol conserva las antiguas, auditada igual', legado.ok && A.entradas.map((e) => e.resultado).join() === 'intento,ok' && A.entradas[0].actorRol === null);
   const db = { collection: () => { throw new Error('no debe leer'); } };
   const sinRolOps = await intentar(() => atenderOps({ auditoria: crearAuditoria({ db: { collection: () => ({ doc: () => ({ create: async () => {} }) }) } }), lecturas: crearLecturas({ db, auth: () => ({}) }), vigente: async (x) => x }, { uid: 'a', token: { admin: true } }, { action: 'reservas' }));
   check('A9) y no gana nada nuevo: sigue sin poder usar opsAdmin', sinRolOps.code === 'permission-denied' && P.permisosDe({ uid: 'a', token: { admin: true } }).length === 0);
   process.env.WEE_ADMIN_SIN_ROL = 'cerrado';
   reiniciar({ admin: true });
-  const cerrado = await intentar(() => credits.grantCredits.run({ auth: { uid: 'a', token: { admin: true, auth_time: 2_000_000_000 } }, data: { userId: 'bea', amount: 5, requestId: 'r1' } }));
+  const cerrado = await intentar(() => credits.grantCredits.run({ auth: { uid: 'a', token: { admin: true, auth_time: AHORA_S } }, data: { userId: 'bea', amount: 5, requestId: 'r1' } }));
   delete process.env.WEE_ADMIN_SIN_ROL;
   check('A10) el legado tiene salida: WEE_ADMIN_SIN_ROL=cerrado lo cierra', cerrado.code === 'permission-denied');
   reiniciar({ admin: true, weeRole: 'jefa' });
   const inventado = await intentar(() => credits.creditsAdmin.run({ auth: conRol('jefa'), data: { action: 'stats' } }));
   check('A11) un rol mal escrito no cae en el legado: no da nada', inventado.code === 'permission-denied');
+  /* Y tampoco con el puente legado abierto a propósito: el legado es SOLO administración sin ningún claim de rol. */
+  process.env.WEE_ADMIN_SIN_ROL = 'abierto';
+  reiniciar({ admin: true, weeRole: 'jefa' });
+  const inventadoAbierto = await intentar(() => credits.creditsAdmin.run({ auth: conRol('jefa'), data: { action: 'stats' } }));
+  const conRolNoEsLegado = P.esLegado({ uid: 'a', token: { admin: true, weeRole: 'support' } });
+  delete process.env.WEE_ADMIN_SIN_ROL;
+  check('A11b) con el puente abierto, un rol mal escrito sigue sin dar nada y un rol válido no es legado', inventadoAbierto.code === 'permission-denied' && conRolNoEsLegado === false);
   const acciones = [claseDeCreditsAdmin({ action: 'x' }), claseDelMotor('x', {}), claseDeModeracion({ action: 'x' }), claseDelCanary('x', {})];
   /* A13: clasificación y cuerpo tienen que ver la misma acción. Un array es lo que los separaría. */
   check('A13) un array no convierte una escritura en lectura: {action:[setCost]} se clasifica como escritura', claseDeCreditsAdmin({ action: ['setCost'], service: 'ai_brain', credits: 1 }).modo === 'escritura' && claseDeCreditsAdmin({ action: '' }).accion === 'creditsAdmin.stats' && claseDeCreditsAdmin({ action: 0 }).accion === 'creditsAdmin.stats');
@@ -270,7 +285,11 @@ await silenciar(async () => {
   const estado = { settings: { pricingMode: 'simulated', margin: 0.5, creditsPerUsd: 100, maxUsdPerDay: 10, iaDetenida: false }, providers: [{ id: 'p', models: [{ id: 'm', cost: '$1', quality: 'alta' }], limits: { usdPerDay: 3, rpm: 5 } }] };
   const recortado = estadoDelMotorPara(estado, { uid: 'o', token: { admin: true, weeRole: 'operations' } });
   check('B25) operaciones ve el estado sin márgenes ni costes', !/margin|creditsPerUsd|maxUsdPerDay|cost|usd/i.test(JSON.stringify(recortado)) && recortado.settings.pricingMode === 'simulated' && recortado.providers[0].models[0].quality === 'alta' && recortado.providers[0].limits.rpm === 5, JSON.stringify(recortado));
-  check('B26) el owner y el legado lo ven entero', JSON.stringify(estadoDelMotorPara(estado, OWNER)) === JSON.stringify(estado) && JSON.stringify(estadoDelMotorPara(estado, { uid: 'l', token: { admin: true } })) === JSON.stringify(estado));
+  const legadoCerrado = estadoDelMotorPara(estado, { uid: 'l', token: { admin: true } });
+  process.env.WEE_ADMIN_SIN_ROL = 'abierto';
+  const legadoAbierto = estadoDelMotorPara(estado, { uid: 'l', token: { admin: true } });
+  delete process.env.WEE_ADMIN_SIN_ROL;
+  check('B26) el owner lo ve entero; el legado, solo con el puente abierto a propósito (cerrado por defecto: recortado)', JSON.stringify(estadoDelMotorPara(estado, OWNER)) === JSON.stringify(estado) && JSON.stringify(legadoAbierto) === JSON.stringify(estado) && !/margin|creditsPerUsd/.test(JSON.stringify(legadoCerrado)));
   check('B16) el Credit Engine no se toca: la auditoría va por fuera de su transacción', !/adminAudit|admin\/auditoria|admin\/autorizacion/.test(leer('functions/src/credits/creditEngine.ts')));
 });
 
@@ -288,26 +307,31 @@ await silenciar(async () => {
   await sinMover('C1) token de owner, rol ya retirado junto con admin: fuera', () => { A.claims = {}; }, 'permission-denied');
   await sinMover('C2) token de owner, rol rebajado a soporte: fuera', () => { A.claims = { admin: true, weeRole: 'support' }; }, 'permission-denied');
   await sinMover('C3) cuenta deshabilitada: fuera', () => { A.disabled = true; }, 'permission-denied');
-  await sinMover('C4) sesiones revocadas después de iniciar sesión: fuera', () => { A.tokensValidAfterTime = new Date(2_000_000_100_000).toUTCString(); }, 'unauthenticated');
+  await sinMover('C4) sesiones revocadas después de iniciar sesión: fuera', () => { A.tokensValidAfterTime = new Date((AHORA_S + 100) * 1000).toUTCString(); }, 'unauthenticated');
   await sinMover('C5) la cuenta ya no existe: fuera', () => { A.fallaAuth = Object.assign(new Error('x'), { code: 'auth/user-not-found' }); }, 'permission-denied');
   await sinMover('C6) Auth no responde: NO se entra, aunque el token diga owner', () => { A.fallaAuth = new Error('red caída'); }, 'unavailable');
   await sinMover('C7) Auth responde con un error de permisos: tampoco', () => { A.fallaAuth = Object.assign(new Error('x'), { code: 'auth/insufficient-permission' }); }, 'unavailable');
 
   reiniciar({ admin: true, weeRole: 'owner' });
-  A.tokensValidAfterTime = new Date(1_999_999_900_000).toUTCString();
+  A.tokensValidAfterTime = new Date((AHORA_S - 100) * 1000).toUTCString();
   motor.llamadas = 0;
   check('C8) CONTROL: una sesión iniciada DESPUÉS del corte sigue valiendo', (await pedir()).ok && motor.llamadas === 1);
   reiniciar({ admin: true, weeRole: 'owner' });
-  A.tokensValidAfterTime = new Date(1_999_999_900_000).toUTCString();
+  A.tokensValidAfterTime = new Date((AHORA_S - 100) * 1000).toUTCString();
   check('C9) un token sin fecha de autenticación no se da por bueno si hay un corte', (await pedir({ uid: 'duena', token: { admin: true, weeRole: 'owner' } })).code === 'unauthenticated');
   reiniciar({ admin: true, weeRole: 'owner' });
   await pedir(); await pedir();
   check('C10) sin caché: cada llamada pregunta a Auth', A.consultasAuth === 2, String(A.consultasAuth));
   reiniciar({ admin: true });
-  const subir = await pedir({ uid: 'duena', token: { admin: true, weeRole: 'support', auth_time: 2_000_000_000 } });
-  check('C11) un claim de rol en el token no sobrevive si Auth ya no lo tiene: manda lo de ahora', subir.ok && A.entradas[0].actorRol === null);
+  /* Con el puente legado cerrado (por defecto, ronda 2) Auth ya no da ningún rol: el claim viejo del token no sirve de nada. */
+  const subirCerrado = await pedir({ uid: 'duena', token: { admin: true, weeRole: 'support', auth_time: AHORA_S } });
+  process.env.WEE_ADMIN_SIN_ROL = 'abierto';
+  reiniciar({ admin: true });
+  const subir = await pedir({ uid: 'duena', token: { admin: true, weeRole: 'support', auth_time: AHORA_S } });
+  delete process.env.WEE_ADMIN_SIN_ROL;
+  check('C11) un claim de rol en el token no sobrevive si Auth ya no lo tiene: manda lo de ahora', subirCerrado.code === 'permission-denied' && subir.ok && A.entradas[0].actorRol === null);
   reiniciar({ admin: true, weeRole: 'owner' });
-  const nunca = await pedir({ uid: 'x', token: { auth_time: 2_000_000_000 } });
+  const nunca = await pedir({ uid: 'x', token: { auth_time: AHORA_S } });
   check('C12) un token sin admin no se eleva leyendo Auth: lo nuevo llega al renovar el token', nunca.code === 'permission-denied' && A.consultasAuth === 0);
 
   const d = () => ({ auditoria: crearAuditoria({ db: { collection: () => ({ doc: () => ({ create: async () => {} }) }) } }), lecturas: crearLecturas({ db: {}, auth: () => ({}) }) });

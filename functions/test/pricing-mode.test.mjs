@@ -41,8 +41,11 @@ console.log('\n── F2 · setSettings no acepta valores que romperían el suel
 
   rechaza('margin = -1 se rechaza', () => validateSettings({ margin: -1 }));
   rechaza('margin = -0.0001 también', () => validateSettings({ margin: -0.0001 }));
-  acepta('margin = 0 se acepta (vender exactamente al coste)', () => validateSettings({ margin: 0 }));
-  acepta('margin = 0.3, el actual, se acepta', () => validateSettings({ margin: 0.3 }));
+  /* Regla del dueño (2026-11-28): precio = 2× coste (margin ≥ 1). Por debajo, solo si se confirma a propósito. */
+  rechaza('margin = 0 sin confirmar se rechaza (regla del 2×)', () => validateSettings({ margin: 0 }));
+  rechaza('margin = 0.3 sin confirmar se rechaza', () => validateSettings({ margin: 0.3 }));
+  acepta('margin = 1 (el 2×) se acepta', () => validateSettings({ margin: 1 }));
+  acepta('margin = 0 con confirmarMargenBajo se acepta (decisión explícita, auditada y con reautenticación)', () => validateSettings({ margin: 0, confirmarMargenBajo: true }));
   rechaza('margin no numérico se rechaza', () => validateSettings({ margin: 'mucho' }));
 
   rechaza('creditsPerUsd = 0 se rechaza', () => validateSettings({ creditsPerUsd: 0 }));

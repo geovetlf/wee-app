@@ -51,6 +51,8 @@ export interface DepsDeOperacion {
   auditoria: ReturnType<typeof crearAuditoria>;
   /** Lo que tarda en dar la sesión vigente. Solo se sustituye en pruebas puras. */
   vigente?: (auth: SesionDeAuth) => Promise<SesionDeAuth>;
+  /** La comprobación de acción sensible (autenticación reciente). Solo se sustituye en pruebas puras. */
+  sensible?: (sesion: SesionDeAuth) => void;
 }
 
 export const depsPorDefecto = (): DepsDeOperacion => ({ auditoria: crearAuditoria({ db: dependencias.db() }) });
@@ -260,6 +262,8 @@ export interface PeticionDeOperacion {
   motivo?: string;
   /** De las que ya existían antes de los roles: administración sin rol sigue pudiendo (`permisos.ts`). */
   antigua?: boolean;
+  /** Exige autenticación reciente (`exigirAccionSensible`) antes de actuar. Las `antigua` de escritura, siempre. */
+  sensible?: boolean;
   /** La entrada no se puede auditar tal como se ejecutaría: se autoriza, consta y se rechaza sin ejecutar (`operaciones.ts`). */
   entradaInvalida?: boolean;
 }
@@ -314,6 +318,17 @@ export const escrituraAuditada = async <T>(p: PeticionDeOperacion, auth: SesionD
   const contexto = { accion: p.accion, recurso: p.recurso, metadatos: p.metadatos ?? {}, correlationId, ...(p.motivo ? { motivo: p.motivo } : {}) };
   const sesion = await autorizar(d, auth, p, contexto);
   const actor = { actorUid: sesion.uid, actorRol: rolDe(sesion) };
+  /*
+   * Ronda 2 (M-11): las escrituras de administración de siempre (regalar o reembolsar Credits, precios y margen,
+   * proveedores, rutas, puertas, revisión antigua) y las marcadas `sensible` exigen una autenticación reciente, igual que
+   * revelar, retirar o suspender. Un token de 1 h robado no basta.
+   */
+  try {
+    if (p.antigua || p.sensible) (d.sensible ?? ((s: SesionDeAuth) => exigirAccionSensible(s, (d as { ahora?: () => number }).ahora?.() ?? Date.now())))(sesion);
+  } catch (e) {
+    try { await d.auditoria.registrar({ ...contexto, ...actor, resultado: 'denegado', codigoDeError: codigoDe(e) }); } catch { /* el rechazo no depende de la constancia */ }
+    throw e;
+  }
   try {
     await d.auditoria.registrar({ ...contexto, ...actor, resultado: 'intento' });
   } catch (e) {

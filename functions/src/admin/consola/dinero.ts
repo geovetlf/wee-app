@@ -28,20 +28,59 @@ const proveedorDePago = (source: unknown): ProveedorDePago => {
   return 'otros';
 };
 
+/**
+ * Suma en profundidad los campos numéricos de varios documentos (los mismos campos que escribe el Credit Engine:
+ * totales, `byService.{s}.{spent,count,refunded}`, `transactions.{tipo}`…). Lo demás (fechas, textos) se ignora.
+ */
+export const sumarEnProfundidad = (docs: Array<Record<string, unknown>>): Record<string, unknown> => {
+  const salida: Record<string, unknown> = {};
+  for (const d of docs) {
+    for (const [k, v] of Object.entries(d)) {
+      if (typeof v === 'number' && Number.isFinite(v)) salida[k] = (typeof salida[k] === 'number' ? salida[k] as number : 0) + v;
+      else if (v && typeof v === 'object' && !Array.isArray(v) && typeof (v as { toMillis?: unknown }).toMillis !== 'function') {
+        salida[k] = sumarEnProfundidad([reg(salida[k]), v as Record<string, unknown>]);
+      }
+    }
+  }
+  return salida;
+};
+
+/**
+ * Una estadística de Credits con el esquema repartido del Credit Engine (PR #50, `credits/estadisticas.ts`, misma lógica
+ * que su `leerEstadisticas`): el documento padre (lo acumulado ANTES del reparto, que no se migra) + la suma de TODOS
+ * sus fragmentos `creditStats/{global|daily_YYYY-MM-DD}/shards/{0..N-1}` (N = CREDIT_STATS_SHARDS, 20 por defecto),
+ * con los mismos campos. `existe`: si había algo.
+ */
+/** Más que cualquier N razonable de CREDIT_STATS_SHARDS; si se alcanzara, la suma seguiría siendo de lo leído. */
+const TECHO_DE_FRAGMENTOS = 500;
+
+export const leerEstadisticaRepartida = async (db: Firestore, ids: string[]): Promise<{ datos: Record<string, unknown>; existe: boolean }> => {
+  const stats = db.collection('creditStats');
+  const partes = await Promise.all(ids.map(async (id) => {
+    const [base, fragmentos] = await Promise.all([stats.doc(id).get(), stats.doc(id).collection('shards').limit(TECHO_DE_FRAGMENTOS).get()]);
+    return [...(base.exists ? [reg(base.data())] : []), ...fragmentos.docs.map((f) => reg(f.data()))];
+  }));
+  const docs = partes.flat();
+  return { datos: sumarEnProfundidad(docs), existe: docs.length > 0 };
+};
+
 export const inicioDelMesUtc = (t: number): number => Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth(), 1);
 
 export const crearDinero = ({ db, ahora = Date.now }: { db: Firestore; ahora?: () => number }) => ({
   async resumen() {
     const t = ahora();
     const dias = ultimosDias(t, 30);
-    const stats = db.collection('creditStats');
-    const [global, ...diarios] = await Promise.all([stats.doc('global').get(), ...dias.map((d) => stats.doc(`daily_${d}`).get())]);
-    const g = reg(global.data());
+    const [global, ...diarios] = await Promise.all([
+      leerEstadisticaRepartida(db, ['global']),
+      ...dias.map((d) => leerEstadisticaRepartida(db, [`daily_${d}`])),
+    ]);
+    const g = global.datos;
 
     const desde = inicioDelMesUtc(t);
     const [compras, reservas] = await Promise.all([
       db.collection('creditTransactions').where('type', '==', 'purchase').where('createdAt', '>=', Timestamp.fromMillis(desde)).orderBy('createdAt', 'desc').limit(TECHO_COMPRAS).get(),
-      db.collection('creditTransactions').where('status', '==', 'AUTHORIZED').limit(TECHO_RESERVAS).get(),
+      /* Ordenadas por antigüedad (índice status+createdAt): con más de TECHO, la más antigua sigue siendo la de verdad. */
+      db.collection('creditTransactions').where('status', '==', 'AUTHORIZED').orderBy('createdAt', 'asc').limit(TECHO_RESERVAS).get(),
     ]);
 
     const grupos = new Map<ProveedorDePago, { compras: number; credits: number; usd: number }>();
@@ -79,11 +118,11 @@ export const crearDinero = ({ db, ahora = Date.now }: { db: Firestore; ahora?: (
         reembolsados: num(g.totalRefunded),
         enCirculacion: num(g.circulating),
         ingresosUsd: num(g.revenueUsd),
-        existe: global.exists,
+        existe: global.existe,
       },
       reservadas: { cantidad: reservas.size, credits: creditsReservados, colgadas, masAntigua, parcial: reservas.size === TECHO_RESERVAS },
       serie: dias.map((dia, i) => {
-        const d = reg(diarios[i].data());
+        const d = diarios[i].datos;
         return { dia, vendidos: num(d.totalPurchased), gastados: num(d.totalSpent), reembolsados: num(d.totalRefunded), ingresosUsd: num(d.revenueUsd) };
       }),
       compras: { desde, porProveedor, total, usdEstimado, examinadas: compras.size, parcial: compras.size === TECHO_COMPRAS },

@@ -708,6 +708,47 @@ await silenciar(async () => {
     check('S14) asignar-owner avisa (sin bloquear) si la cuenta no es de Google o no tiene el correo verificado', avisosDeAcceso({ providerData: [{ providerId: 'password' }], emailVerified: false }).length === 2 && avisosDeAcceso({ providerData: [{ providerId: 'google.com' }], emailVerified: true }).length === 0);
   }
 
+  /* ── T · ronda 2 de la auditoría ──────────────────────────────────────── */
+  console.log('\n── T · Ronda 2 ──');
+  {
+    /* A-4: «solo texto» no depende de las 100 denuncias que traiga la consulta. */
+    let recibido = null;
+    const puerto = { sugerir: async (e) => { recibido = e; return { decision: 'retirar', gravedad: 'alta', confianza: 0.8, motivo: 'x', modelo: 'claude-haiku-5-5' }; } };
+    const m = montar({ ia: puerto });
+    m.db.col('aiSettings').set('moderacionIa', { abierta: true, modo: 'sombra' });
+    for (let i = 0; i < 150; i++) m.db.col('reports').set(`rep_viral${String(i).padStart(3, '0')}`, { targetType: 'POST', targetId: 'p1', reason: 'SPAM', status: 'RECEIVED', reporterAccountId: `r${i}`, createdAt: T0 - 5 * D + i });
+    m.db.col('reports').set('rep_viral_menor', { targetType: 'POST', targetId: 'p1', reason: 'MINOR_SAFETY', status: 'RECEIVED', reporterAccountId: 'rX', createdAt: T0 - D });
+    await m.c(MODERADOR, { action: 'moderacion.sugerir', casoId: 'POST.p1' });
+    check('T1) A-4: con 150 denuncias de spam y UNA de menores fuera de las 100 primeras, la IA no recibe imágenes', recibido && recibido.soloTexto === true && recibido.imagenes.length === 0);
+
+    /* M7: un caso viral con más de 100 denuncias cerradas sigue «abierto» si hay alguna abierta. */
+    const m2 = montar();
+    for (let i = 0; i < 120; i++) m2.db.col('reports').set(`rep_cerr${String(i).padStart(3, '0')}`, { targetType: 'POST', targetId: 'p9', reason: 'SPAM', status: 'DISMISSED', reporterAccountId: `c${i}`, createdAt: T0 - 9 * D + i });
+    m2.db.col('reports').set('rep_zabierta', { targetType: 'POST', targetId: 'p9', reason: 'HATE', status: 'RECEIVED', reporterAccountId: 'cZ', createdAt: T0 - D });
+    const caso = await m2.c(OWNER, { action: 'moderacion.caso', casoId: 'POST.p9' });
+    check('T2) M7: con 120 denuncias cerradas delante, el caso sale ABIERTO por la que queda abierta', caso.abierto === true && caso.reportes.length === 1 && caso.reportes[0].estado === 'RECEIVED' && caso.reportes[0].motivo === 'HATE');
+
+    /* Fragmentos de creditStats: base + shards, en los dos nombres de día. */
+    const m3 = montar();
+    const dia = new Date(T0).toISOString().slice(0, 10);
+    m3.db.col('creditStats').set('global', { totalPurchased: 100, totalSpent: 10 });
+    m3.db.col('creditStats/global/shards').set('0', { totalPurchased: 5, totalSpent: 1, byService: { ai_text: { spent: 1 } } });
+    m3.db.col('creditStats/global/shards').set('1', { totalPurchased: 7, byService: { ai_text: { spent: 2 } } });
+    const baseDelDia = m3.db.col('creditStats').get(`daily_${dia}`) ?? {};
+    m3.db.col(`creditStats/daily_${dia}/shards`).set('0', { totalPurchased: 2, totalSpent: 1 });
+    m3.db.col(`creditStats/daily_${dia}/shards`).set('7', { totalPurchased: 1, totalSpent: 1 });
+    const dinero = await m3.c(OWNER, { action: 'dinero.resumen' });
+    const hoy = dinero.serie.find((x) => x.dia === dia);
+    check('T3) creditStats repartido (esquema del PR #50: daily_YYYY-MM-DD/shards/{k}): suma el padre y todos sus fragmentos', dinero.totales.vendidos === 112 && dinero.totales.gastados === 11 && hoy && hoy.vendidos === (baseDelDia.totalPurchased ?? 0) + 3 && hoy.gastados === (baseDelDia.totalSpent ?? 0) + 2);
+
+    /* B-4: un uid con `_` o `-` se busca normal; solo el prefijo heredado `hidi_` responde «no encontrada». */
+    const m4 = montar();
+    const conGuion = await intentar(() => m4.cuentas(OWNER, { action: 'buscar', uid: 'cuenta_sistema-1' }));
+    const hidi = await m4.cuentas(OWNER, { action: 'buscar', uid: 'hidi_cuentaA' });
+    /* Un uid con _ o - ya no se convierte en «no encontrada» de antemano: pasa a la validación normal de identificadores de cuenta. */
+    check('T4) B-4: «hidi_…» responde «no encontrada»; un uid con _ o - va a la validación normal (no al atajo de A4)', hidi.encontrada === false && (conGuion.ok || conGuion.code === 'invalid-argument'));
+  }
+
   /* ── L · el código ─────────────────────────────────────────────────────── */
   console.log('\n── L · El código ──');
   const consola = fs.readdirSync(path.join(RAIZ, 'functions/src/admin/consola')).map((f) => leer(`functions/src/admin/consola/${f}`)).join('\n');

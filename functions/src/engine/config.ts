@@ -87,6 +87,11 @@ export async function loadConfig(force = false): Promise<EngineConfig> {
       config.settings = {
         ...config.settings,
         ...data,
+        /*
+         * Ronda 2 (M-2): un margen guardado a mano que no sea un número finito ≥ 0 (p. ej. el texto "1", que daría
+         * 1 + "1" = "11") se IGNORA y queda el de por defecto (precio = 2× coste). Nunca se mezcla sin validar.
+         */
+        margin: typeof data.margin === 'number' && Number.isFinite(data.margin) && data.margin >= 0 ? data.margin : config.settings.margin,
         timeoutsMs: { ...config.settings.timeoutsMs, ...(data.timeoutsMs || {}) },
         circuitBreaker: { ...config.settings.circuitBreaker, ...(data.circuitBreaker || {}) },
         limits: {

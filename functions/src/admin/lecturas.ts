@@ -392,7 +392,8 @@ export const crearLecturas = ({ db, auth, ahora = Date.now }: DepsDeLectura) => 
        * A4: un id con forma de cara pero no de cuenta (p. ej. el heredado `hidi_<uid>` de un Perfil Weë) responde igual
        * que una cuenta que no existe, sin mirar nada: por aquí no se confirma ni se encuentra ninguna cara Weë.
        */
-      if (dadoUid && typeof d.uid === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(d.uid.trim()) && !/^(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{1,128}$/.test(d.uid.trim())) {
+      /* Ronda 2 (B-4): solo el prefijo heredado `hidi_`; un uid con `_` o `-` (Admin SDK, cuentas de sistema) se busca normal. */
+      if (dadoUid && typeof d.uid === 'string' && /^hidi_/i.test(d.uid.trim())) {
         return { encontrada: false as const, fuente: 'users, accounts, auth' };
       }
       if (dadoUid) uid = leerUid(d.uid);

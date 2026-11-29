@@ -106,7 +106,8 @@ export const atenderConsola = async (d0: DepsDeConsola, auth: SesionDeAuth | und
       return { ...datos, correlationId, generadoEn: Date.now() };
     }
     case 'comunidad.recalcular':
-      return escrituraAuditada({ accion, permiso: 'stats.recompute', recurso: { tipo: 'communityStats' }, metadatos: soloFichas({ dias: data.dias }) }, auth, () => d.comunidad.recalcular(data), d);
+      /* Ronda 2 (B-5): caro y solo del dueño: pide autenticación reciente, como las demás acciones sensibles. */
+      return escrituraAuditada({ accion, permiso: 'stats.recompute', recurso: { tipo: 'communityStats' }, metadatos: soloFichas({ dias: data.dias }), sensible: true }, auth, () => d.comunidad.recalcular(data), d);
     case 'moderacion.cola':
       return lecturaAuditada({ accion, permiso: 'moderation.read', recurso: { tipo: 'colaDeModeracion' }, metadatos: soloFichas({ limit: data.limit, gravedad: data.gravedad }) }, auth, () => d.moderacion.cola(data), d);
     case 'moderacion.caso': {

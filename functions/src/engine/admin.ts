@@ -52,6 +52,13 @@ export const validateSettings = (data: Record<string, unknown>): void => {
   if (data.margin !== undefined && (!esNumero(data.margin) || Number(data.margin) < 0)) {
     throw new HttpsError('invalid-argument', 'margin no puede ser negativo: vendería por debajo del coste del proveedor');
   }
+  /*
+   * Regla del dueño (2026-11-28): precio = 2× coste, es decir margin ≥ 1. Bajarlo exige decirlo a propósito
+   * (`confirmarMargenBajo: true`); como toda escritura de administración, pide autenticación reciente y queda auditado.
+   */
+  if (data.margin !== undefined && Number(data.margin) < 1 && data.confirmarMargenBajo !== true) {
+    throw new HttpsError('invalid-argument', 'margin por debajo de 1 (precio < 2× coste): confirmarMargenBajo para hacerlo a propósito', { motivo: 'margen-bajo' });
+  }
   if (data.creditsPerUsd !== undefined && (!esNumero(data.creditsPerUsd) || Number(data.creditsPerUsd) <= 0)) {
     throw new HttpsError('invalid-argument', 'creditsPerUsd debe ser mayor que cero');
   }

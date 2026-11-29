@@ -84,7 +84,11 @@ export const rolDe = (auth: SesionDeAuth | null | undefined): RolDePlataforma | 
 };
 
 /** El puente solo está abierto si nadie ha escrito otra cosa: un valor mal escrito cierra, no abre. */
-const puenteAbierto = (): boolean => ['', 'abierto'].includes(process.env.WEE_ADMIN_SIN_ROL ?? '');
+/*
+ * Ronda 2 (M-10): el puente legado está CERRADO por defecto. Solo `WEE_ADMIN_SIN_ROL=abierto` lo abre (transición
+ * explícita); sin la variable, un `admin:true` sin `weeRole` ya no puede nada.
+ */
+const puenteAbierto = (): boolean => process.env.WEE_ADMIN_SIN_ROL === 'abierto';
 
 /** ¿Administración sin ningún claim de rol? Un rol mal escrito NO es legado: es un rol que no da nada. */
 export const esLegado = (auth: SesionDeAuth | null | undefined): boolean =>

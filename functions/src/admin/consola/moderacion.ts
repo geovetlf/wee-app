@@ -7,7 +7,7 @@ import { exigirAccionSensible } from '../autorizacion';
 import { argumento, contar, diaUtc, DIA_MS, ms, num, reg, seudonimo, txt, ultimosDias } from './comun';
 import { idVisibleDeCara } from './cuentas';
 import {
-  CADUCIDAD_DE_FALTA_MS, DECISIONES, DURACION_DE_SUSPENSION_MS, GRAVEDADES, ORDEN_DE_GRAVEDAD, PLAZOS, UMBRAL_DE_SUSPENSION,
+  CADUCIDAD_DE_FALTA_MS, DECISIONES, DURACION_DE_SUSPENSION_MS, GRAVEDADES, MOTIVOS_DE_LA_CONSOLA, ORDEN_DE_GRAVEDAD, PLAZOS, UMBRAL_DE_SUSPENSION,
   estadoDePlazo, fichaDe, gravedadDeCaso, gravedadDe, motivoPrincipal, motivosDe, type Decision, type Gravedad,
 } from './catalogoDeModeracion';
 
@@ -236,7 +236,14 @@ export const crearModeracionDeConsola = ({ db, ahora = Date.now, ia = IA_SIN_CON
     async caso(d: Record<string, unknown>, { verCuenta = false }: { verCuenta?: boolean } = {}) {
       const t = ahora();
       const { casoId, tipo, id } = leerCasoId(d.casoId);
-      const snap = await db.collection(REPORTES).where('targetType', '==', tipo).where('targetId', '==', id).limit(100).get();
+      /*
+       * Ronda 2 (M7, lo que quedaba): con más de 100 denuncias sobre un objetivo viral, `limit(100)` sin filtro podía
+       * traer solo reportes YA CERRADOS y el caso salía «cerrado» con denuncias abiertas detrás. Primero los abiertos
+       * (la misma consulta que usa `decidir`); el historial cerrado solo si no queda ninguno abierto.
+       */
+      const deEsteObjetivo = db.collection(REPORTES).where('targetType', '==', tipo).where('targetId', '==', id);
+      const abiertosSnap = await deEsteObjetivo.where('status', 'in', [...ABIERTOS]).limit(100).get();
+      const snap = abiertosSnap.empty ? await deEsteObjetivo.limit(100).get() : abiertosSnap;
       if (snap.empty) throw new HttpsError('not-found', 'No hay denuncias de ese objetivo');
       const rs = snap.docs.map((x) => x.data());
       const abiertos = rs.filter((r) => ABIERTOS.includes(r.status as ReportStatus));
@@ -445,9 +452,17 @@ export const crearModeracionDeConsola = ({ db, ahora = Date.now, ia = IA_SIN_CON
       const estado = await leerEstadoDeIa();
       if (!estado.activa) return { casoId, estado: 'apagada' as const, sugerencia: null };
       const snap = await db.collection(REPORTES).where('targetType', '==', tipo).where('targetId', '==', id).limit(100).get();
+      /*
+       * Ronda 2: «solo texto» no puede depender de qué 100 denuncias trajo la consulta. Con más de 100, una MINOR_SAFETY
+       * o ILLEGAL_CONTENT que quedara fuera mandaba las IMÁGENES a la IA externa. Se pregunta aparte, por motivo.
+       */
+      const motivosSoloTexto = MOTIVOS_DE_LA_CONSOLA.filter((m) => fichaDe(m).iaSoloTexto);
+      /* Si la comprobación falla, se trata como «solo texto»: ante la duda, ninguna imagen sale hacia la IA externa. */
+      const algunaSoloTexto = await db.collection(REPORTES).where('targetType', '==', tipo).where('targetId', '==', id).where('reason', 'in', motivosSoloTexto).limit(1).get()
+        .then((x) => !x.empty, () => true);
       const rs = snap.docs.map((x) => x.data());
       const motivos = rs.map((r) => String(r.reason));
-      const soloTexto = motivos.some((m) => fichaDe(m).iaSoloTexto);
+      const soloTexto = algunaSoloTexto || motivos.some((m) => fichaDe(m).iaSoloTexto);
       const contenido = await leerContenido(tipo, id);
       const entrada: EntradaParaIa = {
         casoId, motivo: motivoPrincipal(motivos), gravedad: gravedadDeCaso(motivos),
