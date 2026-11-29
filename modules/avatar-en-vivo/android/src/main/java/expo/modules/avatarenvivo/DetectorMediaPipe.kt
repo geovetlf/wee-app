@@ -1,0 +1,270 @@
+package expo.modules.avatarenvivo
+
+/*
+ * Avatar en vivo — Pieza 2 · Detector en vivo (MediaPipe Face Landmarker, LIVE_STREAM).
+ * PLANO § 5.2. Recibe los fotogramas RGBA de CameraX, los pone derechos (rotationDegrees) y los manda a
+ * detectAsync. El resultado sale ya en píxeles del fotograma derecho, sin espejo.
+ *
+ * Privacidad: nada de la cara se registra ni sale del dispositivo; los errores solo registran su mensaje.
+ */
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.util.Log
+import androidx.camera.core.ImageProxy
+import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.core.Delegate
+import com.google.mediapipe.tasks.vision.core.RunningMode
+import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
+import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
+import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
+
+private const val ETIQUETA = "AvatarEnVivo"
+private const val MODELO_ASSET = "face_landmarker.task"
+private const val N_PUNTOS_CARA = 468
+
+class DetectorMediaPipe(context: Context) : DetectorDeCara {
+
+  @Volatile override var alResultado: ((ResultadoDeCara) -> Unit)? = null
+
+  private val candado = Any()
+  private val cerrado = AtomicBoolean(false)
+  private val enCurso = AtomicBoolean(false) // hay un fotograma dentro de MediaPipe: los demás se descartan
+
+  // Datos del fotograma en curso (solo hay uno a la vez, gracias a `enCurso`).
+  @Volatile private var tiempoNsEnCurso = 0L
+  @Volatile private var anchoEnCurso = 0
+  @Volatile private var altoEnCurso = 0
+  @Volatile private var inicioNs = 0L
+  private var ultimoMs = -1L
+
+  // Últimos ángulos de pose: si un resultado no trae matriz, se repite el anterior (la PoC también los conserva).
+  private var guinadaPrev = 0f
+  private var cabeceoPrev = 0f
+  private var alabeoPrev = 0f
+
+  // Búferes reutilizados (solo se tocan desde el hilo de análisis, dentro de `candado`).
+  private var bitmapOrigen: Bitmap? = null
+  private var bitmapDerecho: Bitmap? = null
+  private var filaTemporal: ByteBuffer? = null
+  private val matriz = Matrix()
+
+  private val landmarker: FaceLandmarker
+  override val delegado: String
+
+  init {
+    val app = context.applicationContext
+    var lm: FaceLandmarker? = null
+    var nombre = "GPU"
+    try {
+      lm = crear(app, Delegate.GPU)
+    } catch (e: Throwable) {
+      Log.w(ETIQUETA, "GPU no disponible, se usa CPU: ${e.message}")
+    }
+    if (lm == null) {
+      try {
+        lm = crear(app, Delegate.CPU)
+        nombre = "CPU"
+      } catch (e: Throwable) {
+        throw ErrorAvatar(CodigoError.DETECTOR_NO_DISPONIBLE, "FaceLandmarker could not be created: ${e.message}", e)
+      }
+    }
+    landmarker = lm
+    delegado = nombre
+  }
+
+  private fun crear(app: Context, delegate: Delegate): FaceLandmarker {
+    val base = BaseOptions.builder()
+      .setModelAssetPath(MODELO_ASSET)
+      .setDelegate(delegate)
+      .build()
+    val opciones = FaceLandmarker.FaceLandmarkerOptions.builder()
+      .setBaseOptions(base)
+      .setRunningMode(RunningMode.LIVE_STREAM)
+      .setNumFaces(1)
+      .setOutputFaceBlendshapes(true)
+      .setOutputFacialTransformationMatrixes(true)
+      .setMinFaceDetectionConfidence(0.4f)
+      .setMinFacePresenceConfidence(0.4f)
+      .setMinTrackingConfidence(0.4f)
+      .setResultListener { resultado, _ -> alLlegarResultado(resultado) }
+      .setErrorListener { error ->
+        // Solo el mensaje: nunca datos de la imagen ni de la cara.
+        Log.w(ETIQUETA, "Error del detector: ${error.message}")
+        enCurso.set(false)
+      }
+      .build()
+    return FaceLandmarker.createFromOptions(app, opciones)
+  }
+
+  override fun analizar(imagen: ImageProxy) {
+    try {
+      if (cerrado.get()) return
+      // Un fotograma a la vez: si el anterior sigue dentro de MediaPipe, este se descarta (sin acumular latencia).
+      if (!enCurso.compareAndSet(false, true)) return
+      var enviado = false
+      try {
+        synchronized(candado) {
+          if (cerrado.get()) return
+          val derecho = prepararBitmapDerecho(imagen) ?: return
+          // Marca de tiempo en ms, estrictamente creciente.
+          var ms = imagen.imageInfo.timestamp / 1_000_000L
+          if (ms <= ultimoMs) ms = ultimoMs + 1
+          ultimoMs = ms
+          tiempoNsEnCurso = imagen.imageInfo.timestamp
+          anchoEnCurso = derecho.width
+          altoEnCurso = derecho.height
+          inicioNs = System.nanoTime()
+          landmarker.detectAsync(BitmapImageBuilder(derecho).build(), ms)
+          enviado = true
+        }
+      } finally {
+        // Si no llegó a MediaPipe no habrá resultado que libere la bandera.
+        if (!enviado) enCurso.set(false)
+      }
+    } catch (e: Throwable) {
+      Log.w(ETIQUETA, "Fotograma descartado: ${e.message}")
+    } finally {
+      imagen.close()
+    }
+  }
+
+  /** Copia el RGBA de la imagen a un Bitmap reutilizado y lo gira a derecho. */
+  private fun prepararBitmapDerecho(imagen: ImageProxy): Bitmap? {
+    val w = imagen.width
+    val h = imagen.height
+    if (w <= 0 || h <= 0) return null
+    val plano = imagen.planes[0]
+    val buffer = plano.buffer
+    val rowStride = plano.rowStride
+    val anchoBytes = w * 4
+
+    var origen = bitmapOrigen
+    if (origen == null || origen.width != w || origen.height != h) {
+      origen?.recycle()
+      origen = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+      bitmapOrigen = origen
+    }
+    buffer.rewind()
+    if (rowStride == anchoBytes) {
+      origen.copyPixelsFromBuffer(buffer)
+    } else {
+      // Hay relleno al final de cada fila: se compacta fila a fila.
+      var tmp = filaTemporal
+      if (tmp == null || tmp.capacity() != anchoBytes * h) {
+        tmp = ByteBuffer.allocateDirect(anchoBytes * h)
+        filaTemporal = tmp
+      }
+      tmp.clear()
+      val fila = ByteArray(anchoBytes)
+      for (y in 0 until h) {
+        buffer.position(y * rowStride)
+        buffer.get(fila, 0, anchoBytes)
+        tmp.put(fila)
+      }
+      tmp.rewind()
+      origen.copyPixelsFromBuffer(tmp)
+    }
+
+    val grados = ((imagen.imageInfo.rotationDegrees % 360) + 360) % 360
+    if (grados == 0) return origen
+
+    val girado = grados == 90 || grados == 270
+    val dw = if (girado) h else w
+    val dh = if (girado) w else h
+    var destino = bitmapDerecho
+    if (destino == null || destino.width != dw || destino.height != dh) {
+      destino?.recycle()
+      destino = Bitmap.createBitmap(dw, dh, Bitmap.Config.ARGB_8888)
+      bitmapDerecho = destino
+    }
+    // Rotación horaria y traslado para que el resultado caiga dentro del destino.
+    matriz.reset()
+    matriz.setRotate(grados.toFloat())
+    when (grados) {
+      90 -> matriz.postTranslate(h.toFloat(), 0f)
+      180 -> matriz.postTranslate(w.toFloat(), h.toFloat())
+      270 -> matriz.postTranslate(0f, w.toFloat())
+    }
+    Canvas(destino).drawBitmap(origen, matriz, null)
+    return destino
+  }
+
+  /** Hilo de resultados de MediaPipe. */
+  private fun alLlegarResultado(resultado: FaceLandmarkerResult) {
+    val ancho = anchoEnCurso
+    val alto = altoEnCurso
+    val tiempoNs = tiempoNsEnCurso
+    val ms = (System.nanoTime() - inicioNs) / 1_000_000f
+    var construido: ResultadoDeCara? = null
+    try {
+      if (!cerrado.get()) {
+        // Puntos: solo los 468 primeros (el modelo devuelve 478 con el iris), en px del fotograma derecho.
+        var puntos: FloatArray? = null
+        val caras = resultado.faceLandmarks()
+        if (caras.isNotEmpty() && caras[0].size >= N_PUNTOS_CARA) {
+          val l = caras[0]
+          val p = FloatArray(N_PUNTOS_CARA * 2)
+          for (k in 0 until N_PUNTOS_CARA) {
+            p[2 * k] = l[k].x() * ancho
+            p[2 * k + 1] = l[k].y() * alto
+          }
+          puntos = p
+        }
+
+        // Blendshapes por categoryName, sin suavizar.
+        val gestos = HashMap<String, Float>(64)
+        val bsOpt = resultado.faceBlendshapes()
+        if (bsOpt.isPresent) {
+          val listas = bsOpt.get()
+          if (listas.isNotEmpty()) for (c in listas[0]) gestos[c.categoryName()] = c.score()
+        }
+
+        // Pose con las fórmulas de app.js sobre la matriz de transformación facial (16 floats).
+        val mOpt = resultado.facialTransformationMatrixes()
+        if (mOpt.isPresent && mOpt.get().isNotEmpty() && mOpt.get()[0].size >= 11) {
+          val m = mOpt.get()[0]
+          var n = Math.sqrt((m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).toDouble())
+          if (n == 0.0) n = 1.0
+          val s = Math.max(-1.0, Math.min(1.0, -m[2] / n))
+          guinadaPrev = (Math.asin(s) * 180.0 / Math.PI).toFloat()
+          cabeceoPrev = (Math.atan2(m[6].toDouble(), m[10].toDouble()) * 180.0 / Math.PI).toFloat()
+          alabeoPrev = (Math.atan2(m[1].toDouble(), m[0].toDouble()) * 180.0 / Math.PI).toFloat()
+        }
+
+        construido = ResultadoDeCara(tiempoNs, ancho, alto, puntos, gestos, guinadaPrev, cabeceoPrev, alabeoPrev, ms)
+      }
+    } catch (e: Throwable) {
+      Log.w(ETIQUETA, "Resultado ilegible: ${e.message}")
+    } finally {
+      // Se libera antes de avisar para no retener fotogramas mientras el motor trabaja.
+      enCurso.set(false)
+    }
+    if (construido != null) {
+      try {
+        alResultado?.invoke(construido)
+      } catch (e: Throwable) {
+        Log.w(ETIQUETA, "Fallo al entregar el resultado: ${e.message}")
+      }
+    }
+  }
+
+  override fun cerrar() {
+    if (!cerrado.compareAndSet(false, true)) return
+    synchronized(candado) {
+      try {
+        landmarker.close()
+      } catch (e: Throwable) {
+        Log.w(ETIQUETA, "Error al cerrar el detector: ${e.message}")
+      }
+      bitmapOrigen?.recycle(); bitmapOrigen = null
+      bitmapDerecho?.recycle(); bitmapDerecho = null
+      filaTemporal = null
+    }
+    alResultado = null
+  }
+}
