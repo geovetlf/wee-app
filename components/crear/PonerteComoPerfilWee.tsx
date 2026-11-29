@@ -59,6 +59,8 @@ export interface PonerteComoPerfilWeeProps {
 }
 
 type Fase = 'cargando' | 'noDisponible' | 'sinRetrato' | 'duracion' | 'listo' | 'transformando' | 'resultado';
+type AlTocar = () => void;
+type NombreDeIcono = React.ComponentProps<typeof IconoWee>['name'];
 
 const PonerteComoPerfilWee: React.FC<PonerteComoPerfilWeeProps> = ({ video, perfil, onUsar, onSinTransformar, onCambiarVideo, onGrabarCorto, onRecortar }) => {
   const { theme } = useTheme();
@@ -75,7 +77,9 @@ const PonerteComoPerfilWee: React.FC<PonerteComoPerfilWeeProps> = ({ video, perf
   const tono = theme.colors.surface;
   const secundaria = theme.colors.textSecondary;
 
-  const fueraDeTope = video.segundos > 0 && (video.segundos > DURACION_MAXIMA_DE_WITE + 0.5 || video.segundos < DURACION_MINIMA_DE_WITE);
+  const pasaDelMaximo = DURACION_MAXIMA_DE_WITE + 0.5 < video.segundos;
+  const noLlegaAlMinimo = DURACION_MINIMA_DE_WITE > video.segundos;
+  const fueraDeTope = video.segundos > 0 && (pasaDelMaximo || noLlegaAlMinimo);
   const [fase, setFase] = useState<Fase>('cargando');
   /*
    * Hasta 30 s (dueño, 2026-11-28): de más de 15 s el servidor cotiza con Seedance 2.5. Solo si contesta `price_pending`
@@ -294,7 +298,7 @@ const PonerteComoPerfilWee: React.FC<PonerteComoPerfilWeeProps> = ({ video, perf
       <Text style={[styles.principalTexto, { color: deshabilitado ? secundaria : '#1F2937' }]} numberOfLines={1}>{texto}</Text>
     </TouchableOpacity>
   );
-  const secundario = (texto: string, onPress: () => void, icono?: React.ComponentProps<typeof IconoWee>['name'], pista?: string) => (
+  const secundario = (texto: string, onPress: AlTocar, icono?: NombreDeIcono, pista?: string) => (
     <TouchableOpacity onPress={onPress} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={texto} accessibilityHint={pista} style={[styles.secundario, dir.contenedor, { backgroundColor: tono }]}>
       {icono ? <IconoWee name={icono} size={18} color={tinta} /> : null}
       <Text style={[styles.secundarioTexto, { color: tinta }]} numberOfLines={1}>{texto}</Text>
