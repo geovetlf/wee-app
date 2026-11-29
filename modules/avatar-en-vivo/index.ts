@@ -5,3 +5,4 @@
 export * from './src/AvatarEnVivo.types';
 export { avatarEnVivoDisponible, detectarAvatar } from './src/AvatarEnVivoModule';
 export { AvatarEnVivoView } from './src/AvatarEnVivoView';
+export { construirAvatarPreparado, validarAvatarPreparado } from './src/prepararAvatar';
