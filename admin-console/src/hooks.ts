@@ -106,3 +106,46 @@ export function useAccion<A extends NombreDeAccion, T>(
   const recargar = useCallback(() => setIntento((n) => n + 1), []);
   return { estado, recargar };
 }
+
+export type EstadoDeOperacion<T> = { fase: 'inactivo' } | { fase: 'enviando' } | { fase: 'ok'; datos: T } | { fase: 'error'; error: ErrorDeAdmin };
+
+/**
+ * Una acción que se hace UNA vez porque alguien la pidió (decidir un caso, revelar un vínculo). No se repite con
+ * «Actualizar» ni al volver a pintar: solo con `ejecutar`. Mientras va, no se puede volver a enviar (doble clic).
+ */
+export function useOperacion<A extends NombreDeAccion, T>(accion: A, leer: (crudo: unknown) => T): {
+  estado: EstadoDeOperacion<T>;
+  ejecutar: (parametros: ParametrosPorAccion[A]) => Promise<T | null>;
+  reiniciar: () => void;
+} {
+  const cliente = useCliente();
+  const [estado, setEstado] = useState<EstadoDeOperacion<T>>({ fase: 'inactivo' });
+  const enCurso = useRef(false);
+  const ejecutar = useCallback(async (parametros: ParametrosPorAccion[A]) => {
+    if (enCurso.current) return null;
+    enCurso.current = true;
+    setEstado({ fase: 'enviando' });
+    try {
+      const datos = leer(await cliente.llamar(accion, parametros));
+      setEstado({ fase: 'ok', datos });
+      return datos;
+    } catch (error) {
+      setEstado({ fase: 'error', error: clasificarError(error) });
+      return null;
+    } finally {
+      enCurso.current = false;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cliente, accion]);
+  const reiniciar = useCallback(() => setEstado({ fase: 'inactivo' }), []);
+  return { estado, ejecutar, reiniciar };
+}
+
+/** Repite `recargar` cada `ms` mientras la pestaña está visible (para la cola de moderación y la portada). */
+export function useRefrescoPeriodico(recargar: () => void, ms: number) {
+  useEffect(() => {
+    if (ms <= 0) return;
+    const id = window.setInterval(() => { if (document.visibilityState !== 'hidden') recargar(); }, ms);
+    return () => window.clearInterval(id);
+  }, [recargar, ms]);
+}

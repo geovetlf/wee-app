@@ -82,12 +82,6 @@ export const leerCola = (crudo: unknown) => pagina(crudo, (r) => ({
   retrasado: r.retrasado === true,
 }));
 
-export const leerProducciones = (crudo: unknown) => pagina(crudo, (r) => ({
-  id: texto(r.id) ?? '?',
-  cuenta: texto(r.cuenta),
-  estado: texto(r.estado),
-  actualizada: numero(r.actualizada),
-}));
 
 export const leerGeneraciones = (crudo: unknown) => pagina(crudo, (r) => ({
   id: texto(r.id) ?? '?',

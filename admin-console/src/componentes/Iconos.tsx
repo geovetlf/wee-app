@@ -30,6 +30,8 @@ const TRAZOS = {
   flecha: 'M5 12h14M13 6l6 6-6 6',
   salir: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
   candado: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
+  titulares: 'M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4',
+  ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
 } as const;
 
 export type NombreDeIcono = keyof typeof TRAZOS;

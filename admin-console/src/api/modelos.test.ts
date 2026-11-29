@@ -5,7 +5,7 @@ import { CREDITS_POR_USD_DE_REFERENCIA, fechaEnMs, leerCostes, leerEstadisticasD
 describe('los lectores de las lecturas de administración', () => {
   it('toleran basura sin romper ni inventar datos', () => {
     for (const basura of [undefined, null, 5, 'x', [], {}, { items: 'no' }, { items: [1, null, 'x'] }]) {
-      for (const leer of [Op.leerTrabajos, Op.leerCreaciones, Op.leerProducciones, Op.leerGeneraciones, Op.leerReservas, Op.leerAuditoria]) expect(leer(basura).items).toEqual([]);
+      for (const leer of [Op.leerTrabajos, Op.leerCreaciones, Op.leerGeneraciones, Op.leerReservas, Op.leerAuditoria]) expect(leer(basura).items).toEqual([]);
       expect(Op.leerUsoIa(basura).items).toEqual([]);
       expect(Op.leerUsoIa(basura).existe).toBe(false);
       expect(Op.leerCuenta(basura)).toEqual({ encontrada: false });

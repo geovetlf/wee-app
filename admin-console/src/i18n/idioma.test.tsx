@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { crearCliente } from '../api/cliente';
 import type { ServicioDeSesion, UsuarioDeSesion } from '../auth/sesion';
-import { en } from './en';
-import { es } from './es';
-import { CLAVE_DE_IDIOMA, IDIOMAS_DE_LA_CONSOLA, IDIOMA_POR_DEFECTO, leerIdiomaGuardado } from './i18n';
+import { CLAVE_DE_IDIOMA, EN_COMPLETO as en, ES_COMPLETO as es, IDIOMAS_DE_LA_CONSOLA, IDIOMA_POR_DEFECTO, leerIdiomaGuardado } from './i18n';
 
 const ADMIN: UsuarioDeSesion = { uid: 'admin1', email: 'admin@demo.local' };
+
+/* El dueño de la demo: todos los permisos, para recorrer todas las pantallas. */
+const PERMISOS_DEL_DUENO = ['ops.read', 'ai.read', 'finance.read', 'accounts.read', 'audit.read', 'moderation.read', 'community.read', 'config.read', 'moderation.identity.read', 'moderation.review', 'moderation.content.hide', 'moderation.content.remove', 'moderation.content.restore', 'moderation.account.suspend'];
+const respuestaVacia = async (callable: string, datos: Record<string, unknown>) => (callable === 'opsAdmin' && datos.action === 'quienSoy' ? { rol: 'owner', permisos: PERMISOS_DEL_DUENO } : {});
 
 const montar = (usuario: UsuarioDeSesion | null = null, idiomaInicial?: 'es' | 'en') => {
   const sesion: ServicioDeSesion = {
@@ -16,7 +18,7 @@ const montar = (usuario: UsuarioDeSesion | null = null, idiomaInicial?: 'es' | '
     entrar: vi.fn(async () => undefined),
     salir: vi.fn(async () => undefined),
   };
-  return render(<App servicios={{ cliente: crearCliente(async () => ({})), sesion }} idiomaInicial={idiomaInicial} />);
+  return render(<App servicios={{ cliente: crearCliente(respuestaVacia), sesion }} idiomaInicial={idiomaInicial} />);
 };
 
 const selector = () => screen.getByRole('combobox') as HTMLSelectElement;
@@ -134,8 +136,11 @@ describe('todos los textos visibles están traducidos', () => {
     expect(delEs.map(([k]) => k).sort()).toEqual(Object.keys(delEn).sort());
     const iguales = delEs.filter(([k, v]) => delEn[k] === v).map(([k]) => k).sort();
     expect(iguales).toEqual([
-      'admin.app.titulo', 'admin.comun.no', 'admin.comun.sinDato', 'admin.credits.conversionValor', 'admin.credits.costeCredits', 'admin.credits.titulo',
-      'admin.cuentas.uid', 'admin.dominios.lista.f.nombre', 'admin.dominios.lista.g.nombre', 'admin.dominios.lista.h.nombre', 'admin.dominios.lista.i.nombre', 'admin.dominios.lista.j.nombre', 'admin.dominios.lista.m.nombre', 'admin.dominios.lista.n.nombre', 'admin.estado.error', 'admin.idioma.en', 'admin.idioma.es', 'admin.nav.credits', 'admin.ops.creditsCobrados', 'admin.ops.pestanas.motor', 'admin.ops.producciones', 'admin.ops.trabajos', 'admin.panorama.credits', 'admin.panorama.ia', 'admin.resumen.preciosReal',
+      'admin.app.titulo', 'admin.comun.no', 'admin.comun.sinDato', 'admin.comunidad.weels', 'admin.config.nombres.boost', 'admin.config.nombres.runtime',
+      'admin.credits.conversionValor', 'admin.credits.costeCredits', 'admin.credits.titulo', 'admin.cuentas.detalleAyuda', 'admin.cuentas.uid',
+      'admin.dinero.pago.apple', 'admin.dinero.pago.google', 'admin.dinero.pago.mercadopago', 'admin.estado.error', 'admin.idioma.en', 'admin.idioma.es',
+      'admin.moderacion.estadoContenido.visible', 'admin.moderacion.horas', 'admin.moderacion.minutos', 'admin.moderacion.motivos.SPAM', 'admin.moderacion.weel',
+      'admin.ops.creditsCobrados', 'admin.ops.pestanas.motor', 'admin.ops.trabajos', 'admin.panorama.credits', 'admin.panorama.ia', 'admin.resumen.preciosReal',
     ]);
   });
 
@@ -145,10 +150,10 @@ describe('todos los textos visibles están traducidos', () => {
     expect(document.body.textContent).not.toMatch(patron);
     sesion.unmount();
 
-    for (const ruta of ['panorama', 'resumen', 'credits', 'moderacion', 'operaciones', 'cuentas', 'auditoria']) {
+    for (const ruta of ['panorama', 'moderacion', 'comunidad', 'cuentas', 'dinero', 'gasto', 'credits', 'resumen', 'operaciones', 'titulares', 'configuracion', 'auditoria']) {
       window.location.hash = `#/${ruta}`;
       const vista = montar(ADMIN, idioma);
-      await screen.findByRole('navigation');
+      await screen.findByRole('navigation', { name: idioma === 'es' ? 'Secciones' : 'Sections' });
       await act(async () => { await Promise.resolve(); });
       expect(document.body.textContent, `${idioma}/${ruta}`).not.toMatch(patron);
       vista.unmount();

@@ -96,7 +96,7 @@ const Contenido = ({ puedeLeer }: { puedeLeer: (permiso: string) => boolean }) =
 export const Resumen = ({ puedeLeer }: { puedeLeer: (permiso: string) => boolean }) => {
   const { t } = useIdioma();
   return (
-    <Vista titulo={t('admin.resumen.titulo')} descripcion={t('admin.resumen.descripcion')} dominios={['d', 'p']}>
+    <Vista titulo={t('admin.resumen.titulo')} descripcion={t('admin.resumen.descripcion')}>
       <Contenido puedeLeer={puedeLeer} />
     </Vista>
   );

@@ -12,52 +12,65 @@ import { AccesoDenegado } from './AccesoDenegado';
 import { Credits } from './Credits';
 import { leerIdentidad } from '../api/operaciones';
 import { Auditoria } from './Auditoria';
+import { Comunidad } from './Comunidad';
 import { Cuentas } from './Cuentas';
-import { Dominios } from './Dominios';
+import { Dinero, GastoIa } from './Dinero';
 import { Moderacion } from './Moderacion';
 import { Operaciones } from './Operaciones';
 import { Panorama } from './Panorama';
 import { Resumen } from './Resumen';
+import { Configuracion, Titulares } from './Sistema';
+import { SubNavegacion } from '../componentes/Panel';
 
 /*
- * Las secciones son las que tienen datos de verdad detrás: un dominio sin fuente en el servidor no tiene entrada de menú
- * vacía, tiene su ficha en `dominios` (src/dominios.ts), que dice su estado real y no pide nada. `resumen` es la ruta del
- * Motor de IA (se conserva el nombre para no romper enlaces guardados); `panorama`, la portada.
+ * LA NAVEGACIÓN v2 (docs/admin-console/CONSOLA-V2-DISENO.md): siete secciones, en el orden en que el dueño mira Weë.
+ *   Panorama · Moderación · Cuentas y comunidad · Dinero e IA · Titulares · Configuración · Auditoría
+ * Algunas secciones tienen subsecciones (enlaces con su propia dirección): Dinero e IA = Resumen · Gasto de IA · Credits
+ * por cuenta · Motor · Operaciones. Las direcciones antiguas (`#/resumen`, `#/credits`, `#/operaciones`, `#/cuentas`)
+ * siguen funcionando: ahora son subsecciones. `#/dominios` (el catálogo A–P) se retiró y cae en la portada.
  */
-type Ruta = 'panorama' | 'dominios' | 'resumen' | 'credits' | 'moderacion' | 'operaciones' | 'cuentas' | 'auditoria';
-const RUTAS: Ruta[] = ['panorama', 'dominios', 'resumen', 'credits', 'moderacion', 'operaciones', 'cuentas', 'auditoria'];
+type Ruta = 'panorama' | 'moderacion' | 'comunidad' | 'cuentas' | 'dinero' | 'gasto' | 'credits' | 'resumen' | 'operaciones' | 'titulares' | 'configuracion' | 'auditoria';
+const RUTAS: Ruta[] = ['panorama', 'moderacion', 'comunidad', 'cuentas', 'dinero', 'gasto', 'credits', 'resumen', 'operaciones', 'titulares', 'configuracion', 'auditoria'];
 export type RutaDeConsola = Ruta;
-/** Cómo se agrupan en el menú. Un grupo sin ninguna sección permitida no se pinta. */
-const GRUPOS: readonly { clave: string; rutas: readonly Ruta[] }[] = [
-  { clave: 'general', rutas: ['panorama', 'dominios'] },
-  { clave: 'ia', rutas: ['resumen', 'operaciones'] },
-  { clave: 'economia', rutas: ['credits'] },
-  { clave: 'personas', rutas: ['cuentas', 'moderacion'] },
-  { clave: 'seguridad', rutas: ['auditoria'] },
+type ClaveDeSeccion = 'panorama' | 'moderacion' | 'comunidad' | 'dinero' | 'titulares' | 'configuracion' | 'auditoria';
+const SECCIONES: readonly { clave: ClaveDeSeccion; icono: NombreDeIcono; rutas: readonly Ruta[] }[] = [
+  { clave: 'panorama', icono: 'panorama', rutas: ['panorama'] },
+  { clave: 'moderacion', icono: 'moderacion', rutas: ['moderacion'] },
+  { clave: 'comunidad', icono: 'cuentas', rutas: ['comunidad', 'cuentas'] },
+  { clave: 'dinero', icono: 'credits', rutas: ['dinero', 'gasto', 'credits', 'resumen', 'operaciones'] },
+  { clave: 'titulares', icono: 'titulares', rutas: ['titulares'] },
+  { clave: 'configuracion', icono: 'ajustes', rutas: ['configuracion'] },
+  { clave: 'auditoria', icono: 'auditoria', rutas: ['auditoria'] },
 ];
-const ICONO_DE_RUTA: Record<Ruta, NombreDeIcono> = { panorama: 'panorama', dominios: 'dominios', resumen: 'motor', credits: 'credits', moderacion: 'moderacion', operaciones: 'operaciones', cuentas: 'cuentas', auditoria: 'auditoria' };
+const seccionDe = (r: Ruta) => SECCIONES.find((s) => s.rutas.includes(r)) ?? SECCIONES[0];
 /**
  * Lo que hace falta para VER cada sección, tal como lo informa el servidor (`opsAdmin.quienSoy`). Ocultarla es
  * comodidad, no seguridad: el servidor comprueba el permiso en cada llamada. Pero tiene que ser exacto: una sesión que
  * pide lo que no puede ve «acceso denegado» en toda la consola, y con razón.
  *
- * Administración SIN rol conserva las secciones antiguas, porque el servidor le conserva sus operaciones
- * (functions/src/admin/permisos.ts); las nuevas, no.
+ * Administración SIN rol conserva solo el Motor y Credits, porque el servidor le conserva esas operaciones antiguas
+ * (functions/src/admin/permisos.ts); todo lo nuevo exige un rol.
  */
 const PERMISO_DE_RUTA: Partial<Record<Ruta, readonly string[]>> = {
-  resumen: ['ai.read'],
-  credits: ['finance.read'],
   moderacion: ['moderation.read'],
-  operaciones: ['ops.read', 'ai.read', 'finance.read'],
+  comunidad: ['community.read'],
   cuentas: ['accounts.read'],
+  dinero: ['finance.read'],
+  gasto: ['finance.read'],
+  credits: ['finance.read'],
+  resumen: ['ai.read'],
+  operaciones: ['ops.read', 'ai.read', 'finance.read'],
+  titulares: ['community.read'],
   auditoria: ['audit.read'],
 };
-const RUTAS_ANTIGUAS: readonly Ruta[] = ['resumen', 'credits', 'moderacion'];
+const RUTAS_ANTIGUAS: readonly Ruta[] = ['resumen', 'credits'];
+const SOLO_CON_ROL: readonly Ruta[] = ['panorama', 'configuracion'];
 
 interface Identidad { rol?: string; permisos: readonly string[] }
 
 const puedeVer = (ruta: Ruta, { rol, permisos }: Identidad): boolean => {
-  if (!rol && RUTAS_ANTIGUAS.includes(ruta)) return true;
+  if (!rol) return RUTAS_ANTIGUAS.includes(ruta);
+  if (SOLO_CON_ROL.includes(ruta)) return true;
   const hacen = PERMISO_DE_RUTA[ruta];
   return !hacen || hacen.some((p) => permisos.includes(p));
 };
@@ -66,7 +79,7 @@ const puedeVer = (ruta: Ruta, { rol, permisos }: Identidad): boolean => {
 export type PuedeLeer = (permiso: string) => boolean;
 const lectorDe = ({ rol, permisos }: Identidad): PuedeLeer => (permiso) => !rol || permisos.includes(permiso);
 
-/** `#/dominios/c` es la ficha de un dominio; el resto, una sección. */
+/** `#/moderacion/POST.abc` abre un caso; el resto, una sección. Lo que no se reconoce cae en la portada. */
 const rutaDelHash = (): { ruta: Ruta; detalle?: string } => {
   const [h, detalle] = (typeof window === 'undefined' ? '' : window.location.hash).replace(/^#\/?/, '').split('/');
   return (RUTAS as string[]).includes(h) ? { ruta: h as Ruta, detalle } : { ruta: 'panorama' };
@@ -144,7 +157,10 @@ const Interior = ({ usuario, sesion, ruta: rutaPedida, detalle, identidad }: { u
   const { t } = useIdioma();
   const { rol, permisos } = identidad;
   const puedeLeer = lectorDe(identidad);
-  const ruta: Ruta = puedeVer(rutaPedida, identidad) ? rutaPedida : 'panorama';
+  const inicio: Ruta = RUTAS.find((r) => puedeVer(r, identidad)) ?? 'panorama';
+  const ruta: Ruta = puedeVer(rutaPedida, identidad) ? rutaPedida : inicio;
+  const seccion = seccionDe(ruta);
+  const subrutas = seccion.rutas.filter((r) => puedeVer(r, identidad));
   const [cajonAbierto, setCajonAbierto] = useState(false);
   const [contraido, setContraido] = useState(false);
   const botonDeMenu = useRef<HTMLButtonElement>(null);
@@ -203,19 +219,15 @@ const Interior = ({ usuario, sesion, ruta: rutaPedida, detalle, identidad }: { u
           </button>
         </div>
         <nav aria-label={t('admin.nav.menu')}>
-          {GRUPOS.map((grupo) => {
-            const rutas = grupo.rutas.filter((r) => puedeVer(r, identidad));
+          {SECCIONES.map((sec) => {
+            const rutas = sec.rutas.filter((r) => puedeVer(r, identidad));
             if (rutas.length === 0) return null;
+            const activa = sec.clave === seccion.clave;
             return (
-              <div key={grupo.clave} className="grupo" role="group" aria-label={t(`admin.nav.grupos.${grupo.clave}`)}>
-                <p className="grupo-titulo" aria-hidden="true">{t(`admin.nav.grupos.${grupo.clave}`)}</p>
-                {rutas.map((r) => (
-                  <a key={r} href={`#/${r}`} title={contraido ? t(`admin.nav.${r}`) : undefined} className={`enlace${r === ruta ? ' activo' : ''}`} aria-current={r === ruta ? 'page' : undefined} onClick={() => setCajonAbierto(false)}>
-                    <Icono nombre={ICONO_DE_RUTA[r]} />
-                    <span className="enlace-texto">{t(`admin.nav.${r}`)}</span>
-                  </a>
-                ))}
-              </div>
+              <a key={sec.clave} href={`#/${rutas[0]}`} title={contraido ? t(`admin.nav.secciones.${sec.clave}`) : undefined} className={`enlace${activa ? ' activo' : ''}`} aria-current={activa ? 'page' : undefined} onClick={() => setCajonAbierto(false)}>
+                <Icono nombre={sec.icono} />
+                <span className="enlace-texto">{t(`admin.nav.secciones.${sec.clave}`)}</span>
+              </a>
             );
           })}
         </nav>
@@ -231,7 +243,7 @@ const Interior = ({ usuario, sesion, ruta: rutaPedida, detalle, identidad }: { u
               {rol && <small>{t('admin.sesion.rol', { rol })}</small>}
             </div>
           </div>
-          <span className="insignia"><Icono nombre="candado" tamano={13} /><span className="enlace-texto">{t('admin.app.lectura')}</span></span>
+          <span className="insignia"><Icono nombre="candado" tamano={13} /><span className="enlace-texto">{t('admin.app.auditado')}</span></span>
           <div className="lateral-ajustes">
             <SelectorDeIdioma />
             <button type="button" className="boton" title={contraido ? t('admin.sesion.salir') : undefined} onClick={() => void sesion.salir()}>
@@ -242,13 +254,18 @@ const Interior = ({ usuario, sesion, ruta: rutaPedida, detalle, identidad }: { u
         </div>
       </aside>
       <main ref={principal} id="contenido" className="contenido" tabIndex={-1} inert={cajonAbierto}>
-        {ruta === 'panorama' && <Panorama uid={usuario.uid} puedeLeer={puedeLeer} permisos={permisos} rutas={RUTAS.filter((r) => r !== 'panorama' && puedeVer(r, identidad))} ocultas={RUTAS.filter((r) => !puedeVer(r, identidad))} rutaSinPermiso={rutaPedida !== ruta} />}
-        {ruta === 'dominios' && <Dominios id={detalle} rutas={RUTAS.filter((r) => puedeVer(r, identidad))} />}
-        {ruta === 'resumen' && <Resumen puedeLeer={puedeLeer} />}
+        {subrutas.length > 1 && <SubNavegacion etiqueta={t(`admin.nav.secciones.${seccion.clave}`)} activa={ruta} rutas={subrutas.map((r) => ({ ruta: r, texto: t(`admin.nav.${r}`) }))} />}
+        {ruta === 'panorama' && <Panorama permisos={permisos} rutaSinPermiso={rutaPedida !== ruta} />}
+        {ruta === 'moderacion' && <Moderacion casoId={detalle} permisos={permisos} />}
+        {ruta === 'comunidad' && <Comunidad />}
+        {ruta === 'cuentas' && <Cuentas permisos={permisos} />}
+        {ruta === 'dinero' && <Dinero />}
+        {ruta === 'gasto' && <GastoIa />}
         {ruta === 'credits' && <Credits puedeLeer={puedeLeer} />}
-        {ruta === 'moderacion' && <Moderacion />}
+        {ruta === 'resumen' && <Resumen puedeLeer={puedeLeer} />}
         {ruta === 'operaciones' && <Operaciones permisos={permisos} />}
-        {ruta === 'cuentas' && <Cuentas />}
+        {ruta === 'titulares' && <Titulares permisos={permisos} />}
+        {ruta === 'configuracion' && <Configuracion rol={rol} permisos={permisos} />}
         {ruta === 'auditoria' && <Auditoria />}
       </main>
     </div>

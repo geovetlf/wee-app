@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { ESTADOS_DE_CREACION, ESTADOS_DE_TRABAJO, EXPERIENCIAS_CON_SERVIDOR, NOMBRE_DE_EXPERIENCIA } from '../api/acciones';
-import { leerCola, leerCreaciones, leerGeneraciones, leerNoDisponibles, leerProducciones, leerReservas, leerTrabajos, leerUsoIa, type CreacionVista, type TrabajoVista } from '../api/operaciones';
+import { ESTADOS_DE_CREACION, ESTADOS_DE_TRABAJO, EXPERIENCIAS_CON_SERVIDOR } from '../api/acciones';
+import { leerCola, leerCreaciones, leerGeneraciones, leerNoDisponibles, leerReservas, leerTrabajos, leerUsoIa, type CreacionVista, type TrabajoVista } from '../api/operaciones';
 import { Cargable } from '../componentes/Cargable';
 import { BuscadorLocal, ListaPaginada, coincide, useListaPaginada } from '../componentes/Lista';
 import { Etiqueta, Filtros, Pestanas, Seccion, Selector, Tabla, useOrden, type Tono } from '../componentes/Piezas';
@@ -30,7 +30,8 @@ export const tonoDeOperacion = (e: string | undefined): Tono => {
   if (['failed', 'timed_out', 'FAILED'].includes(e)) return 'error';
   return 'neutro';
 };
-const nombreDeExperiencia = (e: string | undefined, nada: string): string => (e ? (NOMBRE_DE_EXPERIENCIA as Record<string, string>)[e] ?? e : nada);
+/** Ya no hay experiencias con nombre de marca: el id que guarda el servidor se enseña tal cual, como dato histórico. */
+const nombreDeExperiencia = (e: string | undefined, nada: string): string => e ?? nada;
 
 /** `atascado`: la tabla es de lo que no se mueve, y entonces cada fila dice si eso pide atención o no. */
 const TablaDeTrabajos = ({ items, atascado = false }: { items: TrabajoVista[]; atascado?: boolean }) => {
@@ -166,7 +167,7 @@ const Creaciones = () => {
   return (
     <Seccion titulo={t('admin.ops.creaciones')} ayuda={t('admin.ops.creacionesAyuda')} pie={<Procedencia fuente="opsAdmin.creaciones (creatorJobs)" estado={lista.estado} />}>
       <Filtros>
-        <Selector etiqueta={t('admin.ops.experiencia')} valor={experiencia} alCambiar={setExperiencia} todas={t('admin.ops.todas')} opciones={EXPERIENCIAS_CON_SERVIDOR.map((e) => ({ valor: e, texto: NOMBRE_DE_EXPERIENCIA[e] }))} />
+        <Selector etiqueta={t('admin.ops.experiencia')} valor={experiencia} alCambiar={setExperiencia} todas={t('admin.ops.todas')} opciones={EXPERIENCIAS_CON_SERVIDOR.map((e) => ({ valor: e, texto: e }))} />
         <Selector etiqueta={t('admin.ops.estado')} valor={filtro} alCambiar={setFiltro} todas={t('admin.ops.todos')} opciones={ESTADOS_DE_CREACION.map((e) => ({ valor: e, texto: estadoDe(e) }))} />
         <BuscadorLocal etiqueta={t('admin.ops.buscarCreacion')} valor={buscado} alCambiar={setBuscado} />
         {(experiencia || filtro || buscado) && <button type="button" className="boton discreto" onClick={() => { setExperiencia(''); setFiltro(''); setBuscado(''); }}>{t('admin.ops.limpiar')}</button>}
@@ -175,23 +176,6 @@ const Creaciones = () => {
         const visibles = items.filter((c) => coincide(buscado, c.id, c.cuenta));
         return visibles.length === 0 ? <p className="estado vacio">{t('admin.lista.sinCoincidencias')}</p> : <TablaDeCreaciones items={visibles} />;
       }} />
-    </Seccion>
-  );
-};
-
-const Producciones = () => {
-  const { t, fecha } = useIdioma();
-  const lista = useListaPaginada('opsAdmin.producciones', { limit: 25 }, leerProducciones);
-  const nada = t('admin.comun.sinDato');
-  return (
-    <Seccion titulo={t('admin.ops.producciones')} ayuda={t('admin.ops.produccionesAyuda')} pie={<Procedencia fuente="opsAdmin.producciones (productions)" estado={lista.estado} />}>
-      <ListaPaginada lista={lista} vacio={t('admin.ops.sinProducciones')} hijos={(items) => (
-        <Tabla cabeceras={[t('admin.ops.produccion'), t('admin.ops.estado'), t('admin.ops.actualizado'), t('admin.ops.cuenta')]}>
-          {items.map((x) => (
-            <tr key={x.id}><th scope="row" className="codigo">{x.id}</th><td><Etiqueta>{x.estado ?? nada}</Etiqueta></td><td>{fecha(x.actualizada)}</td><td className="codigo">{x.cuenta ?? nada}</td></tr>
-          ))}
-        </Tabla>
-      )} />
     </Seccion>
   );
 };
@@ -206,7 +190,7 @@ const Generaciones = ({ conCoste }: { conCoste: boolean }) => {
   return (
     <Seccion titulo={t('admin.ops.generaciones')} ayuda={conCoste ? t('admin.ops.costeNota') : undefined} pie={<Procedencia fuente="opsAdmin.generaciones (aiGenerations)" estado={lista.estado} />}>
       <Filtros>
-        <Selector etiqueta={t('admin.ops.experiencia')} valor={experiencia} alCambiar={setExperiencia} todas={t('admin.ops.todas')} opciones={EXPERIENCIAS_CON_SERVIDOR.map((e) => ({ valor: e, texto: NOMBRE_DE_EXPERIENCIA[e] }))} />
+        <Selector etiqueta={t('admin.ops.experiencia')} valor={experiencia} alCambiar={setExperiencia} todas={t('admin.ops.todas')} opciones={EXPERIENCIAS_CON_SERVIDOR.map((e) => ({ valor: e, texto: e }))} />
       </Filtros>
       <ListaPaginada lista={lista} vacio={t('admin.ops.sinGeneraciones')} hijos={(items) => (
         <Tabla ancha numericas={conCoste ? [5, 6, 7] : [5, 6]} cabeceras={[t('admin.ops.fecha'), t('admin.ops.experiencia'), t('admin.ops.capacidad'), t('admin.ops.proveedor'), t('admin.ops.estado'), t('admin.ops.duracionMs'), t('admin.ops.creditsCobrados'), ...(conCoste ? [t('admin.ops.costeUsd')] : [])]}>
@@ -264,11 +248,13 @@ const Reservas = () => {
 };
 
 /** Lo traduce la consola, por identificador; un identificador nuevo del servidor se enseña tal cual. */
-const FALTAN_CONOCIDOS = ['incidentes', 'guardian', 'saludPersistida', 'barrido', 'music', 'design', 'totalesDeCuentas', 'restricciones'];
+const FALTAN_CONOCIDOS = ['incidentes', 'guardian', 'saludPersistida', 'barrido', 'totalesDeCuentas', 'restricciones'];
+/** Lo que ya no existe en Weë (Music, Design): si el servidor antiguo aún lo lista, no se enseña como «pendiente». */
+const RETIRADOS = ['music', 'design'];
 
 const NoDisponible = () => {
   const { t } = useIdioma();
-  const { estado, recargar } = useAccion('opsAdmin.capacidades', undefined, leerNoDisponibles, (l) => l.length === 0);
+  const { estado, recargar } = useAccion('opsAdmin.capacidades', undefined, (c) => leerNoDisponibles(c).filter((x) => !RETIRADOS.includes(x.id)), (l) => l.length === 0);
   return (
     <Seccion titulo={t('admin.ops.noDisponible')} ayuda={t('admin.ops.noDisponibleAyuda')} pie={<Procedencia fuente="opsAdmin.capacidades" estado={estado} />}>
       <Cargable estado={estado} recargar={recargar} hijos={(l) => (
@@ -299,7 +285,7 @@ export const Operaciones = ({ permisos }: { permisos: readonly string[] }) => {
   const activa = elegida ?? opciones[0]?.clave ?? 'atencion';
   const conCoste = puede('finance.read');
   return (
-    <Vista titulo={t('admin.ops.titulo')} descripcion={t('admin.ops.descripcion')} dominios={['e', 'f', 'i', 'j', 'o']}>
+    <Vista titulo={t('admin.ops.titulo')} descripcion={t('admin.ops.descripcion')}>
       <Pestanas etiqueta={t('admin.ops.titulo')} opciones={opciones} activa={activa} alCambiar={setElegida}>
         <Si cond={activa === 'atencion'}>
           <CreacionesAtascadas />
@@ -308,7 +294,6 @@ export const Operaciones = ({ permisos }: { permisos: readonly string[] }) => {
         </Si>
         <Si cond={activa === 'creaciones'}>
           <Creaciones />
-          <Producciones />
         </Si>
         <Si cond={activa === 'motor'}>
           <Trabajos />

@@ -200,8 +200,8 @@ const Costes = () => {
 export const Credits = ({ puedeLeer }: { puedeLeer: (permiso: string) => boolean }) => {
   const { t } = useIdioma();
   return (
-    <Vista titulo={t('admin.credits.titulo')} descripcion={t('admin.credits.descripcion')} dominios={['c']}>
-      <Aviso titulo={t('admin.credits.recargasTitulo')}>{t('admin.credits.recargasTexto')}</Aviso>
+    <Vista titulo={t('admin.credits.titulo')} descripcion={t('admin.credits.descripcion')}>
+      <Aviso titulo={t('admin.credits.comprasTitulo')}>{t('admin.credits.comprasTexto')}</Aviso>
       <Totales />
       <ConsultaDeCuenta />
       <Reembolsadas />

@@ -1,23 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ACCIONES, NOMBRES_DE_ACCION } from './acciones';
+import { ACCIONES, ACCIONES_DE_ESCRITURA, NOMBRES_DE_ACCION } from './acciones';
 import { crearCliente } from './cliente';
 import { ErrorDeAdmin, clasificarError } from './errores';
 
 const ID_REPORTE = `rep_${'a'.repeat(32)}`;
 
 describe('la lista permitida de acciones', () => {
-  it('son exactamente estas: todas de lectura', () => {
+  it('son exactamente estas, y la única que escribe es decidir un caso', () => {
     expect([...NOMBRES_DE_ACCION].sort()).toEqual([
-      'accountsAdmin.buscar', 'creditsAdmin.balance', 'creditsAdmin.costs', 'creditsAdmin.failed', 'creditsAdmin.stats', 'creditsAdmin.userHistory',
+      'accountsAdmin.buscar', 'accountsAdmin.perfil',
+      'consolaAdmin.comunidad.resumen', 'consolaAdmin.config.puertas', 'consolaAdmin.cuentas.revelarVinculo', 'consolaAdmin.dinero.resumen', 'consolaAdmin.ia.gasto',
+      'consolaAdmin.moderacion.caso', 'consolaAdmin.moderacion.cola', 'consolaAdmin.moderacion.decidir', 'consolaAdmin.moderacion.metricas', 'consolaAdmin.moderacion.sugerir',
+      'creditsAdmin.balance', 'creditsAdmin.costs', 'creditsAdmin.failed', 'creditsAdmin.stats', 'creditsAdmin.userHistory',
       'engineAdmin.status', 'moderationAdmin.history', 'moderationAdmin.list',
-      'opsAdmin.atascados', 'opsAdmin.auditoria', 'opsAdmin.capacidades', 'opsAdmin.cola', 'opsAdmin.creaciones', 'opsAdmin.creacionesAtascadas', 'opsAdmin.generaciones', 'opsAdmin.producciones', 'opsAdmin.quienSoy', 'opsAdmin.reservas', 'opsAdmin.trabajos', 'opsAdmin.usoIa',
+      'opsAdmin.atascados', 'opsAdmin.auditoria', 'opsAdmin.capacidades', 'opsAdmin.cola', 'opsAdmin.creaciones', 'opsAdmin.creacionesAtascadas', 'opsAdmin.generaciones', 'opsAdmin.quienSoy', 'opsAdmin.reservas', 'opsAdmin.trabajos', 'opsAdmin.usoIa',
     ]);
+    expect(ACCIONES_DE_ESCRITURA).toEqual(['consolaAdmin.moderacion.decidir']);
   });
 
-  it('ninguna es de escritura', () => {
+  it('ninguna de las escrituras antiguas (motor, costes, Credits, revisión antigua) está', () => {
     const prohibidas = ['seedDefaults', 'setProvider', 'setRouting', 'setSettings', 'resetHealth', 'setCost', 'review', 'grant', 'refund'];
     for (const a of Object.values(ACCIONES)) expect(prohibidas).not.toContain(a.accion);
-    expect(new Set(Object.values(ACCIONES).map((a) => a.callable))).toEqual(new Set(['engineAdmin', 'creditsAdmin', 'moderationAdmin', 'opsAdmin', 'accountsAdmin']));
+    expect(new Set(Object.values(ACCIONES).map((a) => a.callable))).toEqual(new Set(['engineAdmin', 'creditsAdmin', 'moderationAdmin', 'opsAdmin', 'accountsAdmin', 'consolaAdmin']));
   });
 });
 

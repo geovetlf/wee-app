@@ -1,4 +1,4 @@
-import { ACCIONES, ESTADOS_DE_CREACION, ESTADOS_DE_REPORTE, ESTADOS_DE_TRABAJO, EXPERIENCIAS_CON_SERVIDOR, FORMA_DE_ID_DE_REPORTE, LIMITE_MAXIMO, NombreDeAccion, ParametrosPorAccion } from './acciones';
+import { ACCIONES, DECISIONES_DE_MODERACION, FORMA_DE_CASO, MOTIVOS_DE_REVELACION, ESTADOS_DE_CREACION, ESTADOS_DE_REPORTE, ESTADOS_DE_TRABAJO, EXPERIENCIAS_CON_SERVIDOR, FORMA_DE_ID_DE_REPORTE, LIMITE_MAXIMO, NombreDeAccion, ParametrosPorAccion } from './acciones';
 import { ErrorDeAdmin, clasificarError } from './errores';
 
 /*
@@ -43,8 +43,49 @@ const validar = (nombre: string, valor: unknown): unknown => {
       return limpio;
     }
     case 'numeroDeCuenta': {
-      if (typeof valor !== 'string' || !/^[\d\s.-]{9,15}$/.test(valor)) throw argumentoInvalido('numeroDeCuenta');
+      /* 12 dígitos (…00 cuenta, …01 Real, …02 Weë, …03+ Páginas), 10 (la base) o los 9 antiguos; con espacios o `·`. */
+      if (typeof valor !== 'string' || !/^[\d\s.·-]{9,18}$/.test(valor)) throw argumentoInvalido('numeroDeCuenta');
+      const digitos = valor.replace(/[^\d]/g, '');
+      if (![9, 10, 12].includes(digitos.length)) throw argumentoInvalido('numeroDeCuenta');
+      return digitos;
+    }
+    case 'mes': {
+      if (typeof valor !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(valor)) throw argumentoInvalido('mes');
       return valor;
+    }
+    case 'casoId': {
+      if (typeof valor !== 'string' || !FORMA_DE_CASO.test(valor)) throw argumentoInvalido('casoId');
+      return valor;
+    }
+    case 'decision': {
+      if (typeof valor !== 'string' || !(DECISIONES_DE_MODERACION as readonly string[]).includes(valor)) throw argumentoInvalido('decision');
+      return valor;
+    }
+    case 'motivo': {
+      /* El motivo de una decisión (texto, 5–500) o el de una revelación (lista cerrada). */
+      if (typeof valor !== 'string') throw argumentoInvalido('motivo');
+      const limpio = valor.trim();
+      if ((MOTIVOS_DE_REVELACION as readonly string[]).includes(limpio)) return limpio;
+      if (limpio.length < 5 || limpio.length > 500) throw argumentoInvalido('motivo');
+      return limpio;
+    }
+    case 'detalle': {
+      if (typeof valor !== 'string' || valor.trim().length < 10 || valor.trim().length > 300) throw argumentoInvalido('detalle');
+      return valor.trim();
+    }
+    case 'contarFalta': {
+      if (typeof valor !== 'boolean') throw argumentoInvalido('contarFalta');
+      return valor;
+    }
+    case 'perfilId': {
+      if (typeof valor !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(valor.trim())) throw argumentoInvalido('perfilId');
+      return valor.trim();
+    }
+    case 'usuario': {
+      if (typeof valor !== 'string') throw argumentoInvalido('usuario');
+      const limpio = valor.trim().replace(/^@/, '');
+      if (!/^[A-Za-z0-9_.]{1,40}$/.test(limpio)) throw argumentoInvalido('usuario');
+      return limpio;
     }
     case 'estado': {
       if (typeof valor !== 'string' || !([...ESTADOS_DE_TRABAJO, ...ESTADOS_DE_CREACION] as readonly string[]).includes(valor)) throw argumentoInvalido('estado');
@@ -87,6 +128,14 @@ export const crearCliente = (invocar: Invocador): ClienteDeAdmin => ({
     }
     if ((definicion.parametros as readonly string[]).some((p) => p === 'userId' || p === 'reportId') && datos.userId === undefined && datos.reportId === undefined) {
       throw argumentoInvalido('falta-identificador');
+    }
+    /* Las acciones sobre un caso no salen sin su caso; una decisión, tampoco sin motivo. */
+    if (accion === 'consolaAdmin.moderacion.caso' || accion === 'consolaAdmin.moderacion.decidir' || accion === 'consolaAdmin.moderacion.sugerir') {
+      if (datos.casoId === undefined) throw argumentoInvalido('falta-caso');
+    }
+    if (accion === 'consolaAdmin.moderacion.decidir' && (datos.decision === undefined || datos.motivo === undefined)) throw argumentoInvalido('falta-motivo');
+    if (accion === 'consolaAdmin.cuentas.revelarVinculo' && (datos.motivo === undefined || datos.detalle === undefined || (datos.perfilId === undefined && datos.casoId === undefined))) {
+      throw argumentoInvalido('falta-motivo');
     }
     datos.action = definicion.accion;
 

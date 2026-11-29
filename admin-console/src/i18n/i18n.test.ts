@@ -2,11 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { crearTraductor } from '../../../i18n/traducir';
-import { ESTADOS_DE_REPORTE } from '../api/acciones';
+import { DECISIONES_DE_MODERACION, ESTADOS_DE_REPORTE, GRAVEDADES, MOTIVOS_DE_DENUNCIA, MOTIVOS_DE_REVELACION } from '../api/acciones';
 import type { TipoDeError } from '../api/errores';
-import { DICCIONARIOS_DE_LA_CONSOLA } from './i18n';
-import { en } from './en';
-import { es } from './es';
+import { DICCIONARIOS_DE_LA_CONSOLA, EN_COMPLETO as en, ES_COMPLETO as es } from './i18n';
 
 const aplanar = (nodo: unknown, prefijo = ''): string[] =>
   typeof nodo === 'string' ? [prefijo] : Object.entries(nodo as Record<string, unknown>).flatMap(([k, v]) => aplanar(v, prefijo ? `${prefijo}.${k}` : k));
@@ -41,7 +39,12 @@ describe('i18n de la consola', () => {
     const esperadas = [
       ...tipos.map((t) => `admin.errores.${t}`),
       ...ESTADOS_DE_REPORTE.map((s) => `admin.moderacion.estados.${s}`),
-      ...['panorama', 'resumen', 'credits', 'moderacion', 'operaciones', 'cuentas', 'auditoria'].map((r) => `admin.nav.${r}`),
+      ...['panorama', 'moderacion', 'comunidad', 'cuentas', 'dinero', 'gasto', 'credits', 'resumen', 'operaciones', 'titulares', 'configuracion', 'auditoria'].map((r) => `admin.nav.${r}`),
+      ...['panorama', 'moderacion', 'comunidad', 'dinero', 'titulares', 'configuracion', 'auditoria'].map((r) => `admin.nav.secciones.${r}`),
+      ...MOTIVOS_DE_DENUNCIA.map((m) => `admin.moderacion.motivos.${m}`),
+      ...GRAVEDADES.map((g) => `admin.moderacion.gravedad.${g}`),
+      ...DECISIONES_DE_MODERACION.flatMap((d) => [`admin.moderacion.decisiones.${d}`, `admin.moderacion.decisionesAyuda.${d}`]),
+      ...MOTIVOS_DE_REVELACION.map((m) => `admin.cuentas.motivos.${m}`),
       'admin.idioma.es', 'admin.idioma.en',
       'admin.arranque.proyectoNoDemo', 'admin.arranque.hostNoLocal', 'admin.arranque.puertoInvalido',
       'admin.login.errorCredenciales', 'admin.login.errorDemasiados', 'admin.login.errorRed', 'admin.login.errorOtro',

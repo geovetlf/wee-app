@@ -89,19 +89,52 @@ const PAQUETES_PERMITIDOS = [/^react$/, /^react-dom(\/client)?$/, /^react\/jsx-r
 }
 
 /* ── 4 y 5 · la lista permitida ─────────────────────────────────────────── */
-/* Las 8 de la Unidad 1 y las de lectura de `opsAdmin` y `accountsAdmin` (functions/src/admin). Ninguna escribe. */
+/*
+ * Las 8 de la Unidad 1, las de lectura de `opsAdmin` y `accountsAdmin` y las de `consolaAdmin` (consola v2). La ÚNICA que
+ * escribe en Weë es `consolaAdmin.moderacion.decidir` (con permiso por decisión, motivo y auditoría en la misma
+ * transacción); `cuentas.revelarVinculo` es una lectura auditada con motivo, solo del dueño.
+ */
 const ESPERADAS = [
-  'accountsAdmin.buscar', 'creditsAdmin.balance', 'creditsAdmin.costs', 'creditsAdmin.failed', 'creditsAdmin.stats', 'creditsAdmin.userHistory',
-      'engineAdmin.status', 'moderationAdmin.history', 'moderationAdmin.list',
-      'opsAdmin.atascados', 'opsAdmin.auditoria', 'opsAdmin.capacidades', 'opsAdmin.cola', 'opsAdmin.creaciones', 'opsAdmin.creacionesAtascadas', 'opsAdmin.generaciones', 'opsAdmin.producciones', 'opsAdmin.quienSoy', 'opsAdmin.reservas', 'opsAdmin.trabajos', 'opsAdmin.usoIa',
+  'accountsAdmin.buscar',
+  'accountsAdmin.perfil',
+  'consolaAdmin.comunidad.resumen',
+  'consolaAdmin.config.puertas',
+  'consolaAdmin.cuentas.revelarVinculo',
+  'consolaAdmin.dinero.resumen',
+  'consolaAdmin.ia.gasto',
+  'consolaAdmin.moderacion.caso',
+  'consolaAdmin.moderacion.cola',
+  'consolaAdmin.moderacion.decidir',
+  'consolaAdmin.moderacion.metricas',
+  'consolaAdmin.moderacion.sugerir',
+  'creditsAdmin.balance',
+  'creditsAdmin.costs',
+  'creditsAdmin.failed',
+  'creditsAdmin.stats',
+  'creditsAdmin.userHistory',
+  'engineAdmin.status',
+  'moderationAdmin.history',
+  'moderationAdmin.list',
+  'opsAdmin.atascados',
+  'opsAdmin.auditoria',
+  'opsAdmin.capacidades',
+  'opsAdmin.cola',
+  'opsAdmin.creaciones',
+  'opsAdmin.creacionesAtascadas',
+  'opsAdmin.generaciones',
+  'opsAdmin.quienSoy',
+  'opsAdmin.reservas',
+  'opsAdmin.trabajos',
+  'opsAdmin.usoIa',
 ];
 {
   const acciones = sinComentarios(leer(path.join(SRC, 'api/acciones.ts')));
-  const pares = [...acciones.matchAll(/'(\w+\.\w+)':\s*\{\s*callable:\s*'(\w+)',\s*accion:\s*'(\w+)'/g)];
+  const pares = [...acciones.matchAll(/'(\w+\.[\w.]+)':\s*\{\s*callable:\s*'(\w+)',\s*accion:\s*'([\w.]+)'/g)];
   const claves = pares.map((m) => m[1]).sort();
-  check('4a. la lista permitida es exactamente esta, toda de lectura', JSON.stringify(claves) === JSON.stringify(ESPERADAS), claves.join(','));
+  check('4a. la lista permitida es exactamente esta (una sola escritura: decidir un caso)', JSON.stringify(claves) === JSON.stringify(ESPERADAS), claves.join(','));
   check('4b. cada clave es «callable.accion» de verdad', pares.every((m) => m[1] === `${m[2]}.${m[3]}`));
-  check('4c. solo estas cinco callables', JSON.stringify([...new Set(pares.map((m) => m[2]))].sort()) === JSON.stringify(['accountsAdmin', 'creditsAdmin', 'engineAdmin', 'moderationAdmin', 'opsAdmin']));
+  check('4c. solo estas seis callables', JSON.stringify([...new Set(pares.map((m) => m[2]))].sort()) === JSON.stringify(['accountsAdmin', 'consolaAdmin', 'creditsAdmin', 'engineAdmin', 'moderationAdmin', 'opsAdmin']));
+  check('4c2. la única escritura declarada es decidir un caso', /ACCIONES_DE_ESCRITURA[^=]*=\s*\['consolaAdmin\.moderacion\.decidir'\]/.test(acciones));
   const conHttps = CODIGO_DE_LA_APP.filter((p) => /httpsCallable\s*\(/.test(sinComentarios(leer(p)))).map(rel);
   check('4d. httpsCallable solo está en firebase.ts', conHttps.join() === 'admin-console/src/firebase.ts', conHttps.join());
 

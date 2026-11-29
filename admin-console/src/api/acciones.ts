@@ -26,13 +26,27 @@ export const ACCIONES = {
   'opsAdmin.cola': { callable: 'opsAdmin', accion: 'cola', parametros: ['limit', 'cursor'] },
   'opsAdmin.creaciones': { callable: 'opsAdmin', accion: 'creaciones', parametros: ['experiencia', 'estado', 'limit', 'cursor'] },
   'opsAdmin.creacionesAtascadas': { callable: 'opsAdmin', accion: 'creacionesAtascadas', parametros: ['minutos', 'limit', 'cursor'] },
-  'opsAdmin.producciones': { callable: 'opsAdmin', accion: 'producciones', parametros: ['limit', 'cursor'] },
   'opsAdmin.generaciones': { callable: 'opsAdmin', accion: 'generaciones', parametros: ['experiencia', 'limit', 'cursor'] },
   'opsAdmin.usoIa': { callable: 'opsAdmin', accion: 'usoIa', parametros: ['dia'] },
   'opsAdmin.reservas': { callable: 'opsAdmin', accion: 'reservas', parametros: ['minutos', 'limit', 'cursor'] },
   'opsAdmin.auditoria': { callable: 'opsAdmin', accion: 'auditoria', parametros: ['limit'] },
   'accountsAdmin.buscar': { callable: 'accountsAdmin', accion: 'buscar', parametros: ['uid', 'numeroDeCuenta'] },
+  'accountsAdmin.perfil': { callable: 'accountsAdmin', accion: 'perfil', parametros: ['perfilId', 'usuario'] },
+  /* Consola v2 (functions/src/admin/consola): agregados, moderación con decisión y la revelación del dueño. */
+  'consolaAdmin.dinero.resumen': { callable: 'consolaAdmin', accion: 'dinero.resumen', parametros: [] },
+  'consolaAdmin.ia.gasto': { callable: 'consolaAdmin', accion: 'ia.gasto', parametros: ['mes'] },
+  'consolaAdmin.comunidad.resumen': { callable: 'consolaAdmin', accion: 'comunidad.resumen', parametros: [] },
+  'consolaAdmin.config.puertas': { callable: 'consolaAdmin', accion: 'config.puertas', parametros: [] },
+  'consolaAdmin.moderacion.cola': { callable: 'consolaAdmin', accion: 'moderacion.cola', parametros: [] },
+  'consolaAdmin.moderacion.caso': { callable: 'consolaAdmin', accion: 'moderacion.caso', parametros: ['casoId'] },
+  'consolaAdmin.moderacion.decidir': { callable: 'consolaAdmin', accion: 'moderacion.decidir', parametros: ['casoId', 'decision', 'motivo', 'contarFalta'] },
+  'consolaAdmin.moderacion.metricas': { callable: 'consolaAdmin', accion: 'moderacion.metricas', parametros: [] },
+  'consolaAdmin.moderacion.sugerir': { callable: 'consolaAdmin', accion: 'moderacion.sugerir', parametros: ['casoId'] },
+  'consolaAdmin.cuentas.revelarVinculo': { callable: 'consolaAdmin', accion: 'cuentas.revelarVinculo', parametros: ['perfilId', 'casoId', 'motivo', 'detalle'] },
 } as const;
+
+/** Las únicas acciones que ESCRIBEN algo en Weë (además de la constancia). La consola pide confirmación y motivo antes. */
+export const ACCIONES_DE_ESCRITURA: readonly NombreDeAccion[] = ['consolaAdmin.moderacion.decidir'];
 
 export type NombreDeAccion = keyof typeof ACCIONES;
 
@@ -57,21 +71,41 @@ export interface ParametrosPorAccion {
   'opsAdmin.cola': { limit?: number; cursor?: string };
   'opsAdmin.creaciones': { experiencia?: string; estado?: string; limit?: number; cursor?: string };
   'opsAdmin.creacionesAtascadas': { minutos?: number; limit?: number; cursor?: string };
-  'opsAdmin.producciones': { limit?: number; cursor?: string };
   'opsAdmin.generaciones': { experiencia?: string; limit?: number; cursor?: string };
   'opsAdmin.usoIa': { dia?: string };
   'opsAdmin.reservas': { minutos?: number; limit?: number; cursor?: string };
   'opsAdmin.auditoria': { limit?: number };
   'accountsAdmin.buscar': { uid?: string; numeroDeCuenta?: string };
+  'accountsAdmin.perfil': { perfilId?: string; usuario?: string };
+  'consolaAdmin.dinero.resumen': undefined;
+  'consolaAdmin.ia.gasto': { mes?: string } | undefined;
+  'consolaAdmin.comunidad.resumen': undefined;
+  'consolaAdmin.config.puertas': undefined;
+  'consolaAdmin.moderacion.cola': undefined;
+  'consolaAdmin.moderacion.caso': { casoId: string };
+  'consolaAdmin.moderacion.decidir': { casoId: string; decision: DecisionDeModeracion; motivo: string; contarFalta?: boolean };
+  'consolaAdmin.moderacion.metricas': undefined;
+  'consolaAdmin.moderacion.sugerir': { casoId: string };
+  'consolaAdmin.cuentas.revelarVinculo': { perfilId?: string; casoId?: string; motivo: MotivoDeRevelacion; detalle: string };
 }
+
+export const DECISIONES_DE_MODERACION = ['mantener', 'ocultar', 'retirar', 'restaurar'] as const;
+export type DecisionDeModeracion = (typeof DECISIONES_DE_MODERACION)[number];
+export const MOTIVOS_DE_REVELACION = ['caso-de-moderacion', 'peticion-legal', 'seguridad', 'soporte-a-la-persona'] as const;
+export type MotivoDeRevelacion = (typeof MOTIVOS_DE_REVELACION)[number];
+/** Los 14 motivos de denuncia (10 de producción + 4 del PR #50). Sus textos, en `admin.moderacion.motivos.*`. */
+export const MOTIVOS_DE_DENUNCIA = ['MINOR_SAFETY', 'SELF_HARM', 'VIOLENCE', 'ILLEGAL_CONTENT', 'SEXUAL_CONTENT', 'HATE', 'HARASSMENT', 'SCAM', 'INTELLECTUAL_PROPERTY', 'IMPERSONATION', 'RESTRICTED_GOODS', 'FALSE_INFORMATION', 'SPAM', 'OTHER'] as const;
+export const GRAVEDADES = ['critica', 'alta', 'media', 'baja'] as const;
+export type Gravedad = (typeof GRAVEDADES)[number];
+export const FORMA_DE_CASO = /^[A-Z]{2,12}\.[A-Za-z0-9_-]{1,128}$/;
 
 export const ESTADOS_DE_TRABAJO = ['queued', 'running', 'waiting', 'cancel_requested', 'completed', 'failed', 'timed_out', 'cancelled'] as const;
 export const ESTADOS_DE_CREACION = ['asking', 'planned', 'running', 'done', 'failed', 'cancelled'] as const;
-/** Las experiencias con rastro en el servidor. Design y Music no están: no tienen operaciones que mirar. */
+/**
+ * Los identificadores de experiencia que el servidor todavía guarda en `creatorJobs`/`aiGenerations`. Ya no hay
+ * experiencias con nombre propio (WeëAI = Imagen · Vídeo corto · Editar mi foto, más las sorpresas): se enseñan como
+ * «id histórico», sin marca, solo para filtrar el registro técnico.
+ */
 export const EXPERIENCIAS_CON_SERVIDOR = ['studio', 'photo', 'writer', 'beauty', 'chef', 'home', 'business', 'travel', 'brain'] as const;
-/** Los nombres de Weë son marca: se escriben igual en todos los idiomas. */
-export const NOMBRE_DE_EXPERIENCIA: Record<(typeof EXPERIENCIAS_CON_SERVIDOR)[number], string> = {
-  studio: 'Weë Studio', photo: 'Weë Photo', writer: 'Weë Writer', beauty: 'Weë Beauty', chef: 'Weë Chef', home: 'Weë Home', business: 'Weë Business', travel: 'Weë Travel', brain: 'Weë Brain',
-};
 export const LIMITE_MAXIMO = 50;
 export const FORMA_DE_ID_DE_REPORTE = /^rep_[0-9a-f]{32}$/;

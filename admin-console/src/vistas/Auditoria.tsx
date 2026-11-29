@@ -120,7 +120,7 @@ const Entradas = () => {
 export const Auditoria = () => {
   const { t } = useIdioma();
   return (
-    <Vista titulo={t('admin.auditoria.titulo')} descripcion={t('admin.auditoria.descripcion')} dominios={['l']}>
+    <Vista titulo={t('admin.auditoria.titulo')} descripcion={t('admin.auditoria.descripcion')}>
       <Entradas />
     </Vista>
   );

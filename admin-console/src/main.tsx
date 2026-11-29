@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './estilos.css';
+import './estilos-v2.css';
 import { App, PantallaDeArranqueRechazado } from './App';
 import { crearCliente } from './api/cliente';
 import { resolverEntorno } from './config/entorno';
