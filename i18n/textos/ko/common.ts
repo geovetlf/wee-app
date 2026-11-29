@@ -20,6 +20,7 @@ export const common: typeof import('../es/common').common = {
   send: '보내기',
   share: '공유',
   retry: '다시 시도해 주세요',
+  mediaUnavailable: '이 파일을 사용할 수 없습니다',
   loading: '불러오는 중…',
   error: '오류',
   somethingWentWrong: '문제가 생겼어요',
@@ -38,4 +39,5 @@ export const common: typeof import('../es/common').common = {
   postsCount_one: '게시물 {{cantidad}}개',
   postsCount_other: '게시물 {{cantidad}}개',
   someone: '사용자',
+  labelValue: '{{etiqueta}}: {{valor}}',
 };

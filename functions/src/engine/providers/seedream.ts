@@ -156,15 +156,20 @@ export const seedreamAdapter: ProviderAdapter = {
      *
      * Se lee UNA sola vez aunque se pidan varias imágenes.
      */
+    const incrustar = async (url: string): Promise<string> => {
+      if (url.startsWith('data:')) return url;
+      const file = await readImage(url, 'seedream');
+      return toDataUri({ ...file, contentType: file.contentType.toLowerCase() });
+    };
     const imageUrl = String(input.imageUrl ?? '');
-    let image = '';
-    if (imageUrl) {
-      if (imageUrl.startsWith('data:')) image = imageUrl;
-      else {
-        const file = await readImage(imageUrl, 'seedream');
-        image = toDataUri({ ...file, contentType: file.contentType.toLowerCase() });
-      }
-    }
+    /*
+     * Varias imágenes de entrada (WITE: la foto de la persona + el retrato de su personaje). La API oficial admite en
+     * `image` una cadena o una LISTA de imágenes (multi-referencia de Seedream 4.0/5.0, docs.byteplus.com/en/docs/
+     * ModelArk/1541523); la instrucción las nombra en orden («image 1», «image 2»). Con una sola, viaja como siempre.
+     */
+    const extras = Array.isArray(input.imageUrls) ? (input.imageUrls as unknown[]).filter((u): u is string => typeof u === 'string' && !!u).slice(0, 9) : [];
+    const entradas = await Promise.all([imageUrl, ...extras].filter(Boolean).map(incrustar));
+    const image: string | string[] = entradas.length > 1 ? entradas : (entradas[0] ?? '');
 
     const urls: string[] = [];
     /** Uso que informa BytePlus. Solo se registra: no se usa para cobrar. */
@@ -182,7 +187,9 @@ export const seedreamAdapter: ProviderAdapter = {
           size: sizeFor(model.id, String(input.aspectRatio ?? aspectFromOutput(input) ?? '1:1'), typeof input.resolution === 'string' ? input.resolution : undefined),
           response_format: 'url',
           watermark: false,
-          ...(image ? { image } : {}),
+          ...(image.length ? { image } : {}),
+          /* Con varias entradas, UNA sola imagen de salida (no una serie). */
+          ...(Array.isArray(image) ? { sequential_image_generation: 'disabled' } : {}),
           ...(input.transparent && supportsAlpha(model.id) ? { background: 'transparent', output_format: 'png' } : {}),
         },
       });

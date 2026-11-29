@@ -153,8 +153,16 @@ console.log('\n── B · El botón de aceptar del perfil ajeno ──');
    * 14 · NO SE AÑADIÓ NINGUNA ETIQUETA NUEVA. El perfil tenía tres y sigue
    * teniendo tres: las dos de ËContact y la del botón de estado.
    */
-  check('14) el perfil sigue teniendo exactamente tres etiquetas de accesibilidad',
-    (PERFIL_CRUDO.match(/accessibilityLabel=/g) || []).length === 3
+  /*
+   * Después llegaron DOS más, las del menú ⋯ y el desbloqueo (moderación de Apple: bloquear y
+   * denunciar desde el perfil ajeno). Son cinco, y las dos nuevas también piden su clave.
+   */
+  /* + coordinación UX (2026-11-28): las dos flechas de volver del perfil ajeno, que no tenían nombre, lo tienen (common.back). Siete. */
+  check('14) el perfil tiene exactamente siete etiquetas de accesibilidad: las tres de siempre, las dos de moderación y las dos de volver',
+    (PERFIL_CRUDO.match(/accessibilityLabel=/g) || []).length === 7
+    && (PERFIL.match(/accessibilityLabel=\{t\('common\.back'\)\}/g) || []).length === 2
+    && /accessibilityLabel=\{t\('wall\.moreOptions'\)\}/.test(PERFIL)
+    && /accessibilityLabel=\{t\('moderation\.unblock'\)\}/.test(PERFIL)
     && (PERFIL_CRUDO.match(/accessibilityHint=/g) || []).length === 0);
   check('14) y las tres siguen saliendo de donde las dejó la fase 5I',
     /accessibilityLabel=\{t\('econtact\.acceptLabel', \{ lista: nombreLista \}\)\}/.test(PERFIL)

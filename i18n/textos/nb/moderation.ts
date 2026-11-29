@@ -1,0 +1,53 @@
+/*
+ * NORUEGO BOKMÅL — Moderación: denunciar algo —una publicación, un comentario, un perfil— desde cualquier sitio de Weë.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila.
+ * Los motivos son categorías en lenguaje normal, no términos legales. La confirmación
+ * dice solo que el reporte se RECIBIÓ.
+ */
+export const moderation: typeof import('../es/moderation').moderation = {
+  report: 'Rapporter',
+  subtitle: 'Fortell oss hva som er galt med dette innholdet.',
+  chooseReason: 'Velg en årsak',
+  send: 'Send rapport',
+  sending: 'Sender rapport…',
+  reasonSpam: 'Spam',
+  reasonHarassment: 'Trakassering eller mobbing',
+  reasonHate: 'Hat eller diskriminering',
+  reasonSexual: 'Seksuelt innhold',
+  reasonViolence: 'Vold',
+  reasonScam: 'Svindel eller bedrageri',
+  reasonImpersonation: 'Utgir seg for å være noen andre',
+  reasonIllegal: 'Ulovlig innhold',
+  reasonSelfHarm: 'Selvskading eller selvmord',
+  reasonOther: 'Annen årsak',
+  successTitle: 'Rapport mottatt',
+  successBody: 'Takk for at du hjelper oss å holde Weë trygt.',
+  duplicateTitle: 'Du har allerede rapportert dette',
+  duplicateBody: 'Vi har allerede mottatt rapporten din om dette innholdet.',
+  errorTitle: 'Vi kunne ikke sende rapporten din.',
+  errorBody: 'Prøv igjen.',
+  errorOffline: 'Ingen tilkobling. Prøv igjen.',
+  errorRateLimited: 'Du har sendt mange rapporter på rad. Prøv igjen senere.',
+  errorUnavailable: 'Dette innholdet er ikke lenger tilgjengelig.',
+  block: 'Blokker',
+  unblock: 'Opphev blokkering',
+  blockTitle: 'Vil du blokkere {{nombre}}?',
+  blockBody: 'Du ser ikke lenger innleggene, kommentarene, Weëls og meldingene til denne personen på kontoen din, uansett hvilken av profilene dine du bruker. Personen får ikke beskjed, og du kan oppheve blokkeringen når du vil.',
+  blockedNotice: 'Du har blokkert denne personen: du ser ikke det personen legger ut, eller meldingene fra personen.',
+  blockFailed: 'Vi fikk ikke fullført blokkeringen. Prøv igjen.',
+  reasonMinor: 'Involverer eller setter en mindreårig i fare',
+  reasonRestrictedGoods: 'Salg av narkotika, våpen eller andre forbudte varer',
+  reasonFalseInfo: 'Falsk eller villedende informasjon',
+  reasonIntellectualProperty: 'Bruker en annens verk eller varemerke uten tillatelse',
+  hintMinor: 'Hvis en mindreårig er i fare akkurat nå, kontakt også myndighetene i landet ditt.',
+  hintSelfHarm: 'Hvis noen er i fare akkurat nå, ring også nødetatene i landet ditt.',
+  hintIntellectualProperty: 'For musikk, videoer, bilder eller varemerker som brukes uten tillatelse. Den som har rettighetene, kan be om at det fjernes.',
+  hide: 'Dette vil jeg ikke se',
+  hideHint: 'Skjult bare for deg. Ingen blir varslet.',
+  hiddenNotice: 'Du ser ikke dette innlegget lenger.',
+  undoHide: 'Angre',
+  hideFailed: 'Vi klarte ikke å skjule det. Prøv igjen.',
+  hideSection: 'Skjul seksjonen {{seccion}}',
+  sectionHidden: 'Du ser ikke lenger overskrifter fra {{seccion}}. Du kan endre dette under {{ajustes}}.',
+};

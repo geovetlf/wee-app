@@ -66,11 +66,15 @@ check('8) nivel 2, en su propio job: las suites de emulador con Java 21',
 check('9) cada job comprueba primero que el entorno no trae nada real',
   (sinComentarios.match(/node scripts\/ci-sin-secretos\.mjs/g) || []).length === 4);
 const nivel3 = sinComentarios.slice(sinComentarios.indexOf('nivel-3:'));
-const POLITICAS = ['escaneo-secretos', 'guardia-claude', 'entrega-configuracion', 'produccion-mapa', 'despliegue-workflow', 'rotacion-secretos', 'emulador-aislado', 'ci-workflow', 'credits-cliente-cerrado', 'integracion-preparada', 'capacidades-conservadas', 'wif-verificar', 'proteccion-github', 'app-check',
+const POLITICAS = ['escaneo-secretos', 'guardia-claude', 'guardia-vigente', 'guardia-rodeos', 'entrega-configuracion', 'produccion-mapa', 'despliegue-workflow', 'rotacion-secretos', 'emulador-aislado', 'ci-workflow', 'credits-cliente-cerrado', 'integracion-preparada', 'capacidades-conservadas', 'wif-verificar', 'proteccion-github', 'app-check',
   /* revisión post-auditoría 2026-10-01: las cabeceras de seguridad y el revisor determinista */
   'cabeceras-seguridad', 'revision-detectores', 'revision-baseline', 'revision-revisores',
   /* F2: el eval-gate (el router no regresa frente a su baseline), el registro de dominios del Eval Engine y el corredor real (evalRun) sobre el motor común */
-  'evals-router', 'evals-gobernanza', 'evals-dominios', 'evals-presupuesto', 'evals-corredor'];
+  'evals-router', 'evals-gobernanza', 'evals-dominios', 'evals-presupuesto', 'evals-corredor',
+  /* WEE Motor Guardian, fase 1: el Build Guardian en modo bloqueante (un CRITICAL de la política hace fallar el nivel 3) y sus hooks */
+  'guardian-bloqueante', 'guardian-hooks',
+  /* Línea A: el Guardian de la BASE contra el PR (pull_request_target), el único control que no ejecuta código del PR */
+  'guardian-base-workflow', 'guardian-dominios', 'guardian-autocorreccion', 'guardia-referencias-git'];
 check('9d) el nivel 3 pasa la revisión determinista contra la baseline (puertas G0 y G3), antes de las políticas',
   /- name: Revisión determinista \(puertas G0 y G3\)\s*\n\s*run: node ops\/revision\/baseline\.mjs/.test(nivel3) && nivel3.indexOf('ops/revision/baseline.mjs') < nivel3.indexOf('- name: Políticas'));
 /*
@@ -151,13 +155,19 @@ check('12) y no abre PR de versión en la app Expo (las fija el SDK)',
 const { suitesDeLaCadena } = await importar('functions/test/_cadena.mjs');
 const cadena = suitesDeLaCadena(JSON.parse(leer('functions/package.json')).scripts.test);
 const enDisco = fs.readdirSync(here).filter((f) => f.endsWith('.test.mjs')).map((f) => `test/${f}`);
-const huerfanas = enDisco.filter((f) => !cadena.includes(f));
+/* Archivo de Filmmaker/Music (dueño, 2026-11-23; docs/ARCHIVO.md): una suite fuera de `npm test` solo vale si está en
+   `npm run test:archivado` Y registrada en `archivadas` de ops/guardian/dominios.json con su motivo, fecha y cómo vuelve. */
+const archivadoPkg = suitesDeLaCadena(JSON.parse(leer('functions/package.json')).scripts['test:archivado'] || '');
+const registradas = new Set(JSON.parse(leer('ops/guardian/dominios.json')).dominios
+  .flatMap((d) => d.archivadas || []).filter((a) => a.motivo && a.desde && a.vuelve && /test:archivado/.test(a.donde || '')).map((a) => `test/${a.suite}.test.mjs`));
+const archivadas = archivadoPkg.filter((f) => registradas.has(f));
+const huerfanas = enDisco.filter((f) => !cadena.includes(f) && !archivadas.includes(f));
 check('13) toda suite *.test.mjs está en la cadena de npm test (si no, no la corre nadie)', huerfanas.length === 0, huerfanas.join(', '));
 let rara = null;
 try { suitesDeLaCadena('node test/a.test.mjs && npm run build'); } catch (e) { rara = e.message; }
 check('14) un paso de la cadena que no es «node test/<suite>.mjs» es un error, no se adivina', /no es «node test/.test(rara || ''));
 
-/* La segunda oportunidad en solitario: un fallo de carga pasa solo; uno de verdad sigue en rojo. */
+/* La repetición en solitario CLASIFICA, no absuelve: lo que falla y luego pasa es INTERMITENTE (rojo); lo que falla de verdad, rojo. */
 const { correr } = await importar('functions/test/_cadena.mjs');
 const llamadas = {};
 const falsa = async (suite) => {
@@ -167,8 +177,8 @@ const falsa = async (suite) => {
 };
 const conRepeticion = await correr({ suites: ['test/bien.test.mjs', 'test/carga.test.mjs', 'test/rota.test.mjs'], paralelo: 2, limiteMs: 1000, alTerminar: () => {}, correrSuite: falsa });
 const de = (s) => conRepeticion.find((r) => r.suite === s);
-check('15) una suite que falla solo con carga pasa al repetirla sola, y queda marcada (no se esconde)',
-  de('test/carga.test.mjs').ok && de('test/carga.test.mjs').repetida === true && /medida torcida/.test(de('test/carga.test.mjs').salidaConCarga));
+check('15) una suite que falla y pasa al repetirla sola queda INTERMITENTE y en ROJO (ok: false): la repetición no la absuelve, y conserva las dos salidas',
+  de('test/carga.test.mjs').ok === false && de('test/carga.test.mjs').intermitente === true && /medida torcida/.test(de('test/carga.test.mjs').salidaConCarga) && de('test/carga.test.mjs').salidaSola === '✔ bien');
 check('16) una que falla de verdad sigue en rojo tras la repetición, y la que pasa no se repite',
   !de('test/rota.test.mjs').ok && llamadas['test/rota.test.mjs'] === 2 && llamadas['test/bien.test.mjs'] === 1);
 for (const k of Object.keys(llamadas)) delete llamadas[k];

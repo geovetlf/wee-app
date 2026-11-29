@@ -58,8 +58,10 @@ console.log('\n── A · El compositor social, el mismo para todo Weë ──'
    * arreglarla ahí lo arregla en todas partes. Lo que se vigila es que no
    * aparezca un segundo compositor por su cuenta.
    */
-  const pantallasQueCrean = ['components/Sidebar.tsx', 'screens/HomeScreen.tsx', 'screens/CommunityScreen.tsx', 'screens/LandingScreen.tsx'];
-  check('108) todas las superficies publican por la misma pantalla', pantallasQueCrean.every((f) => /navigate\('Create'/.test(soloCodigo(leer(f)))));
+  /* Rediseño del 2026-11-15: el Home ya no trae puerta de publicar; desde él se publica con el + de la barra global. */
+  const pantallasQueCrean = ['components/Sidebar.tsx', 'screens/HomeScreen.tsx', 'screens/CommunityScreen.tsx'];
+  check('108) todas las superficies publican por la misma pantalla (y el Home, por el + de la barra global)', pantallasQueCrean.every((f) => /navigate\('Create'/.test(soloCodigo(leer(f))))
+    && /irARaiz\('Create', \{ kind \}\)/.test(soloCodigo(leer('navigation/NavegacionGlobal.tsx'))) && !/navigate\('Create'/.test(soloCodigo(leer('screens/LandingScreen.tsx'))));
   check('108) y ninguna trae compositor propio', pantallasQueCrean.every((f) => !/<TextInput/.test(soloCodigo(leer(f)))));
 
   /*
@@ -81,7 +83,7 @@ console.log('\n── A · El compositor social, el mismo para todo Weë ──'
    * texto en un móvil alto— y dos cajas grandes flotando en medio.
    */
   check('110) las acciones van en mosaicos, no en una barra al fondo', /const renderAcciones = \(\) => \(/.test(crear) && !/renderToolbar/.test(crear));
-  check('110) y cada una dice lo que hace, no solo un icono', ['Cámara', 'Multimedia', 'ËContact', 'Ubicación', 'Encuesta', 'Mis proyectos'].every((t) => crear.includes(`texto="${t}"`)));
+  check('110) y cada una dice lo que hace, no solo un icono', ['Cámara', 'Galería', 'ËContact', 'Lugar', 'Encuesta', 'Proyectos'].every((t) => crear.includes(`texto="${t}"`)));
 
   /*
    * ËContact es el nombre de la red de conexiones de Weë en todos los idiomas.
@@ -103,14 +105,14 @@ console.log('\n── A · El compositor social, el mismo para todo Weë ──'
    */
   const bloqueAcciones = crear.slice(crear.indexOf('const renderAcciones'), crear.indexOf('const renderDestinos'));
   const ordenAcciones = [...bloqueAcciones.matchAll(/texto="([^"]+)"/g)].map((m) => m[1]);
-  check('110) las seis acciones van en el orden aprobado', ordenAcciones.join(' · ') === 'Cámara · Multimedia · ËContact · Ubicación · Encuesta · Mis proyectos', ordenAcciones.join(' · '));
+  check('110) las seis acciones van en el orden aprobado', ordenAcciones.join(' · ') === 'Cámara · Galería · ËContact · Lugar · Encuesta · Proyectos', ordenAcciones.join(' · '));
 
   /*
    * `MediaTypeOptions.All` está obsoleto y en el teléfono llegaba al selector de
    * Google SIN tipos MIME: solo enseñaba fotos, con el botón diciendo "Foto o
    * vídeo". La lista moderna sí pide las dos cosas. Comprobado en el aparato.
    */
-  check('110) foto y vídeo son la misma puerta, y se dice: Multimedia', /mediaTypes: \['images', 'videos'\]/.test(leer('screens/CreateScreen.tsx')) && /texto="Multimedia"/.test(crear) && !/Foto o vídeo/.test(crear));
+  check('110) foto y vídeo son la misma puerta, y se dice: Galería', /mediaTypes: \['images', 'videos'\]/.test(leer('screens/CreateScreen.tsx')) && /texto="Galería"/.test(crear) && !/Foto o vídeo|Multimedia/.test(crear));
   // Sobre el USO, no sobre la palabra: el comentario que explica el cambio la nombra.
   check('110) y no queda ningún enum obsoleto pidiendo medios', !/ImagePicker\.MediaTypeOptions/.test(leer('screens/CreateScreen.tsx')));
 
@@ -123,11 +125,12 @@ console.log('\n── A · El compositor social, el mismo para todo Weë ──'
   check('110) luego lo que cuenta, y después con qué', crear.indexOf('{renderTextInput()}') < crear.indexOf('{renderAcciones()}'));
   check('110) y al final dónde se comparte', crear.indexOf('{renderAcciones()}') < crear.indexOf('{renderDestinos()}'));
   check('110) los medios se ven antes que las acciones', crear.indexOf('{renderMediaPreview()}') < crear.indexOf('{renderAcciones()}'));
-  check('110) la cabecera dice qué estás haciendo', /Nueva publicación<\/Text>/.test(crear) && /Publicar<\/Text>/.test(crear));
+  /* Leyes de UX §2.6 (decisión del dueño, 2026-11-27): la palabra es la del TIPO —Publicación, Weël o Encuesta—, no siempre «Publicación». */
+  check('110) la cabecera dice qué estás haciendo: una palabra (la del tipo), y el Publicar vive solo abajo', /headerTitulo[\s\S]{0,80}>\{t\(isWeel \? 'composer\.kindWeel' : abreEncuesta \? 'composer\.poll' : 'composer\.kindPost'\)\}<\/Text>/.test(crear) && !/styles\.postButton/.test(crear));
   /* El control superior izquierdo dice "Back" y sigue haciendo lo mismo que
      hacía "Cancelar": cerrar la pantalla con `handleClose`. Los "Cancelar" de
      las alertas de permisos no cambian. */
-  check('110) arriba a la izquierda está el aspa de Back, con el mismo cierre de siempre', /onPress=\{handleClose\}[\s\S]{0,300}accessibilityLabel="Volver"[\s\S]{0,120}name="close"/.test(crear) && !/>Cancelar<\/Text>|>Back<\/Text>/.test(crear));
+  check('110) arriba a la izquierda está el aspa de Back, con el mismo cierre de siempre', /onPress=\{handleClose\}[\s\S]{0,300}accessibilityLabel="Volver"[\s\S]{0,120}name="cerrar"/.test(crear) && !/>Cancelar<\/Text>|>Back<\/Text>/.test(crear));
   /*
    * Desde la fase 5P la etiqueta sale de `common.back`, la única de toda la
    * aplicación, y `comoSeLee` la resuelve a la palabra aprobada. Así esto
@@ -157,9 +160,8 @@ console.log('\n── A · El compositor social, el mismo para todo Weë ──'
    * que se arrastraba, y arrastrando se escondían la mitad: quien no lo hacía
    * nunca supo que había encuesta. Ahora las cinco están a la vista en dos filas.
    */
-  check('110) las herramientas van en una sola fila, las seis a la vista y sin arrastrar',
-    /acciones: \{\s*flexDirection: 'row',\s*flexWrap: 'wrap',\s*justifyContent: 'space-between'/.test(crear) && !/ScrollView horizontal[\s\S]{0,240}styles\.acciones/.test(crear) && !/accionesFila/.test(crear));
-  check('110) el recuento no se mete dentro del nombre del botón', /texto="Multimedia"/.test(crear) && /insignia=\{fotosPuestas > 0/.test(crear));
+  check('110) las herramientas van en una sola fila que se desliza con suavidad si no caben', /acciones: \{\s*flexDirection: 'row',\s*alignItems: 'flex-start'/.test(crear) && /ScrollView\s+horizontal[\s\S]{0,200}styles\.acciones/.test(crear) && !/accionesFila/.test(crear));
+  check('110) el recuento no se mete dentro del nombre del botón', /texto="Galería"/.test(crear) && /insignia=\{fotosPuestas > 0/.test(crear));
   check('110) y el campo de texto es una hoja grande que crece, no un hueco fijo', /textInput: \{\s*minHeight: scale\(150\),/.test(crear) && !/minHeight: scale\(220\)/.test(crear));
 
   /*
@@ -179,12 +181,12 @@ console.log('\n── A · El compositor social, el mismo para todo Weë ──'
    * Y el defecto que encontró la validación: al elegir, el chip se ensanchaba
    * —ganaba icono y negrita— y la rejilla entera se recolocaba bajo el dedo.
    */
-  check('111b) el hueco del check está reservado siempre', /styles\.destinoCheck,/.test(crear) && /destinoCheck: \{\s*width: scale\(20\),\s*height: scale\(20\)/.test(crear));
+  check('111b) el hueco de la marca está reservado siempre', /styles\.destinoCheck,/.test(crear) && /destinoCheck: \{\s*width: scale\(22\),\s*height: scale\(22\)/.test(crear));
   check('111b) y el peso de la letra no cambia al elegir', !/fontWeight: elegido \?/.test(crear));
   check('110) el botón se enciende cuando ya lleva algo puesto', /activa=\{!!place \|\| !!ubicacion\}/.test(crear) && /activa=\{attachedMedia\.length > 0\}/.test(crear));
 
   // Publicar exige contenido: ni texto vacío ni una publicación en blanco.
-  check('111) no se publica sin contenido', /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid;/.test(crear));
+  check('111) no se publica sin contenido', /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid && \(!isWeel \|\| !!videoDelWeel\);/.test(crear));
   check('111) y el botón lo refleja', /disabled=\{!canPublish\}/.test(crear));
 
   // El contexto viaja con la publicación desde el muro de una sección.
@@ -245,10 +247,10 @@ console.log('\n── B · Un post, varios sitios donde se lee ──');
   // Los nombres salen de la fuente única, y cada uno es el suyo.
   const nombres = Object.fromEntries(feed.destinosDisponibles().map((d) => [d.id, d.nombre]));
   check('117) el muro general se llama por su nombre', nombres.general === 'Muro general');
-  check('117) Travel dice "Weë Travel"', nombres.travel === 'Weë Travel');
-  check('117) Studio dice "Weë Studio"', nombres.studio === 'Weë Studio');
-  check('117) Design dice "Weë Design"', nombres.design === 'Weë Design');
-  check('117) Chef dice "Weë Chef"', nombres.chef === 'Weë Chef');
+  check('117) Travel dice "Weë Travel"', nombres.travel === 'WeëTravel');
+  check('117) Studio dice "Weë Studio"', nombres.studio === 'WeëStudio');
+  check('117) Design dice "Weë Design"', nombres.design === 'WeëDesign');
+  check('117) Chef dice "Weë Chef"', nombres.chef === 'WeëChef');
   check('117) y están los ocho que se aprobaron', ['general', 'travel', 'design', 'studio', 'chef', 'business', 'music', 'writer'].every((id) => !!nombres[id]) && feed.destinosDisponibles().length === 8);
   check('117) sin inventar secciones que no existen', !['kids', 'health', 'education', 'community', 'photography'].some((id) => nombres[id]));
 
@@ -269,7 +271,7 @@ console.log('\n── B · Un post, varios sitios donde se lee ──');
   // SELECCIÓN MÚLTIPLE y preselección por contexto: viene marcado, no bloqueado.
   check('119) se preselecciona el sitio desde el que se abrió', /useState<string\[\]>\(\(\) => \[sourceSection \|\| MURO_GENERAL\]\)/.test(crear));
   check('119) y se puede añadir y quitar cualquiera', /actuales\.includes\(id\) \? actuales\.filter/.test(crear));
-  check('119) la lista de destinos sale de la fuente única', /destinosDisponibles\(\)/.test(crear) && !/'Weë Studio'|'Weë Design'/.test(crear));
+  check('119) «Publicar en» ya no nombra experiencias: el Wall y las comunidades de la persona', !/destinosDisponibles|NOMBRE_SECCION|'Weë Studio'|'Weë Design'/.test(crear) && /getJoinedCommunities/.test(crear));
 
   // El relleno de páginas que viajó en el mismo commit tiene tope: no gira sin fin.
   check('120) el bucle de relleno tiene tope', /MAXIMO_DE_VUELTAS/.test(soloCodigo(fuente)));
@@ -297,7 +299,7 @@ console.log('\n── B · Un post, varios sitios donde se lee ──');
   check('122) y un vídeo no cuenta como foto', /attachedMedia\.filter\(\(m\) => m\.type === 'image'\)\.length/.test(crearCrudo));
 
   // Un vídeo, quince segundos, comprobados ANTES de subir y sin tocar el archivo.
-  check('123) quince segundos, todos los vídeos', /const maxVideoDurationSeconds = 15;/.test(crearCrudo));
+  check('123) treinta segundos, todos los vídeos (dueño, 2026-11-27)', /const maxVideoDurationSeconds = MAX_WEEL_SEC;/.test(crearCrudo));
   check('123) se rechaza diciendo cuánto dura',
     /t\(isWeel \? 'composer\.weelMaxDuration' : 'composer\.videoMaxDuration',/.test(crearCrudo)
     && /no puede durar más de \{\{maximo\}\} segundos\. Tu video dura \{\{duracion\}\}\./.test(ES.composer.videoMaxDuration)
@@ -330,7 +332,7 @@ console.log('\n── B · Un post, varios sitios donde se lee ──');
   check('125) cada medio puesto se puede quitar', /onPress=\{\(\) => removeMedia\(media\.id\)\}/.test(crearCrudo));
 
   // Lo que se escribe vive en una tarjeta con su contador dentro, no en un renglón suelto.
-  check('125) la caja de escribir es una tarjeta cerrada', /tarjetaTexto: \{\s*borderWidth: 1,/.test(crearCrudo));
+  check('125) la caja de escribir es una superficie en tono, sin marco', /tarjetaTexto: \{\s*borderRadius/.test(crearCrudo) && !/tarjetaTexto: \{[^}]*borderWidth/.test(crearCrudo));
   check('125) que dice cuánto llevas de cuánto cabe', /\{postText\.length\}\/\{maxTextLength\}/.test(crearCrudo));
 
   // Dónde publicar es una pregunta con su bloque, no el último campo del formulario.
@@ -356,9 +358,10 @@ console.log('\n── B · Un post, varios sitios donde se lee ──');
    * distingue "Weë Chef" de "Weë Music" hasta que lo lees; el emoji sí, y sale
    * del catálogo de Weë para que no haya dos verdades.
    */
-  check('126) cada destino trae su cara del catálogo de Weë', /getExperienceById\(destino\.id\)/.test(crearCrudo) && /destinoEmoji/.test(crearCrudo));
-  check('126) y el muro general lleva la suya, que no es una experiencia: el globo', /name="globe-outline"/.test(crearCrudo.slice(crearCrudo.indexOf('const renderDestinos'), crearCrudo.indexOf('const renderPublicar'))));
-  check('126) el aro cae siempre en el mismo sitio: pegado al borde derecho del chip', /destino: \{\s*flexGrow: 1,\s*flexDirection: 'row',\s*alignItems: 'center',/.test(crearCrudo) && /destinoCheck: \{[\s\S]{0,120}marginLeft: 'auto',/.test(crearCrudo));
+  /* Su icono DIBUJADO, el del menú, no el emoji (2026-11-02). */
+  check('126) ningún destino pinta la cara de una experiencia: el Wall lleva el globo y cada comunidad el icono de comunidades', !/getExperienceById/.test(crearCrudo) && /'globo'/.test(crearCrudo) && /'comunidades'/.test(crearCrudo));
+  check('126) y el muro general lleva la suya, que no es una experiencia: el globo', /'globo'/.test(crearCrudo.slice(crearCrudo.indexOf('const renderDestinos'), crearCrudo.indexOf('const renderPublicar'))));
+  check('126) la marca cae siempre en el mismo sitio: pegada al borde final de la fila', /destino: \{\s*flexDirection: 'row',\s*alignItems: 'center',/.test(crearCrudo) && /destinoCheck: \{[\s\S]{0,120}marginStart: 'auto',/.test(crearCrudo));
   // Y el nombre entero: en una sola fila se cortaba —"Muro ge…"— y lo vimos en el teléfono.
   check('126) y el nombre del destino cabe entero: encoge antes que cortarse', /destinoTexto: \{\s*flexShrink: 1,/.test(crearCrudo) && crearCrudo.indexOf('styles.destinoIcono') < crearCrudo.indexOf('styles.destinoTexto'));
 
@@ -387,81 +390,80 @@ console.log('\n── 127 · El workspace "Nueva publicación", rediseñado ─�
   check('127a) Create sigue registrada una sola vez y monta el mismo CreateScreen',
     (pila.match(/name="Create"\s*component=\{CreateWrapper\}/g) || []).length === 1 && (pila.match(/<CreateScreen \/>/g) || []).length === 2 && !/CreateScreen/.test(pestanas));
   check('127a) y no hay un segundo compositor en el cliente', !fs.readdirSync(path.resolve(here, '../../screens')).some((f) => /Create.*Screen\.tsx$/.test(f) && f !== 'CreateScreen.tsx'));
-  check('127a) el Home sigue llegando directo, sin chevron ni pliegue', /const desplegable = !compact && !directo;/.test(leer('components/creator/ComposerEntry.tsx')) && /variante="home" directo/.test(leer('screens/LandingScreen.tsx')));
+  check('127a) desde el Home se llega directo por el + (la hoja Crear, sin pasos intermedios); la puerta de publicar ya no se monta en él y conserva su modo directo',
+    /const desplegable = !compact && !directo;/.test(leer('components/creator/ComposerEntry.tsx')) && !/ComposerEntry/.test(leer('screens/LandingScreen.tsx'))
+    && /<CreateSheet/.test(leer('navigation/NavegacionGlobal.tsx')) && /irARaiz\('Create', \{ kind \}\)/.test(leer('navigation/NavegacionGlobal.tsx')));
   /* La puerta sigue sabiendo plegarse, aunque hoy el Home la pida directa. */
   check('127a) y la puerta conserva su forma plegable', /const desplegable = !compact && !directo;/.test(leer('components/creator/ComposerEntry.tsx')));
 
   /* La cabecera: aspa de Back, "Nueva publicación" y un Publicar rápido que se apaga. */
-  check('127b) Back es el aspa, con el cierre de siempre: goBack', /const handleClose = \(\) => \{\s*navigation\.goBack\(\);/.test(crudo) && /onPress=\{handleClose\}[\s\S]{0,300}accessibilityLabel="Volver"[\s\S]{0,120}name="close"/.test(crudo));
+  check('127b) Back es el aspa, con el cierre de siempre: goBack', /const handleClose = \(\) => \{\s*navigation\.goBack\(\);/.test(crudo) && /onPress=\{handleClose\}[\s\S]{0,300}accessibilityLabel="Volver"[\s\S]{0,120}name="cerrar"/.test(crudo));
   /* Los Cancelar que quedan son los de los permisos: uno en su Alert (galería) y el de la cámara, dentro de confirmAction (ver 110). */
   check('127b) y no volvió Cancelar a la cabecera', !/>Cancelar<\/Text>/.test(crudo) && (crudo.match(/text: 'Cancelar', style: 'cancel'/g) || []).length === 1
     && /confirmAction\(\s*t\('composer\.permissionsNeeded'\),\s*t\('composer\.cameraForPhotos'\)/.test(fs.readFileSync(path.resolve(here, '../../screens/CreateScreen.tsx'), 'utf8')));
-  check('127b) el título es Nueva publicación', /headerTitulo[\s\S]{0,80}>Nueva publicación<\/Text>/.test(crudo) && !/Crear publicación<\/Text>/.test(crudo));
-  check('127b) el Publicar de arriba se apaga sin contenido y lo anuncia',
-    /styles\.postButton, \{ backgroundColor: canPublish \? theme\.colors\.accent : theme\.colors\.accent \+ '24' \}/.test(crudo) && /disabled=\{!canPublish\}[\s\S]{0,200}accessibilityState=\{\{ disabled: !canPublish, busy: isPublishing \}\}/.test(crudo));
+  /* Leyes de UX §2.6 (2026-11-27): «Publicación» por defecto; con `kind` weel o poll, «Weël» o «Encuesta». */
+  check('127b) el título es Publicación (o el del tipo elegido)', /headerTitulo[\s\S]{0,80}>\{t\(isWeel \? 'composer\.kindWeel' : abreEncuesta \? 'composer\.poll' : 'composer\.kindPost'\)\}<\/Text>/.test(crudo) && !/Crear publicación<\/Text>/.test(crudo));
+  check('127b) hay UN solo Publicar (abajo), que se apaga sin contenido y lo anuncia',
+    (crudo.match(/onPress=\{handlePublish\}/g) || []).length === 1 && /disabled=\{!canPublish\}[\s\S]{0,500}accessibilityState=\{\{ disabled: !canPublish, busy: isPublishing \}\}/.test(crudo));
   check('127b) sin línea bajo la cabecera: un solo flujo', !/borderBottomWidth/.test(estilos.slice(estilos.indexOf('header: {'), estilos.indexOf('cerrar: {'))));
   check('127b) el aspa mide 44', /cerrar: \{\s*width: 44,\s*height: 44,/.test(estilos));
 
   /* Quién publica y quién puede verlo. */
   check('127c) avatar, nombre y "Comparte con la comunidad de Weë"', /styles\.identidadNombre[\s\S]{0,200}userProfile\?\.displayName/.test(crudo) && /Comparte con la comunidad de Weë/.test(crudo));
-  check('127c) la píldora de visibilidad dice Público, con su globo y su flecha',
-    /accessibilityLabel="Visibilidad: \{\{estado\}\}"[\s\S]{0,300}name="globe-outline"[\s\S]{0,200}>Público<\/Text>[\s\S]{0,120}name="chevron-down"/.test(crudo)
-    && ES.composer.publicVisibility === 'Público');
+  /* La píldora «Público» se retiró por decisión del dueño (2026-11-05): que no vuelva sin decidirlo. */
+  check('127c) sin píldora de visibilidad en la cabecera', !/styles\.visibilidad\b(?!Texto)/.test(crudo.replace(/visibilidad: \{[^}]*\},?/g, '')) && !/explicarVisibilidad/.test(crudo));
   /*
-   * Y dice la verdad: hoy TODA publicación es pública (`isPrivate: false`) y
-   * ningún muro filtra por audiencia. Tocarla lo explica; no inventa un
-   * selector con una sola opción ni un campo nuevo en la publicación.
+   * Y la lógica no cambia: hoy TODA publicación es pública (`isPrivate: false`) y
+   * ningún muro filtra por audiencia; no hay selector ni un campo nuevo en la publicación.
    */
-  check('127c) y conserva la lógica que hay: todo es público', /isPrivate: false,/.test(crudo) && /onPress=\{explicarVisibilidad\}/.test(crudo) && /explicarVisibilidad = \(\) => notify\('Público'/.test(crudo) && !/visibility:|audience:|setVisibilidad/.test(crudo));
+  check('127c) y conserva la lógica que hay: todo es público', /isPrivate: false,/.test(crudo) && !/visibility:|audience:|setVisibilidad/.test(crudo));
 
   /* El papel. */
   check('127d) la hoja: placeholder "Escribe algo…", sin título ni ayuda',
     /'composer\.placeholderDefault'/.test(crudo) && ES.composer.placeholderDefault === 'Escribe algo…'
     && /placeholder=\{composerPlaceholder\}/.test(papel) && !/textoPregunta|textoAyuda/.test(crudo));
   check('127d) con su contador 0/500 dentro y el mismo límite de siempre', /const maxTextLength = 500;/.test(crudo) && /\{postText\.length\}\/\{maxTextLength\}/.test(papel) && /textoContador: \{\s*alignSelf: 'flex-end'/.test(estilos));
-  check('127d) esquinas generosas, marco de un punto y sin sombra', /tarjetaTexto: \{\s*borderWidth: 1,\s*borderRadius: BORDER_RADIUS\.xl,/.test(estilos) && !/tarjetaTexto: \{[\s\S]{0,200}shadow/.test(estilos));
+  check('127d) esquinas generosas, sin marco y sin sombra', /tarjetaTexto: \{\s*borderRadius: BORDER_RADIUS\.xl,/.test(estilos) && !/tarjetaTexto: \{[^}]*borderWidth/.test(estilos) && !/tarjetaTexto: \{[\s\S]{0,200}shadow/.test(estilos));
   check('127d) sin emoji, # ni @ dentro del papel', !/happy-outline|📹|'#'|'@'/.test(papel));
   check('127d) y el contador flotante de antes se fue', !/contadorFijo|textProgress/.test(crudo));
 
   /* Las herramientas: seis, en una fila, sin Más. */
   const orden = [...acciones.matchAll(/texto="([^"]+)"/g)].map((m) => m[1]);
-  check('127e) seis herramientas en su orden', orden.join(' · ') === 'Cámara · Multimedia · ËContact · Ubicación · Encuesta · Mis proyectos', orden.join(' · '));
+  check('127e) seis herramientas en su orden', orden.join(' · ') === 'Cámara · Galería · ËContact · Lugar · Encuesta · Proyectos', orden.join(' · '));
   check('127e) sin "Más", sin "…", sin chevron', !/texto="Más"|ellipsis-horizontal|chevron-down|>Más<\/Text>/.test(acciones));
-  check('127e) cada una es un botón con icono de trazo, cuadrado suave y nombre debajo',
-    /const Accion: React\.FC/.test(crudo) && /accessibilityRole="button"/.test(bloque('const Accion', 'const renderAcciones')) && /styles\.accionIcono/.test(crudo) && /accionIcono: \{\s*width: scale\(48\),\s*height: scale\(48\),/.test(estilos) && /-outline"/.test(acciones));
+  check('127e) cada una es un botón con icono de trazo (IconoWee), cuadrado suave y nombre debajo',
+    /const Accion: React\.FC/.test(crudo) && /accessibilityRole="button"/.test(bloque('const Accion', 'const renderAcciones')) && /styles\.accionIcono/.test(crudo) && /accionIcono: \{\s*width: scale\(52\),\s*height: scale\(52\),/.test(estilos) && /icono="camara"/.test(acciones) && !/-outline"/.test(acciones));
   check('127e) y anuncia si está puesta o apagada', /accessibilityState=\{\{ disabled: !!apagada, selected: !!activa \}\}/.test(crudo));
-  check('127e) Multimedia sigue siendo la puerta de fotos y vídeo, con su recuento', /texto="Multimedia"[\s\S]{0,200}onPress=\{pickImageFromGallery\}/.test(acciones) && /insignia=\{fotosPuestas > 0 \? `\$\{fotosPuestas\}\/\$\{topeImagenes\}` : undefined\}/.test(acciones));
-  check('127e) ËContact abre la agenda, Ubicación su pantalla y Encuesta la suya', /texto="ËContact"[\s\S]{0,120}setShowEContacts/.test(acciones) && /texto="Ubicación" onPress=\{abrirUbicacion\}/.test(acciones) && /texto="Encuesta" onPress=\{handlePollPress\}/.test(acciones));
+  check('127e) Galería sigue siendo la puerta de fotos y vídeo, con su recuento', /texto="Galería"[\s\S]{0,200}onPress=\{pickImageFromGallery\}/.test(acciones) && acciones.includes('insignia={fotosPuestas > 0 ? `${fotosPuestas}/${topeImagenes}` : undefined}'));
+  check('127e) ËContact abre la agenda, Lugar su pantalla y Encuesta la suya', /texto="ËContact"[\s\S]{0,120}setShowEContacts/.test(acciones) && /texto="Lugar" onPress=\{abrirUbicacion\}/.test(acciones) && /texto="Encuesta" onPress=\{handlePollPress\}/.test(acciones));
 
   /*
    * MIS PROYECTOS abre la lista de proyectos que ya existe —la misma ruta que
    * usa el menú ☰—, encima del compositor. Sin sistema nuevo ni campo nuevo.
    */
-  check('127f) Mis proyectos abre la ruta Projects que ya existe', /texto="Mis proyectos" onPress=\{abrirProyectos\}/.test(acciones) && /abrirProyectos = \(\) => \(navigation as any\)\.navigate\('Projects'\)/.test(crudo));
-  check('127f) y esa ruta está registrada, y es la del menú', /name="Projects" component=\{ProjectsScreen\}/.test(pila) && /navigateRoot\('Projects'\)/.test(leer('components/DrawerMenu.tsx')));
+  check('127f) Proyectos abre la ruta Projects que ya existe', /texto="Proyectos" onPress=\{abrirProyectos\}/.test(acciones) && /abrirProyectos = \(\) => \(navigation as any\)\.navigate\('Projects'\)/.test(crudo));
+  check('127f) y esa ruta está registrada, y es la del menú', /name="Projects" component=\{ProjectsScreen\}/.test(pila) && /const goProjects = conCuenta\('Projects'\)/.test(leer('components/DrawerMenu.tsx')));
   check('127f) sin inventar otro sistema de proyectos', !/projectsService|projectId/.test(crudo));
 
   /* PUBLICAR EN: rótulo pequeño, chips, selección múltiple con estado sutil. */
   check('127g) el rótulo es PUBLICAR EN, pequeño y en mayúsculas', />\s*PUBLICAR EN\s*<\/Text>/.test(destinosJsx) && /destinosRotulo: \{\s*fontSize: FONT_SIZE\.xs,[\s\S]{0,80}letterSpacing: 1,/.test(estilos));
-  check('127g) los destinos salen de la fuente única y el muro general va primero', /destinosDisponibles\(\)\.map/.test(destinosJsx) && /const \[destinos, setDestinos\] = useState<string\[\]>\(\(\) => \[sourceSection \|\| MURO_GENERAL\]\);/.test(crudo));
+  check('127g) los destinos son el Wall (primero) y las comunidades; sin comunidades no se pinta la sección', /MURO_GENERAL, 'globo'/.test(crudo) && /miComunidades\.map/.test(crudo) && /if \(miComunidades\.length === 0\) return null;/.test(crudo) && /const \[destinos, setDestinos\] = useState<string\[\]>\(\(\) => \[sourceSection \|\| MURO_GENERAL\]\);/.test(crudo));
   /* La selección múltiple se EJECUTA: es el mismo reductor que usa la pantalla. */
   const reductor = crudo.match(/setDestinos\(\(actuales\) => (\(actuales\.includes\(id\) \? [^\n]*\]\))\);/);
   const alternar = reductor ? new Function('actuales', 'id', 'return ' + reductor[1]) : null;
-  check('127g) marcar añade, volver a marcar quita, y caben varios a la vez',
-    !!alternar && alternar(['general'], 'chef').join(',') === 'general,chef' && alternar(['general', 'chef'], 'chef').join(',') === 'general' && alternar(['general', 'chef'], 'travel').length === 3,
-    reductor ? '' : 'no encuentro el reductor');
+  check('127g) marcar el Wall lo añade o lo quita, pero siempre queda un sitio (Wall o comunidad)', /setDestinos\(\(actuales\) => \{[\s\S]{0,300}siguiente\.length === 0 && !comunidadElegida \? actuales : siguiente/.test(crudo) && /setComunidadElegida\(\(actual\) => \(actual\?\.id === c\.id \? null : c\)\)/.test(crudo));
   check('127g) cada chip es una casilla que anuncia si está marcada', /accessibilityRole="checkbox"[\s\S]{0,60}accessibilityState=\{\{ checked: elegido \}\}/.test(destinosJsx));
-  check('127g) el elegido se ve sin depender solo del color: fondo crema, borde fino y check',
-    /backgroundColor: elegido \? theme\.colors\.accent \+ '14' : theme\.colors\.card/.test(destinosJsx) && /borderColor: elegido \? theme\.colors\.accent \+ '99' : theme\.colors\.border/.test(destinosJsx) && /\{elegido && <Ionicons name="checkmark"/.test(destinosJsx));
+  check('127g) el elegido se ve sin depender solo del color: fila en tono y marca en tinta invertida',
+    /backgroundColor: elegido \? tono : 'transparent'/.test(destinosJsx) && /\{elegido && <IconoWee name="marca"/.test(destinosJsx));
   check('127g) y el amarillo pesado se fue: ni fondo amarillo del bloque ni tarjetas dentro de tarjetas', !/styles\.destinos, \{ backgroundColor/.test(crudo) && !/destinosCabecera|destinosIcono/.test(crudo));
-  check('127g) dos por fila en un teléfono: chips de ancho natural que se reparten el hueco', /destino: \{\s*flexGrow: 1,/.test(estilos) && !/flexBasis/.test(estilos.slice(estilos.indexOf('destino: {'), estilos.indexOf('destinoIcono: {'))) && /destinosRejilla: \{\s*flexDirection: 'row',\s*flexWrap: 'wrap',/.test(estilos));
+  check('127g) los destinos son una lista limpia de filas de ancho completo', /destino: \{\s*flexDirection: 'row',/.test(estilos) && /destinosLista: \{/.test(estilos) && !/destinosRejilla/.test(crudo));
 
   /* El botón de publicar, con sus estados. */
-  check('127h) el botón principal va al pie, dentro del espacio del teclado', crudo.indexOf('{renderPublicar()}') > crudo.indexOf('</ScrollView>') && crudo.indexOf('{renderPublicar()}') < crudo.indexOf('</EspacioDeEscritura>'));
-  check('127h) grande, redondo y con el avión de papel', /publicar: \{[\s\S]{0,160}minHeight: 56,\s*borderRadius: BORDER_RADIUS\.full,/.test(estilos) && /name="paper-plane-outline"/.test(publicar));
-  check('127h) apagado es pálido y gris; listo es dorado con sombra corta', /theme\.colors\.accent \+ '33'/.test(publicar) && /styles\.publicarListo, \{ backgroundColor: theme\.colors\.accent, shadowColor: theme\.colors\.accent \}/.test(publicar) && /publicarListo: \{\s*shadowOffset/.test(estilos));
+  check('127h) el botón principal va al pie, dentro del espacio del teclado', crudo.indexOf('renderPublicar()}') > crudo.indexOf('</ScrollView>') && crudo.indexOf('renderPublicar()}') < crudo.indexOf('</EspacioDeEscritura>'));
+  check('127h) grande, redondo y con el avión de papel', /publicar: \{[\s\S]{0,160}minHeight: 56,\s*borderRadius: BORDER_RADIUS\.full,/.test(estilos) && /name="enviar"/.test(publicar));
+  check('127h) apagado es superficie gris tenue; listo lleva el degradado de marca y sin sombra', /canPublish \? theme\.colors\.accent : tono/.test(publicar) && /<RellenoDeMarca/.test(publicar) && !/publicarListo|shadowColor/.test(publicar));
   check('127h) se hunde al tocarlo', /onPressIn=\{\(\) => canPublish && presionar\(0\.97\)\}/.test(publicar) && /onPressOut=\{\(\) => presionar\(1\)\}/.test(publicar));
-  check('127h) publicando enseña la rueda y no admite un segundo toque', /isPublishing \? \(\s*<ActivityIndicator/.test(publicar) && /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid;/.test(crudo) && /disabled=\{!canPublish\}/.test(publicar));
+  check('127h) publicando enseña la rueda y no admite un segundo toque', /isPublishing \? \(\s*<ActivityIndicator/.test(publicar) && /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid && \(!isWeel \|\| !!videoDelWeel\);/.test(crudo) && /disabled=\{!canPublish\}/.test(publicar));
   check('127h) y lo anuncia: disabled y busy', /accessibilityState=\{\{ disabled: !canPublish, busy: isPublishing \}\}/.test(publicar));
   check('127h) publica lo mismo de siempre y vuelve al muro', (crudo.match(/postsService\.create\(postData\)/g) || []).length === 1 && /navigation\.goBack\(\);\s*triggerRefresh\(\);\s*triggerScrollToTop\(\);/.test(crudo));
 
@@ -470,11 +472,126 @@ console.log('\n── 127 · El workspace "Nueva publicación", rediseñado ─�
   check('127i) ni IA ni Credits en el compositor', !/spendCredits|creditsService|gemini|creatorService|brainService/i.test(crudo));
 
   /* Teclado, scroll y ancho. */
-  check('127j) el teclado se acomoda con la pieza común y un solo scroll', /<EspacioDeEscritura/.test(crudo) && (crudo.match(/<ScrollView/g) || []).length === 1 && !/ScrollView\s+horizontal/.test(acciones));
+  check('127j) el teclado se acomoda con la pieza común y un solo scroll', /<EspacioDeEscritura/.test(crudo) && (crudo.match(/<ScrollView/g) || []).length === 2 && /ScrollView\s+horizontal/.test(acciones)); /* 2026-11-16: el scroll vertical de la página + la fila de acciones que se desliza en horizontal */
   check('127j) el scroll deja pasar los toques con el teclado abierto', /keyboardShouldPersistTaps="handled"/.test(crudo));
   check('127j) contenido y botón comparten el mismo ancho máximo', /maxWidth: contentMaxWidth, alignSelf: 'center', width: '100%' \}/.test(crudo.slice(crudo.indexOf('<ScrollView'))) && /maxWidth: contentMaxWidth, alignSelf: 'center', width: '100%' \}\]/.test(publicar));
   check('127j) el orden de la pantalla: quién · qué · con qué · dónde · Publicar',
-    ['styles.identidad', '{renderTextInput()}', '{renderLugar()}', '{renderMediaPreview()}', '{renderPoll()}', '{renderAcciones()}', '{renderEContacts()}', '{renderDestinos()}', '{renderPublicar()}'].every((m, i, l) => i === 0 || crudo.indexOf(l[i - 1]) < crudo.indexOf(m)));
+    ['styles.identidad', '{renderTextInput()}', '{renderLugar()}', 'renderMediaPreview()}', '{renderPoll()}', '{renderAcciones()}', '{renderEContacts()}', '{renderDestinos()}', 'renderPublicar()}'].every((m, i, l) => i === 0 || crudo.indexOf(l[i - 1]) < crudo.indexOf(m)));
+}
+
+/*
+ * ─── UN WEËL ES UN VÍDEO (decisión del dueño, 2026-11-28) ─────────────────────────────────────────────────────────
+ * «Weël tiene que ser para un vídeo: o subir un vídeo, o la cámara, se filma él y lo sube. Y la publicación sí es para
+ * que escriba, como está ahora.» Vale para TODA entrada a crear un Weël (el + → Weël, «Publica sobre esto» → Weël en un
+ * titular, la fila de Weëls, Weëls): todas llegan a `Create` con `kind: 'weel'` y el compositor abre primero el vídeo.
+ * QA-15 (auditoría UX 2026-11-27): la cámara del compositor solo hacía fotos; ahora hay una que GRABA.
+ */
+{
+  console.log('\n── Un Weël es un vídeo (2026-11-28) ──');
+  const crudo = leerCrudo('screens/CreateScreen.tsx');
+  const codigo = soloCodigo(crudo);
+  const grab = soloCodigo(leerCrudo('components/crear/GrabadorDeWeel.tsx'));
+  const grabWeb = soloCodigo(leerCrudo('components/crear/GrabadorDeWeel.web.tsx'));
+  const elegir = codigo.slice(codigo.indexOf('const renderElegirVideo'), codigo.indexOf('const renderVideoDelWeel'));
+  const galeriaWeel = codigo.slice(codigo.indexOf('const elegirVideoDelWeel'), codigo.indexOf('const grabarVideoDelWeel'));
+  check('W1) entrar a crear un Weël abre PRIMERO la elección del vídeo; sin vídeo no hay texto ni Publicar',
+    /const eligiendoVideo = isWeel && !videoDelWeel;/.test(codigo) && /\{eligiendoVideo \? renderElegirVideo\(\) : mostrarPonerte && videoDelWeel && userProfile \? \(/.test(codigo)
+    && /\{!eligiendoVideo && !mostrarPonerte && renderPublicar\(\)\}/.test(codigo));
+  check('W2) un Weël sin vídeo no se publica (y una Publicación sigue sin pedirlo)',
+    /&& \(!isWeel \|\| !!videoDelWeel\);/.test(codigo) && /const videoDelWeel = isWeel \? attachedMedia\.find\(\(m\) => m\.type === 'video'\) : undefined;/.test(codigo));
+  check('W3) dos caminos y nada más: Grabar y Subir de la galería, con la regla del formato fuera del campo',
+    /titulo=\{t\('composer\.weelRecord'\)\}[\s\S]{0,300}onPress=\{grabarVideoDelWeel\}/.test(elegir)
+    && /titulo=\{t\('composer\.weelUpload'\)\}[\s\S]{0,300}onPress=\{elegirVideoDelWeel\}/.test(elegir)
+    && /publicar\.formatoWeelDesc/.test(elegir) && (elegir.match(/<OpcionDeVideo/g) || []).length === 2);
+  check('W4) «Subir de la galería» elige SOLO vídeos, uno, con el tope en el selector',
+    /mediaTypes: \['videos'\]/.test(galeriaWeel) && /allowsMultipleSelection: false/.test(galeriaWeel)
+    && /videoMaxDuration: maxVideoDurationSeconds/.test(galeriaWeel) && /input\.accept = 'video\/mp4,video\/quicktime'/.test(galeriaWeel));
+  check('W5) el tope se comprueba en un solo sitio y avisa con la duración real (no se publica un Weël de más de 30 s)',
+    /const ponerVideoDelWeel = \(uri: string, segundos: number\) => \{\s*if \(segundos > maxVideoDurationSeconds \+ 0\.5\) \{\s*notifyVideoTooLong\(segundos\);/.test(codigo)
+    /* Tres entradas (galería, grabar, galería web) y el recortador de WITE en iOS (2026-11-28): todas por el mismo sitio. */
+    && (codigo.match(/ponerVideoDelWeel\(/g) || []).length === 4);
+  /* El tope es MAX_WEEL_SEC por defecto; el Perfil Weë lo baja a los 15 s de WITE (maxSegundos, dueño 2026-11-28). */
+  const topeDelGrabador = (g) => /maxSegundos = MAX_WEEL_SEC \}\) => \{\s*const tope = maxSegundos;/.test(g) && !/MAX_WEEL_SEC/.test(g.slice(g.indexOf('const tope = maxSegundos;')));
+  check('W6) «Grabar» en el teléfono: cámara en modo vídeo, frontal, que corta sola en el tope (MAX_WEEL_SEC por defecto) y enseña el contador',
+    /<CameraView[^>]*mode="video"/.test(grab) && /useState<'front' \| 'back'>\('front'\)/.test(grab) && topeDelGrabador(grab)
+    && /recordAsync\(\{ maxDuration: tope \}\)/.test(grab) && /t\('composer\.weelRecordCounter', \{ transcurrido: segs\(segundos\), maximo: segs\(tope\) \}\)/.test(grab)
+    && /useMicrophonePermissions/.test(grab));
+  check('W7) «Grabar» en la web: getUserMedia + MediaRecorder solo en MP4 (lo que acepta el Storage), corte a los MAX_WEEL_SEC y el mismo contador',
+    /navigator\.mediaDevices\.getUserMedia\(/.test(grabWeb) && /new MediaRecorder\(flujo\.current, \{ mimeType: tipo \}\)/.test(grabWeb)
+    && /export const puedeGrabarWeel = \(\): boolean =>[\s\S]{0,120}tipoMp4\(\) !== null/.test(grabWeb)
+    && topeDelGrabador(grabWeb) && /setTimeout\([\s\S]{0,80}tope \* 1000\)/.test(grabWeb) && /t\('composer\.weelRecordCounter'/.test(grabWeb)
+    && /getTracks\(\)\.forEach\(\(p\) => p\.stop\(\)\)/.test(grabWeb));
+  check('W8) donde el navegador no graba, «Grabar» se apaga y dice por qué (subir sigue)',
+    /apagada=\{!sePuedeGrabar\}/.test(elegir) && /'composer\.weelRecordUnavailable'/.test(elegir));
+  check('W9) con el vídeo puesto: se ve en vertical, se puede cambiar, y Cámara, Galería y Encuesta no se ofrecen',
+    /\{renderVideoDelWeel\(\)\}\s*\{renderTextInput\(\)\}/.test(codigo) && /onPress=\{\(\) => setAttachedMedia\(\[\]\)\}/.test(codigo)
+    && /\{!isWeel && <Accion icono="camara"/.test(codigo) && /\{!isWeel && <Accion\s+icono="galeria"/.test(codigo) && /\{!isWeel && <Accion icono="encuesta"/.test(codigo));
+  check('W10) «Publicación» sigue siendo el compositor de escribir, con foto opcional: su cámara hace fotos y su galería no cambia',
+    /const takePhoto[\s\S]{0,1600}mediaTypes: \['images'\]/.test(codigo) && /const pickImageFromGallery[\s\S]{0,5000}mediaTypes: \['images', 'videos'\]/.test(codigo));
+  const entradas = [
+    ['components/motores/TarjetaDeTitular.tsx', /const params = \{ kind, respondeA: \{ postId: post\.id, titular: post\.content \} \};[\s\S]{0,80}navegarEnLaRaiz\('Create', params\)/],
+    ['navigation/NavegacionGlobal.tsx', /irARaiz\('Create', \{ kind \}\)/],
+    ['screens/ReelsScreen.tsx', /navigate\(user \? 'Create' : 'Login', user \? \{ kind: 'weel' \} : undefined\)/],
+    ['screens/HomeImpactoScreen.tsx', /navigate\('Create', \{ kind: 'weel' \}\)/],
+  ];
+  const sueltas = entradas.filter(([f, re]) => !re.test(leerCrudo(f))).map(([f]) => f);
+  check('W11) toda entrada a crear un Weël llega al MISMO compositor con kind weel (sin compositores paralelos)', sueltas.length === 0, sueltas.join(' · '));
+  const idiomas = fs.readdirSync(path.resolve(here, '../../i18n/textos')).filter((d) => fs.existsSync(path.resolve(here, '../../i18n/textos', d, 'composer.ts')));
+  const claves = ['weelPickTitle', 'weelRecord', 'weelRecordDesc', 'weelRecordUnavailable', 'weelUpload', 'weelUploadDesc', 'weelNeedsVideo', 'weelChangeVideo', 'weelVideoLabel', 'weelRecordStart', 'weelRecordStop', 'weelRecordCounter', 'weelFlipCamera', 'weelCameraNeeded', 'weelAllow', 'weelRecordFailed', 'galleryForVideos'];
+  const huecos = idiomas.flatMap((l) => { const t = leerCrudo('i18n/textos/' + l + '/composer.ts'); return claves.filter((k) => !new RegExp('\\b' + k + ':').test(t)).map((k) => l + ':' + k); });
+  check('W12) los textos del paso del vídeo existen en los ' + idiomas.length + ' diccionarios, y «Weël» no se traduce',
+    idiomas.length === 42 && huecos.length === 0
+    && idiomas.every((l) => /weelPickTitle: '[^']*Weël/.test(leerCrudo('i18n/textos/' + l + '/composer.ts'))), huecos.slice(0, 6).join(' '));
+
+  /*
+   * ─── «PONERTE COMO <TU PERFIL WEË>»: WITE como OPCIÓN (decisión del dueño, 2026-11-28) ─────────────────────────
+   * Sustituye a «WITE por defecto» del mismo día: «lo que irá POR DEFECTO al filmar con el Perfil Weë es el filtro
+   * gratuito de AVATAR EN VIVO (MediaPipe en el dispositivo). WITE pasa a ser una OPCIÓN, no el paso por defecto. Y la
+   * duración con el Perfil Weë vuelve a ser 30 s; los 15 s solo aplican si la persona elige transformar con WITE.»
+   */
+  const ponerte = soloCodigo(leerCrudo('components/crear/PonerteComoPerfilWee.tsx'));
+  check('W13) la opción solo existe con el Perfil Weë activo y en un Weël (con el Perfil Real el vídeo va tal cual)',
+    /const caraWee = isWeel && activeProfileType === 'hidi' && !!userProfile\?\.uid;/.test(codigo)
+    && /const ofrecerPonerte = caraWee && !!videoDelWeel && !videoDelWeel\.assetId && pasoWite === 'cerrado';/.test(codigo)
+    && /const mostrarPonerte = caraWee && !!videoDelWeel && !videoDelWeel\.assetId && pasoWite === 'abierto';/.test(codigo));
+  check('W14) NO por defecto: tras elegir el vídeo se va a la descripción (estado inicial «cerrado»); el paso solo se abre al tocar la opción',
+    /useState<'cerrado' \| 'abierto' \| 'hecho'>\('cerrado'\)/.test(codigo) && /onPress=\{\(\) => setPasoWite\('abierto'\)\}/.test(codigo)
+    && /!mostrarPonerte && renderPublicar\(\)/.test(codigo) && /useEffect\(\(\) => \{ if \(!videoDelWeel\) setPasoWite\('cerrado'\); \}, \[videoDelWeel\]\);/.test(codigo));
+  /* WITE admite hasta 30 s (dueño, 2026-11-28): la opción ya no avisa de los 15 s; lo decide el servidor con Seedance 2.0 / 2.5. */
+  check('W14b) la opción es discreta y clara: dice que es IA y cuesta Credits (WITE admite hasta 30 s, la opción no pide recortar)',
+    /\{ofrecerPonerte && userProfile \? \(/.test(codigo) && /t\('weels\.ponerteOptionHint'\)/.test(codigo) && !/ponerteTooLong/.test(codigo));
+  check('W15) «Publicar sin transformar» a un toque, en todas las fases, dice que se verá la cara real y vuelve a la descripción',
+    /onSinTransformar=\{\(\) => setPasoWite\('cerrado'\)\}/.test(codigo) && /t\('weels\.ponerteWithout'\)/.test(ponerte) && /t\('weels\.ponerteWithoutNote'\)/.test(ponerte)
+    && (ponerte.match(/\{salida\}/g) || []).length === 3 && /principal\(t\('weels\.ponerteWithout'\), sinTransformar\)/.test(ponerte));
+  check('W15b) con el Perfil Weë la cámara graba hasta MAX_WEEL_SEC (30 s) y el texto de «Grabar» lo dice; hay un enganche para el avatar en vivo por defecto',
+    /maxSegundos=\{topeDelGrabador\}/.test(codigo) && !/maxSegundos=\{caraWee/.test(codigo)
+    && /'composer\.weelRecordDesc' : 'composer\.weelRecordUnavailable', \{ segundos: maxVideoDurationSeconds \}/.test(codigo)
+    && /ENGANCHE · AVATAR EN VIVO/.test(crudo) && /poc\/avatar-en-vivo/.test(crudo));
+  check('W16) WITE tal cual: personajes → subirOriginal → cotizar → ejecutar → seguir → decidir; ni otro motor ni Credits calculados aquí',
+    ['personajes()', 'subirOriginal(', 'cotizar(', 'ejecutar(', 'seguir(', "decidir(trabajo.jobId, 'aceptado')", 'cancelar('].every((x) => ponerte.includes('witeService.' + x))
+    && !/httpsCallable|fetch\(|creditsFor|priceVideo|spendCredits/.test(ponerte));
+  check('W17) el precio llega del servidor ANTES de gastar, y no se puede transformar sin precio, sin consentimiento o sin saldo',
+    /const puedeTransformar = !!peticion && soyYo && losDemas && precio !== null && !cotizando && !sinSaldo && !subiendo;/.test(ponerte)
+    && /if \(!peticion \|\| precio === null\) return;/.test(ponerte) && /witeService\.ejecutar\(peticion, precio\)/.test(ponerte));
+  check('W18) sin saldo lo dice y ofrece comprar (o publicar sin transformar)',
+    /sinSaldo \? avisoCaja\(t\('weels\.witeNoBalance'\)\)/.test(ponerte) && /navigation\.navigate\('CreditStore'\)/.test(ponerte));
+  check('W19) hasta 30 s cotiza el servidor (Seedance 2.5 de más de 15 s); solo si 2.5 no tiene tarifa (price_pending) vuelven las salidas de 15 s: recortar (iOS), grabar uno de 15 s (esa toma baja el tope y reabre el paso) o publicar tal cual',
+    /const topeVigente = tope15 \? DURACION_SIN_MODELO_LARGO : DURACION_MAXIMA_DE_WITE;/.test(ponerte) && /const largo = video\.segundos > topeVigente;/.test(ponerte)
+    && /t\('weels\.ponerteTooLong'/.test(ponerte) && /t\('weels\.ponerteTrim'/.test(ponerte) && /t\('weels\.ponerteRecordShort'/.test(ponerte)
+    && /setTopeDelGrabador\(DURACION_SIN_MODELO_LARGO\); reabrirWite\.current = true; grabarVideoDelWeel\(\);/.test(codigo)
+    && /if \(reabrirWite\.current\) \{ reabrirWite\.current = false; setPasoWite\('abierto'\); \}/.test(codigo)
+    && /const recortarParaWite = Platform\.OS === 'ios'/.test(codigo) && /videoMaxDuration: DURACION_SIN_MODELO_LARGO/.test(codigo));
+  check('W20) si falla: el reembolso lo hace el motor y aquí solo se dice si hubo reserva; se puede reintentar o publicar sin transformar',
+    /setReembolsado\(tr\.status === 'FAILED' && \(tr\.reservedCredits \?\? 0\) > 0\)/.test(ponerte) && /'weels\.witeRetry'/.test(ponerte));
+  check('W21) sin WITE en el entorno (puerta cerrada, sin claves o sin servidor) el paso dice que no está disponible y deja publicar tal cual',
+    /if \(r\.status !== 'OK'\) \{ setFase\('noDisponible'\); return; \}/.test(ponerte) && /\.catch\(\(\) => \{ if \(vivo\) setFase\('noDisponible'\); \}\)/.test(ponerte) && /'weels\.ponerteUnavailable'/.test(ponerte));
+  check('W22) vista previa transformada ANTES de publicar: «Usar este video» acepta en WITE y pone el resultado (con su ficha) en el Weël; una muestra no se usa',
+    /principal\(t\('weels\.witeUse'\), usar, trabajo\.demo \|\| !trabajo\.outputUrl, ocupado\)/.test(ponerte) && /onUsar\(trabajo\.outputUrl, trabajo\.outputAssetId\)/.test(ponerte)
+    && /\.\.\.\(assetId \? \{ assetId \} : \{\}\) \}\]\);\s*setPasoWite\('hecho'\);/.test(codigo));
+  const clavesPonerte = ['ponerteTitle', 'ponerteIntro', 'ponerteWithout', 'ponerteWithoutNote', 'ponerteTooLong', 'ponerteTrim', 'ponerteRecordShort', 'ponerteUnavailable', 'ponerteRefunded', 'ponerteDone', 'ponerteOptionHint'];
+  const huecosPonerte = idiomas.flatMap((l) => { const t = leerCrudo('i18n/textos/' + l + '/weels.ts'); return clavesPonerte.filter((k) => !new RegExp('\\b' + k + ':').test(t)).map((k) => l + ':' + k); });
+  check('W23) los textos del paso «Ponerte como…» en los ' + idiomas.length + ' diccionarios, con «Credits» sin traducir', idiomas.length === 42 && huecosPonerte.length === 0
+    && idiomas.every((l) => /ponerteRefunded: '[^']*Credits/.test(leerCrudo('i18n/textos/' + l + '/weels.ts')) && /ponerteOptionHint: '[^']*Credits/.test(leerCrudo('i18n/textos/' + l + '/weels.ts'))), huecosPonerte.slice(0, 6).join(' '));
 }
 
 console.log(failures ? `\n${failures} comprobación(es) fallaron` : '\nCompositor global: un compositor, diez fotos, quince segundos y los destinos que elija quien publica');

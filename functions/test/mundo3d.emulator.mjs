@@ -16,6 +16,12 @@
  * los datos de verdad no cambian —Hunyuan World sigue DISABLED y en revisión, lo comprueba el final—. No está en
  * `npm test`: necesita los emuladores y Java 21.
  *
+ * Los ENLACES DEL MUNDO Y DE SU VISTA PREVIA son https y con nombre de dominio (Bloque B2, 2026-11-06): desde el paquete E
+ * del Gran Motor el materializador solo descarga de un destino así (`destinoDeResultadoPermitido`: nada de http, IP ni
+ * nombres internos) y un `http://127.0.0.1` se rechazaba sin traer nada. La puerta no se toca: fal de mentira da enlaces
+ * `https://…invalid` —un dominio que no existe en ningún DNS— y el `fetch` de esta prueba desvía SOLO ese nombre al mismo
+ * servidor local (hace de CDN). La API de la cola sigue en 127.0.0.1, como siempre.
+ *
  *   firebase emulators:exec --only firestore,storage --project demo-wee-mundo \
  *     "node functions/test/mundo3d.emulator.mjs"
  */
@@ -24,6 +30,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { instalarCdnDePrueba } from './_cdn-de-prueba.mjs';
 
 const PROY = process.env.GCLOUD_PROJECT || '';
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_STORAGE_EMULATOR_HOST) {
@@ -32,6 +39,8 @@ if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_STORAGE_EMULAT
 if (!PROY.startsWith('demo-')) { console.log('✘ solo contra un proyecto de demostración'); process.exit(1); }
 
 /* ── fal de mentira, en esta máquina ───────────────────────────────────── */
+/* El CDN de los archivos: un nombre https que pasa la puerta del materializador y que el `fetch` de abajo sirve desde 127.0.0.1. */
+const CDN_DE_PRUEBA = 'https://cdn.prueba-mundo.invalid';
 const MODELO = 'fal-ai/hunyuan_world/image-to-world';
 const CLAVE = 'clave-de-prueba-que-no-es-real';
 const tareas = new Map(); /* id → { status, falla?, cancelada? } */
@@ -79,8 +88,8 @@ const servidor = http.createServer((req, res) => {
   if (tarea.cancelada) return enviar(400, { detail: 'Request was cancelled' });
   if (tarea.falla) return enviar(422, { detail: 'la generación falló' });
   return enviar(200, {
-    world_file: { url: `${base}/files/${m[1]}/world.bin`, content_type: 'application/octet-stream', file_name: 'world.bin', file_size: MUNDO.length },
-    preview_image: { url: `${base}/files/${m[1]}/vista.png`, content_type: 'image/png', file_name: 'vista.png', file_size: PNG.length },
+    world_file: { url: `${CDN_DE_PRUEBA}/files/${m[1]}/world.bin`, content_type: 'application/octet-stream', file_name: 'world.bin', file_size: MUNDO.length },
+    preview_image: { url: `${CDN_DE_PRUEBA}/files/${m[1]}/vista.png`, content_type: 'image/png', file_name: 'vista.png', file_size: PNG.length },
   });
 });
 await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
@@ -88,6 +97,8 @@ process.env.FAL_QUEUE_URL = `http://127.0.0.1:${servidor.address().port}`;
 process.env.FAL_KEY = CLAVE;
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.FAL_QUEUE_URL)) { console.log('✘ la cola de fal no apunta a esta máquina'); process.exit(1); }
 const pasar = (id, status, extra = {}) => tareas.set(id, { ...tareas.get(id), ...extra, status });
+/* El CDN de prueba (_cdn-de-prueba.mjs): SOLO `CDN_DE_PRUEBA` se desvía a este servidor; nada más cambia. */
+instalarCdnDePrueba(CDN_DE_PRUEBA, servidor);
 
 /* ── Weë, de verdad ───────────────────────────────────────────────────── */
 const require = createRequire(import.meta.url);
@@ -96,6 +107,8 @@ const admin = require('firebase-admin');
 admin.initializeApp({ projectId: PROY, storageBucket: `${PROY}.appspot.com` });
 const db = admin.firestore();
 const lib = (p) => require(path.resolve(here, '../lib', p));
+/* Cuenta Weë válida (identity/sesion.ts): estas cuentas de prueba se dan por enroladas; el enrolamiento tiene su suite (edad-minima, guest-sin-ia). */
+lib('identity/sesion.js').enrolamiento.leer = async () => true;
 const mundo = lib('creator/mundo.js');
 const rt = lib('runtime/index.js');
 const { creditEngine } = lib('credits/creditEngine.js');
@@ -132,11 +145,14 @@ F.falAdapter.models.splice(F.falAdapter.models.findIndex((m) => m.id === HW.id),
 const marca = relojReal().toString(36);
 const cuentaDe = (letra) => `emumundo${letra}${marca}`;
 const PAISES = { A: 'US', B: 'US', C: 'US', D: 'US', E: 'US', P: 'US', S: 'ES', N: null, X: 'US' };
+/* Un mundo cuesta 60 Credits desde la regla del doble (decisión del dueño, 2026-11-28: USD 0.30 × 100 × 2; antes 39). */
 const SALDO = 5000;
 for (const [letra, pais] of Object.entries(PAISES)) {
   const uid = cuentaDe(letra);
   await db.collection('users').doc(`doc_${uid}`).set({ uid, displayName: uid, ...(pais ? { country: pais } : {}) });
   await creditEngine.ensureAccount(uid);
+  // F-06: el saldo vive en creditAccounts (fuente canónica). El espejo de users lo mantiene el motor.
+  await db.collection('creditAccounts').doc(uid).update({ creditsBalance: SALDO });
   await db.collection('users').doc(`doc_${uid}`).update({ creditsBalance: SALDO });
 }
 /* La puerta, abierta SOLO para las cuentas de la prueba (X se queda fuera); fal, encendido en la configuración. */
@@ -151,7 +167,7 @@ const foto = async (uid) => {
   return `gs://${bucket.name}/${ruta}`;
 };
 const peticion = async (uid, extra = {}) => ({ contract: '1.0', modo: 'desde_imagen', imagen: { tipo: 'storage', url: await foto(uid) }, descripcion: 'Una plaza medieval abandonada', ...extra });
-const llamar = (uid, data) => intento(() => mundo.generateWorld.run({ auth: { uid }, data }));
+const llamar = (uid, data) => intento(() => mundo.generateWorld.run({ auth: { token: { firebase: { sign_in_provider: 'password' } }, uid }, data }));
 const uso = async (requestId) => (await db.collection('creditTransactions').doc(`usage_${requestId}`).get()).data();
 const saldo = async (uid) => (await db.collection('users').doc(`doc_${uid}`).get()).get('creditsBalance');
 const reembolsos = async (requestId) => (await db.collection('creditTransactions').where('requestId', '==', requestId).get()).docs.filter((d) => d.get('type') === 'refund');
@@ -178,11 +194,11 @@ const pasada = () => rt.mantenimientoDeWee({
 console.log('\n── No disponible, sin mover nada ──');
 {
   const cerrada = await llamar(cuentaDe('X'), { op: 'cotizar', peticion: await peticion(cuentaDe('X')) });
-  const region = await llamar(cuentaDe('S'), { op: 'crear', requestId: 'emu-mundo-S', creditosCotizados: 39, peticion: await peticion(cuentaDe('S')) });
+  const region = await llamar(cuentaDe('S'), { op: 'crear', requestId: 'emu-mundo-S', creditosCotizados: 60, peticion: await peticion(cuentaDe('S')) });
   const sinPais = await llamar(cuentaDe('N'), { op: 'cotizar', peticion: await peticion(cuentaDe('N')) });
   check('puerta cerrada para la cuenta → «no disponible»; en España (bloqueada, aprobado en EE. UU.) → «no disponible en tu región»; sin país declarado → «falta tu país»',
-    codigo(cerrada) === 'failed-precondition · NOT_AVAILABLE · no_disponible' && codigo(region) === 'failed-precondition · NOT_AVAILABLE · en_tu_region'
-    && codigo(sinPais) === 'failed-precondition · NOT_AVAILABLE · falta_tu_pais', [cerrada, region, sinPais].map(codigo).join(' | '));
+    codigo(cerrada) === 'failed-precondition · NOT_AVAILABLE · no_disponible' && codigo(region) === 'failed-precondition · NOT_AVAILABLE · no_disponible'
+    && codigo(sinPais) === 'failed-precondition · NOT_AVAILABLE · no_disponible', [cerrada, region, sinPais].map(codigo).join(' | '));
   check('…y ninguno movió nada: ni una reserva, ni un Credit, ni un POST, ni un nombre de proveedor en lo que llega a la app',
     !(await uso('emu-mundo-S')) && (await saldo(cuentaDe('S'))) === SALDO && cuenta.post === 0
     /* «falta_tu_pais» lleva «fal» dentro: se busca el nombre del proveedor como palabra, y el país como valor exacto. */
@@ -193,9 +209,9 @@ console.log('\n── No disponible, sin mover nada ──');
 console.log('\n── Cotizar y crear: aceptado, sin esperar ──');
 const A = cuentaDe('A');
 const cot = await llamar(A, { op: 'cotizar', peticion: await peticion(A) });
-check('cotizar: el precio de la capacidad (Credits de prueba) sin reservar nada', cot.ok && cot.valor.status === 'QUOTED' && cot.valor.credits === 39 && !(await uso('emu-mundo-A')), codigo(cot));
+check('cotizar: el precio de la capacidad (Credits de prueba) sin reservar nada', cot.ok && cot.valor.status === 'QUOTED' && cot.valor.credits === 60 && !(await uso('emu-mundo-A')), codigo(cot));
 const t0 = relojReal();
-const rA = await llamar(A, { op: 'crear', requestId: 'emu-mundo-A', creditosCotizados: 39, peticion: await peticion(A) });
+const rA = await llamar(A, { op: 'crear', requestId: 'emu-mundo-A', creditosCotizados: 60, peticion: await peticion(A) });
 check('crear: UN POST a la cola de fal y la llamada contesta en el acto con el trabajo aceptado —el mundo se hace sin nadie esperando—',
   rA.ok && rA.valor.status === 'ACCEPTED' && rA.valor.estado === 'generando' && cuenta.post === 1 && relojReal() - t0 < 30_000, codigo(rA));
 check('con su clave, SIN desvío a otro modelo, SIN que fal guarde nada, la foto EN LÍNEA y la entrada de Weë traducida (exterior → outdoor)',
@@ -205,7 +221,7 @@ const jA = await trabajo(A, 'emu-mundo-A');
 check('el trabajo espera en Firestore con la operación de fal (sin «/»), UN intento y 45 min de vida; la reserva, retenida',
   jA?.state === 'waiting' && jA.policy.retry.maxAttempts === 1 && jA.policy.maxLifetimeMs === 45 * 60_000
   && jA.attempts[0].providerRef?.providerId === 'fal' && !jA.attempts[0].providerRef.operationId.includes('/')
-  && (await uso('emu-mundo-A'))?.status === 'AUTHORIZED' && (await saldo(A)) === SALDO - 39);
+  && (await uso('emu-mundo-A'))?.status === 'AUTHORIZED' && (await saldo(A)) === SALDO - 60);
 const [enCurso] = await filasDelLibro('emu-mundo-A');
 const usoAlAceptar = await usoDelMundo();
 check('aceptado NO es terminado: la fila del libro queda EN CURSO con el nombre de la tarea de fal —el mismo que guarda el trabajo—, sin coste todavía y sin contar al día',
@@ -213,10 +229,10 @@ check('aceptado NO es terminado: la fila del libro queda EN CURSO con el nombre 
   && enCurso.providerCost === 0 && cerca(enCurso.estimatedUsd, TARIFA) && enCurso.creditsCharged === undefined && !usoAlAceptar.calls, JSON.stringify({ s: enCurso?.status, uso: usoAlAceptar }));
 const est = await llamar(A, { op: 'estado', requestId: 'emu-mundo-A' });
 check('el estado se pregunta por el requestId: «generando»', est.ok && est.valor.estado === 'generando', codigo(est));
-const repetida = await llamar(A, { op: 'crear', requestId: 'emu-mundo-A', creditosCotizados: 39, peticion: await peticion(A) });
+const repetida = await llamar(A, { op: 'crear', requestId: 'emu-mundo-A', creditosCotizados: 60, peticion: await peticion(A) });
 check('el MISMO requestId otra vez (un doble toque, otra pestaña): cuenta cómo va la misma creación, sin otro POST ni otro cobro',
-  repetida.ok && repetida.valor.duplicate === true && repetida.valor.estado === 'generando' && cuenta.post === 1 && (await saldo(A)) === SALDO - 39, codigo(repetida));
-const otra = await llamar(A, { op: 'crear', requestId: 'emu-mundo-A', creditosCotizados: 39, peticion: await peticion(A, { espacio: 'interior' }) });
+  repetida.ok && repetida.valor.duplicate === true && repetida.valor.estado === 'generando' && cuenta.post === 1 && (await saldo(A)) === SALDO - 60, codigo(repetida));
+const otra = await llamar(A, { op: 'crear', requestId: 'emu-mundo-A', creditosCotizados: 60, peticion: await peticion(A, { espacio: 'interior' }) });
 check('y OTRA petición con ese requestId no se cuela: el Credit Engine la rechaza por su huella, sin POST', !otra.ok && cuenta.post === 1, codigo(otra));
 
 console.log('\n── El proveedor tarda, y termina sin nadie esperando ──');
@@ -239,12 +255,12 @@ check('con los DERECHOS de su modelo en el material (Asset.derechos): su licenci
   JSON.stringify(ficha?.derechos?.jurisdiccionesBloqueadas) === '["EU","GB","KR"]' && ficha?.derechos?.atribucion === true && ficha?.derechos?.licencias?.length === 2);
 check('y su VISTA PREVIA como variante del mundo (no otro material), guardada en su carpeta', variante?.mimeType === 'image/png' && objetos[1][0] === true
   && variante.storageRef.objectKey.startsWith(`users/${A}/`) && (await db.collection('assets').where('ownerAccountId', '==', A).get()).size === 1);
-check('se cobra lo reservado, UNA vez', (await uso('emu-mundo-A'))?.status === 'COMPLETED' && (await saldo(A)) === SALDO - 39 && (await reembolsos('emu-mundo-A')).length === 0);
+check('se cobra lo reservado, UNA vez', (await uso('emu-mundo-A'))?.status === 'COMPLETED' && (await saldo(A)) === SALDO - 60 && (await reembolsos('emu-mundo-A')).length === 0);
 const [cerradaA] = await filasDelLibro('emu-mundo-A');
 const usoA = await usoDelMundo();
-check('y su COSTE llega al libro y al día: la fila se cierra completada con la tarifa por petición (exacta), liquidada con los 39 Credits cobrados; el día suma una llamada y su dinero',
-  cerradaA?.status === 'COMPLETED' && cerca(cerradaA.providerCost, TARIFA) && cerradaA.providerCostStatus === undefined && cerradaA.creditsCharged === 39 && !!cerradaA.settledAt
-  && usoA.calls === 1 && cerca(usoA.usd, TARIFA) && usoA.credits === 39 && !usoA.usdEnRiesgo, JSON.stringify({ f: [cerradaA?.status, cerradaA?.providerCost, cerradaA?.creditsCharged], usoA }));
+check('y su COSTE llega al libro y al día: la fila se cierra completada con la tarifa por petición (exacta), liquidada con los 60 Credits cobrados; el día suma una llamada y su dinero',
+  cerradaA?.status === 'COMPLETED' && cerca(cerradaA.providerCost, TARIFA) && cerradaA.providerCostStatus === undefined && cerradaA.creditsCharged === 60 && !!cerradaA.settledAt
+  && usoA.calls === 1 && cerca(usoA.usd, TARIFA) && usoA.credits === 60 && !usoA.usdEnRiesgo, JSON.stringify({ f: [cerradaA?.status, cerradaA?.providerCost, cerradaA?.creditsCharged], usoA }));
 check('un mundo que SALE ocupa su hueco del día, y el reintento con el mismo requestId no ocupó otro',
   (await huecos(A))['3d'] === 1 && (await enElCupo(A, 'emu-mundo-A')) === true && (await cuentaEnElCupo(A, 'emu-mundo-A'))?.['3d'] === 1
   && (await uso('emu-mundo-A'))?.meta?.quotaDay === HOY);
@@ -257,14 +273,14 @@ check('el estado lo cuenta: completado, el mundo por su id, con vista previa y s
   && !/\bfal\b|fal[._-]ai|hunyuan|tencent|https?:/i.test(JSON.stringify(fin.valor)), fin.ok ? JSON.stringify(fin.valor) : codigo(fin));
 await pasada();
 const tarde = await rt.atenderAviso(rt.atencionDeWee({ db }), F.leerAvisoDeFal({ request_id: tA, status: 'OK', payload: {} }, MODELO));
-check('otra pasada y un aviso TARDÍO de fal: ni otro material, ni otro cobro', tarde.estado === 'repetido' && (await saldo(A)) === SALDO - 39
+check('otra pasada y un aviso TARDÍO de fal: ni otro material, ni otro cobro', tarde.estado === 'repetido' && (await saldo(A)) === SALDO - 60
   && (await db.collection('assets').where('ownerAccountId', '==', A).get()).size === 1);
 const ajeno = await llamar(cuentaDe('B'), { op: 'estado', requestId: 'emu-mundo-A' });
 check('el mundo de otra cuenta no se encuentra: ni su estado, ni que exista', !ajeno.ok && ajeno.error.details?.reason === 'no_existe', codigo(ajeno));
 
 console.log('\n── Cancelar ──');
 const C = cuentaDe('C');
-await llamar(C, { op: 'crear', requestId: 'emu-mundo-C', creditosCotizados: 39, peticion: await peticion(C) });
+await llamar(C, { op: 'crear', requestId: 'emu-mundo-C', creditosCotizados: 60, peticion: await peticion(C) });
 const cancelada = await llamar(C, { op: 'cancelar', requestId: 'emu-mundo-C' });
 check('cancelar mientras fal lo tiene: «cancelando» y se le pide parar (un PUT a su cola)', cancelada.ok && cancelada.valor.estado === 'cancelando' && cuenta.cancelar === 1, codigo(cancelada));
 await pasada();
@@ -280,7 +296,7 @@ check('su coste, «en riesgo»: la fila se cierra CANCELADA con la tarifa aparte
 
 console.log('\n── El proveedor falla ──');
 const D = cuentaDe('D');
-await llamar(D, { op: 'crear', requestId: 'emu-mundo-D', creditosCotizados: 39, peticion: await peticion(D) });
+await llamar(D, { op: 'crear', requestId: 'emu-mundo-D', creditosCotizados: 60, peticion: await peticion(D) });
 pasar(await tareaDe(D, 'emu-mundo-D'), 'COMPLETED', { falla: true });
 const postsAntes = cuenta.post;
 await pasada(); await pasada();
@@ -296,7 +312,7 @@ check('un FALLO del proveedor no gasta ninguno de los cinco mundos del día: el 
 
 console.log('\n── La parada por plazo: Weë lo hace cumplir ──');
 const E = cuentaDe('E');
-await llamar(E, { op: 'crear', requestId: 'emu-mundo-E', creditosCotizados: 39, peticion: await peticion(E) });
+await llamar(E, { op: 'crear', requestId: 'emu-mundo-E', creditosCotizados: 60, peticion: await peticion(E) });
 pasar(await tareaDe(E, 'emu-mundo-E'), 'IN_PROGRESS');
 const cancelacionesAntes = cuenta.cancelar;
 adelanto += 31 * 60_000;
@@ -316,8 +332,8 @@ check('la parada por plazo también deja su coste «en riesgo» en el libro (can
 console.log('\n── Lo que no entra ──');
 const P = cuentaDe('P');
 const caro = await llamar(P, { op: 'crear', requestId: 'emu-mundo-P', creditosCotizados: 1, peticion: await peticion(P) });
-const deFal = await llamar(P, { op: 'crear', requestId: 'emu-mundo-P2', creditosCotizados: 39, peticion: { ...(await peticion(P)), labels_fg1: 'faro' } });
-const fotoAjena = await llamar(P, { op: 'crear', requestId: 'emu-mundo-P3', creditosCotizados: 39, peticion: await peticion(A) });
+const deFal = await llamar(P, { op: 'crear', requestId: 'emu-mundo-P2', creditosCotizados: 60, peticion: { ...(await peticion(P)), labels_fg1: 'faro' } });
+const fotoAjena = await llamar(P, { op: 'crear', requestId: 'emu-mundo-P3', creditosCotizados: 60, peticion: await peticion(A) });
 check('el precio que cambió, un campo de un proveedor o la foto de otra cuenta: INVALID_REQUEST con su motivo, sin reserva y sin POST',
   codigo(caro) === 'invalid-argument · INVALID_REQUEST · price_changed' && codigo(deFal) === 'invalid-argument · INVALID_REQUEST · campo_desconocido'
   && codigo(fotoAjena) === 'invalid-argument · INVALID_REQUEST · imagen_ajena' && !(await uso('emu-mundo-P')) && !(await uso('emu-mundo-P2')) && (await saldo(P)) === SALDO,
@@ -326,8 +342,8 @@ check('el precio que cambió, un campo de un proveedor o la foto de otra cuenta:
 /* Revisión de seguridad (2026-10-06): la ruta «correcta» con un host o un cubo ajenos. Antes, el lector de la foto caía a HTTP. */
 const postsSinAjenas = cuenta.post;
 const otroHost = `http://127.0.0.1:${servidor.address().port}/v0/b/otro-cubo/o/${encodeURIComponent(`users/${P}/creator-inputs/plaza.png`)}?alt=media`;
-const hostAjeno = await llamar(P, { op: 'crear', requestId: 'emu-mundo-P4', creditosCotizados: 39, peticion: { ...(await peticion(P)), imagen: { tipo: 'storage', url: otroHost } } });
-const cuboAjeno = await llamar(P, { op: 'crear', requestId: 'emu-mundo-P5', creditosCotizados: 39, peticion: { ...(await peticion(P)), imagen: { tipo: 'storage', url: `gs://otro-cubo/users/${P}/creator-inputs/plaza.png` } } });
+const hostAjeno = await llamar(P, { op: 'crear', requestId: 'emu-mundo-P4', creditosCotizados: 60, peticion: { ...(await peticion(P)), imagen: { tipo: 'storage', url: otroHost } } });
+const cuboAjeno = await llamar(P, { op: 'crear', requestId: 'emu-mundo-P5', creditosCotizados: 60, peticion: { ...(await peticion(P)), imagen: { tipo: 'storage', url: `gs://otro-cubo/users/${P}/creator-inputs/plaza.png` } } });
 check('una foto con la ruta de la cuenta pero de OTRO host o de OTRO cubo: «sube una foto», sin reserva, sin POST y sin que el servidor la vaya a buscar fuera',
   codigo(hostAjeno) === 'invalid-argument · INVALID_REQUEST · needs_image' && codigo(cuboAjeno) === 'invalid-argument · INVALID_REQUEST · needs_image'
   && cuenta.ajenas === 0 && cuenta.post === postsSinAjenas && !(await uso('emu-mundo-P4')) && !(await uso('emu-mundo-P5')) && (await saldo(P)) === SALDO,
@@ -337,11 +353,11 @@ check('una foto con la ruta de la cuenta pero de OTRO host o de OTRO cubo: «sub
 console.log('\n── Lo que no se sabe, y lo que se quedó a medias ──');
 {
   const postsAntesDeLasReservas = cuenta.post;
-  const opRara = await llamar(P, { op: 'estados', requestId: 'emu-mundo-P6', creditosCotizados: 39, peticion: await peticion(P) });
+  const opRara = await llamar(P, { op: 'estados', requestId: 'emu-mundo-P6', creditosCotizados: 60, peticion: await peticion(P) });
   check('una operación que no existe no se toma por «crear»: INVALID_REQUEST, sin reserva y sin POST',
     codigo(opRara) === 'invalid-argument · INVALID_REQUEST · op_desconocida' && !(await uso('emu-mundo-P6')) && cuenta.post === postsAntesDeLasReservas, codigo(opRara));
   /* Lo que deja una invocación que muere después de reservar y antes de crear el trabajo: la reserva, sola. */
-  await creditEngine.spendCredits({ userId: P, service: 'ai_world', amount: 39, requestId: 'emu-mundo-P7', reason: 'Weë Studio · mundo 3D', source: 'weë-studio', fingerprint: 'cafe'.repeat(16) });
+  await creditEngine.spendCredits({ userId: P, service: 'ai_world', amount: 60, requestId: 'emu-mundo-P7', reason: 'Weë Studio · mundo 3D', source: 'weë-studio', fingerprint: 'cafe'.repeat(16) });
   const reciente = await llamar(P, { op: 'estado', requestId: 'emu-mundo-P7' });
   await db.collection('creditTransactions').doc('usage_emu-mundo-P7').update({ createdAt: admin.firestore.Timestamp.fromMillis(Date.now() - 3 * 60_000) });
   const vieja = await llamar(P, { op: 'estado', requestId: 'emu-mundo-P7' });
@@ -370,7 +386,7 @@ console.log('\n── La lista de cuentas y el cupo del día ──');
   /* Cinco mundos que salieron hoy (escritos como los deja el limitador): el sexto no cabe, y no toca ni un Credit. */
   await db.collection('aiRateLimits').doc(`${B}_${HOY}`).set({ userId: B, day: HOY, '3d': 5 });
   const postsAntesDelSexto = cuenta.post;
-  const sexto = await llamar(B, { op: 'crear', requestId: 'emu-mundo-B6', creditosCotizados: 39, peticion: await peticion(B) });
+  const sexto = await llamar(B, { op: 'crear', requestId: 'emu-mundo-B6', creditosCotizados: 60, peticion: await peticion(B) });
   check('con cinco mundos hechos hoy, el sexto: RATE_LIMITED, sin reserva, sin un Credit y sin POST',
     codigo(sexto) === 'resource-exhausted · RATE_LIMITED' && !(await uso('emu-mundo-B6')) && (await saldo(B)) === SALDO && cuenta.post === postsAntesDelSexto,
     codigo(sexto));

@@ -43,6 +43,13 @@ const enT = textosDe('en');
 const CABECERA = soloCodigo(leer('components/Header.tsx'));
 const LATERAL = soloCodigo(leer('components/Sidebar.tsx'));
 const CAJON = soloCodigo(leer('components/DrawerMenu.tsx'));
+/*
+ * LA FILA DE LA CUENTA VIVE EN UNA PIEZA COMÚN desde la coordinación UX del 2026-11-28 (decisión del dueño: «se ve 2 veces
+ * el perfil real, 2 veces la foto»): `CabeceraDeCaras`, que montan el ☰ y la barra lateral. Las comprobaciones de la fila
+ * miran ahí; la cara puesta se nombra con su clave (menu.realProfile / menu.weeProfile) y, si hay @usuario, se añade.
+ * menu.activeReal / menu.activeWee se quedan en los diccionarios (las retira el equipo de i18n cuando decida).
+ */
+const CUENTA = soloCodigo(leer('components/CabeceraDeCaras.tsx'));
 
 const CLAVES = [['menu', 'signIn'], ['common', 'guest'], ['menu', 'tapToSignIn'],
   ['menu', 'activeReal'], ['menu', 'activeWee']];
@@ -67,15 +74,15 @@ console.log('\n── B · La fila de la cuenta de la barra lateral ──');
 {
   check('3) ya no escribe "Invitado"', !/'Invitado'/.test(LATERAL));
   check('4) y lo pide a common.guest',
-    /\{userProfile\?\.displayName \|\| user\?\.displayName \|\| t\('common\.guest'\)\}/.test(LATERAL));
+    /userProfile\?\.displayName \|\| user\?\.displayName \|\| t\('common\.guest'\)/.test(CUENTA) && /<CabeceraDeCaras /.test(LATERAL));
 
   check('5) ya no escribe "Toca para iniciar sesión"', !/'Toca para iniciar sesión'/.test(LATERAL));
-  check('6) y lo pide a menu.tapToSignIn', /\{!user \? t\('menu\.tapToSignIn'\)/.test(LATERAL));
+  check('6) y lo pide a menu.tapToSignIn', /!user \? t\('menu\.tapToSignIn'\)/.test(CUENTA));
 
-  check('7) el Perfil Real activo sale de menu.activeReal',
-    /t\('menu\.activeReal'\)/.test(LATERAL) && !/'Perfil Real activo'/.test(LATERAL));
-  check('8) el Perfil Weë activo, de menu.activeWee',
-    /t\('menu\.activeWee'\)/.test(LATERAL) && !/'Perfil Weë activo'/.test(LATERAL));
+  check('7) la cara puesta se nombra con su clave (Perfil Real)',
+    /t\(esWee \? 'menu\.weeProfile' : 'menu\.realProfile'\)/.test(CUENTA) && !/'Perfil Real'/.test(CUENTA));
+  check('8) y el Perfil Weë igual, sin texto a mano',
+    !/'Perfil Weë'/.test(CUENTA) && !/'Perfil Weë activo'|'Perfil Real activo'/.test(LATERAL + CUENTA));
   /*
    * 9 · EL PERFIL BIZ YA NO ES UNA IDENTIDAD. Se eliminó del producto, así que
    * su clave se fue de los once diccionarios y ninguna de las dos superficies
@@ -88,9 +95,7 @@ console.log('\n── B · La fila de la cuenta de la barra lateral ──');
 
   /* Y lo hace exactamente igual que el cajón: dos menús que son el mismo menú. */
   check('9) las mismas claves que ya resolvía el cajón del ☰',
-    /t\('menu\.tapToSignIn'\)/.test(CAJON) && /t\('menu\.activeWee'\)/.test(CAJON)
-    && /t\('menu\.activeReal'\)/.test(CAJON)
-    && /t\('common\.guest'\)/.test(CAJON));
+    /<CabeceraDeCaras/.test(CAJON) && /<CabeceraDeCaras/.test(LATERAL));
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -141,10 +146,12 @@ console.log('\n── D · Nada más se movió ──');
    * es el identificador guardado y renombrarlo rompería los datos de la gente.
    */
   check('16) la condición del perfil activo no cambió',
-    /\{!user \? t\('menu\.tapToSignIn'\) : activeProfileType === 'hidi' \? t\('menu\.activeWee'\) : t\('menu\.activeReal'\)\}/.test(LATERAL));
+    /const esWee = activeProfileType === 'hidi';/.test(CUENTA) && /const linea = !user \? t\('menu\.tapToSignIn'\)/.test(CUENTA));
   check('16) y la identidad activa se sigue leyendo de su contexto',
-    /const \{ userProfile, activeProfileType, hasWeeProfile \} = useUserProfile\(\);/.test(LATERAL)
-    && /const \{ hasWeeProfile, activeProfileType, switchIdentity \} = useUserProfile\(\);/.test(CABECERA));
+    /* Rediseño del 2026-11-15: la barra lateral lleva el selector de identidad (pide `switchIdentity`) y la cabecera de portada pinta el avatar (pide `userProfile`). */
+    /* Alter egos (2026-11-23): la barra deja el cambio de cara a la lista común y la cabecera lee además el alter ego de turno. */
+    /const \{ activeProfileType \} = useUserProfile\(\);/.test(LATERAL) && /activeProfileType(?:, loading)? \} = useUserProfile\(\);/.test(CUENTA)
+    && /const \{ userProfile, hasWeeProfile, activeProfileType, switchIdentity, weeProfile \} = useUserProfile\(\);/.test(CABECERA));
 
   /* 17 · La autenticación, intacta en las dos. */
   check('17) la autenticación no se tocó',
@@ -153,9 +160,9 @@ console.log('\n── D · Nada más se movió ──');
 
   /* 18 y 19 · Navegación y rutas, donde estaban. */
   check('18) la navegación de la fila de la cuenta es la de siempre',
-    /onPress=\{\(\) => \(user \? goTab\('Profile'\) : requireLogin\(\)\)\}/.test(LATERAL));
+    /onPerfil=\{\(\) => \(user \? goTab\('Profile'\) : requireLogin\(\)\)\}/.test(LATERAL));
   check('19) y las rutas no cambiaron',
-    /navigation\.navigate\('WeeProfileCreation'\)/.test(LATERAL) && /navigation\.navigate\('Settings'\)/.test(LATERAL)
+    /<CabeceraDeCaras /.test(LATERAL) && /navigation\.navigate\('Settings'\)/.test(LATERAL)
     && /navigation\.navigate\('WeeCreator'\)/.test(LATERAL));
 
   /* 23 y 24 · Ni el diseño ni el responsive: los estilos son los de antes. */

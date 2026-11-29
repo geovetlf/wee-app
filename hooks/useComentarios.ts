@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Keyboard } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Comment, Post, commentsService, postsService } from '../services/firestoreService';
+import { Comment, Post, commentsService } from '../services/firestoreService';
 import { notificationService } from '../services/notificationService';
 import { uploadCommentImage } from '../services/storageService';
 import { useAuth } from '../contexts/AuthContext';
@@ -102,7 +102,8 @@ export const useComentarios = (post: Post | null) => {
         try {
           const respuesta = await fetch(imagen);
           const blob = await respuesta.blob();
-          imageUrl = await uploadCommentImage(blob, user.uid);
+          /* A la carpeta de la cara que comenta, no a la de la cuenta: la URL es pública (PRIV-07A, 2026-11-27). */
+          imageUrl = await uploadCommentImage(blob, userProfile?.uid || user.uid);
         } catch (errorDeSubida) {
           console.error('Error uploading comment image:', errorDeSubida);
           notify(t('common.error'), t('wall.commentImageFailed'));
@@ -126,7 +127,7 @@ export const useComentarios = (post: Post | null) => {
       };
 
       const comentarioId = await commentsService.create(nuevo);
-      await postsService.update(postId, { comments: (post?.comments || 0) + 1 });
+      /* El contador `comments` del post lo suma el servidor (`alCrearComentario`, auditoría correctiva 2026-11-29, A2). */
 
       if (userProfile && post && post.userId !== uidActivo) {
         try {

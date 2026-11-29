@@ -16,7 +16,7 @@ import {
   Share,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import { IconoDeTrazo } from '../components/icons/IconoDeTrazo';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,7 +30,7 @@ import { postsService, Post, repostsService } from '../services/firestoreService
 import { voteService } from '../services/voteService';
 import { formatNumber } from '../utils/formatoCorto';
 import { ProfileStackParamList } from '../navigation/ProfileStackNavigator';
-import DrawerMenu from '../components/DrawerMenu';
+import IconoDireccional from '../components/IconoDireccional';
 import AvatarPicker, { isDiceBearUrl } from '../components/avatars/AvatarPicker';
 import AvatarDisplay from '../components/avatars/AvatarDisplay';
 import PostCard from '../components/PostCard';
@@ -38,6 +38,8 @@ import ImageViewer from '../components/ImageViewer';
 import { useResponsive } from '../hooks/useResponsive';
 import { useMisEContacts } from '../hooks/useEContact';
 import * as ImagePicker from 'expo-image-picker';
+import { MARCA } from '../constants/marca';
+import { RellenoDeMarca } from '../components/GradienteDeMarca';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const BANNER_HEIGHT = 180;
@@ -47,7 +49,9 @@ type ProfileScreenNavigationProp = StackNavigationProp<ProfileStackParamList, 'P
 const ProfileScreen: React.FC = () => {
   const { t, locale } = useIdioma();
   const { theme, setThemeMode } = useTheme();
-  const { user, logout } = useAuth();
+  /* Monocromo (2026-11-16): el estado activo se dice con tinta, no con dorado; el degradado queda para la acción principal. */
+  const tinta = theme.dark ? '#FAFAFA' : '#0A0A0A';
+  const { user } = useAuth();
   const { userProfile, loading: profileLoading, error: profileError, updateProfile, hasWeeProfile, activeProfileType, switchIdentity } = useUserProfile();
   const navigation = useNavigation<ProfileScreenNavigationProp>();
   /*
@@ -76,7 +80,6 @@ const ProfileScreen: React.FC = () => {
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
   const currentScrollPosition = useRef(0);
-  const [drawerVisible, setDrawerVisible] = useState(false);
   const [showEditDropdown, setShowEditDropdown] = useState(false);
 
   useEffect(() => {
@@ -255,24 +258,13 @@ const ProfileScreen: React.FC = () => {
     });
   }, [userPosts, navigation]);
 
-  /*
-   * ESTA FUNCIÓN VA AQUÍ, NO MÁS ABAJO.
-   *
-   * La usa el botón "Volver al Login" del estado de error, y ese estado sale por
-   * un `return` temprano que está debajo. Declarada después, cuando se pulsaba
-   * el botón la constante todavía no existía y saltaba "Cannot access
-   * 'handleLogout' before initialization": el botón no hacía nada.
-   *
-   * Solo se ha movido de sitio: hace exactamente lo mismo que hacía.
-   */
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (error) {
-      console.error('Error logging out:', error);
-      notify(t('common.error'), t('profile.signOutFailed'));
-    }
+  /* Atrás: a donde venías; si no hay historia (se entró por un enlace), al Wäll. Va aquí, antes de
+   * los `return` tempranos, porque también la usa el estado de error. */
+  const volver = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else (navigation as any).navigate('Home', { screen: 'Landing' });
   };
+
 
   if (profileLoading) {
     return (
@@ -288,7 +280,7 @@ const ProfileScreen: React.FC = () => {
   if (profileError || !userProfile) {
     return (
       <View style={[styles.container, styles.centered, { backgroundColor: theme.colors.background }]}>
-        <Ionicons name="alert-circle-outline" size={48} color={theme.colors.textSecondary} />
+        <IconoDeTrazo name="alert-circle-outline" size={48} color={theme.colors.textSecondary} />
         <Text style={[styles.errorText, { color: theme.colors.text }]}>
           {t('profile.loadFailed')}
         </Text>
@@ -297,9 +289,12 @@ const ProfileScreen: React.FC = () => {
         </Text>
         <TouchableOpacity 
           style={[styles.retryButton, { backgroundColor: theme.colors.accent }]}
-          onPress={() => handleLogout()}
+          onPress={volver}
+          accessibilityRole="button"
         >
-          <Text style={styles.retryButtonText}>{t('profile.backToLogin')}</Text>
+          {/* QA-26: un error al cargar TU perfil no te saca de Weë. Antes el único botón cerraba la sesión («Volver al Login»). */}
+          <RellenoDeMarca radio={8} />
+          <Text style={styles.retryButtonText}>{t('common.back')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -379,7 +374,9 @@ const ProfileScreen: React.FC = () => {
           console.log('📍 URI:', avatarData.uri);
 
           // Subir la imagen a Firebase Storage (ahora retorna fullSize y thumbnail)
-          const { fullSize, thumbnail } = await uploadProfileImageFromUri(avatarData.uri, user.uid);
+          // A la carpeta de la cara que se edita (`updateProfile` cambia el perfil ACTIVO): la URL es pública y
+          // con la de la cuenta delataba quién está detrás de un Perfil Weë (PRIV-07A, 2026-11-27).
+          const { fullSize, thumbnail } = await uploadProfileImageFromUri(avatarData.uri, userProfile?.uid || user.uid);
 
           console.log('✅ Imagen subida exitosamente');
           console.log('📎 Full size URL:', fullSize?.substring(0, 50));
@@ -463,7 +460,7 @@ const ProfileScreen: React.FC = () => {
       if (result.canceled || !result.assets[0]) return;
 
       setUploadingBanner(true);
-      const { fullSize } = await uploadBannerImageFromUri(result.assets[0].uri, user.uid);
+      const { fullSize } = await uploadBannerImageFromUri(result.assets[0].uri, userProfile?.uid || user.uid); // PRIV-07A: carpeta de la cara
       await updateProfile({ bannerURL: fullSize });
     } catch (error) {
       console.error('Error uploading banner:', error);
@@ -508,16 +505,19 @@ const ProfileScreen: React.FC = () => {
     <TouchableOpacity
       style={[
         styles.tabButton,
-        activeTab === tab && styles.tabButtonActive
+        /* La pestaña puesta lleva su raya, no solo otro color (coordinación UX, 2026-11-28: el puesto tiene que verse). */
+        { borderBottomColor: activeTab === tab ? tinta : 'transparent' },
       ]}
       onPress={() => setActiveTab(tab)}
       activeOpacity={0.7}
+      accessibilityState={{ selected: activeTab === tab }}
     >
       <Text
+        numberOfLines={1}
         style={[
           styles.tabLabel,
           {
-            color: activeTab === tab ? theme.colors.accent : theme.colors.textSecondary,
+            color: activeTab === tab ? tinta : theme.colors.textSecondary,
             fontWeight: activeTab === tab ? '600' : '400',
           }
         ]}
@@ -566,14 +566,14 @@ const ProfileScreen: React.FC = () => {
         {/* Header */}
         <View style={[styles.modalHeader, {
           backgroundColor: theme.colors.background,
-          borderBottomColor: theme.colors.border,
+          borderBottomColor: 'transparent',
           paddingTop: insets.top + 8,
         }]}>
           <TouchableOpacity
             onPress={() => setShowEditModal(false)}
             style={styles.modalHeaderButton}
           >
-            <Ionicons name="close" size={24} color={theme.colors.text} />
+            <IconoDeTrazo name="close" size={24} color={theme.colors.text} />
           </TouchableOpacity>
           <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
             {t('profile.editTitle')}
@@ -586,7 +586,7 @@ const ProfileScreen: React.FC = () => {
             {updating ? (
               <ActivityIndicator size="small" color={theme.colors.accent} />
             ) : (
-              <Text style={[styles.modalSave, { color: theme.colors.accent }]}>
+              <Text style={[styles.modalSave, { color: tinta }]}>
                 {t('common.save')}
               </Text>
             )}
@@ -607,7 +607,7 @@ const ProfileScreen: React.FC = () => {
             <TextInput
               style={[styles.input, {
                 backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
+                borderColor: 'transparent',
                 color: theme.colors.text,
               }]}
               value={tempDisplayName}
@@ -628,7 +628,7 @@ const ProfileScreen: React.FC = () => {
             <TextInput
               style={[styles.input, styles.bioInput, {
                 backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
+                borderColor: 'transparent',
                 color: theme.colors.text,
               }]}
               value={tempBio}
@@ -650,7 +650,7 @@ const ProfileScreen: React.FC = () => {
             <TextInput
               style={[styles.input, {
                 backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
+                borderColor: 'transparent',
                 color: theme.colors.text,
               }]}
               value={tempWebsite}
@@ -701,29 +701,30 @@ const ProfileScreen: React.FC = () => {
             />
           ) : (
             <View style={[styles.bannerPlaceholder, { backgroundColor: theme.colors.surface }]}>
-              <Ionicons name="camera-outline" size={32} color={theme.colors.textSecondary} />
+              <IconoDeTrazo name="camera-outline" size={32} color={theme.colors.textSecondary} />
               <Text style={[styles.bannerPlaceholderText, { color: theme.colors.textSecondary }]}>
                 {t('profile.addCover')}
               </Text>
             </View>
           )}
 
-          {/* Header flotante sobre el banner */}
+          {/*
+            VOLVER, NO ☰ (decisión del dueño, 2026-11-28; mapa en _coordinacion-ux-2026-11-28/INFORME.md).
+            El perfil no es una pestaña de la barra —la última pestaña CAMBIA de cara—: se entra desde la cabecera del
+            Home, desde el ☰ o desde la barra lateral, así que es una pantalla de segundo nivel y lleva la flecha atrás,
+            igual que el perfil de otra persona (UserProfileScreen). El ⚙ ya no se repite aquí arriba: Configuración
+            está una sola vez, junto a «Editar perfil» y «Compartir» (ley de carga cognitiva).
+          */}
           <View style={[styles.floatingHeader, { paddingTop: insets.top + 8 }]}>
             <TouchableOpacity
               style={[styles.floatingHeaderBtn, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
-              onPress={() => setDrawerVisible(true)}
+              onPress={volver}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.back')}
+              hitSlop={8}
             >
-              <Ionicons name="menu" size={22} color="#fff" />
+              <IconoDireccional name="arrow-back" size={22} color="#fff" />
             </TouchableOpacity>
-            <View style={styles.floatingHeaderRight}>
-              <TouchableOpacity
-                style={[styles.floatingHeaderBtn, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
-                onPress={handleSettingsPress}
-              >
-                <Ionicons name="settings-outline" size={20} color="#fff" />
-              </TouchableOpacity>
-            </View>
           </View>
         </TouchableOpacity>
 
@@ -764,7 +765,7 @@ const ProfileScreen: React.FC = () => {
           <View style={styles.handleContainer}>
             <TouchableOpacity
               style={[styles.handleBadge, {
-                backgroundColor: activeProfileType === 'hidi' ? theme.colors.accent + '20' : theme.colors.surface,
+                backgroundColor: theme.colors.surface,
               }]}
               onPress={() => {
                 if (hasWeeProfile) {
@@ -775,18 +776,18 @@ const ProfileScreen: React.FC = () => {
               }}
               activeOpacity={hasWeeProfile ? 0.7 : 1}
             >
-              <Ionicons
+              <IconoDeTrazo
                 name={activeProfileType === 'hidi' ? 'eye-off' : 'eye'}
                 size={14}
-                color={activeProfileType === 'hidi' ? theme.colors.accent : theme.colors.textSecondary}
+                color={activeProfileType === 'hidi' ? tinta : theme.colors.textSecondary}
               />
               <Text style={[styles.handleText, {
-                color: activeProfileType === 'hidi' ? theme.colors.accent : theme.colors.textSecondary,
+                color: activeProfileType === 'hidi' ? tinta : theme.colors.textSecondary,
               }]}>
                 {userProfile.username || userProfile.displayName.toLocaleLowerCase(locale).replace(/\s+/g, '')}
               </Text>
               {userProfile.verified && (
-                <Ionicons name="checkmark-circle" size={16} color={theme.colors.accent} />
+                <IconoDeTrazo name="checkmark-circle" size={16} color={tinta} />
               )}
             </TouchableOpacity>
           </View>
@@ -830,7 +831,7 @@ const ProfileScreen: React.FC = () => {
               <Text style={[styles.statNumber, { color: theme.colors.text }]}>
                 {misEcontacts.cargando ? '…' : formatNumber(misEcontacts.total, locale)}
               </Text>
-              <Text style={[styles.statLabel, { color: theme.colors.accentDark }]}>
+              <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
                 {misEcontacts.nombrePlural}
               </Text>
             </TouchableOpacity>
@@ -839,39 +840,55 @@ const ProfileScreen: React.FC = () => {
           {/* Botones de acción */}
           <View style={styles.actionButtons}>
             <TouchableOpacity
-              style={[styles.editButton, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+              style={[styles.editButton, { backgroundColor: theme.colors.surface, borderColor: 'transparent' }]}
               onPress={handleEditProfile}
               activeOpacity={0.8}
             >
-              <Text style={[styles.editButtonText, { color: theme.colors.text }]}>{t('profile.editProfile')}</Text>
-              <Ionicons name="chevron-down" size={16} color={theme.colors.text} />
+              <Text style={[styles.editButtonText, { color: theme.colors.text }]} numberOfLines={1}>{t('profile.editProfile')}</Text>
+              <IconoDeTrazo name="chevron-down" size={16} color={theme.colors.text} />
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.shareButton, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+              style={[styles.shareButton, { backgroundColor: theme.colors.surface, borderColor: 'transparent' }]}
               onPress={handleShareProfile}
               activeOpacity={0.8}
             >
-              <Ionicons name="arrow-redo-outline" size={18} color={theme.colors.text} />
+              <IconoDeTrazo name="share-outline" size={18} color={theme.colors.text} />
               <Text style={[styles.shareButtonText, { color: theme.colors.text }]}>{t('common.share')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.settingsIconButton, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+              style={[styles.settingsIconButton, { backgroundColor: theme.colors.surface, borderColor: 'transparent' }]}
               onPress={handleSettingsPress}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={t('menu.settings')}
             >
-              <Ionicons name="settings-outline" size={20} color={theme.colors.text} />
+              <IconoDeTrazo name="settings-outline" size={20} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
+
+          {/* Ficha del personaje: solo en el Perfil Weë propio */}
+          {hasWeeProfile && activeProfileType === 'hidi' && (
+            <TouchableOpacity
+              style={[styles.weeProfileButton, { borderColor: theme.colors.accent }]}
+              onPress={() => (navigation as any).navigate('CharacterSheet')}
+              activeOpacity={0.8}
+            >
+              <IconoDeTrazo name="sparkles-outline" size={18} color={theme.colors.accent} />
+              <Text style={[styles.weeProfileButtonText, { color: theme.colors.accent }]}>
+                {t('character.entry')}
+              </Text>
+            </TouchableOpacity>
+          )}
 
           {/* Botón Crear perfil Weë - solo si no existe */}
           {!hasWeeProfile && activeProfileType === 'real' && (
             <TouchableOpacity
-              style={[styles.weeProfileButton, { borderColor: theme.colors.accent }]}
+              style={[styles.weeProfileButton, { backgroundColor: theme.colors.surface }]}
               onPress={() => (navigation as any).navigate('WeeProfileCreation')}
               activeOpacity={0.8}
             >
-              <Ionicons name="eye-off-outline" size={18} color={theme.colors.accent} />
-              <Text style={[styles.weeProfileButtonText, { color: theme.colors.accent }]}>
+              <IconoDeTrazo name="eye-off-outline" size={18} color={tinta} />
+              <Text style={[styles.weeProfileButtonText, { color: tinta }]}>
                 {t('profile.createWeeProfile')}
               </Text>
             </TouchableOpacity>
@@ -879,7 +896,7 @@ const ProfileScreen: React.FC = () => {
         </View>
 
         {/* Tabs de filtros simplificados */}
-        <View style={[styles.tabsContainer, { borderBottomColor: theme.colors.border }]}>
+        <View style={[styles.tabsContainer, { borderBottomColor: 'transparent' }]}>
           {renderTabButton('posts', t('profile.posts'))}
           {renderTabButton('media', t('profile.tabMedia'))}
           {renderTabButton('reposts', t('profile.tabReposts'))}
@@ -897,7 +914,7 @@ const ProfileScreen: React.FC = () => {
             </View>
           ) : postsError ? (
             <View style={styles.errorPosts}>
-              <Ionicons name="alert-circle-outline" size={32} color={theme.colors.textSecondary} />
+              <IconoDeTrazo name="alert-circle-outline" size={32} color={theme.colors.textSecondary} />
               <Text style={[styles.errorPostsText, { color: theme.colors.text }]}>
                 {t(postsError)}
               </Text>
@@ -923,6 +940,7 @@ const ProfileScreen: React.FC = () => {
                   loadUserPosts();
                 }}
               >
+                <RellenoDeMarca radio={8} />
                 <Text style={styles.retryButtonText}>{t('profile.retry')}</Text>
               </TouchableOpacity>
             </View>
@@ -937,7 +955,7 @@ const ProfileScreen: React.FC = () => {
             />
           ) : (
             <View style={styles.emptyState}>
-              <Ionicons
+              <IconoDeTrazo
                 name={
                   activeTab === 'posts' ? 'document-text-outline' :
                   activeTab === 'media' ? 'image-outline' :
@@ -990,7 +1008,6 @@ const ProfileScreen: React.FC = () => {
       )}
 
       {/* Drawer menu */}
-      <DrawerMenu visible={drawerVisible} onClose={() => setDrawerVisible(false)} />
     </View>
   );
 };
@@ -1026,7 +1043,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   retryButtonText: {
-    color: 'white',
+    color: '#1F2937',
     fontSize: 16,
     fontWeight: '600',
   },
@@ -1088,11 +1105,6 @@ const styles = StyleSheet.create({
   avatarWrapper: {
     borderWidth: 4,
     borderRadius: 50,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 8,
   },
   avatarLoadingContainer: {
     width: 90,
@@ -1174,23 +1186,24 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     borderRadius: 20,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    minWidth: 0,
   },
+  /* Una línea: a 320 «Editar perfil» se partía en dos y descuadraba la fila (coordinación UX, 2026-11-28). */
   editButtonText: {
     fontSize: 14,
     fontWeight: '600',
+    flexShrink: 1,
   },
   shareButton: {
     flexDirection: 'row',
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     borderRadius: 20,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
@@ -1203,7 +1216,6 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1217,8 +1229,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: 20,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
   },
   weeProfileButtonText: {
     fontSize: 14,
@@ -1228,21 +1238,23 @@ const styles = StyleSheet.create({
   // Tabs
   tabsContainer: {
     flexDirection: 'row',
-    borderBottomWidth: 0.5,
     marginTop: 8,
   },
+  /* Ancho según la palabra (flexBasis auto) y el sobrante repartido: «Publicaciones» no se corta y «Likes» no sobra. */
   tabButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-  },
-  tabButtonActive: {
+    paddingVertical: 12,
+    paddingHorizontal: 4,
     borderBottomWidth: 2,
-    borderBottomColor: '#F5B731',
   },
+  /* 13 y una línea: «Publicaciones» entra entera a 320 sin salirse por el borde. */
   tabLabel: {
-    fontSize: 14,
+    fontSize: 13,
   },
   postsSection: {
     marginTop: 0,
@@ -1298,7 +1310,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingBottom: 12,
-    borderBottomWidth: 0.5,
   },
   modalHeaderButton: {
     width: 60,
@@ -1330,7 +1341,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   input: {
-    borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,

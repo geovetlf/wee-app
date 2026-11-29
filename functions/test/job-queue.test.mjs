@@ -31,7 +31,7 @@ import { execSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { REVISION_POSTAUDITORIA, REVISION_CIERRE } from './_bloques-autorizados.mjs';
+import { REVISION_POSTAUDITORIA, REVISION_CIERRE, REVISION_F06, REVISION_GRAN_MOTOR } from './_bloques-autorizados.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(here, '../../');
@@ -438,19 +438,121 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
     };
     const delRouter = lineas('functions/src/core/router.ts');
     const deCostes = lineas('functions/src/credits/creditCosts.ts');
-    check('63fal) y de la misión fal, exacto: el Router del Core solo gana la modalidad 3d (lista y guardia) y creditCosts solo el servicio ai_world',
+    /*
+     * Y LA COMPRA POR IMPORTE (decisión definitiva del dueño, 2026-11-04, con autorización expresa para tocar el
+     * catálogo, el Credit Engine y los pagos): creditCosts PIERDE los paquetes (CreditPackage, CREDIT_PACKAGES,
+     * getPackage) y el bono de bienvenida configurable (240 por defecto, CREDITS_WELCOME), y gana UNA línea:
+     * `WELCOME_CREDITS = 0`. Ni un precio de servicio, ni un margen, ni una capacidad se mueven. Se fija exacto:
+     * qué se quitó y qué entró; una línea más, una menos o una distinta y 63fal cae. La regla nueva vive fuera
+     * de Credits (functions/src/payments/compraPorImporte.ts) y la vigila `compra-por-importe.test.mjs`.
+     */
+    const QUITADAS_DE_COSTES_POR_IMPORTE = [
+      'export const WELCOME_CREDITS = (() => {',
+      'const raw = process.env.CREDITS_WELCOME;',
+      "if (raw === undefined || raw === '') return 240;",
+      'const n = Number(raw);',
+      'return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;',
+      '})();',
+      'export interface CreditPackage {',
+      'id: string;',
+      'name: string;',
+      'credits: number;',
+      'priceUsd: number;',
+      'productId: string;',
+      '}',
+      'export const CREDIT_PACKAGES: CreditPackage[] = [',
+      "{ id: 'basic', name: 'Básico', credits: 40, priceUsd: 4.99, productId: 'zone.wee.credits.basic' },",
+      "{ id: 'plus', name: 'Plus', credits: 90, priceUsd: 9.99, productId: 'zone.wee.credits.plus' },",
+      "{ id: 'blackpro', name: 'Black Pro', credits: 200, priceUsd: 19.9, productId: 'zone.wee.credits.blackpro' },",
+      '];',
+      'export const getPackage = (id: string): CreditPackage | undefined => CREDIT_PACKAGES.find((p) => p.id === id || p.productId === id);',
+    ];
+    /*
+     * Y LA REGLA DEL DOBLE (decisión del dueño, 2026-11-28, con autorización expresa para tocar el catálogo y los
+     * márgenes; docs/CREDITS.md § 6b): precio = el doble de lo que cobra el proveedor, con UN solo margen para todos.
+     * El catálogo pasa a valer el doble del coste MÍNIMO de cada servicio (su suelo de modo prueba) y Weë Brain pierde
+     * su margen propio del 20 % (conserva su modo real). Ni gasto, ni cobro, ni reembolso, ni un servicio nuevo, ni una
+     * capacidad se mueven; los tres de WITE y el pase de autonomía quedan como estaban, y `ai_world` solo cambia su
+     * número (39 → 60, la misma fórmula con el margen nuevo). Y el 2026-11-29 (decisión del dueño: Brain también por la regla) `ai_brain` pasa
+     * de 1 a 9: el precio del BLOQUE de doce respuestas, no de una. Se fija exacto, línea a línea, como los bloques de arriba.
+     */
+    const QUITADAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE = [
+      'ai_image_enhance_lite: 3,// Edición con FLUX.2 klein 9B: USD 0.015',
+      'ai_image: 10,            // Nano Banana 2 a 1K: USD 0.067 (texto dentro de la imagen)',
+      'ai_image_enhance: 10,    // Edición con Nano Banana 2 a 1K: USD 0.067',
+      'ai_image_pro: 18,        // Nano Banana Pro (identidad, restauración, logos): USD 0.134',
+      'ai_tryon: 15,            // Prueba virtual de ropa (BFL): precio por megapíxel pendiente de medir',
+      'ai_video_draft: 75,      // Seedance 2.0 fast a 480p: USD 0.56',
+      'ai_video: 160,           // Seedance 2.0 fast a 720p: USD 1.20',
+      'ai_video_hd: 200,        // Seedance 2.0 a 720p: USD 1.51',
+      'ai_video_advanced: 300,  // Seedance 2.5 a 720p: USD 2.31',
+      'ai_video_max: 740,       // Seedance 2.5 a 1080p: USD 5.69',
+      'ai_video_edit: 20,       // Montaje propio con ffmpeg (no es IA)',
+      'ai_audio: 20,            // ElevenLabs: USD 0.10 por 1 000 caracteres',
+      'ai_transcribe: 2,        // Gemini 3.5 Transcribe: ≈ USD 0.005 por minuto',
+      'ai_music: 30,            // Weë Music pausada: sin proveedor activo',
+      'ai_brain: 1,',
+      'ai_text: 2,              // Gemini 3.8 Flash: ≈ USD 0.005 por paso',
+      'ai_text_pro: 7,          // Modelo de razonamiento (novela, guion, plan de negocio): ≈ USD 0.046',
+      'ai_search: 3,',
+      'ai_book: 100,',
+      'wee_avatar: 50,          // Nano Banana Pro, dos llamadas',
+      "ai_brain: { margin: 0.2, pricingMode: 'real' },",
+    ];
+    const NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE = [
+      'ai_image_enhance_lite: 4,// Edición con FLUX.2 klein 9B: USD 0.017 (salida + 1 MP de entrada)',
+      'ai_image: 9,             // Nano Banana 2 a 512 px: USD 0.045 (a 1K, USD 0.067 → 14)',
+      'ai_image_enhance: 9,     // Edición con Nano Banana 2 a 512 px: USD 0.045 (a 1K, USD 0.067 → 14)',
+      'ai_image_pro: 27,        // Nano Banana Pro (identidad, restauración, logos): USD 0.134',
+      'ai_tryon: 15,            // Prueba virtual de ropa (BFL): coste por megapíxel SIN MEDIR → este suelo manda hasta medirlo',
+      'ai_video_draft: 16,      // Seedance 2.0 mini a 480p, 4 s: USD 0.076 (10 s con 2.0 fast: USD 0.54 → 108)',
+      'ai_video: 35,            // Seedance 2.0 mini a 720p, 4 s: USD 0.17 (10 s con 2.0 fast: USD 1.21 → 242)',
+      'ai_video_hd: 31,         // Seedance 2.0 a 480p, 4 s: USD 0.15 (10 s a 720p: USD 1.51 → 303)',
+      'ai_video_advanced: 47,   // Seedance 2.5 a 480p, 4 s: USD 0.23 (10 s a 720p: USD 2.31 → 463)',
+      'ai_video_max: 169,       // Seedance 2.0 a 1080p, 4 s: USD 0.84 (10 s con 2.5 a 1080p: USD 5.69 → 1138)',
+      'ai_video_edit: 20,       // Montaje propio con ffmpeg (no es IA ni tiene proveedor: fuera de la regla)',
+      'ai_audio: 4,             // ElevenLabs: USD 0.10 por 1 000 caracteres; mínimo facturado 200 caracteres = USD 0.02',
+      'ai_transcribe: 2,        // Gemini 3.5 Flash-Lite: lo mínimo (la salida) ≈ USD 0.006',
+      'ai_music: 30,            // Weë Music pausada: sin proveedor activo (cuando lo tenga, el doble de su coste)',
+      'ai_brain: 9,',
+      'ai_text: 1,              // El paso de texto más barato (nivel estándar): ≈ USD 0.0037 → 0.74; la moneda es entera',
+      'ai_text_pro: 2,          // Nivel máximo, lo mínimo ≈ USD 0.007; una novela o un plan largo ≈ USD 0.046 → 10 por la regla',
+      'ai_search: 5,',
+      'ai_book: 100,            // Sin proveedor propio (doc.render lo monta Weë): precio fijo, fuera de la regla',
+      'wee_avatar: 54,          // Precio FIJO: Nano Banana Pro, dos llamadas = USD 0.268 → el doble, 53.6',
+      "ai_brain: { pricingMode: 'real' },",
+    ];
+    check('63fal) y de la misión fal, exacto: el Router del Core solo gana la modalidad 3d (lista y guardia) y creditCosts solo el servicio ai_world; más la compra por importe: sin paquetes y WELCOME_CREDITS = 0',
       JSON.stringify(delRouter.quitadas) === JSON.stringify([
         "const MODALIDADES = ['text', 'vision', 'image', 'video', 'voice', 'music', 'doc'] as const;",
         'const MODALIDADES_COMPLETAS: Record<Modality, true> = { text: true, vision: true, image: true, video: true, voice: true, music: true, doc: true };',
       ]) && JSON.stringify(delRouter.nuevas) === JSON.stringify([
         "const MODALIDADES = ['text', 'vision', 'image', 'video', 'voice', 'music', 'doc', '3d'] as const;",
         "const MODALIDADES_COMPLETAS: Record<Modality, true> = { text: true, vision: true, image: true, video: true, voice: true, music: true, doc: true, '3d': true };",
-      ]) && JSON.stringify(deCostes.quitadas) === JSON.stringify([
-        /* Sin Credits de bienvenida (dueño, definitivo 2026-11-08, autorizado de nuevo el 2026-11-27): se va el bono que leía CREDITS_WELCOME. */
-        'export const WELCOME_CREDITS = (() => {', 'const raw = process.env.CREDITS_WELCOME;', "if (raw === undefined || raw === '') return 240;",
-        'const n = Number(raw);', 'return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;', '})();',
-      ]) && JSON.stringify(deCostes.nuevas) === JSON.stringify([
-        'ai_world: 39,', "ai_world: 'Generación de mundo 3D',", 'export const WELCOME_CREDITS = 0;', "case 'world.generate':", "return 'ai_world';",
+      ]) && JSON.stringify(deCostes.quitadas) === JSON.stringify([...QUITADAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE, ...QUITADAS_DE_COSTES_POR_IMPORTE])
+      && JSON.stringify(deCostes.nuevas.filter((l) => NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE.includes(l))) === JSON.stringify(NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE)
+      /*
+       * Y EL PASE DE AUTONOMÍA DEL PERSONAJE (autorización expresa del dueño, 2026-11-22): el catálogo gana
+       * exactamente sus dos líneas —precio de prueba y etiqueta—, nada más. Se apartan aquí y se exigen tal cual.
+       */
+      && JSON.stringify(deCostes.nuevas.filter((l) => l.startsWith('wee_autonomy_pass:'))) === JSON.stringify([
+        'wee_autonomy_pass: 30,', "wee_autonomy_pass: 'Autonomía del personaje (24 h)',",
+      ])
+      /*
+       * Y WITE (decisiones del dueño 2026-11-26 «Ambos modos» con WaveSpeed, ad9b4b05, y 2026-11-27 «Animar», 208d453b;
+       * docs/WITE.md): el catálogo gana EXACTAMENTE tres servicios —cara, completa y animar foto—, cada uno con su precio
+       * de prueba y su etiqueta. Se apartan aquí y se exigen tal cual, comentario de coste incluido.
+       */
+      && JSON.stringify(deCostes.nuevas.filter((l) => l.startsWith('ai_identity_'))) === JSON.stringify([
+        'ai_identity_face: 4,     // Cambio de cara: USD 0.01 por segundo → 3 s = USD 0.03',
+        'ai_identity_full: 16,    // Sustitución completa (Wan 2.2 Animate, 480p): USD 0.04 por segundo → 3 s = USD 0.12',
+        'ai_identity_animate: 10, // Animar una foto (MiniMax H3 en WaveSpeed): 5 s a 480p = USD 0.10 (cobrado; 0.20 de lista)',
+        "ai_identity_face: 'Transformar identidad · cara',",
+        "ai_identity_full: 'Transformar identidad · completa',",
+        "ai_identity_animate: 'Animar foto',",
+      ])
+      && JSON.stringify(deCostes.nuevas.filter((l) => !l.startsWith('wee_autonomy_pass:') && !l.startsWith('ai_identity_') && !NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE.includes(l))) === JSON.stringify([
+        'ai_world: 60,', "ai_world: 'Generación de mundo 3D',", 'export const WELCOME_CREDITS = 0;', "case 'world.generate':", "return 'ai_world';",
       ]), JSON.stringify({ delRouter, deCostes }));
   }
   {
@@ -471,20 +573,56 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
      * líneas que se sustituyen; el import, el candado de #24 y las dos líneas nuevas). Ni gasto, ni reembolso, ni
      * `grantCredits`, ni `refundCredits` se mueven; una línea más, una menos o una distinta, y 63k cae.
      */
+    /*
+     * Y la compra por importe (dueño, 2026-11-04): `getCreditCost` y el caso `costs` de `creditsAdmin` dejan de
+     * devolver `packages: CREDIT_PACKAGES` y devuelven `compra` (la regla US$5–100 de 5 en 5, 100 Credits por dólar,
+     * el proveedor que puede confirmar y los mercados), con sus dos imports. Exacto, como lo demás.
+     */
     const QUITADAS_AUTORIZADAS = [
+      "import { allCreditCosts, CREDIT_PACKAGES, invalidateCostOverrides, isCreditService, loadCostOverrides } from './creditCosts';",
       "import { assertRequestId, cleanText, toHttpsError } from './creditValidation';",
+      "    return { costs, packages: CREDIT_PACKAGES };",
       "        return creditEngine.getBalance(String(data.userId || ''));",
       "        const snap = await db.collection('creditTransactions').where('status', '==', 'REFUNDED').orderBy('createdAt', 'desc').limit(Number(data.limit) || 50).get();",
+      "        return { costs: allCreditCosts(), packages: CREDIT_PACKAGES };",
     ];
     const CODIGO_NUEVO_AUTORIZADO = [
+      "import { allCreditCosts, invalidateCostOverrides, isCreditService, loadCostOverrides } from './creditCosts';",
       "import { assertLimit, assertRequestId, cleanText, toHttpsError } from './creditValidation';",
+      /*
+       * + Guest AI Gate (2026-10-07, rama fix/guest-sin-ia), con decisión del dueño: un invitado (Firebase Anonymous)
+       *   no recibe Credits ni compra ni gasta. Exacto y en su orden: los dos imports de la barrera, `guardarCuenta`
+       *   (la barrera con el error controlado del motor), la lectura SIN efecto del saldo del invitado en
+       *   getCreditsBalance (`readBalance`, sin bienvenida) y la barrera en spendCredits y validatePurchase. Nada del
+       *   Credit Engine se mueve.
+       */
+      /* + Consolidación W0 (2026-11-06): las líneas de la compra por importe y las del Guest AI Gate, las dos autorizadas, en el orden en que quedan en el archivo. */
+      "import { esInvitado, exigirCuentaAutenticada } from '../identity/sesion';",
+      "import { toEngineHttpsError } from '../engine/errors';",
+      "import { configuracionDeCompra } from '../payments/compraPorImporte';",
+      "import { testPurchasesEnabled } from '../payments/providers/test';",
+      "const guardarCuenta = (auth: unknown): void => {",
+      "try {",
+      "exigirCuentaAutenticada(auth as Parameters<typeof exigirCuentaAutenticada>[0]);",
+      "} catch (error) {",
+      "throw toEngineHttpsError(error);",
+      "}",
+      "};",
+      "if (esInvitado(request.auth)) {",
+      "const { initialized: _i, ...saldo } = await creditEngine.readBalance(userId);",
+      "return saldo;",
+      "}",
+      "return { costs, compra: await configuracionDeCompra(testPurchasesEnabled) };",
       "assertAdmin(request.auth as any);",
+      "guardarCuenta(request.auth);",
+      "guardarCuenta(request.auth);",
       "return creditEngine.readBalance(String(data.userId || ''));",
       "const snap = await db.collection('creditTransactions').where('status', '==', 'REFUNDED').orderBy('createdAt', 'desc').limit(assertLimit(data.limit)).get();",
+      "return { costs: allCreditCosts(), compra: await configuracionDeCompra(testPurchasesEnabled) };",
     ];
     const cuerpoAdmin = fuente.slice(fuente.indexOf('export const creditsAdmin'));
     const caso = (nombre) => cuerpoAdmin.slice(cuerpoAdmin.indexOf(`case '${nombre}':`), cuerpoAdmin.indexOf('case ', cuerpoAdmin.indexOf(`case '${nombre}':`) + 5));
-    check('63k) y en los callables de Credits lo único nuevo es el candado de administración de spendCredits (#24) y los dos casos del cierre en creditsAdmin: quitadas y nuevas, exactas',
+    check('63k) y en los callables de Credits lo único nuevo es el candado de administración de spendCredits (#24), los dos casos del cierre en creditsAdmin y la regla de la compra por importe en lugar de los paquetes: quitadas y nuevas, exactas',
       JSON.stringify(quitadas.map((l) => l.slice(1))) === JSON.stringify(QUITADAS_AUTORIZADAS)
       && JSON.stringify(codigoNuevo) === JSON.stringify(CODIGO_NUEVO_AUTORIZADO)
       && cuerpoSpend.includes('assertAdmin(request.auth as any);')
@@ -626,7 +764,7 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
   const conLaRevision = (p, { anclas, texto }) => {
     let t = texto;
     let ok = anclas;
-    for (const b of [...(REVISION_POSTAUDITORIA[p] ?? []), ...(REVISION_CIERRE[p] ?? [])]) {
+    for (const b of [...(REVISION_POSTAUDITORIA[p] ?? []), ...(REVISION_CIERRE[p] ?? []), ...(REVISION_F06[p] ?? []), ...(REVISION_GRAN_MOTOR[p] ?? [])]) {
       const era = b.eran.join('\n');
       const veces = t.split(era).length - 1;
       ok = ok && veces === 1;
@@ -865,8 +1003,16 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
    * módulo del runtime. Exportar eso sí sería poner infraestructura en la calle.
    */
   const INDICE = sinComentarios(leer('functions/src/index.ts'));
+  /*
+   * TRES desde el porte de Filmmaker (44c36e63): `creator/renders.ts` (Fase 8, el render) es otra COMPOSICIÓN —importa
+   * `atenderEntrega` y le pasa motor, almacén, cola y ejecutor, sin copiar su lógica— y está ARCHIVADO (2026-11-23):
+   * `index.ts` no lo exporta. Se admite solo mientras siga así.
+   */
+  const rendersSinExportar = !/from '\.\/creator\/renders'/.test(INDICE);
   check('65) solo COMPOSICIONES atienden entregas, ninguna reimplementa al trabajador',
-    quienLoUsa.join(',') === 'functions/src/media/canary.ts,functions/src/runtime/conductor.ts', quienLoUsa.join(', '));
+    (quienLoUsa.join(',') === 'functions/src/media/canary.ts,functions/src/runtime/conductor.ts'
+      || (rendersSinExportar && quienLoUsa.join(',') === 'functions/src/creator/renders.ts,functions/src/media/canary.ts,functions/src/runtime/conductor.ts')),
+    quienLoUsa.join(', '));
   check('65b) y `index.ts` no exporta las tripas: ni trabajador, ni cola, ni el runtime',
     !/job-queue|job\/worker|atenderEntrega|barrerRecuperables|from '\.\/runtime'/.test(INDICE));
   check('65c) el conductor de F12-D sigue SIN exportarse; la puerta del canary, sí y a propósito',

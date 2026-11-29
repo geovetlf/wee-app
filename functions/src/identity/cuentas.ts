@@ -1,5 +1,5 @@
 /**
- * ACCOUNT IDENTITY — COMPOSICIÓN SOBRE FIRESTORE (Fase 11.x-5). NO CABLEADA.
+ * ACCOUNT IDENTITY — COMPOSICIÓN SOBRE FIRESTORE (Fase 11.x-5; número de doce desde 2026-11-28).
  *
  * El Core (`core/account-identity.ts`) sabe nacer una cuenta, numerarla y
  * darle entidades; aquí se le da lo único que no tiene: dónde guardarlo y de
@@ -19,24 +19,31 @@
  * ── Qué lo llama, y qué NO ────────────────────────────────────────────────
  *
  * Lo llama `identity/nacimiento.ts`, que es el disparador de las cuentas
- * NUEVAS: al crearse un documento de `users`. Nada más. No hay callable, no hay
- * script y no hay backfill: numerar las cuentas que ya existen es una migración
- * y tiene su propia fase, con su propia autorización.
+ * NUEVAS: al crearse un documento de `users`; y, desde F4 del plan de alter
+ * egos, las puertas `crearAlterEgo` / `retirarAlterEgo` (`identity/alterEgos.ts`),
+ * que hacen nacer bajo demanda la cuenta de quien las usa. No hay script ni
+ * backfill: numerar las cuentas que ya existen es una migración y tiene su
+ * propia fase, con su propia autorización.
  */
 import { randomBytes } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import {
-  AccountId, AlmacenDeCuentas, Azar, ConsultaDeCuentas, CuentaAsegurada, CuentaWee, EntidadAsegurada,
-  EntidadDeCuenta, EntityId, MembresiaDePrincipal, NumeroDeCuenta, PrincipalId, TransaccionDeCuentas,
-  asegurarCuenta, asegurarEntidadDeCaraWee, crearPagina, cuentaWeeValida, entidadDeCuentaValida,
-  normalizarNumeroDeCuenta, resolverCuentaDelPrincipal,
+  AccountId, AlmacenDeCuentas, AlterEgoCreado, AlterEgoRetirado, Azar, ConsultaDeCuentas, CuentaAsegurada, CuentaWee,
+  EntidadAsegurada, EntidadDeCuenta, EntityId, FichaInternaDeCuenta, MembresiaDePrincipal, NumeroDeCuenta, PrincipalId, TransaccionDeCuentas,
+  asegurarCuenta, asegurarEntidadDeCaraWee, crearAlterEgo, crearPagina, cuentaWeeValida, entidadDeCuentaValida, fichaInternaDeCuenta,
+  limiteDeAlterEgos, normalizarNumeroDeCuenta, resolverCuentaDelPrincipal, retirarAlterEgo,
 } from '../core/account-identity';
+import { DatosDeAlterEgoNuevo, perfilHeredadoLeido, perfilNuevoDeAlterEgo } from './compatibilidad';
 
 export const CUENTAS = 'accounts';
 export const NUMEROS = 'accountNumbers';
 export const ENTIDADES = 'entities';
 export const MIEMBROS = 'members';
 export const OPERACIONES = 'operations';
+export const PERFILES = 'users';
+/** 2.1 · `identitySettings/limites.alterEgosPorCuenta`: la configuración del límite, acotada por el techo del Core. */
+export const AJUSTES_DE_IDENTIDAD = 'identitySettings';
+export const DOC_DE_LIMITES = 'limites';
 
 /** Los bytes al azar de verdad: los del sistema operativo, no un generador cualquiera. */
 export const azarDelSistema: Azar = { bytes: (cuantos) => randomBytes(cuantos) };
@@ -67,6 +74,9 @@ const transaccion = (db: Firestore, tx: Transaction): TransaccionDeCuentas => ({
     tx.create(db.collection(CUENTAS).doc(accountId).collection(OPERACIONES).doc(clave), { entityId, createdAt: at });
   },
   actualizarCuenta: (accountId, campos) => { tx.update(db.collection(CUENTAS).doc(accountId), { ...campos }); },
+  actualizarEntidad: (entityId, campos) => { tx.update(db.collection(ENTIDADES).doc(entityId), { ...campos }); },
+  /* `create`: el id es la entidad recién sorteada; si ya existiera, la transacción falla y se repite. */
+  guardarPerfil: (uid, perfil) => { tx.create(db.collection(PERFILES).doc(uid), { ...perfil }); },
 });
 
 /** El almacén de identidad de cuentas: una transacción de verdad por operación. */
@@ -102,6 +112,44 @@ export const crearPaginaEnWee = (db: Firestore, accountId: AccountId, clave: str
   crearPagina(crearAlmacenDeCuentas(db), azarDelSistema, { accountId, clave, at, perfilUid });
 
 /**
+ * 2.1 · EL LÍMITE DE ALTER EGOS QUE VALE HOY: lo configurado en
+ * `identitySettings/limites.alterEgosPorCuenta`, nunca por encima del techo
+ * del Core NI del de producto. Sin documento o con un valor raro, el de por defecto (1).
+ */
+/**
+ * EL TECHO DE PRODUCTO (decisión del dueño, 2026-11-27): una cuenta = Perfil Real + UN Perfil Weë, y nada más. El Core
+ * conserva su mecanismo para N caras (y sus pruebas), pero Weë nunca deja crear más de 1: ninguna configuración lo abre.
+ */
+export const PERFILES_WEE_POR_CUENTA = 1;
+export const limiteDeAlterEgosEnWee = async (db: Firestore): Promise<number> => {
+  const snap = await db.collection(AJUSTES_DE_IDENTIDAD).doc(DOC_DE_LIMITES).get();
+  return Math.min(PERFILES_WEE_POR_CUENTA, limiteDeAlterEgos(snap.exists ? snap.data()?.alterEgosPorCuenta : undefined));
+};
+
+/**
+ * 2.1 · UN ALTER EGO MÁS EN UNA CUENTA YA NACIDA. SIN CABLEAR: la callable es
+ * de la fase 4, y antes de llamar a esto tendrá que exigir la cuenta válida
+ * (edad, país) y hacerla nacer con `asegurarCuentaEnWee`. Devuelve `{ uid,
+ * entityId, creada }`: nunca la cuenta.
+ */
+export const crearAlterEgoEnWee = async (
+  db: Firestore, accountId: AccountId, clave: string, at: number, datos: DatosDeAlterEgoNuevo,
+): Promise<AlterEgoCreado> => {
+  const [limite, perfilHeredado] = await Promise.all([limiteDeAlterEgosEnWee(db), perfilHeredadoLeido(db, accountId)]);
+  return crearAlterEgo(crearAlmacenDeCuentas(db), azarDelSistema, {
+    accountId, clave, at, limite, perfilHeredado, perfilDe: (entityId) => perfilNuevoDeAlterEgo(entityId, datos, at),
+  });
+};
+
+/**
+ * 2.1 · RETIRAR UN ALTER EGO, en el Core. SIN CABLEAR. El borrado de sus datos
+ * va DESPUÉS, con `planDeBorradoDeUnAlterEgo` (`cuenta/borrado.ts`) y el `uid`
+ * que devuelve esto.
+ */
+export const retirarAlterEgoEnWee = (db: Firestore, accountId: AccountId, entityId: EntityId, clave: string, at: number): Promise<AlterEgoRetirado> =>
+  retirarAlterEgo(crearAlmacenDeCuentas(db), { accountId, entityId, clave, at });
+
+/**
  * LA CUENTA GUARDADA, SI HA NACIDO. Lectura suelta, sin transacción.
  *
  * Es otra pregunta que `resolverCuentaDelPrincipal`, y por eso es otra función:
@@ -124,6 +172,27 @@ export const cuentaDelPrincipalEnWee = (db: Firestore, principalId: PrincipalId,
 export const entidadesDeLaCuenta = async (db: Firestore, accountId: AccountId): Promise<EntidadDeCuenta[]> => {
   const snap = await db.collection(ENTIDADES).where('ownerAccountId', '==', accountId).orderBy('entitySequence').get();
   return snap.docs.map((d) => d.data() as EntidadDeCuenta);
+};
+
+/**
+ * LA FICHA INTERNA DE UNA CUENTA (2026-11-28): su número de doce, su billetera y
+ * el número interno de cada entidad (…01 Perfil Real, …02 Perfil Weë, …03–…99
+ * Páginas). Dos lecturas —la cuenta y sus entidades por `ownerAccountId`, con
+ * el índice automático de un campo—, sin escribir nada.
+ *
+ * Es lo que leerá la consola de administración (solo administración: claim
+ * `admin` o `WEE_ADMIN_UIDS`, como `engineAdmin`) y la pantalla del propio dueño
+ * (solo su cuenta). Esta rama no tiene `functions/src/admin`: la callable que la
+ * sirva se añade con la consola, y su contrato está en docs/IDENTITY.md § 3.1.
+ * El resultado no se guarda en ningún documento ni se registra en los logs.
+ */
+export const fichaInternaDeCuentaEnWee = async (db: Firestore, accountId: AccountId): Promise<FichaInternaDeCuenta | null> => {
+  /* Solo la igualdad (índice automático de un campo): la ficha ordena por secuencia en memoria, son ≤99. */
+  const [cuenta, snap] = await Promise.all([
+    cuentaDeWee(db, accountId),
+    db.collection(ENTIDADES).where('ownerAccountId', '==', accountId).limit(100).get(),
+  ]);
+  return fichaInternaDeCuenta(cuenta ?? undefined, snap.docs.map((d) => d.data() as EntidadDeCuenta)) ?? null;
 };
 
 /** La entidad que encarna un perfil, buscada por el `uid` guardado de ese perfil. */

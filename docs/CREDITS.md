@@ -17,13 +17,13 @@ Cliente → Firebase Auth → Cloud Functions → Credit Engine → Firestore
 | Archivo | Qué hace |
 |---|---|
 | `functions/src/credits/creditEngine.ts` | El motor: `ensureAccount`, `getBalance`, `spendCredits`, `completeCredits`, `refundCredits`, `grantCredits`, `getCreditHistory`, `getCreditCost`. Fábrica `createCreditEngine({ db, increment, now, loadCosts })` con dependencias inyectadas (las pruebas usan un Firestore en memoria) y la instancia `creditEngine` sobre Firestore real |
-| `functions/src/credits/creditCosts.ts` | Catálogo de costos por servicio (placeholder), etiquetas, Credits de bienvenida (`CREDITS_WELCOME`), paquetes de compra, `serviceForCapability` (capacidad del WEË AI ENGINE → servicio del catálogo) y sobreescrituras desde Firestore (`creditCosts/{servicio}`) con caché de 60 s |
+| `functions/src/credits/creditCosts.ts` | Catálogo de costos por servicio (placeholder), etiquetas, Credits de bienvenida (`WELCOME_CREDITS = 0`: no hay bono, sin variable de entorno), `serviceForCapability` (capacidad del WEË AI ENGINE → servicio del catálogo) y sobreescrituras desde Firestore (`creditCosts/{servicio}`) con caché de 60 s |
 | `functions/src/credits/creditTransactions.ts` | Tipos de transacción, ids deterministas (`usage_<requestId>`, `refund_<requestId>`, `adjust_<requestId>`, `grant_<requestId>`, `purchase_<purchaseId>`, `grant_welcome_<uid>`, `migration_<uid>`) y acumulados para administración (`creditStats/global`, `creditStats/daily_YYYY-MM-DD`) |
 | `functions/src/credits/creditValidation.ts` | `CreditError` con códigos (`INSUFFICIENT_CREDITS`, `ACCOUNT_NOT_FOUND`, `INVALID_AMOUNT`, `INVALID_REQUEST`, `INVALID_SERVICE`, `TRANSACTION_NOT_FOUND`, `ALREADY_REFUNDED`, `NOT_REFUNDABLE`, `FORBIDDEN`, `PURCHASE_INVALID`, `NOT_IMPLEMENTED`), conversión a `HttpsError` y validadores (montos enteros positivos, `requestId`, servicio, textos) |
 | `functions/src/credits/index.ts` | Cloud Functions: `getCreditsBalance`, `getCreditHistory`, `getCreditCost`, `spendCredits`, `grantCredits` (admin), `refundCredits` (admin), `validatePurchase`, `restorePurchase`, `creditsAdmin` |
 | `functions/src/payments/purchaseValidation.ts` | Validación de compras, **separada del motor**: cada proveedor verifica su comprobante y solo entonces el motor acredita el paquete (`purchaseId` = idempotencia) |
 | `functions/src/payments/providers/{apple,google,stripe}.ts` | Proveedores preparados (lanzan `NOT_IMPLEMENTED` con la nota de cómo se conectan) |
-| `functions/src/payments/providers/test.ts` | "Recarga de prueba" sin pago; solo con `CREDITS_TEST_PURCHASES=true`, en el emulador o fuera de `get-wee` |
+| `functions/src/payments/providers/test.ts` | "Recarga de prueba" sin pago. **Fail-closed** (Gran Motor S2, F-05): solo si `CREDITS_TEST_PURCHASES` vale exactamente `true` **y** corre en el emulador de Functions **y** Firestore es el emulador (`FIRESTORE_EMULATOR_HOST`) **y** el proyecto, leído sin ambigüedad, es de prueba (`demo-*` o `wee-dev-geovet`) y nunca `get-wee`; cualquier otra cosa = cerrado (prueba: `pagos-proveedor-prueba`) |
 | `functions/src/shared/admin.ts` | `isAdmin` / `assertAdmin` (claim `admin: true` o uid en `WEE_ADMIN_UIDS`), compartido con el WEË AI ENGINE |
 | `functions/src/creator/credits.ts` | WEË AI sobre el motor: estimación del plan, reserva al empezar, completar o reembolsar al terminar |
 | `functions/src/engine/pricing.ts` | En modo `simulated` los Credits de cada capacidad salen del catálogo del motor (antes había una tabla aparte) |
@@ -37,15 +37,28 @@ Cliente → Firebase Auth → Cloud Functions → Credit Engine → Firestore
 
 ## 2. Datos en Firestore
 
-**`users/{docId}`** (el perfil real; se localiza con `uid == auth.uid`). Los Credits son **por cuenta**: el Perfil Weë (`hidi_<uid>`) comparte el saldo del perfil real.
+**`creditAccounts/{uid}`** (F-06, 2026-10-14: un documento por cuenta, id = uid de Firebase Auth). Lo **lee solo su dueño** y **no lo escribe nadie desde fuera**: solo el motor. Los Credits son **por cuenta**: el Perfil Weë (`hidi_<uid>`) no tiene saldo propio.
 
 ```
 creditsBalance          number   saldo actual (nunca < 0)
 creditsLifetimeEarned   number   total recibido (compras + regalos + bienvenida)
 creditsLifetimeSpent    number   total gastado neto (los reembolsos lo reducen)
 creditsInitializedAt    Timestamp
-createdAt / updatedAt
+uid                     string   la cuenta (igual que el id)
+profileRef              string   id del Perfil Real del que se migró / al que se espeja
+creadoAt, creadoDesde   cuándo y desde dónde nació (motor | perfil | script-p3 | script-p6)
+updatedAt
 ```
+
+**`users/{docId}`** (el perfil real; `uid == auth.uid`) llevaba esos mismos campos y es **público** (`allow read: if true`). Mientras dure la transición los sigue llevando como **espejo** para las apps viejas; tras P6 deja de llevarlos. La mudanza va por fases (`FaseSaldo` en `creditEngine.ts`, variable `CREDITS_FASE_SALDO`; runbook en [`docs/F06-RUNBOOK.md`](F06-RUNBOOK.md)):
+
+| Fase | Quién manda | Qué se escribe en cada operación |
+|---|---|---|
+| `sombra` (P2) | el perfil | perfil **y** `creditAccounts` |
+| `cuenta` (P4, **por defecto**) | `creditAccounts` (si falta, se migra del perfil en la misma transacción) | `creditAccounts` **y** el perfil (espejo) |
+| `contrato` (P6, solo con `CREDITS_FASE_SALDO=contrato`) | `creditAccounts` | solo `creditAccounts` |
+
+Una errata en la variable cae en `cuenta`, nunca en `contrato`.
 
 **`creditTransactions/{transactionId}`** — un documento por movimiento, con id determinista:
 
@@ -68,7 +81,7 @@ completedAt?, refundedAt?
 
 ## 3. Seguridad
 
-- **Reglas** (`firestore.rules`): `users` no se puede crear con campos de Credits (`createsCreditFields()`) ni actualizar tocándolos (`touchesCreditFields()`), en ninguna de las ramas (perfil real, Perfil Weë, Biz, contadores). `creditTransactions` solo lectura del dueño, `creditStats` solo servidor, `creditCosts` lectura autenticada, `wallets` y `transactions` solo lectura del dueño. Una escritura del cliente a `creditsBalance` recibe `PERMISSION_DENIED`.
+- **Reglas** (`firestore.rules`): `users` no se puede crear con campos de Credits (`createsCreditFields()`) ni actualizar tocándolos (`touchesCreditFields()`), en ninguna de las ramas (perfil real, Perfil Weë, contadores). `creditTransactions` solo lectura del dueño, `creditStats` solo servidor, `creditCosts` lectura autenticada, `wallets` y `transactions` solo lectura del dueño. Una escritura del cliente a `creditsBalance` recibe `PERMISSION_DENIED`.
 - **`spendCredits` (callable) es solo de administración desde el 2026-09-30.** Abierto al cliente permitía pagar 1 Credit por una operación cara: se reservaba antes con el `requestId` que el servidor iba a usar (auditoría H0, escenario #24). Ninguna pantalla lo usa. El candado está en el código, porque firebase-tools vuelve a poner el invocador público en cada despliegue; lo vigila `functions/test/credits-cliente-cerrado.test.mjs`.
 - **Nunca se confía en un monto del cliente.** `spendCredits` (callable) solo acepta `service` + `requestId`; el monto sale del catálogo. El parámetro `amount` del motor existe únicamente para código de servidor de confianza (el plan de WEË AI, calculado en el servidor) y se valida igual (entero positivo ≤ 1 000 000).
 - **Solo el dueño** opera sobre sus transacciones (`FORBIDDEN` si el `requestId` pertenece a otra cuenta). Otorgar y reembolsar por callable exige administración (`assertAdmin`).
@@ -79,12 +92,12 @@ completedAt?, refundedAt?
 
 ## 4. Transacciones atómicas y migración
 
-Cada movimiento ocurre dentro de `db.runTransaction`: lee el documento de la operación, lee el perfil, comprueba el saldo y escribe (transacción + perfil + acumulados) en un solo commit. Si dos gastos compiten por el mismo saldo, Firestore reintenta el segundo, que vuelve a leer el saldo ya reducido y falla con `INSUFFICIENT_CREDITS` si no alcanza. **El saldo nunca baja de cero**: si `balance < amount` no se escribe nada.
+Cada movimiento ocurre dentro de `db.runTransaction`: lee el documento de la operación, lee `creditAccounts/{uid}` y el perfil, comprueba el saldo y escribe (transacción + saldo en los sitios de la fase + acumulados) en un solo commit. Si dos gastos compiten por el mismo saldo, Firestore reintenta el segundo, que vuelve a leer el saldo ya reducido y falla con `INSUFFICIENT_CREDITS` si no alcanza. **El saldo nunca baja de cero**: si `balance < amount` no se escribe nada.
 
 **`ensureAccount(uid)`** (idempotente) se ejecuta la primera vez que una cuenta llega al motor (al abrir la app, al crear, al comprar):
 
-1. Si el perfil no tiene `creditsBalance`, lee `wallets/{uid}`: el saldo se migra tal cual (`migration_<uid>`, tipo `grant`, "Saldo anterior") y `totalPurchased` / `totalSpent` pasan a los acumulados.
-2. Otorga la bienvenida (`grant_welcome_<uid>`, `CREDITS_WELCOME`, 240 por defecto) una sola vez; una segunda llamada no vuelve a otorgar nada.
+1. Si la cuenta no tiene `creditsBalance` (ni en `creditAccounts` ni en el perfil), lee `wallets/{uid}`: el saldo se migra tal cual (`migration_<uid>`, tipo `grant`, "Saldo anterior") y `totalPurchased` / `totalSpent` pasan a los acumulados.
+2. **No otorga bienvenida** (decisión del dueño, 2026-11-04, reafirmada el 2026-11-06): `WELCOME_CREDITS = 0`, sin variable de entorno que lo encienda. Una cuenta nueva empieza en 0. El mecanismo (`grant_welcome_<uid>`, una sola vez) sigue en el motor solo porque las pruebas lo ejercitan inyectando su propio valor.
 
 ---
 
@@ -116,49 +129,87 @@ Quién lo usa hoy:
 
 ## 6. Catálogo de costos (placeholder configurable)
 
-`functions/src/credits/creditCosts.ts` es el **único** lugar con precios. Valores actuales de prueba:
+`functions/src/credits/creditCosts.ts` es el **único** lugar con precios; el cálculo por operación vive en `functions/src/credits/aiPricing.ts` (`usdToCredits`, `creditsOf`, `priceImage`, `priceVideoRequest`, `priceOperation`).
 
-| Servicio | Credits |
-|---|---|
-| `ai_image` | 10 |
-| `ai_image_enhance` | 8 |
-| `ai_video` | 160 |
-| `ai_video_advanced` | 300 |
-| `ai_video_draft` | 75 |
-| `ai_video_hd` | 200 |
-| `ai_video_max` | 740 |
-| `ai_image_lite` | 3 |
-| `ai_image_enhance_lite` | 3 |
-| `ai_image_pro` | 18 |
-| `ai_text_pro` | 7 |
-| `ai_tryon` | 15 |
-| `ai_transcribe` | 2 |
-| `ai_video_edit` | 20 |
-| `ai_audio` | 20 |
-| `ai_music` | 30 |
-| `ai_world` | 39 |
-| `ai_text` | 2 |
-| `ai_book` | 100 |
-| `wee_avatar` | 50 |
+### 6b. Regla general: el DOBLE del coste del proveedor (decisión del dueño, 2026-11-28)
 
-Para cambiarlos **sin tocar el motor**: editar el catálogo, o escribir `creditCosts/{servicio} { credits }` en Firestore (también con `creditsAdmin { action: 'setCost' }`). El cliente nunca los conoce por su cuenta: los consulta con `getCreditCost`. La correspondencia capacidad del WEË AI ENGINE → servicio está en `serviceForCapability` (p. ej. `video.generate` con calidad `max` → `ai_video_advanced`). Cuando haya costes reales medidos (`creatorUsage/{día}`, `aiUsage`), el modo `real` del engine (`CREATOR_PRICING_MODE=real`) calcula Credits = USD × `creditsPerUsd` × (1 + margen).
+**Todo lo que se cobra en Credits con IA** —Weë AI, WITE, Weë Brain, imágenes, vídeo, voz, avatar, lo que encargue el personaje con autonomía…— **cuesta el doble de lo que nos cobra el proveedor**: margen del 100 % sobre el coste real, para cubrir las comisiones de pago (Mercado Pago, Google Play, Apple), la infraestructura y los demás gastos. **Sin excepciones por servicio** por ahora.
 
-Paquetes (`CREDIT_PACKAGES`): Básico 40 / $4.99, Plus 90 / $9.99, Black Pro 200 / $19.90 (`zone.wee.credits.*`).
+```
+Credits = techo( coste_USD × creditsPerUsd × (1 + margen) )      creditsPerUsd = 100 · margen = 1
+```
+
+- **Un solo margen.** `DEFAULT_SETTINGS.margin = 1` (`engine/registry.ts`) y ningún servicio declara un `margin` propio en `CREDIT_POLICY` (Weë Brain tenía un 20 % y lo perdió ese día; conserva su `pricingMode: 'real'`). El mecanismo de margen por servicio (`creditCosts/{servicio}.margin`) sigue existiendo en el código, pero dejarlo vacío es parte de la regla.
+- **La fórmula no cambia**, ni su redondeo (`usdToCredits`, techo; el arrastre de coma flotante conocido sigue pendiente de autorización, ver la memoria de librerías del 2026-11-19).
+- **Modo `real`**: precio = coste × 2, a secas (el catálogo no interviene).
+- **Modo `simulated`** (el de por defecto: `CREATOR_PRICING_MODE` sin `real`): precio = el **mayor** entre el catálogo y coste × 2. Hasta el 2026-11-28 el suelo era el coste pelado (× 1) y el catálogo, el doble… de nada en concreto; desde entonces el suelo es la regla. En imagen, el suelo (`detail.costFloor`) también es la regla, y el descuento por volumen solo puede comerse lo que el catálogo ponga por encima de ella: nunca la regla.
+- **El catálogo es el suelo del modo prueba y vale el doble del coste MÍNIMO real de cada servicio** (la operación más barata que puede cobrar ese servicio), así que no empuja el precio por encima de la regla. Es también lo que cobra un servicio de precio fijo.
+
+| Servicio | Credits | De dónde sale (coste mínimo × 2) |
+|---|---|---|
+| `ai_image_lite` | 3 | FLUX.2 klein a 1K: USD 0.015 |
+| `ai_image_enhance_lite` | 4 | edición con FLUX.2 klein (salida + 1 MP de entrada): USD 0.017 |
+| `ai_image` | 9 | Nano Banana 2 a 512 px: USD 0.045 (a 1K, 0.067 → 14) |
+| `ai_image_enhance` | 9 | ídem, editando |
+| `ai_image_pro` | 27 | Nano Banana Pro: USD 0.134 |
+| `ai_tryon` | 15 | **el suelo manda**: el coste por megapíxel de la prueba de ropa no se ha medido |
+| `ai_video_draft` | 16 | Seedance 2.0 mini 480p, 4 s, 1:1: USD 0.076 |
+| `ai_video` | 35 | Seedance 2.0 mini 720p, 4 s, 1:1: USD 0.17 |
+| `ai_video_hd` | 31 | Seedance 2.0 480p, 4 s, 1:1: USD 0.15 |
+| `ai_video_advanced` | 47 | Seedance 2.5 480p, 4 s, 1:1: USD 0.23 |
+| `ai_video_max` | 169 | Seedance 2.0 1080p, 4 s, 1:1: USD 0.84 |
+| `ai_identity_face` / `_full` / `_animate` (WITE) | 4 / 16 / 10 | sin cambiar: quedan **por debajo** de la regla (3 s de cara = USD 0.03 → 6; completa 3 s = 0.12 → 24; animar 5 s = 0.10 → 20), así que el precio de WITE lo da siempre la regla |
+| `ai_audio` | 4 | ElevenLabs, mínimo 200 caracteres: USD 0.02 |
+| `ai_transcribe` | 2 | Gemini 3.5 Flash-Lite, lo mínimo ≈ USD 0.006 |
+| `ai_text` | 1 | paso de texto estándar ≈ USD 0.0037 (0.74 → 1, la moneda es entera) |
+| `ai_text_pro` | 2 | nivel máximo, lo mínimo ≈ USD 0.007 |
+| `ai_search` | 5 | consulta con fuentes + texto ≈ USD 0.020 |
+| `ai_brain` | 9 | precio de un **bloque de 12 respuestas** (2026-11-29): DeepSeek Flash ≈ USD 0.0036 × 12 = 0.043 → × 2 = 8.64 → 9; suelo configurable mientras no se mida el coste por respuesta |
+| `ai_world` | 60 | Hunyuan World vía fal: USD 0.30 por petición |
+| `wee_avatar` | 54 | **precio fijo** que ES la regla: dos llamadas a Nano Banana Pro = USD 0.268 → 53.6 |
+| `ai_video_edit` | 20 | fuera de la regla: montaje propio con ffmpeg, sin proveedor |
+| `ai_music` | 30 | fuera de la regla: Weë Music en pausa, sin proveedor (cuando lo tenga, el doble) |
+| `ai_book` | 100 | fuera de la regla: sin proveedor propio (lo monta Weë) |
+| `wee_autonomy_pass` | 30 | fuera de la regla: tarifa plana del dueño por 24 h; lo que el personaje encargue a Weë AI sí va por la regla |
+
+**Dónde el suelo todavía manda** (y por qué): `ai_tryon` (coste sin medir), el redondeo a 1 Credit de lo que cuesta menos de medio céntimo (texto) y los precios fijos de la tabla. Y en Weë Brain el catálogo (9 por bloque) es el suelo hasta medir el coste real por respuesta. Cualquier otro caso en que el catálogo supere la regla es un error, y lo caza `functions/test/credits.test.mjs` (R1–R5: ningún margen propio, margen 1 y más de 240 operaciones de muestra que cuestan exactamente el doble de su coste en los dos modos).
+
+**Ejemplos con la regla**: una imagen sencilla (FLUX klein, USD 0.015) = **3 Credits**; una imagen con texto (Nano Banana 2 a 1K, USD 0.067) = **14**; una de máxima precisión (USD 0.134) = **27**; un vídeo de 10 s a 720p con Seedance 2.0 fast (USD 1.21) = **242**; 10 s con 2.5 a 720p (USD 2.31) = **463**; un bloque de 12 respuestas de Weë Brain (≈ USD 0.043) = **9**; una búsqueda con fuentes (≈ USD 0.020) = **5**.
+
+**Weë Brain también va por la regla (decisión del dueño, 2026-11-29).** Se sigue cobrando por bloques de 12 respuestas y en enteros (`creator/brainUsage.ts`, sin µCredits), pero el bloque ya no vale 1 Credit fijo: vale la regla sobre lo que cuestan esas doce respuestas —el coste estimado de la respuesta que cierra el bloque × 12 × 2, con el redondeo de `usdToCredits`—, con el catálogo de `ai_brain` (9) como suelo configurable (`creditosDelBloqueDeBrain` en `credits/aiPricing.ts`). La búsqueda con fuentes sigue cobrándose por mensaje (`ai_search`). La app no cambia de texto: ya enseña «te quedan N de 12 respuestas» y el precio que le da el servidor.
+
+**Producción: el orden.** Firestore manda sobre el código, así que un `aiSettings/global.margin` antiguo o un margen por servicio seguirían ganando:
+
+1. Desplegar las Functions con el código nuevo (por el camino de [`DEPLOYMENT.md`](DEPLOYMENT.md)).
+2. `node scripts/margen-unico-produccion.mjs --project get-wee` → dry-run: enseña `aiSettings/global.margin` actual → 1, los `creditCosts/{servicio}.margin` que borraría y los precios fijos (`credits`) que haya, que **no** toca.
+3. Con autorización explícita del dueño: `… --ejecutar --confirmo-autorizacion`. La caché de precios dura 60 s.
+
+El script no cambia el modo de precios (`pricingMode`) ni `creditsPerUsd`.
+
+Para cambiar un precio **sin tocar el motor**: editar el catálogo, o escribir `creditCosts/{servicio} { credits }` en Firestore (también con `creditsAdmin { action: 'setCost' }`). El cliente nunca los conoce por su cuenta: los consulta con `getCreditCost`. La correspondencia capacidad del WEË AI ENGINE → servicio está en `serviceForCapability` (p. ej. `video.generate` con calidad `max` → `ai_video_advanced`). Medir el coste real sigue siendo lo pendiente (`aiGenerations.providerCost`, `creatorUsage/{día}`).
+
+**No hay paquetes** (decisión del dueño, 2026-11-04). Básico 40 / $4.99, Plus 90 / $9.99 y Black Pro 200 / $19.90 se retiraron del servidor, del cliente, de los diccionarios y de la validación: se compra por importe (§7).
 
 ---
 
-## 7. Compras (preparado, no conectado)
+## 7. Compras por importe (la regla de la demo YC)
+
+La persona elige **de US$5 a US$100, de 5 en 5**, y recibe **100 Credits por cada dólar** (US$35 → 3.500 Credits). Sin paquetes, sin promociones, sin bono. La única definición en el servidor es `functions/src/payments/compraPorImporte.ts` (`COMPRA`); el cliente la recibe por `getCreditCost → compra` y solo la pinta.
 
 ```
-APPLE / GOOGLE / STRIPE ─► Purchase Validation ─► Credit Engine ─► Credits
+CLIENTE: importe + lo que vio (moneda, importe, Credits) + requestId
+   └► validatePurchase ─► recalcula todo ─► ORDEN paymentOrders/po_<sha256(cuenta, requestId)> (pending, snapshot)
+          └► PROVEEDOR confirma el pago (moneda e importe reales) ─► Credit Engine.grantCredits(purchaseId = orden)
+                 └► ORDEN confirmed (+ verified, transactionId)          · cualquier fallo ─► ORDEN failed, saldo intacto
 ```
 
-`validatePurchase({ provider, packageId, payload })`: el proveedor verifica el comprobante con su API oficial y devuelve `{ purchaseId, productId }`; el motor acredita el paquete como `purchase_<provider>_<purchaseId>` (una compra nunca se acredita dos veces). `restorePurchase` recorre las compras válidas del proveedor y acredita las que falten. Cada proveedor documenta en su archivo qué se necesita para conectarlo:
-
-- **Apple**: App Store Server API con clave de App Store Connect (`APPLE_ISSUER_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_BUNDLE_ID`); `purchaseId = transactionId`.
-- **Google Play**: Google Play Developer API con cuenta de servicio (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`); `purchaseId = orderId`; consumir tras acreditar.
-- **Stripe** (web): Checkout / Payment Intent con `metadata { userId, packageId }` y webhook firmado (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`); `purchaseId = payment_intent`.
-- **test**: recarga de prueba solo en dev (`CREDITS_TEST_PURCHASES`).
+- **El servidor no se fía del cliente.** Rechaza (`PURCHASE_INVALID` con `details.motivo`) importes fuera de 5…100, no múltiplos de 5 o no enteros (`importe_invalido`), Credits que no son importe × 100 (`credits_no_coinciden`), una moneda que no es la del mercado (`moneda_no_coincide`), un importe mostrado distinto del que se cobraría (`importe_mostrado_no_coincide`) y cualquier `packageId` (`paquetes_retirados`). Ningún rechazo crea una orden.
+- **Idempotencia.** La orden se llama por cuenta + `requestId`: repetir la petición devuelve la misma orden y, si ya está confirmada, el mismo movimiento como `duplicate`, sin volver al proveedor. Reutilizar el `requestId` para otra compra es `INVALID_REQUEST · idempotency_conflict`. El abono usa `purchaseId = id de la orden`, así que ni un reintento ni un webhook repetido acreditan dos veces. El cliente conserva el `requestId` mientras no haya respuesta definitiva (caída de red → la misma orden).
+- **Conciliación.** `pending → confirmed | failed`, con `statusHistory`. El snapshot (mercado, importe USD, Credits, moneda, importe en unidades menores, tipo de cambio con fuente y fecha, proveedor) se escribe una vez y no se reescribe; la confirmación añade `verified` (id del pago, moneda e importe que confirmó el proveedor). Si el pago confirmado no coincide en moneda o importe, la orden falla (`pago_no_coincide`) y no se abona nada. Si el proceso muere entre el abono y el cierre, repetir la petición lo termina (el abono sale duplicado y la orden se cierra).
+- **Reembolsos y contracargos de una compra ya acreditada**: no implementados (no hay pasarela que los emita). Un fallo antes de la confirmación nunca toca el saldo.
+- **Mercados** (docs/PRECIOS-POR-MERCADO.md §3). La equivalencia es siempre la del dólar. `US`: se cobra en USD (centavos). `PE`: PEN = **sol entero** de (USD × tipo de cambio) — al 3,30 del escenario: S/ 17 · 33 · 50 · 66 · 83 · 165 · 330 para US$5 · 10 · 15 · 20 · 25 · 50 · 100, la tabla de la matriz §3—. El tipo de cambio **no está en el código**: se lee de `markets/PE` (`currency: 'PEN'`, `status: 'active'`, `fx: { source, base, baseDate }`). Si falta algo, la compra en soles falla cerrada (`mercado_no_disponible`) y `getCreditCost` anuncia PE como no disponible. El mercado lo decide la facturación, nunca el idioma; hoy la app factura siempre en `US` (cómo entra alguien en el mercado PE es una decisión pendiente).
+- **Proveedores.** Solo `test` confirma, y solo en el emulador de un proyecto de prueba (`demo-*` o `wee-dev-geovet`, con Functions y Firestore emulados) con `CREDITS_TEST_PURCHASES=true` explícito; en `get-wee` o ante cualquier duda queda cerrado (fail-closed, Gran Motor S2 · F-05, `comprasDePruebaHabilitadas` en `payments/providers/test.ts`): devuelve exactamente la moneda y el importe de la orden y queda como «Recarga de prueba» con ingreso 0. `stripe`, `apple` y `google` responden `NOT_IMPLEMENTED`. **Mercado Pago no existe**: será un adaptador más en `PROVIDERS` y su webhook llamará a `confirmarOrden(orderId, pago)` con lo que diga su API. `getCreditCost` dice qué proveedor puede confirmar ahora (`compra.proveedor`: `'test'` o `null`); con `null` la tienda apaga el botón y dice que las compras llegarán pronto.
+- **Tiendas nativas** (otro worktree, `wt-native-payments`): los productos tendrán que ser `zone.wee.credits.usd{N}` (N = 5…100 de 5 en 5); `restorePurchase` ya los entiende. Los antiguos `zone.wee.credits.basic|plus|blackpro` no se reconocen: ninguna tienda estuvo conectada, así que no hay compras reales que restaurar.
 
 ---
 
@@ -168,11 +219,11 @@ APPLE / GOOGLE / STRIPE ─► Purchase Validation ─► Credit Engine ─► C
 |---|---|---|
 | `getCreditsBalance` | — | `{ userId, balance, lifetimeEarned, lifetimeSpent }` (crea/migra la cuenta si hace falta) |
 | `getCreditHistory` | `{ limit? }` | `{ items: CreditTransaction[] }` (más recientes primero) |
-| `getCreditCost` | `{ service? }` | `{ service, credits }` o `{ costs, packages }` |
+| `getCreditCost` | `{ service? }` | `{ service, credits }` o `{ costs, compra: { minUsd, maxUsd, stepUsd, creditsPerUsd, proveedor, mercados } }` |
 | `spendCredits` (admin) | `{ service, requestId, reason?, generationId? }` | `{ transactionId, status, amount, balanceBefore, balanceAfter, duplicate }` |
 | `grantCredits` (admin) | `{ userId, amount, reason?, requestId? }` | `{ transactionId, amount, balanceAfter, duplicate }` |
 | `refundCredits` (admin) | `{ userId, requestId, reason?, force? }` | `{ transactionId, amount, balanceAfter, duplicate }` |
-| `validatePurchase` | `{ provider, packageId?, payload? }` | `{ …grant, credits, packageId }` |
+| `validatePurchase` | `{ provider, payload: { requestId, amountUsd, market, displayed: { currency, amountMinor }, credits } }` | `{ …grant, credits, orderId, amountUsd, currency, amountMinor }` |
 | `restorePurchase` | `{ provider, payload? }` | `{ restored, credited }` |
 | `creditsAdmin` (admin) | `{ action: stats \| userHistory \| balance \| failed \| costs \| setCost, … }` | según acción |
 
@@ -182,8 +233,8 @@ Errores: `HttpsError` con `details.code` (`INSUFFICIENT_CREDITS` trae `required`
 
 ## 9. Cliente
 
-- `hooks/useWallet.ts` escucha el perfil real (`users where uid == auth.uid`) y expone `balance`; si la cuenta no está inicializada pide `getCreditsBalance` una vez.
-- `services/creditsService.ts`: `subscribeToBalance`, `subscribeToTransactions`, `getHistory`, `getCosts`, `getCost`, `purchase`, `spend`; `describeTransaction` (concepto, monto con signo, saldo resultante) y `newRequestId`.
+- `hooks/useWallet.ts` escucha `creditAccounts/{auth.uid}` en tiempo real (F-06; ya no el perfil público) y expone `balance`; si el documento no existe pide `getCreditsBalance` una vez —que inicializa o migra— y pinta lo que contesta mientras llega la escucha.
+- `services/creditsService.ts`: `subscribeToBalance`, `subscribeToTransactions`, `getHistory`, `getCosts`, `getCost`, `comprarImporte`, `spend`; `describeTransaction` (concepto, monto con signo, saldo resultante) y `newRequestId`.
 - Sin diseño nuevo: la píldora "💳 250 Credits", Mi billetera (saldo, Obtenidos / Usados, historial con fecha · concepto · monto · saldo) y la tienda siguen igual; solo cambia de dónde salen los datos.
 
 ---
@@ -191,9 +242,9 @@ Errores: `HttpsError` con `details.code` (`INSUFFICIENT_CREDITS` trae `required`
 ## 10. Configuración pendiente (lo que debe completar la persona dueña)
 
 1. **Producción (`get-wee`)**: activar el plan Blaze y desplegar Functions y reglas/índices por el único camino de [`DEPLOYMENT.md`](DEPLOYMENT.md). Los atajos `npm run deploy:prod:*` se retiraron: desplegaban todo desde cualquier carpeta. Sin Functions en producción la app muestra el saldo que haya y no puede iniciar cuentas ni cobrar.
-2. `functions/.env.get-wee` (no versionado): `WEE_ADMIN_UIDS=<tu uid>`, `CREDITS_TEST_PURCHASES=false`, `CREDITS_WELCOME=<bienvenida definitiva>`.
-3. **Precios definitivos**: medir costes reales y ajustar `creditCosts.ts` o `creditCosts/{servicio}`.
-4. **Pagos**: crear los productos `zone.wee.credits.*` en App Store Connect / Google Play / Stripe, poner las claves en `functions/.env.local` y `.env.get-wee`, e implementar `verify` en cada proveedor.
+2. `functions/.env.get-wee` (no versionado): `WEE_ADMIN_UIDS=<tu uid>`, `CREDITS_TEST_PURCHASES=false`. (Ya no hay `CREDITS_WELCOME`: no hay bono.)
+3. **Precios definitivos**: medir costes reales y ajustar `creditCosts.ts` o `creditCosts/{servicio}`. La regla vigente es el doble del coste (§ 6b); para aplicarla en producción: desplegar Functions y ejecutar `scripts/margen-unico-produccion.mjs` con autorización.
+4. **Pagos**: elegir e integrar la pasarela (Mercado Pago Perú está aprobado como diseño; no existe código), crear los productos `zone.wee.credits.usd{N}` en las tiendas nativas, e implementar `verify` en cada proveedor. Para cobrar en soles: escribir `markets/PE` con el tipo de cambio aprobado (fuente SBS, valor, fecha) y `status: 'active'`.
 5. Opcional: claim `admin: true` para el equipo de administración; panel visual sobre `creditsAdmin`.
 
 ---

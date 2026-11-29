@@ -85,4 +85,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Регистрация по почте недоступна',
   googleFailedTitle: 'Не удалось продолжить через Google',
   guestFailedTitle: 'Не удалось войти как гость',
+  continueWithApple: 'Продолжить через Apple',
+  appleFailed: 'Не удалось войти через Apple. Попробуйте ещё раз.',
+  appleFailedTitle: 'Не удалось продолжить через Apple',
 };

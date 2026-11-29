@@ -92,11 +92,21 @@ export const MODALIDADES_MODERABLES: readonly ModalidadModerable[] = Object.free
  */
 export type ReportReason =
   | 'SPAM' | 'HARASSMENT' | 'HATE' | 'SEXUAL_CONTENT' | 'VIOLENCE'
-  | 'SCAM' | 'IMPERSONATION' | 'ILLEGAL_CONTENT' | 'SELF_HARM' | 'OTHER';
+  | 'SCAM' | 'IMPERSONATION' | 'ILLEGAL_CONTENT' | 'SELF_HARM' | 'OTHER'
+  /* 2026-11-28 (dueño: «como en toda red social»). Se AÑADEN al final: ningún reporte guardado cambia de significado. */
+  | 'MINOR_SAFETY'          // un menor de edad en riesgo, o contenido que lo pone en riesgo
+  | 'INTELLECTUAL_PROPERTY' // usa sin permiso una obra (música, vídeo, imagen) o una marca ajena
+  | 'RESTRICTED_GOODS'      // vende o regala drogas, armas u otros artículos prohibidos
+  | 'FALSE_INFORMATION';    // información falsa o engañosa que no busca dinero (eso es SCAM)
 
+/*
+ * El orden de esta lista es el de su HISTORIA, no el de la pantalla: crece por el final. La hoja de denunciar los
+ * ordena por gravedad y claridad en `services/moderationService.ts`, y una prueba vigila que sean los mismos.
+ */
 export const MOTIVOS_DE_REPORTE: readonly ReportReason[] = Object.freeze([
   'SPAM', 'HARASSMENT', 'HATE', 'SEXUAL_CONTENT', 'VIOLENCE',
   'SCAM', 'IMPERSONATION', 'ILLEGAL_CONTENT', 'SELF_HARM', 'OTHER',
+  'MINOR_SAFETY', 'INTELLECTUAL_PROPERTY', 'RESTRICTED_GOODS', 'FALSE_INFORMATION',
 ] as const);
 
 export const esMotivoDeReporte = (v: unknown): v is ReportReason =>

@@ -111,8 +111,8 @@ console.log('\n── A · El registro real está sano ──');
     errores.map((e) => `${e.where}: ${e.message}`).slice(0, 4).join(' | ') || `${problemas.length} avisos`);
 
   check('2) tiene las tres dimensiones pobladas',
-    /* Doce adaptadores: los once de siempre y fal, la excepción controlada del 2026-10-05. */
-    datos.capabilities.length > 50 && datos.providers.length >= 15 && datos.models.length >= 25 && datos.adapters.length === 12,
+    /* Catorce adaptadores: los once de siempre, fal (la excepción controlada del 2026-10-05), byteplus-text (2026-11-23, desactivado y fuera de las cadenas) y wavespeed (2026-11-26, solo WITE y solo por su nombre). */
+    datos.capabilities.length > 50 && datos.providers.length >= 15 && datos.models.length >= 25 && datos.adapters.length === 14,
     `${datos.capabilities.length} cap · ${datos.providers.length} prov · ${datos.models.length} mod · ${datos.adapters.length} adap`);
 }
 
@@ -506,9 +506,10 @@ console.log('\n── N · Lo que no se ha roto ──');
     enCatalogo.length > enrutadas.length, `${enCatalogo.length} > ${enrutadas.length}`);
 
   /* Credits, Brain e i18n intactos. */
+  /* Regla del doble (decisión del dueño, 2026-11-28): Brain pierde su margen propio (20 %) y lleva el global; su modo real y sus bloques de doce, intactos. */
   check('66) la política de Weë Brain sigue donde estaba',
     /RESPUESTAS_POR_CREDIT = 12/.test(leer('functions/src/creator/brainUsage.ts'))
-    && /ai_brain: \{ margin: 0\.2, pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
+    && /ai_brain: \{ pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
   check('67) el registro no importa nada de Credits ni de i18n',
     !/credits|i18n/.test(leer('functions/src/registry/index.ts').match(/^import[\s\S]*?;\s*$/gm)?.join('') || ''));
 }

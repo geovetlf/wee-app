@@ -8,6 +8,7 @@ import {
   signInWithCredential,
   signInWithPopup,
   GoogleAuthProvider,
+  OAuthProvider,
   signOut,
   onAuthStateChanged,
   updateProfile,
@@ -15,6 +16,7 @@ import {
 } from 'firebase/auth';
 import { auth } from '../config/firebase';
 import * as WebBrowser from 'expo-web-browser';
+import { moduloApple, crearNonce } from '../utils/appleAuth';
 
 // Importación condicional para Google Sign-In nativo
 let GoogleSignin: any = null;
@@ -57,6 +59,8 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, displayName?: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
+  /** Apple (pauta 4.8): iOS con el botón nativo, web con el popup de Firebase. `idioma` localiza la ventana de Apple en la web. */
+  signInWithApple: (idioma?: string) => Promise<void>;
   signInAnonymously: () => Promise<void>;
   logout: () => Promise<void>;
   resetPassword: (email: string, idioma?: string) => Promise<void>;
@@ -235,6 +239,60 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  /*
+   * Iniciar sesión con Apple. Termina igual que Google: una credencial de Firebase
+   * y `signInWithCredential`/`signInWithPopup`. Lo que viene después —crear el
+   * perfil, el onboarding, el nombre— lo hace el mismo `onAuthStateChanged` que
+   * con Google; aquí no se duplica nada. Apple solo manda el nombre la primera vez
+   * y el correo puede ser un relevo privado (@privaterelay.appleid.com): ninguno de
+   * los dos se usa como identidad.
+   */
+  const signInWithApple = async (idioma?: string): Promise<void> => {
+    try {
+      if (Platform.OS === 'web') {
+        const provider = new OAuthProvider('apple.com');
+        provider.addScope('email');
+        provider.addScope('name');
+        if (idioma) provider.setCustomParameters({ locale: idioma });
+        await signInWithPopup(auth, provider);
+        return;
+      }
+
+      const apple = moduloApple();
+      if (!apple) {
+        throw new Error('apple-no-disponible');
+      }
+
+      const nonce = await crearNonce();
+      const resultado = await apple.signInAsync({
+        requestedScopes: [apple.AppleAuthenticationScope.FULL_NAME, apple.AppleAuthenticationScope.EMAIL],
+        nonce: nonce.sha256,
+      });
+      /* El resultado lleva el token y el correo: no se escribe en el registro. */
+      if (!resultado.identityToken) {
+        throw new Error('apple-sin-token');
+      }
+
+      const credential = new OAuthProvider('apple.com').credential({
+        idToken: resultado.identityToken,
+        rawNonce: nonce.crudo,
+      });
+      await signInWithCredential(auth, credential);
+    } catch (error: any) {
+      // Cancelar no es un error: la persona cerró la hoja de Apple o el popup.
+      if (
+        error?.code === 'ERR_REQUEST_CANCELED' ||
+        error?.code === 'ERR_CANCELED' ||
+        error?.code === 'auth/popup-closed-by-user' ||
+        error?.code === 'auth/cancelled-popup-request'
+      ) {
+        return;
+      }
+      console.error('Error en Iniciar sesión con Apple:', error?.code || error);
+      throw error;
+    }
+  };
+
   const signInAnonymouslyHandler = async (): Promise<void> => {
     try {
       console.log('👤 Iniciando sesión anónima...');
@@ -266,6 +324,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     signIn,
     signUp,
     signInWithGoogle,
+    signInWithApple,
     signInAnonymously: signInAnonymouslyHandler,
     logout,
     resetPassword,

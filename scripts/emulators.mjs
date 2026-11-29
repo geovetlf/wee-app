@@ -41,6 +41,8 @@ export const SECRETOS = [
   'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY',
   /* El llavero dormido de fal (misión fal, 2026-10-05): ninguna Function lo monta todavía. */
   'FAL_KEY',
+  /* Los llaveros dormidos de WITE (2026-11-26): WaveSpeed y las AK/SK de la biblioteca de activos de BytePlus. */
+  'WAVESPEED_API_KEY', 'BYTEPLUS_ACCESS_KEY_ID', 'BYTEPLUS_SECRET_ACCESS_KEY',
 ];
 
 /** Variables de un .env con valor no vacío (solo los NOMBRES; los valores no salen de aquí). */

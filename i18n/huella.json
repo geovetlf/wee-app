@@ -2,99 +2,424 @@
   "_leeme": "GENERADO por scripts/i18n-huella.mjs. Si una prueba dice que no coincide, revisa el cambio de textos, ejecuta las pruebas de idioma y vuelve a generarlo.",
   "catalogos": {
     "es/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "6fd742df3c9c23ff"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "54f8842b3bee5d78"
     },
     "es/servidor": {
-      "claves": 745,
-      "huellaDeClaves": "396d3b6ea42748fc",
-      "huellaDeTextos": "226b5479730e19fa"
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "184260bbe5cab121"
     },
     "en/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "299a72ed2bc31f3b"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "4a699877adfb6d71"
     },
     "en/servidor": {
-      "claves": 745,
-      "huellaDeClaves": "396d3b6ea42748fc",
-      "huellaDeTextos": "86b7a78fcd19bd2b"
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "64fd14a9cf2a6034"
     },
     "de/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "97889d81c2d586c4"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "b45958737ee3afee"
+    },
+    "de/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "62bfdfe29bb4458e"
     },
     "fr/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "c925a6f488baaee3"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "954860c79042cc8b"
+    },
+    "fr/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "561b8fb6fd79773b"
     },
     "it/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "bde64a260ddf866c"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "50cdab41055e827f"
+    },
+    "it/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "974a49e3a554d29c"
     },
     "pt/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "673fe8e4f5295a1d"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "cc12c2827fd12afc"
+    },
+    "pt/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "31e067c19b27b128"
     },
     "pt-PT/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "97be2fbd17752738"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "66fd4502f4f85187"
+    },
+    "pt-PT/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "eb0de578e9658f38"
     },
     "ru/app": {
-      "claves": 3104,
-      "huellaDeClaves": "6cf178a43093b4c6",
-      "huellaDeTextos": "9119e55736c868e5"
+      "claves": 6206,
+      "huellaDeClaves": "48c8cf88b91cf1d7",
+      "huellaDeTextos": "330a8eadc593352e"
+    },
+    "ru/servidor": {
+      "claves": 787,
+      "huellaDeClaves": "7cf2c0886ffd7f71",
+      "huellaDeTextos": "9506e8b634168033"
     },
     "ko/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "c7cab55824328ba1"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "1a9afbece59f49a2"
+    },
+    "ko/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "df928f35f41edb06"
     },
     "zh/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "e1ec711a688ddf51"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "ef1f6566438ea1a5"
+    },
+    "zh/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "566c00e9369055be"
     },
     "zh-TW/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "b01ce09c38943597"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "9696d55364bfce1b"
+    },
+    "zh-TW/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "c23ed4aac769abb2"
     },
     "ja/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "0c9e17c52421a381"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "462433ee73a87c3f"
+    },
+    "ja/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "09e3fc9ba6d761f4"
     },
     "tr/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "b67f11ded6de2e6e"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "9881dd42d4b705c6"
+    },
+    "tr/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "ac60415410c07d0d"
     },
     "sv/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "f079bd940c204732"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "3868fb74eb2f9be4"
+    },
+    "sv/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "a237607c0dcffd68"
     },
     "da/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "bf504ba566784b31"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "9bb6e8b14de8cbb4"
     },
     "da/servidor": {
-      "claves": 745,
-      "huellaDeClaves": "396d3b6ea42748fc",
-      "huellaDeTextos": "0b688ffdf1914cf5"
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "b34a81552fc4d3b9"
     },
     "hi/app": {
-      "claves": 3038,
-      "huellaDeClaves": "711b49547d07005c",
-      "huellaDeTextos": "37eb08751fadc0a8"
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "4cdc75fb43d7ab6d"
+    },
+    "hi/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "c575775495ec118e"
+    },
+    "de-CH/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "a0bded605c4ee9e8"
+    },
+    "de-CH/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "6cbc87ab172748b2"
+    },
+    "ar/app": {
+      "claves": 6320,
+      "huellaDeClaves": "d24c545b032c7dc7",
+      "huellaDeTextos": "4916e55b2dd2d1a6"
+    },
+    "ar/servidor": {
+      "claves": 803,
+      "huellaDeClaves": "7159944bf3d3344c",
+      "huellaDeTextos": "cb47d148f4a0d22c"
+    },
+    "he/app": {
+      "claves": 6135,
+      "huellaDeClaves": "8c836a5ee7f7624b",
+      "huellaDeTextos": "576f7796e968ef43"
+    },
+    "he/servidor": {
+      "claves": 779,
+      "huellaDeClaves": "052c656e56ae0e98",
+      "huellaDeTextos": "6636c7f5c525bba5"
+    },
+    "fa/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "30811a4b3b788e64"
+    },
+    "fa/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "2edadf0708ad12b8"
+    },
+    "id/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "5f759a9936b14527"
+    },
+    "id/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "f9fa16c158431529"
+    },
+    "ms/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "39ea321b72ab161e"
+    },
+    "ms/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "abc7973b319101ac"
+    },
+    "hr/app": {
+      "claves": 6135,
+      "huellaDeClaves": "08f39f3889efc666",
+      "huellaDeTextos": "af0d46ec204ecf9d"
+    },
+    "hr/servidor": {
+      "claves": 779,
+      "huellaDeClaves": "82215cee2545f2c0",
+      "huellaDeTextos": "80012156090cd76d"
+    },
+    "bs/app": {
+      "claves": 6135,
+      "huellaDeClaves": "08f39f3889efc666",
+      "huellaDeTextos": "c86f469610425d9c"
+    },
+    "bs/servidor": {
+      "claves": 779,
+      "huellaDeClaves": "82215cee2545f2c0",
+      "huellaDeTextos": "e19822ef174347b9"
+    },
+    "sr/app": {
+      "claves": 6135,
+      "huellaDeClaves": "08f39f3889efc666",
+      "huellaDeTextos": "75b1e2fa39ef4e74"
+    },
+    "sr/servidor": {
+      "claves": 779,
+      "huellaDeClaves": "82215cee2545f2c0",
+      "huellaDeTextos": "a3cf800ce60f4c96"
+    },
+    "sr-Latn/app": {
+      "claves": 6135,
+      "huellaDeClaves": "08f39f3889efc666",
+      "huellaDeTextos": "e98abf56953956a5"
+    },
+    "sr-Latn/servidor": {
+      "claves": 779,
+      "huellaDeClaves": "82215cee2545f2c0",
+      "huellaDeTextos": "4611ee02cbd1a28c"
+    },
+    "cnr/app": {
+      "claves": 6135,
+      "huellaDeClaves": "08f39f3889efc666",
+      "huellaDeTextos": "04f4f1235e4616dc"
+    },
+    "cnr/servidor": {
+      "claves": 779,
+      "huellaDeClaves": "82215cee2545f2c0",
+      "huellaDeTextos": "0d0756def1707409"
+    },
+    "pl/app": {
+      "claves": 6212,
+      "huellaDeClaves": "60c31eaa5b39cfa5",
+      "huellaDeTextos": "11d9d5edcb9e063c"
+    },
+    "pl/servidor": {
+      "claves": 787,
+      "huellaDeClaves": "7cf2c0886ffd7f71",
+      "huellaDeTextos": "f3c3f87b6eb60587"
+    },
+    "ca/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "ee72ea3b69df9878"
+    },
+    "ca/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "d46e1d21df830a02"
+    },
+    "el/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "889cc02e8ab5410b"
+    },
+    "el/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "286cba81adecd1b7"
+    },
+    "nl/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "b0d90ed7bf487ebd"
+    },
+    "nl/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "7e4e53da78636c52"
+    },
+    "vi/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "0a3e658237213266"
+    },
+    "vi/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "98fe8f429f520adf"
+    },
+    "hu/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "b22043b45a059be0"
+    },
+    "hu/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "b04e8b6af3425caa"
+    },
+    "fi/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "7ddbeb152a4d6d22"
+    },
+    "fi/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "997a3098ded9ae60"
+    },
+    "mn/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "ce6469130420f50f"
+    },
+    "mn/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "aabb42a59b0f0f4c"
+    },
+    "nb/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "f9f3f47dcdc58f39"
+    },
+    "nb/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "849b8bad40188077"
+    },
+    "is/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "57e1810c93d6283d"
+    },
+    "is/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "af47e8c821b98fff"
+    },
+    "kl/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "ed8e5e4517f2127f"
+    },
+    "kl/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "7e992978d294c75d"
+    },
+    "fil/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "3223ec56ad71f5b1"
+    },
+    "fil/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "f9c9477d82dc9dd5"
+    },
+    "ga/app": {
+      "claves": 6289,
+      "huellaDeClaves": "b631e5d4324b449c",
+      "huellaDeTextos": "dc214ed68eb679b9"
+    },
+    "ga/servidor": {
+      "claves": 795,
+      "huellaDeClaves": "85ecda4dc280e9f0",
+      "huellaDeTextos": "443aea80b1e3b84c"
+    },
+    "km/app": {
+      "claves": 6058,
+      "huellaDeClaves": "97379382b545bced",
+      "huellaDeTextos": "3494b5dbf201f5d0"
+    },
+    "km/servidor": {
+      "claves": 771,
+      "huellaDeClaves": "b7cb7c2aae74dcb6",
+      "huellaDeTextos": "6942bbb721eeaee3"
+    },
+    "ro/app": {
+      "claves": 6135,
+      "huellaDeClaves": "08f39f3889efc666",
+      "huellaDeTextos": "cb2cc7aecf99926c"
+    },
+    "ro/servidor": {
+      "claves": 779,
+      "huellaDeClaves": "82215cee2545f2c0",
+      "huellaDeTextos": "d24eca04d108c4e2"
     }
   }
 }

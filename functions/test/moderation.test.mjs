@@ -139,8 +139,8 @@ const pet = (extra = {}) => ({ targetType: 'POST', targetId: 'postDeBea', reason
 // ════════════════════════════════════════════════════════════════════════════
 console.log('\n── A · El contrato, ejecutado ──');
 {
-  check('1) ocho clases de objetivo, diez motivos, cinco estados, tres conclusiones',
-    M.TIPOS_DE_OBJETIVO.length === 8 && M.MOTIVOS_DE_REPORTE.length === 10 && M.ESTADOS_DE_REPORTE.length === 5 && M.RESULTADOS_DE_MODERACION.length === 3
+  check('1) ocho clases de objetivo, catorce motivos, cinco estados, tres conclusiones',
+    M.TIPOS_DE_OBJETIVO.length === 8 && M.MOTIVOS_DE_REPORTE.length === 14 && M.ESTADOS_DE_REPORTE.length === 5 && M.RESULTADOS_DE_MODERACION.length === 3
     && M.MODERATION_CONTRACT_VERSION === '1.0');
   check('2) un perfil, un Perfil Weë y una Página son ENTITY: no hay clase de objetivo para un «perfil de negocio»',
     M.TIPOS_DE_OBJETIVO.includes('ENTITY') && !M.TIPOS_DE_OBJETIVO.some((t) => /BIZ|BUSINESS|PROFILE|PAGE/.test(t)));
@@ -487,11 +487,18 @@ console.log('\n── E · Estructura: lo que hay, y lo que a propósito no hay 
    * a 30 con el transporte durable (`jobQueue`), a 32 con S4 (`elements` y
    * `projectItems`), a 35 con C3 (uno de `scenes` y dos de `shots`) y a 36 con
    * F1-B (el de la lista de `productions`), los siete preparados y NINGUNO
-   * desplegado; la parte de moderación —UNO y solo uno—
-   * no se ha movido desde entonces.
+   * desplegado, y a 37 con la Línea B (2026-10-14: `creatorJobs` status + deadlineAt,
+   * para el barrido de trabajos legacy abandonados); la parte de moderación —UNO y solo uno—
+   * no se ha movido desde entonces. Subió a 41 con la autonomía del personaje (2026-11-22): los dos de `characterMemories`, el de `follows`
+   * (followingId + createdAt) y el de `users` por cuentaEstado + borrarEn (eliminar cuenta); preparados y sin desplegar.
    */
   check('111) UN índice nuevo y justificado —la cola: estado + antigüedad—, y los de antes siguen',
-    deReportes.length === 1 && igual(deReportes[0].fields.map((c) => [c.fieldPath, c.order]), [['status', 'ASCENDING'], ['createdAt', 'ASCENDING']]) && indices.length === 36,
+    deReportes.length === 1 && igual(deReportes[0].fields.map((c) => [c.fieldPath, c.order]), [['status', 'ASCENDING'], ['createdAt', 'ASCENDING']])
+    /* 42: +1 de los motores de contenido (2026-11-26): «Weëls sobre esto» = posts por respondeA.postId + createdAt. */
+    /* 43: +1 de identidad (2026-11-28): entities por ownerAccountId + entitySequence (las caras y páginas de una cuenta, en orden). */
+    /* 44: +1 de la auditoría correctiva (2026-11-29, M12): posts por userId + createdAt ASCENDENTE. `publicadasHoy` de los motores
+       (userId == wee_motores, createdAt >= hoy, sin orderBy) ordena implícitamente ascendente y el (userId, createdAt DESC) no la sirve. */
+    && indices.length === 44,
     `${deReportes.length} de reports, ${indices.length} en total`);
   check('112) el contrato de contenido ya tenía la costura: `moderationStatus` y `moderationCaseId` siguen ahí, sin tocar',
     /export type ModerationStatus = 'clear' \| 'pending' \| 'restricted' \| 'removed';/.test(leer('functions/src/core/content/content.ts')));
@@ -509,7 +516,7 @@ console.log('\n── F · La interfaz: el botón de siempre, ahora de verdad �
   check('116) es el MISMO botón, en el mismo sitio del menú, y abre la hoja común', /onPress=\{handleReportPost\}/.test(tarjeta) && /name="flag-outline"/.test(tarjeta) && /<ReportSheet/.test(tarjeta) && /setDenunciando\(true\)/.test(tarjeta));
   check('117) sin sesión, a registrarse, como el resto del menú', /const handleReportPost = \(\) => \{\s*setMenuVisible\(false\);\s*if \(!user\) \{ navigateToRegister\(\); return; \}/.test(tarjeta));
   check('118) se denuncia la publicación que se VE —en un repost, la original—, y lo propio no ofrece el botón',
-    /objetivo=\{\{ type: 'POST', id: displayPost\.id \}\}/.test(tarjeta) && /const puedeDenunciar = !\[user\?\.uid, realProfile\?\.uid, weeProfile\?\.uid\]/.test(tarjeta) && /\{puedeDenunciar && \(/.test(tarjeta));
+    /objetivo=\{\{ type: 'POST', id: displayPost\.id \}\}/.test(tarjeta) && /const esAjena = !\[user\?\.uid, realProfile\?\.uid, weeProfile\?\.uid\]/.test(tarjeta) && /const puedeDenunciar = esAjena;/.test(tarjeta) && /\{puedeDenunciar && \(/.test(tarjeta));
   check('119) la hoja se monta solo al abrirse: un muro de cien tarjetas no lleva cien hojas', /\{denunciando && !!displayPost\.id && \(\s*<ReportSheet/.test(tarjeta));
   check('120) hay UNA hoja de denunciar, no una por pantalla', fs.readdirSync(path.resolve(RAIZ, 'components')).filter((n) => /report|denunc/i.test(n)).length === 1);
 
@@ -529,8 +536,16 @@ console.log('\n── F · La interfaz: el botón de siempre, ahora de verdad �
     fallo({ code: 'functions/resource-exhausted' }) === 'rate_limited' && fallo({ code: 'functions/invalid-argument', details: { reason: 'rate_limited' } }) === 'rate_limited'
     && fallo({ code: 'functions/not-found', details: { reason: 'target_not_found' } }) === 'unavailable' && fallo({ code: 'functions/not-found' }) === 'unknown' && fallo({ code: 'functions/unavailable' }) === 'offline'
     && fallo({ code: 'functions/deadline-exceeded' }) === 'offline' && fallo({}, false) === 'offline' && fallo(new Error('boom')) === 'unknown' && fallo(null) === 'unknown' && fallo({ code: 'functions/internal' }) === 'unknown');
-  check('126) diez motivos, los mismos que el servidor, y guardan la CLAVE, no la frase',
-    igual(mod.exports.MOTIVOS_DE_REPORTE.map((x) => x.motivo), [...M.MOTIVOS_DE_REPORTE]) && mod.exports.MOTIVOS_DE_REPORTE.every((x) => /^moderation\.reason[A-Z]\w+$/.test(x.clave)));
+  /* El orden de la hoja es el de gravedad (2026-11-28), no el del contrato: se comparan como conjunto, sin repetidos. */
+  const motivosDeLaHoja = mod.exports.MOTIVOS_DE_REPORTE.map((x) => x.motivo);
+  check('126) catorce motivos, los mismos que el servidor (ni uno más, ni uno menos, ninguno repetido), y guardan la CLAVE, no la frase',
+    igual([...motivosDeLaHoja].sort(), [...M.MOTIVOS_DE_REPORTE].sort()) && new Set(motivosDeLaHoja).size === motivosDeLaHoja.length
+    && mod.exports.MOTIVOS_DE_REPORTE.every((x) => /^moderation\.reason[A-Z]\w+$/.test(x.clave) && (x.pista === undefined || /^moderation\.hint[A-Z]\w+$/.test(x.pista))));
+  check('126b) la hoja los ordena por gravedad: primero un menor en riesgo y las autolesiones; al final spam y «otro motivo»',
+    igual(motivosDeLaHoja.slice(0, 3), ['MINOR_SAFETY', 'SELF_HARM', 'VIOLENCE']) && igual(motivosDeLaHoja.slice(-2), ['SPAM', 'OTHER']));
+  check('126c) dicen qué pasa después justo los que lo necesitan: un menor, autolesiones y obra o marca ajena',
+    igual(mod.exports.MOTIVOS_DE_REPORTE.filter((x) => x.pista).map((x) => x.motivo).sort(), ['INTELLECTUAL_PROPERTY', 'MINOR_SAFETY', 'SELF_HARM'])
+    && /const pista = MOTIVOS_DE_REPORTE\.find\(\(m\) => m\.motivo === motivo\)\?\.pista;/.test(hoja) && /\{t\(pista\)\}/.test(hoja));
 
   check('127) estados de la hoja: elegir, enviando, recibido, duplicado y fallo', /type Paso = 'elegir' \| 'enviando' \| 'recibido' \| 'duplicado' \| 'fallo';/.test(hoja));
   check('128) el doble toque se corta con un cerrojo, no solo desactivando el botón', /if \(!objetivo \|\| !motivo \|\| enviando\.current\) return;\s*enviando\.current = true;/.test(hoja) && /disabled=\{!motivo \|\| ocupado\}/.test(hoja));
@@ -540,7 +555,12 @@ console.log('\n── F · La interfaz: el botón de siempre, ahora de verdad �
   check('132) accesible: grupo de opciones, cada motivo con su estado, cabecera, zona viva y anuncio al terminar',
     /accessibilityRole="radiogroup"/.test(hoja) && /accessibilityRole="radio"/.test(hoja) && /accessibilityState=\{\{ selected: elegido, checked: elegido/.test(hoja) && /accessibilityRole="header"/.test(hoja)
     && /accessibilityLiveRegion="polite"/.test(hoja) && /announceForAccessibility/.test(hoja) && /accessibilityViewIsModal/.test(hoja) && /busy: ocupado/.test(hoja));
-  check('133) la elección no depende solo del color: lleva su icono', /name=\{elegido \? 'radio-button-on' : 'radio-button-off'\}/.test(hoja));
+  /* Diseño monocromo del dueño (2026-11-28): sin círculos de radio; el motivo elegido lleva una marca de visto y su letra en seminegrita. */
+  check('133) la elección no depende solo del color: lleva su marca de visto', /\{elegido \? <IconoWee name="visto"/.test(hoja) && /elegido && styles\.textoElegido/.test(hoja));
+  check('133b) monocroma: sin Ionicons, sin dorado ni amarillo, sin botones rellenos de color; enviar es un contorno fino',
+    !/Ionicons|MARCA|#F5B731|primario|accent/.test(hoja) && /borderColor: puedeEnviar \? tinta : linea/.test(hoja) && !/backgroundColor: theme\.colors\.text/.test(hoja));
+  check('133c) cada motivo pinta su icono de línea fina (IconoWee) y todos existen en la familia de trazos',
+    /<IconoWee name=\{icono\}/.test(hoja) && mod.exports.MOTIVOS_DE_REPORTE.every((x) => typeof x.icono === 'string' && new RegExp(`\\n  ${x.icono}:`).test(leer('components/icons/trazosDeWee.ts'))));
   check('134) objetivos táctiles de 44 o más, y sin movimiento si la persona lo pidió',
     /const ALTO_DE_OPCION = Math\.max\(44, scale\(48\)\);/.test(hoja) && /const ALTO_DE_ENLACE = Math\.max\(44, scale\(44\)\);/.test(hoja) && /minHeight: ALTO_DE_OPCION/.test(hoja)
     && /minHeight: ALTO_DE_BOTON/.test(hoja) && /minHeight: ALTO_DE_ENLACE/.test(hoja) && /isReduceMotionEnabled/.test(hoja) && /sinMovimiento \? 'none' : 'slide'/.test(hoja));
@@ -559,7 +579,8 @@ console.log('\n── G · Idiomas: los que haya, y sin dar por hecho que se lee
   const locales = fs.readdirSync(path.resolve(RAIZ, DIR), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
   const clavesDe = (loc) => [...leer(`${DIR}/${loc}/moderation.ts`).matchAll(/^ {2}([A-Za-z][A-Za-z0-9_]*): '(.*)',$/gm)].map(([, k, v]) => [k, v]);
   const es = clavesDe('es');
-  check('137) el español define veinticuatro claves, y todas con texto', es.length === 24 && es.every(([, v]) => v.trim().length > 0));
+  /* 24 de denunciar + 6 de bloquear (pauta 1.2 de Apple, 2026-11-27: functions/test/apple-ugc-legal.test.mjs). */
+  check('137) el español define cuarenta y cuatro claves (24 de denunciar, 6 de bloquear y, desde el 2026-11-28, 7 de motivos y pistas, 5 de «No quiero ver esto» y 2 del ⋯ de los titulares), y todas con texto', es.length === 44 && es.every(([, v]) => v.trim().length > 0));
   const sinModulo = locales.filter((l) => !existe(`${DIR}/${l}/moderation.ts`));
   check(`138) los ${locales.length} diccionarios que existen tienen el módulo`, sinModulo.length === 0 && locales.length >= 11, sinModulo.join(', '));
   const desparejos = locales.filter((l) => !igual(clavesDe(l).map(([k]) => k), es.map(([k]) => k)) || clavesDe(l).some(([, v]) => !v.trim()));
@@ -568,7 +589,7 @@ console.log('\n── G · Idiomas: los que haya, y sin dar por hecho que se lee
   check('140) y registrado en su índice', sinRegistrar.length === 0, sinRegistrar.join(', '));
   check('141) la marca no se traduce: «Weë» en la confirmación de todos', locales.every((l) => clavesDe(l).find(([k]) => k === 'successBody')[1].includes('Weë')));
   check('142) tipados contra el español: si falta una clave, no compila', locales.filter((l) => l !== 'es').every((l) => /export const moderation: typeof import\('\.\.\/es\/moderation'\)\.moderation = \{/.test(leer(`${DIR}/${l}/moderation.ts`))));
-  const copiados = locales.filter((l) => l !== 'es' && l !== 'pt-PT' && clavesDe(l).filter(([k, v]) => k !== 'reasonSpam' && v === es.find(([k2]) => k2 === k)[1]).length > 2);
+  const copiados = locales.filter((l) => l !== 'es' && l !== 'pt-PT' && clavesDe(l).filter(([k, v]) => !['reasonSpam', 'block', 'unblock'].includes(k) && v === es.find(([k2]) => k2 === k)[1]).length > 2);
   check('143) traducidos de verdad, no copiados del español', copiados.length === 0, copiados.join(', '));
 
   const PROMESAS = { es: /revis|elimin|borr|quitar/i, en: /review|remov|delet|taken down/i, pt: /analis|remov|exclu/i, 'pt-PT': /analis|remov|elimin/i, fr: /examin|supprim|retir/i, it: /esamin|rimoss|elimin/i, de: /prüf|entfern|gelösch/i };
@@ -579,8 +600,8 @@ console.log('\n── G · Idiomas: los que haya, y sin dar por hecho que se lee
 
   /* La dirección de lectura es un DATO del idioma. */
   const catalogo = leer('i18n/idiomas.ts');
-  check('146) la dirección vive en el catálogo de idiomas, y el árabe ya está declarado RTL sin estar ofrecido',
-    /direccion: 'ltr' \| 'rtl';/.test(catalogo) && /\{ codigo: 'ar', nombreNativo: '[^']+', direccion: 'rtl', listo: false \}/.test(catalogo) && /export const direccionDe = \(codigo: string\)/.test(catalogo));
+  check('146) la dirección vive en el catálogo de idiomas, y el árabe está declarado RTL y ofrecido (lote L1)',
+    /direccion: 'ltr' \| 'rtl';/.test(catalogo) && /\{ codigo: 'ar', nombreNativo: '[^']+', direccion: 'rtl', listo: true(, localePorDefecto: 'ar-SA', heredaRegionDelAparato: true)? \}/.test(catalogo) && /export const direccionDe = \(codigo: string\)/.test(catalogo));
   check('147) y el contexto de idioma la entrega a quien monte layouts', /direccion: direccionDe\(idioma\)/.test(leer('contexts/IdiomaContext.tsx')));
   const ts = require('typescript');
   const js = ts.transpileModule(leer('hooks/useDireccion.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
@@ -608,6 +629,66 @@ console.log('\n── G · Idiomas: los que haya, y sin dar por hecho que se lee
   check('156) el servidor no sabe de idiomas: contesta códigos, y el texto lo pone el cliente en el suyo',
     !/\blocale\b|\bidioma\b|\blanguage\b|i18n|\bt\(/i.test(sinComentarios(leer('functions/src/moderation/index.ts')) + sinComentarios(leer('functions/src/core/moderation.ts')))
     && /reason: error\.code/.test(leer('functions/src/moderation/index.ts')));
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+console.log('\n── H · Los motivos que faltaban (2026-11-28) y «No quiero ver esto» ──');
+{
+  const NUEVOS = ['MINOR_SAFETY', 'INTELLECTUAL_PROPERTY', 'RESTRICTED_GOODS', 'FALSE_INFORMATION'];
+  const ANTIGUOS = ['SPAM', 'HARASSMENT', 'HATE', 'SEXUAL_CONTENT', 'VIOLENCE', 'SCAM', 'IMPERSONATION', 'ILLEGAL_CONTENT', 'SELF_HARM', 'OTHER'];
+  check('157) la lista CRECE por el final: los diez de siempre, en su sitio, y los cuatro nuevos detrás',
+    igual(M.MOTIVOS_DE_REPORTE.slice(0, 10), ANTIGUOS) && igual(M.MOTIVOS_DE_REPORTE.slice(10), NUEVOS));
+  const mal = (d) => { const r = M.validarPeticionDeReporte(d); return r.ok ? 'OK' : r.code; };
+  check('158) el servidor acepta los cuatro nuevos y sigue aceptando los antiguos (un reporte viejo no se rompe)',
+    [...NUEVOS, ...ANTIGUOS].every((r) => mal(pet({ reason: r })) === 'OK'));
+  check('159) y siguen siendo enumeración cerrada: ni minúsculas ni parecidos',
+    ['minor_safety', 'MINOR', 'COPYRIGHT', 'DMCA', 'FAKE_NEWS', 'DRUGS', 'NOT_INTERESTED', 'HIDE'].every((r) => mal(pet({ reason: r })) === 'invalid_reason'));
+
+  /* Los textos: las claves nuevas en los 42 diccionarios, ninguna vacía. */
+  const CLAVES = ['reasonMinor', 'reasonRestrictedGoods', 'reasonFalseInfo', 'reasonIntellectualProperty', 'hintMinor', 'hintSelfHarm',
+    'hintIntellectualProperty', 'hide', 'hideHint', 'hiddenNotice', 'undoHide', 'hideFailed'];
+  const DIR = path.resolve(RAIZ, 'i18n/textos');
+  const idiomas = fs.readdirSync(DIR).filter((d) => fs.existsSync(path.join(DIR, d, 'moderation.ts')));
+  const huecos = [];
+  for (const d of idiomas) {
+    const src = fs.readFileSync(path.join(DIR, d, 'moderation.ts'), 'utf8');
+    for (const k of CLAVES) if (!new RegExp(`^  ${k}: '(?:[^'\\\\]|\\\\.)+',\\s*$`, 'm').test(src)) huecos.push(`${d}.${k}`);
+  }
+  check('160) las doce claves nuevas están, con texto, en los 42 diccionarios', idiomas.length === 42 && huecos.length === 0, huecos.slice(0, 8).join(', '));
+  const es = fs.readFileSync(path.join(DIR, 'es/moderation.ts'), 'utf8');
+  check('161) en español se dice en lenguaje normal, no jurídico', /hide: 'No quiero ver esto'/.test(es) && /reasonMinor: 'Involucra o pone en riesgo a un menor'/.test(es)
+    && !/DMCA|copyright|infracci[oó]n|il[ií]cito/i.test(es));
+
+  /* «No quiero ver esto»: la lista privada de la cuenta, y lo oculto no se pinta. */
+  const servicio = sinComentarios(leer('services/ocultasService.ts'));
+  const hook = sinComentarios(leer('hooks/useOcultas.ts'));
+  const menu = sinComentarios(leer('components/MenuDeSeguridad.tsx'));
+  const tarjeta = sinComentarios(leer('components/PostCard.tsx'));
+  const reglas = leer('firestore.rules');
+  const bloque = (reglas.match(/match \/hiddenPosts\/\{postId\} \{[\s\S]*?\n {6}\}/) || [''])[0];
+  check('162) vive en users/{uid de la sesión}/hiddenPosts/{postId}, con el id y la fecha y nada más',
+    /doc\(db, 'users', uid, 'hiddenPosts', postId\)/.test(servicio) && /\{ postId, createdAt: serverTimestamp\(\) \}/.test(servicio) && /const uid = user\?\.uid \?\? null;/.test(hook));
+  check('163) reglas: solo su dueño la lee y la escribe; forma cerrada; dentro de users/{userId}',
+    !!bloque && /allow read, delete: if isAuthenticated\(\) && request\.auth\.uid == userId;/.test(bloque) && /keys\(\)\.hasOnly\(\['postId', 'createdAt'\]\)/.test(bloque)
+    && /request\.resource\.data\.postId == postId/.test(bloque) && !/if true/.test(bloque) && reglas.indexOf('match /users/{userId} {') < reglas.indexOf('match /hiddenPosts/{postId}'));
+  check('164) ocultar NO es denunciar: no llama a reportContent ni a ninguna callable', !/httpsCallable|reportContent|moderationService/.test(servicio + hook));
+  check('165) el menú común lo ofrece con su explicación, y si falla no se da por hecho',
+    /puedeOcultar && \(/.test(menu) && /t\('moderation\.hide'\)/.test(menu) && /t\('moderation\.hideHint'\)/.test(menu) && /notify\(t\('moderation\.hideFailed'\)\)/.test(menu));
+  check('166) PostCard: «No quiero ver esto» en el ⋯ y, al ocultar, en su sitio el aviso con «Deshacer»; lo de antes ya no se pinta',
+    /handleHidePost\(displayPost\.id\)/.test(tarjeta) && /if \(!ocultaAhora\(idOculta\)\) return null;/.test(tarjeta) && /mostrar\(idOculta\)/.test(tarjeta) && /t\('moderation\.undoHide'\)/.test(tarjeta));
+  /*
+   * Decisión del dueño del 2026-11-28 (sustituye a la del 2026-11-27): un titular de motor TAMBIÉN se denuncia —«¿qué tal
+   * si alguien publica algo de los Beatles con su música? Tiene que haber la opción de reportar, si no me van a multar»—.
+   * Su cuenta oficial no se bloquea (no es una persona): en su lugar, «Ocultar la sección…» y «Compartir».
+   */
+  check('167) un titular de motor se oculta Y se denuncia; su cuenta oficial no se bloquea, se oculta su sección',
+    /const puedeDenunciar = esAjena;/.test(tarjeta) && /const puedeBloquear = esAjena && !esTitular;/.test(tarjeta) && /onMasOpciones=\{\(\) => setMenuVisible\(true\)\}/.test(tarjeta)
+    && /guardarNivelDeSeccion\(user\.uid, seccionDelTitular\.id, 'ninguna'\)/.test(tarjeta) && /handleShareHeadline/.test(tarjeta)
+    && /denuncia=\{\{ type: 'POST', id: post\.id \}\}/.test(sinComentarios(leer('screens/ReelsScreen.tsx'))) && /identidad=\{esTitular \? null : post\.userId\}/.test(sinComentarios(leer('screens/ReelsScreen.tsx')))
+    && /denuncia=\{\{ type: 'POST', id: visible\.id! \}\}/.test(sinComentarios(leer('components/wall/PublicacionInmersiva.tsx'))) && /identidad=\{esTitular \? null : visible\.userId\}/.test(sinComentarios(leer('components/wall/PublicacionInmersiva.tsx'))));
+  check('168) el muro inmersivo y los Weëls dejan fuera lo oculto de antes y dejan el aviso de lo de ahora',
+    /\.filter\(\(p\) => !debeQuitarse\(p\.id\)/.test(leer('screens/WallScreen.tsx')) && /\.filter\(\(p\) => !debeQuitarse\(p\.id\)\)/.test(leer('screens/ReelsScreen.tsx'))
+    && /ocultar=\{post\.id\}/.test(leer('screens/ReelsScreen.tsx')) && /ocultar=\{visible\.id\}/.test(leer('components/wall/PublicacionInmersiva.tsx')));
 }
 
 console.log(failures ? `\n✘ ${failures} fallos` : '\n✔ todo bien');

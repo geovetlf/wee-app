@@ -85,4 +85,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: '이메일 가입은 허용되지 않아요',
   googleFailedTitle: 'Google로 계속하지 못했어요',
   guestFailedTitle: '게스트로 들어가지 못했어요',
+  continueWithApple: 'Apple로 계속하기',
+  appleFailed: 'Apple로 로그인하지 못했어요. 다시 시도해 주세요.',
+  appleFailedTitle: 'Apple로 계속하지 못했어요',
 };

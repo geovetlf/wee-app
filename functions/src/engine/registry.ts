@@ -13,6 +13,8 @@ import { fluxAdapter } from './providers/flux';
 import { elevenlabsAdapter } from './providers/elevenlabs';
 import { musicPlaceholderAdapter } from './providers/music';
 import { falAdapter, resolutorDeFal } from './providers/fal';
+import { byteplusTextAdapter } from './providers/byteplusText';
+import { wavespeedAdapter } from './providers/wavespeed';
 import type { ResolutorDeEstadoDeProveedor } from '../runtime/reconciliacion';
 
 /**
@@ -26,6 +28,10 @@ import type { ResolutorDeEstadoDeProveedor } from '../runtime/reconciliacion';
  * Video: SOLO la familia Seedance (BytePlus ModelArk). No hay Kling, Runway,
  * Veo ni otro modelo de video como respaldo: si Seedance falla, el error se
  * maneja y se reembolsa; el modo demo solo entra cuando no hay clave.
+ *
+ * ÚNICA EXCEPCIÓN (decisión del dueño, 2026-11-26): WaveSpeed, solo para WITE (Transformar identidad en Weëls). No
+ * está en ninguna cadena: solo lo alcanza quien lo nombra en `prefs.allowedProviders`, y eso lo hace únicamente
+ * `functions/src/wite`. Nunca es el respaldo de Seedance ni de nada.
  */
 export const ADAPTERS: Record<string, ProviderAdapter> = {
   mock: mockAdapter,
@@ -41,6 +47,9 @@ export const ADAPTERS: Record<string, ProviderAdapter> = {
   'music-pending': musicPlaceholderAdapter,
   /* Agregador: EXCEPCIÓN CONTROLADA del dueño (registry/excepciones.ts). Un proveedor más, reemplazable. */
   fal: falAdapter,
+  'byteplus-text': byteplusTextAdapter,
+  /* Solo WITE, y solo por su nombre (ver arriba). */
+  wavespeed: wavespeedAdapter,
 };
 
 export const DEFAULT_PROVIDERS: Record<string, ProviderConfig> = {
@@ -62,6 +71,17 @@ export const DEFAULT_PROVIDERS: Record<string, ProviderConfig> = {
    * (§6(e)). Se activa en aiProviders/fal, nunca aquí.
    */
   fal: { enabled: false, priority: 1, note: 'Excepción controlada (2026-10-05). Desactivado: pendiente de la decisión legal del dueño.' },
+  /*
+   * Texto de BytePlus (Seed). DESACTIVADO y fuera de toda cadena por defecto: se enciende en aiProviders/byteplus-text
+   * y se usa solo donde una ruta de Firestore lo pida (p. ej. aiRouting/character.text). Tope de llamadas mientras su
+   * tarifa oficial siga sin confirmar (el coste medido es 0 + `tarifaPendiente`).
+   */
+  'byteplus-text': { enabled: false, priority: 5, limits: { maxCallsPerDay: 1000 }, note: 'Seed 2.0 por ModelArk. Desactivado: tarifa sin confirmar.' },
+  /*
+   * WaveSpeed: activado, pero fuera de toda cadena (solo WITE lo nombra). Sin WAVESPEED_API_KEY no se considera. Tope de
+   * llamadas y de gasto diario hasta medirlo; los dos se cambian en aiProviders/wavespeed.
+   */
+  wavespeed: { enabled: true, priority: 9, limits: { maxCallsPerDay: 300, maxUsdPerDay: 20 }, note: 'Solo WITE (2026-11-26): cambio de cara y sustitución completa.' },
 };
 
 const chain = (...providers: string[]): ChainLink[] => providers.map((provider) => ({ provider }));
@@ -124,7 +144,8 @@ export const DEFAULT_ROUTING: Record<CapabilityId, CapabilityRouting> = {
 export const DEFAULT_SETTINGS: EngineSettings = {
   pricingMode: process.env.CREATOR_PRICING_MODE === 'real' ? 'real' : 'simulated',
   creditsPerUsd: 100,
-  margin: 0.3,
+  // Precio = el DOBLE de lo que cobra el proveedor (decisión del dueño, 2026-11-28; docs/CREDITS.md § 6b).
+  margin: 1,
   defaultPolicy: 'balanced',
   allowMockFallback: true,
   timeoutsMs: { text: 90_000, vision: 90_000, image: 240_000, video: 1_200_000, voice: 120_000, music: 300_000, doc: 60_000, '3d': 900_000 },
@@ -136,6 +157,8 @@ export const DEFAULT_SETTINGS: EngineSettings = {
   video: { defaultModel: 'SEEDANCE_2_0_FAST' },
   // El interruptor de la IA (ver EngineSettings.iaDetenida): apagado, todo funciona como siempre.
   iaDetenida: false,
+  // El interruptor del vídeo (ver EngineSettings.videoHabilitado): APAGADO hasta que el vídeo sea asíncrono de punta a punta.
+  videoHabilitado: false,
 };
 
 /**

@@ -23,6 +23,7 @@ export const common: typeof import('../es/common').common = {
   send: 'Gönder',
   share: 'Paylaş',
   retry: 'Yeniden dene',
+  mediaUnavailable: 'Bu dosya kullanılamıyor',
   loading: 'Yükleniyor…',
   error: 'Hata',
   somethingWentWrong: 'Bir sorun oluştu',
@@ -40,4 +41,5 @@ export const common: typeof import('../es/common').common = {
   postsCount_one: '{{cantidad}} gönderi',
   postsCount_other: '{{cantidad}} gönderi',
   someone: 'Biri',
+  labelValue: '{{etiqueta}}: {{valor}}',
 };

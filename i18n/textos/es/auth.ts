@@ -82,4 +82,7 @@ export const auth = {
   errSignUpNotAllowed: 'Registro con email no permitido',
   googleFailedTitle: 'No pudimos continuar con Google',
   guestFailedTitle: 'No pudimos entrar como invitado',
+  continueWithApple: 'Continuar con Apple',
+  appleFailed: 'No se pudo iniciar sesión con Apple. Inténtalo de nuevo.',
+  appleFailedTitle: 'No pudimos continuar con Apple',
 };

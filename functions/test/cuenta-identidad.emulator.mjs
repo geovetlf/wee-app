@@ -48,14 +48,18 @@ const uid = (prefijo, i) => `${prefijo}${String(i).padStart(4, '0')}${'x'.repeat
 const almacen = cuentas.crearAlmacenDeCuentas(db);
 const consulta = cuentas.crearConsultaDeCuentas(db);
 const azar = cuentas.azarDelSistema;
+const bytesDeLaBase = (numero) => {
+  /* Doce dígitos → los cinco bytes que sortean su base (sin sesgo, así que la base sale tal cual). */
+  let n = Number(String(numero).slice(0, 10)) - C.PRIMERA_BASE_SORTEABLE;
+  const out = new Uint8Array(5);
+  for (let i = 4; i >= 0; i--) { out[i] = n % 256; n = Math.floor(n / 256); }
+  return out;
+};
 /* Dados trucados para forzar una colisión de número. */
 const dadosFijos = (numeros) => {
   const cola = [...numeros];
   return { bytes: (cuantos) => {
-    if (cuantos === 4 && cola.length) {
-      const n = Number(cola.shift()) - C.PRIMER_NUMERO_SORTEABLE;
-      return Uint8Array.from([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
-    }
+    if (cuantos === C.BYTES_POR_SORTEO && cola.length) return bytesDeLaBase(cola.shift());
     return azar.bytes(cuantos);
   } };
 };
@@ -119,16 +123,16 @@ console.log('\n── C · Un número no se reparte dos veces ──');
 {
   const primera = uid('choque', 1);
   const segunda = uid('choque', 2);
-  const a = await asegurar(primera, dadosFijos(['000500001']));
-  const b = await asegurar(segunda, dadosFijos(['000500001', '000500002']));
+  const a = await asegurar(primera, dadosFijos(['500000000100']));
+  const b = await asegurar(segunda, dadosFijos(['500000000100', '500000000200']));
   check('C1) el segundo sorteo cae en un número tomado y se sortea otro dentro del mismo intento',
-    a.cuenta.accountNumber === '000500001' && b.cuenta.accountNumber === '000500002');
-  const indice = await db.collection('accountNumbers').doc('000500001').get();
+    a.cuenta.accountNumber === '500000000100' && b.cuenta.accountNumber === '500000000200');
+  const indice = await db.collection('accountNumbers').doc('500000000100').get();
   check('C2) el índice del número apunta a la cuenta que lo tiene', indice.exists && indice.data().accountId === primera);
   /* Escribir el índice por fuera y volver a intentar: la transacción entera falla y no deja rastro. */
   const tercera = uid('choque', 3);
-  await db.collection('accountNumbers').doc('000500003').set({ accountId: 'otra', createdAt: AHORA });
-  const error = await C.asegurarCuenta(almacen, dadosFijos(Array(C.SORTEOS_POR_INTENTO).fill('000500003')), { principalId: tercera, at: AHORA }).then(() => null, (e) => e);
+  await db.collection('accountNumbers').doc('500000000300').set({ accountId: 'otra', createdAt: AHORA });
+  const error = await C.asegurarCuenta(almacen, dadosFijos(Array(C.SORTEOS_POR_INTENTO).fill('500000000300')), { principalId: tercera, at: AHORA }).then(() => null, (e) => e);
   check('C3) si todos los sorteos del intento están tomados, no nace nada a medias',
     !!error && !(await db.collection('accounts').doc(tercera).get()).exists
     && (await db.collection('entities').where('ownerAccountId', '==', tercera).get()).size === 0, error?.message?.slice(0, 50));
@@ -230,8 +234,8 @@ console.log('\n── F · Lo que un cliente puede ver ──');
   check('F4) la dueña lee su entidad', (await pedir('GET', `/entities/${entidadReal.entityId}`, mia)) === 200);
   check('F5) y otra persona no', (await pedir('GET', `/entities/${entidadReal.entityId}`, ajena)) >= 400);
   check('F6) nadie escribe cuentas, números, entidades ni membresías',
-    (await pedir('PATCH', `/accounts/${mia}`, mia, { fields: { accountNumber: { stringValue: '000000001' } } })) >= 400
-    && (await pedir('PATCH', `/accountNumbers/000100001`, mia, { fields: { accountId: { stringValue: mia } } })) >= 400
+    (await pedir('PATCH', `/accounts/${mia}`, mia, { fields: { accountNumber: { stringValue: '000000000100' } } })) >= 400
+    && (await pedir('PATCH', `/accountNumbers/100000000100`, mia, { fields: { accountId: { stringValue: mia } } })) >= 400
     && (await pedir('PATCH', `/entities/${entidadReal.entityId}`, mia, { fields: { ownerAccountId: { stringValue: ajena } } })) >= 400
     && (await pedir('PATCH', `/accounts/${mia}/members/${ajena}`, mia, { fields: { role: { stringValue: 'OWNER' } } })) >= 400);
   check('F7) el dueño sí lee su propia membresía, que es lo que dice que la cuenta es suya',
@@ -249,7 +253,7 @@ console.log('\n── F · Lo que un cliente puede ver ──');
   check('F9) ni se crea una entidad o una cuenta de la nada',
     (await pedir('POST', `/entities?documentId=ent_inventadaaaaaaaaaaaaaaaaaaa`, mia, { fields: { ownerAccountId: { stringValue: mia } } })) >= 400
     && (await pedir('POST', `/accounts?documentId=${ajena}x`, mia, { fields: { accountId: { stringValue: mia } } })) >= 400);
-  check('F10) ni se reserva un número a mano', (await pedir('POST', '/accountNumbers?documentId=000100002', mia, { fields: { accountId: { stringValue: mia } } })) >= 400);
+  check('F10) ni se reserva un número a mano', (await pedir('POST', '/accountNumbers?documentId=100000000200', mia, { fields: { accountId: { stringValue: mia } } })) >= 400);
 
   /*
    * LA MEMBRESÍA ABRE LA PUERTA, Y SOLO MIENTRAS ESTÉ ACTIVA. Es lo que hace

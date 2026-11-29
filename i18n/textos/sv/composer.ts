@@ -27,7 +27,7 @@
  * `multimedia` es «Galleri»: el botón abre la galería de fotos y vídeos, y
  * «Media» sería la misma cadena que en inglés. `currentDestination` es
  * «aktuellt val» («aktuell» es «actual» en sueco, no «real»). El muro general
- * es «Allmänna Wäll», adjetivo en forma débil delante del nombre, como
+ * es «Allmänna Ẅall», adjetivo en forma débil delante del nombre, como
  * «Gamla stan».
  *
  * Los títulos de error son sintagmas («Fel vid publicering») y los cuerpos,
@@ -53,6 +53,12 @@ export const composer: typeof import('../es/composer').composer = {
   photoOrVideo: 'Foto eller video',
   camera: 'Kamera',
   location: 'Plats',
+  place: 'Plats',
+  gallery: 'Galleri',
+  projects: 'Projekt',
+  createWithAi: 'Skapa med AI',
+  newPost: 'Nytt inlägg',
+  multimedia: 'Galleri',
   poll: 'Omröstning',
   sheetTitle: 'Skapa',
   sheetSubtitle: 'Vad vill du dela i dag?',
@@ -69,7 +75,7 @@ export const composer: typeof import('../es/composer').composer = {
   showOptions: 'Visa publiceringsalternativen',
   hideOptions: 'Dölj publiceringsalternativen',
   currentDestination: '{{destino}}, aktuellt val',
-  generalWall: 'Allmänna Wäll',
+  generalWall: 'Allmänna Ẅall',
   placeholderPollExtra: 'Lägg till något mer om du vill (valfritt)…',
   placeholderQuestion: 'Vad vill du fråga communityn?',
   placeholderWeel: 'Berätta vad du skapat i din Weël och med vilken AI…',
@@ -78,16 +84,11 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Dela en text, en prompt eller en idé…',
   placeholderDefault: 'Skriv något…',
   postTextLabel: 'Inläggets text',
-  weelHint: 'Weël: en video på högst {{segundos}} sekunder. När den delas utanför Weë får den en liten vattenstämpel.',
-  newPost: 'Nytt inlägg',
+  weelHint: 'Weël: video på upp till {{segundos}} sekunder. Utanför Weë delas den med sin länk.',
   you: 'Du',
   shareWithCommunity: 'Dela med communityn på Weë',
-  publicVisibility: 'Offentligt',
-  visibilityIs: 'Synlighet: {{estado}}',
-  publicExplain: 'Just nu är alla inlägg på Weë offentliga.',
   profileReal: 'Riktig profil',
   profileWee: 'Weë-profil',
-  multimedia: 'Galleri',
   actionWithBadge: '{{accion}}, {{insignia}}',
   removeVideo: 'Ta bort videon',
   removePhotoNumber: 'Ta bort foto {{numero}}',
@@ -178,4 +179,22 @@ export const composer: typeof import('../es/composer').composer = {
   aiProcessDemoPreview: '{{proceso}} (förhandsvisning i demoläge)',
   distanceUnder: 'Under {{distancia}}',
   distanceOver: 'Över {{distancia}}',
+  /* Un Weël es un vídeo (2026-11-28): primero se elige —Grabar o Subir de la galería—, luego se escribe. */
+  weelPickTitle: 'Välj videon till din Weël',
+  weelRecord: 'Spela in',
+  weelRecordDesc: 'Filma dig själv med kameran, upp till {{segundos}} s',
+  weelRecordUnavailable: 'Den här webbläsaren kan inte spela in video. Ladda upp den från galleriet.',
+  weelUpload: 'Ladda upp från galleriet',
+  weelUploadDesc: 'Välj en video på upp till {{segundos}} s',
+  weelNeedsVideo: 'En Weël är en video: välj en video, inte ett foto.',
+  weelChangeVideo: 'Byt video',
+  weelVideoLabel: 'Videon till din Weël',
+  weelRecordStart: 'Starta inspelningen',
+  weelRecordStop: 'Stoppa inspelningen',
+  weelRecordCounter: '{{transcurrido}} / {{maximo}}',
+  weelFlipCamera: 'Vänd kameran',
+  weelCameraNeeded: 'För att spela in din Weël behöver Weë åtkomst till kameran och mikrofonen.',
+  weelAllow: 'Tillåt',
+  weelRecordFailed: 'Videon kunde inte spelas in. Försök igen.',
+  galleryForVideos: 'Weë behöver åtkomst till galleriet för att kunna välja en video',
 };

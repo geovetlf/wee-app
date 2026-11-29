@@ -157,5 +157,24 @@ console.log('\n── C · La foto con tu avatar (avatar-replacement) es tuya, c
   await esperar('C9) y nadie la escribe desde la app, ni su dueña', 'DENIEGA', subir('uAna', 'users/uAna/avatar-replacement/colada.png', 'image/png'));
 }
 
+{
+  /*
+   * D · EL VÍDEO DE UNA PUBLICACIÓN (auditoría correctiva 2026-11-29, M5): a la carpeta de la cara, mp4 o mov, y la
+   * extensión dice lo mismo que el tipo. La duración la mide el servidor al publicar (no la ve una regla del Storage).
+   */
+  await esperar('D1) CONTROL: Ana sube un .mp4 como video/mp4 a su carpeta', 'PERMITE', subir('uAna', 'videos/posts/uAna/1-a.mp4', 'video/mp4'));
+  await esperar('D2) CONTROL: y un .mov como video/quicktime', 'PERMITE', subir('uAna', 'videos/posts/uAna/1-b.mov', 'video/quicktime'));
+  await esperar('D3) pero no un .mov que dice ser mp4', 'DENIEGA', subir('uAna', 'videos/posts/uAna/1-c.mov', 'video/mp4'));
+  await esperar('D4) ni un .mp4 que dice ser quicktime', 'DENIEGA', subir('uAna', 'videos/posts/uAna/1-d.mp4', 'video/quicktime'));
+  await esperar('D5) ni un .html con tipo de vídeo', 'DENIEGA', subir('uAna', 'videos/posts/uAna/1-e.html', 'video/mp4'));
+  await esperar('D6) ni un webm', 'DENIEGA', subir('uAna', 'videos/posts/uAna/1-f.webm', 'video/webm'));
+  await esperar('D7) ni en la carpeta de otra persona', 'DENIEGA', subir('uBea', 'videos/posts/uAna/1-g.mp4', 'video/mp4'));
+  /* Ronda 2 de la auditoría correctiva (L3 de la ronda 1): el vídeo se abre por su dirección, pero la carpeta no se lista. */
+  await esperar('D8) CONTROL: el vídeo publicado lo abre cualquiera por su dirección', 'PERMITE', leerObjeto(null, 'videos/posts/uAna/1-a.mp4'));
+  await esperar('D9) pero nadie lista los vídeos de una cara', 'DENIEGA', listarCarpeta('uBea', 'videos/posts/uAna/'));
+  await esperar('D10) ni sin sesión', 'DENIEGA', listarCarpeta(null, 'videos/posts/uAna/'));
+  await esperar('D11) ni su dueña (no hace falta: la app sabe qué subió)', 'DENIEGA', listarCarpeta('uAna', 'videos/posts/uAna/'));
+}
+
 console.log(failures ? `\n${failures} comprobación(es) fallaron` : '\nStorage: lo generado es de su dueño y la foto única solo la ven los participantes');
 process.exit(failures ? 1 : 0);

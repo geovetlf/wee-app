@@ -47,7 +47,7 @@ import { IDENTITY_CONTRACT_VERSION } from './contracts';
  * además contaba cuántas cuentas hay y en qué orden llegaron, y siete dígitos
  * no llegan a diez millones de cuentas.
  *
- * El contrato definitivo —nueve dígitos, texto, sorteados, con un documento
+ * El contrato definitivo —doce dígitos (2026-11-28), texto, base sorteada, con un documento
  * por número que garantiza la unicidad— está en `core/account-identity.ts`,
  * junto con el nacimiento de la cuenta, sus entidades y la membresía de su
  * principal. Lo que queda en este archivo es el VOCABULARIO de las entidades y
@@ -79,8 +79,13 @@ export const esTipoDeEntidad = (v: unknown): v is EntityType =>
  * LA CONVENCIÓN DE SECUENCIA, Y POR QUÉ SE GUARDA EL TIPO IGUAL.
  *
  *   1  → Perfil Real (ËContact)
- *   2  → Perfil Weë (ẄContact)
- *   3+ → Páginas
+ *   2  → Perfil Weë (ẄContact), el primero y heredado de la cuenta
+ *   3+ → Páginas, o Perfiles Weë más (alter egos, contrato 2.1)
+ *
+ * Desde el contrato 2.1 (plan de alter egos, 2026-11-23) una cuenta puede tener
+ * varios Perfiles Weë. La secuencia 2 se queda para el primero; los siguientes
+ * toman su secuencia del MISMO contador que las Páginas, y de la 3 en adelante
+ * es el tipo GUARDADO el que dice qué es cada entidad.
  *
  * La convención sirve para CREAR. El tipo se guarda aparte y es la única fuente
  * de verdad al leer, porque deducirlo de cualquier otra cosa —del último
@@ -121,6 +126,24 @@ export const tipoPorSecuencia = (entitySequence: number): EntityType | undefined
   return 'PAGE';
 };
 
+/**
+ * Qué tipos ADMITE una secuencia al leer una entidad ya guardada (contrato 2.1).
+ *
+ *   1  → solo REAL_PROFILE
+ *   2  → solo WEE_PROFILE
+ *   3+ → PAGE o WEE_PROFILE: manda el tipo guardado
+ *
+ * No clasifica nada: dice qué combinaciones de tipo y secuencia son coherentes.
+ * Para crear se sigue usando `tipoPorSecuencia`, y un alter ego se crea con su
+ * tipo explícito, no deducido de su número.
+ */
+export const tiposAdmitidosPorSecuencia = (entitySequence: number): readonly EntityType[] => {
+  if (!Number.isSafeInteger(entitySequence) || entitySequence < 1) return [];
+  if (entitySequence === SECUENCIA_DE_PERFIL_REAL) return ['REAL_PROFILE'];
+  if (entitySequence === SECUENCIA_DE_PERFIL_WEE) return ['WEE_PROFILE'];
+  return ['PAGE', 'WEE_PROFILE'];
+};
+
 /* ── El nombre público, que es OTRA COSA que el identificador ───────────── */
 
 /**
@@ -150,7 +173,11 @@ export const esHandle = (v: unknown): v is EntityHandle =>
 
 /* ── La entidad completa ────────────────────────────────────────────────── */
 
-export type EntityStatus = 'ACTIVE' | 'SUSPENDED' | 'DELETED';
+/**
+ * `RETIRED` (contrato 2.1): un alter ego que su dueño retiró. Deja de ser de
+ * nadie para resolver identidades, y su secuencia no vuelve a usarse.
+ */
+export type EntityStatus = 'ACTIVE' | 'SUSPENDED' | 'DELETED' | 'RETIRED';
 
 /**
  * UNA ENTIDAD, ENTERA, CON SU DUEÑO DELANTE.
@@ -239,7 +266,8 @@ export const atribuirA = <T extends OwnedByAccount>(
  * Incluye la comprobación que da sentido a todo el archivo: el tipo guardado
  * tiene que ser COHERENTE con la secuencia. No se deduce de ella —se compara
  * con ella—, y una entidad cuyo tipo y secuencia se contradicen se rechaza en
- * vez de creerle a uno de los dos.
+ * vez de creerle a uno de los dos. De la 3 en adelante caben una Página o un
+ * Perfil Weë (`tiposAdmitidosPorSecuencia`).
  */
 export const entidadValida = (e: EntityIdentity | undefined): boolean => {
   if (!e || typeof e !== 'object') return false;
@@ -248,7 +276,7 @@ export const entidadValida = (e: EntityIdentity | undefined): boolean => {
   if (!esTipoDeEntidad(e.entityType)) return false;
   if (!Number.isSafeInteger(e.entitySequence) || e.entitySequence < 1) return false;
   if (e.handle !== undefined && !esHandle(e.handle)) return false;
-  return tipoPorSecuencia(e.entitySequence) === e.entityType;
+  return tiposAdmitidosPorSecuencia(e.entitySequence).includes(e.entityType);
 };
 
 /* ── El identificador de la cuenta ──────────────────────────────────────── */
@@ -260,8 +288,8 @@ export const entidadValida = (e: EntityIdentity | undefined): boolean => {
  *   Account ID      el uid de Firebase Auth: letras y números, con al menos
  *                   una letra. Es lo que autoriza y lo que posee. OPACO: no se
  *                   descompone y de él no se deduce ningún otro identificador.
- *   Account Number  nueve dígitos, texto (`core/account-identity.ts`). Se lee
- *                   por teléfono; no autoriza nada.
+ *   Account Number  doce dígitos terminados en 00, texto (`core/account-identity.ts`).
+ *                   Uso interno; no autoriza nada.
  *   Entity ID       `ent_` y 26 caracteres sorteados. No lleva dentro la
  *                   cuenta, ni su número, ni la secuencia.
  *   Profile ID      el `uid` guardado en un documento de `users`. El del
@@ -290,7 +318,7 @@ export const esIdDeCuenta = (v: unknown): v is string =>
  * repartían ese número desde un contador global.
  *
  * Su sustituto es `core/account-identity.ts`, que es el contrato definitivo:
- * números de nueve dígitos sorteados con índice de unicidad, identificadores
+ * números de doce dígitos de base sorteada con índice de unicidad, identificadores
  * de entidad opacos, tipo y secuencia explícitos y la membresía del principal
  * como documento propio. Nada de lo retirado tenía datos detrás.
  */

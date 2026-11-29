@@ -4,7 +4,7 @@ import { MAX_PROPUESTAS_POR_PASO } from '../core/contracts';
 
 import { ImageSize, chooseImageModel, imageModelOf, isEditCapability, usdFor, volumeFactor } from '../engine/imageModels';
 import { resolveForModel } from '../engine/resolutionPolicy';
-import { SEEDANCE_MODEL_IDS, SeedanceResolution, clampDuration, resolveResolution, seedanceCostUsd, specOf } from '../engine/providers/seedance';
+import { PeticionEfectivaDeSeedance, SEEDANCE_MODEL_IDS, SeedanceResolution, peticionEfectivaDeSeedance, specOf } from '../engine/providers/seedance';
 import { CreditService, getCreditCost, getCreditMargin, getCreditPricingMode } from './creditCosts';
 
 /**
@@ -21,8 +21,13 @@ import { CreditService, getCreditCost, getCreditMargin, getCreditPricingMode } f
  *
  * Se puede cambiar el precio de cualquier operación sin tocar código:
  *   - creditCosts/{servicio}.credits  → precio fijo de ese servicio
- *   - aiSettings/global.margin        → margen sobre el coste real
+ *   - aiSettings/global.margin        → margen sobre el coste real (1 = el doble)
  *   - aiSettings/global.pricingMode   → 'simulated' (catálogo) | 'real' (coste medido)
+ *
+ * REGLA GENERAL (decisión del dueño, 2026-11-28; docs/CREDITS.md § 6b): precio =
+ * el DOBLE de lo que cobra el proveedor, para todo lo que se cobra con IA y sin
+ * margen propio por servicio. En los dos modos la regla es el mínimo: ninguna
+ * operación con coste conocido se cobra por debajo de coste × 2.
  */
 
 export interface OperationPrice {
@@ -46,14 +51,17 @@ export function usdToCredits(usd: number, settings: Pick<EngineSettings, 'credit
 
 /**
  * Credits de una operación.
- *  - Modo real: coste oficial × Credits por dólar × (1 + margen).
- *  - Modo prueba: el precio del catálogo (configurable en creditCosts/{servicio}).
+ *  - Modo real: coste oficial × Credits por dólar × (1 + margen) = la regla, a secas.
+ *  - Modo prueba (simulated): el MAYOR entre el catálogo (creditCosts/{servicio}) y
+ *    la regla. Desde el 2026-11-28 el suelo es la regla —el coste por dos— y no el
+ *    coste pelado: un precio fijo por tramo no cubre todas las duraciones (una
+ *    historia de 20 s cuesta el triple que un clip de 5 s), y cuando el catálogo se
+ *    queda corto manda el doble del coste. El catálogo vale el doble del coste
+ *    MÍNIMO de cada servicio, así que casi nunca manda; donde manda (prueba de ropa
+ *    sin medir, 1 Credit de la moneda entera), creditCosts.ts dice por qué.
  *
- * En los dos casos se aplica un suelo: **nunca se cobra menos de lo que cuesta la
- * API**. Un precio fijo por tramo no puede cubrir todas las duraciones (una historia
- * de 20 s cuesta el triple que un clip de 5 s), así que el coste sin margen manda
- * cuando el catálogo se queda corto. Para vender más barato se baja el margen o
- * los Credits por dólar en aiSettings/global, no el suelo.
+ * Para vender más barato se baja el margen o los Credits por dólar en
+ * aiSettings/global, no el suelo.
  */
 const creditsOf = (service: CreditService, usd: number, settings: Pick<EngineSettings, 'pricingMode' | 'creditsPerUsd' | 'margin'>): number => {
   /*
@@ -67,9 +75,31 @@ const creditsOf = (service: CreditService, usd: number, settings: Pick<EngineSet
   const margin = getCreditMargin(service, settings.margin);
   const withMargin = usdToCredits(usd, { creditsPerUsd: settings.creditsPerUsd, margin });
   if (getCreditPricingMode(service, settings.pricingMode) === 'real') return withMargin;
-  const atCost = usd > 0 ? Math.ceil(usd * settings.creditsPerUsd) : 0;
-  return Math.max(getCreditCost(service), atCost);
+  return Math.max(getCreditCost(service), withMargin);
 };
+
+/**
+ * LOS CREDITS DE UN COSTE YA CONOCIDO (WITE, 2026-11-26: «liquidar el consumo real»). La MISMA fórmula que el precio
+ * —`creditsOf`, con su margen, su modo y su suelo del catálogo—, aplicada al coste que devolvió el proveedor en vez del
+ * techo cotizado. No hay un segundo cálculo de precios: solo se le da nombre público a la función que ya existía.
+ */
+export const creditosDeUnCoste = (service: CreditService, usd: number, settings: Pick<EngineSettings, 'pricingMode' | 'creditsPerUsd' | 'margin'>): number =>
+  creditsOf(service, usd, settings);
+
+/**
+ * EL PRECIO DEL BLOQUE DE WEË BRAIN (decisión del dueño, 2026-11-29: Brain también va por la regla del doble).
+ *
+ * Brain cobra una vez cada `respuestas` (doce; quien cuenta es el propio Brain, no este módulo) y en enteros, sin µCredits. Lo que se cobra al
+ * cerrar el bloque es la REGLA sobre lo que cuestan esas respuestas —el coste estimado de la respuesta que cierra,
+ * por las del bloque, por dos—, con el redondeo de siempre (`usdToCredits`). Antes era el precio de UNA respuesta
+ * (1 Credit), así que doce respuestas se cobraban muy por debajo de su coste.
+ *
+ * El catálogo de `ai_brain` (9: ≈ USD 0.0036 por respuesta × 12 × 2) es el suelo configurable mientras el coste por
+ * respuesta no esté medido (`creditCosts/ai_brain.credits`): una conversación corta no baja de ahí, una larga —más
+ * historial, más tokens— sube con su coste.
+ */
+export const creditosDelBloqueDeBrain = (usdPorRespuesta: number, respuestas: number, settings: Pick<EngineSettings, 'creditsPerUsd' | 'margin'>): number =>
+  Math.max(getCreditCost('ai_brain'), usdToCredits(usdPorRespuesta * respuestas, { creditsPerUsd: settings.creditsPerUsd, margin: getCreditMargin('ai_brain', settings.margin) }));
 
 // ──────── COSTE DE PROVEEDOR DE CUALQUIER OPERACIÓN (texto, voz, búsqueda, audio) ────────
 
@@ -257,8 +287,10 @@ export interface VideoPriceInput {
   aspectRatio?: string;
   resolution?: string;
   quality?: string;
-  /** Segundos de video de entrada (encarece la generación y cambia la tarifa). */
+  /** Mayor que 0: lleva vídeo de entrada (se cotiza el techo del modelo, R22). */
   inputVideoSec?: number;
+  /** La capacidad decide la proporción efectiva: imagen a vídeo viaja como `adaptive`. */
+  capability?: CapabilityId;
 }
 
 /**
@@ -271,28 +303,75 @@ export function videoServiceFor(modelId: string, resolution: SeedanceResolution)
   return resolution === '480p' ? 'ai_video_draft' : 'ai_video';
 }
 
-/** Coste oficial y Credits de una generación de video, antes de llamar al proveedor. */
-export function priceVideo(input: VideoPriceInput, settings: EngineSettings): OperationPrice {
-  const modelId = SEEDANCE_MODEL_IDS[input.modelId as keyof typeof SEEDANCE_MODEL_IDS] || input.modelId;
-  const spec = specOf(modelId);
-  const resolution = resolveResolution(modelId, input.resolution, input.quality);
-  const durationSec = clampDuration(modelId, input.durationSec ?? 5);
-  const { usd, tokens, ratePerMillion } = seedanceCostUsd({
-    modelId,
-    resolution,
-    durationSec,
-    ratio: input.aspectRatio,
-    inputVideoSec: input.inputVideoSec,
-  });
-  const service = videoServiceFor(modelId, resolution);
+/**
+ * LA PETICIÓN DE VÍDEO YA NORMALIZADA: lo que sale de `normalizeVideoRequest`
+ * (engine/video.ts) y lo que recibe el adaptador. Es la única entrada del precio.
+ */
+export interface VideoNormalizadoParaPrecio {
+  capability: CapabilityId;
+  modelId: string;
+  input: Record<string, unknown>;
+  prefs?: { quality?: unknown; durationSec?: unknown };
+}
+
+/** Del objeto que también construye el cuerpo al precio: una sola verdad (`peticionEfectivaDeSeedance`). */
+const precioDeLaPeticionEfectiva = (efectiva: PeticionEfectivaDeSeedance, settings: EngineSettings): OperationPrice => {
+  const service = videoServiceFor(efectiva.modelId, efectiva.resolution);
   return {
     service,
-    credits: creditsOf(service, usd, settings),
-    usd,
+    credits: creditsOf(service, efectiva.usd, settings),
+    usd: efectiva.usd,
     provider: 'seedance',
-    model: modelId,
-    detail: { family: spec.key, resolution, durationSec, estimatedTokens: tokens, usdPerMillionTokens: ratePerMillion, inputVideoSec: input.inputVideoSec ?? 0 },
+    model: efectiva.modelId,
+    detail: {
+      family: specOf(efectiva.modelId).key,
+      resolution: efectiva.resolution,
+      ratio: efectiva.ratio,
+      durationSec: efectiva.duration,
+      outputSec: efectiva.outputSec,
+      estimatedTokens: efectiva.estimatedTokens,
+      usdPerMillionTokens: efectiva.ratePerMillion,
+      inputVideoSec: efectiva.inputVideoSec,
+    },
   };
+};
+
+/**
+ * COSTE OFICIAL Y CREDITS DE UN VÍDEO, A PARTIR DE LA PETICIÓN NORMALIZADA.
+ *
+ *   PETICIÓN → NORMALIZAR → PRECIO → RESERVA → PROVEEDOR
+ *
+ * Lee exactamente lo que leerá `buildSeedanceBody`: misma capacidad, mismo
+ * modelo, mismo input y mismas preferencias. Lo que se cobra es lo que viaja.
+ */
+export function priceVideoRequest(normalizado: VideoNormalizadoParaPrecio, settings: EngineSettings): OperationPrice {
+  const modelId = SEEDANCE_MODEL_IDS[normalizado.modelId as keyof typeof SEEDANCE_MODEL_IDS] || normalizado.modelId;
+  return precioDeLaPeticionEfectiva(peticionEfectivaDeSeedance(normalizado.capability, modelId, normalizado.input, normalizado.prefs ?? {}), settings);
+}
+
+/**
+ * La forma antigua, por campos sueltos. Ya no la usa ninguna puerta (lo vigila
+ * `seedance-parametros.test.mjs`): se conserva para las cuentas de las pruebas y
+ * pasa por la MISMA petición efectiva. `inputVideoSec > 0` significa «lleva vídeo
+ * de entrada», y se cotiza el techo del modelo (R22), como en la puerta.
+ */
+export function priceVideo(input: VideoPriceInput, settings: EngineSettings): OperationPrice {
+  const conVideo = Number(input.inputVideoSec ?? 0) > 0;
+  return priceVideoRequest(
+    {
+      capability: input.capability ?? (conVideo ? 'video.reference' : 'video.generate'),
+      modelId: input.modelId,
+      input: {
+        durationSec: input.durationSec ?? 5,
+        aspectRatio: input.aspectRatio,
+        resolution: input.resolution,
+        quality: input.quality,
+        ...(conVideo ? { referenceVideos: ['(cotización)'] } : {}),
+      },
+      prefs: {},
+    },
+    settings,
+  );
 }
 
 // ──────────────────────────── IMAGEN (Gemini y compañía) ────────────────────────────
@@ -390,10 +469,14 @@ export function priceImage(input: ImagePriceInput, settings: EngineSettings): Op
    * descuento comercial de Weë: el proveedor no nos hace descuento por volumen,
    * así que restarlo del coste hundía el suelo por debajo del gasto real. Este es
    * además el coste que se guarda en el libro de generaciones.
+   *
+   * Y el SUELO es la regla general (2026-11-28): el doble de ese coste, con el
+   * margen del servicio —que es el de todos—. El descuento por volumen solo puede
+   * comerse lo que el catálogo ponga por encima de la regla, nunca la regla.
    */
   const usd = count * usdPerImage;
-  const floor = Math.ceil(usd * settings.creditsPerUsd);
   const service = imageServiceFor(input.capability, { kind: input.kind, quality: input.quality }, chosen.tier);
+  const floor = usdToCredits(usd, { creditsPerUsd: settings.creditsPerUsd, margin: getCreditMargin(service, settings.margin) });
   // El descuento solo puede rebajar el precio mientras quede margen sobre el suelo
   const base = creditsOf(service, usd, settings);
   const credits = Math.max(floor, Math.round(base * discount));

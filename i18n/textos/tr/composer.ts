@@ -12,7 +12,7 @@
  * patrón de «Reels videosu» de Instagram; guía § 9). Escribir «Weël» pegaría
  * una letra a la marca «Weë».
  *
- * El «Wäll general» es «Genel Wäll». La cabecera «PUBLICAR EN» no va en
+ * El «Ẅall general» es «Genel Ẅall». La cabecera «PUBLICAR EN» no va en
  * mayúsculas (guía § 3: no es costumbre turca y rompe la i): es «Paylaşım
  * yerleri», en plural porque ahí se marcan varios destinos a la vez, y el
  * destino encendido del atajo del muro es «şu anki paylaşım yeri».
@@ -44,11 +44,17 @@ export const composer: typeof import('../es/composer').composer = {
   photoOrVideo: 'Fotoğraf veya video',
   camera: 'Kamera',
   location: 'Konum',
+  place: 'Yer',
+  gallery: 'Galeri',
+  projects: 'Projeler',
+  createWithAi: 'Yapay zekâyla oluştur',
+  newPost: 'Yeni gönderi',
+  multimedia: 'Medya',
   poll: 'Anket',
   sheetTitle: 'Oluştur',
   sheetSubtitle: 'Bugün ne paylaşmak istersin?',
   kindPost: 'Gönderi',
-  kindWeel: 'Weëls',
+  kindWeel: 'Weël',
   kindImage: 'Görsel',
   kindVideo: 'Video',
   kindText: 'Metin',
@@ -60,7 +66,7 @@ export const composer: typeof import('../es/composer').composer = {
   showOptions: 'Paylaşım seçeneklerini göster',
   hideOptions: 'Paylaşım seçeneklerini gizle',
   currentDestination: '{{destino}}, şu anki paylaşım yeri',
-  generalWall: 'Genel Wäll',
+  generalWall: 'Genel Ẅall',
   placeholderPollExtra: 'İstersen bir şey daha ekle (isteğe bağlı)…',
   placeholderQuestion: 'Topluluğa ne sormak istiyorsun?',
   placeholderWeel: 'Weëls videonda neyi, hangi yapay zekâyla oluşturduğunu anlat…',
@@ -69,16 +75,11 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Bir metin, prompt ya da fikir paylaş…',
   placeholderDefault: 'Bir şeyler yaz…',
   postTextLabel: 'Gönderi metni',
-  weelHint: 'Weëls: en fazla {{segundos}} saniyelik video. Weë dışında küçük bir filigranla paylaşılır.',
-  newPost: 'Yeni gönderi',
+  weelHint: 'Weël: en fazla {{segundos}} saniyelik video. Weë dışında bağlantısıyla paylaşılır.',
   you: 'Sen',
   shareWithCommunity: 'Weë topluluğuyla paylaş',
-  publicVisibility: 'Herkese açık',
-  visibilityIs: 'Görünürlük: {{estado}}',
-  publicExplain: 'Şimdilik Weë\'deki tüm gönderiler herkese açık.',
   profileReal: 'Gerçek profil',
   profileWee: 'Weë profili',
-  multimedia: 'Medya',
   actionWithBadge: '{{accion}}, {{insignia}}',
   removeVideo: 'Videoyu kaldır',
   removePhotoNumber: '{{numero}}. fotoğrafı kaldır',
@@ -169,4 +170,22 @@ export const composer: typeof import('../es/composer').composer = {
   aiProcessDemoPreview: '{{proceso}} (demo modu önizlemesi)',
   distanceUnder: '{{distancia}} içinde',
   distanceOver: '{{distancia}} üzeri',
+  /* Un Weël es un vídeo (2026-11-28): primero se elige —Grabar o Subir de la galería—, luego se escribe. */
+  weelPickTitle: 'Weël videonu seç',
+  weelRecord: 'Kaydet',
+  weelRecordDesc: 'Kamerayla kendini çek, en fazla {{segundos}} sn',
+  weelRecordUnavailable: 'Bu tarayıcı video kaydedemiyor. Galerinden yükle.',
+  weelUpload: 'Galeriden yükle',
+  weelUploadDesc: 'En fazla {{segundos}} sn uzunluğunda bir video seç',
+  weelNeedsVideo: 'Weël bir videodur: fotoğraf değil, video seç.',
+  weelChangeVideo: 'Videoyu değiştir',
+  weelVideoLabel: 'Weël videon',
+  weelRecordStart: 'Kaydı başlat',
+  weelRecordStop: 'Kaydı durdur',
+  weelRecordCounter: '{{transcurrido}} / {{maximo}}',
+  weelFlipCamera: 'Kamerayı çevir',
+  weelCameraNeeded: 'Weël kaydetmek için Weë’nin kamerana ve mikrofonuna erişmesi gerekiyor.',
+  weelAllow: 'İzin ver',
+  weelRecordFailed: 'Video kaydedilemedi. Tekrar dene.',
+  galleryForVideos: 'Video seçmek için galerine erişmemiz gerekiyor',
 };

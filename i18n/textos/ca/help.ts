@@ -1,0 +1,50 @@
+/*
+ * CATALÁN — la Ayuda: las nueve preguntas frecuentes, el contacto y lo legal.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila.
+ * Los botones que se citan de otros módulos van con su texto exacto en catalán:
+ * «No ho sé», «Copia el prompt», «Com ho he fet», «Desa en un projecte».
+ */
+export const help: typeof import('../es/help').help = {
+  title: 'Ajuda',
+  intro: 'Aquí tens les respostes als dubtes més habituals. Si alguna cosa no queda clara, explica\'ns-ho: Weë millora amb la comunitat.',
+  faqTitle: 'Preguntes freqüents',
+  contact: 'Contacte',
+  contactBody: 'Molt aviat tindràs aquí un canal directe amb l\'equip de Weë. Mentrestant, comparteix les teves idees i problemes en una publicació: la comunitat i l\'equip les llegeixen.',
+  askQuestion: 'Fes una pregunta',
+  legalTitle: 'Termes i privacitat',
+  legalBody: 'Les teves dades són teves. Weë fa servir el teu correu i el teu perfil només perquè l\'app funcioni: iniciar la sessió, mostrar les teves publicacions, els teus Credits i les teves creacions. No venem la teva informació.',
+  legalPending: 'Els termes complets i la política de privacitat es publicaran a wee.zone abans del llançament. Weë està en construcció: algunes funcions fan servir dades de prova i ho diem clarament allà on passa.',
+  footer: 'Weë · WORLD EXPRESSIVE ENTITY · versió 1.0.0',
+  q1: 'Què és Weë?',
+  a1: 'Weë (WORLD EXPRESSIVE ENTITY) és la xarxa social de les persones que creen amb intel·ligència artificial: aquí descobreixes, aprens, crees, comparteixes i connectes. La IA és el motor; la comunitat és el cor.',
+  q2: 'Quina diferència hi ha entre el Perfil real i el Perfil Weë?',
+  a2: 'El teu Perfil real és la teva identitat de sempre i l\'app es veu blanca. El teu Perfil Weë és la teva identitat per crear amb IA: un avatar i un nom propis per publicar les teves creacions. Quan el fas servir, l\'app es posa fosca perquè sempre sàpigues amb quin perfil participes. Canvies de l\'un a l\'altre des del menú ☰ o el botó de la capçalera.',
+  q3: 'Com funciona Weë AI?',
+  a3_one: 'Explica a Weë què vols aconseguir amb les teves paraules. Weë et fa poques preguntes senzilles (sempre pots respondre «No ho sé»), prepara un pla i crea el resultat. Tu tries el resultat; Weë tria la IA. Weë AI té {{contador}} especialista: {{lista}}.',
+  a3_other: 'Explica a Weë què vols aconseguir amb les teves paraules. Weë et fa poques preguntes senzilles (sempre pots respondre «No ho sé»), prepara un pla i crea el resultat. Tu tries el resultat; Weë tria la IA. Weë AI té {{contador}} especialistes: {{lista}}.',
+  q4: 'Què són els Credits?',
+  a4: 'Cada creació amb Weë AI fa servir Credits. Abans de crear veus quant costarà i, si alguna cosa falla, se’t retornen.',
+  q5: 'Per a què serveixen els projectes?',
+  a5: 'Un projecte agrupa creacions de diferents especialistes: el logo, les fotos, l\'anunci, el vídeo i la música de «El meu restaurant», per exemple. Desa cada resultat al seu des de «Desa en un projecte».',
+  q6: 'Què són els Weëls?',
+  a6: 'Vídeos de fins a 30 segons per mostrar el que crees. Fora de Weë es comparteixen amb el seu enllaç. Els crees des del botó + triant «Weël».',
+  q7: 'Què són les comunitats?',
+  a7: 'Grups de persones amb un mateix interès: Cinema & Animació, Art & Creativitat, Negocis & Emprenedoria, Tecnologia & IA i més. Uneix-te a les que t\'interessin i publica-hi.',
+  q8: 'Què és WeeTalk?',
+  a8: 'És el xat de Weë: converses privades amb altres persones de la comunitat, amb text, fotos i notes de veu.',
+  q9: 'Què és «Com ho he fet»?',
+  a9: 'En publicar pots explicar quines eines has fet servir, el prompt i el procés. Així altres persones aprenen de tu, i tu d\'elles, amb un sol toc a «Copia el prompt».',
+  q10: 'Quina edat cal tenir per fer servir Weë?',
+  a10: 'Weë només està disponible per a persones de {{edad}} anys o més. Et demanem la data de naixement quan et registres i, un cop desada, no es pot canviar.',
+  heroTitle: 'En què t\'ajudem?',
+  legalVisibility: 'El que publiques és visible per a la comunitat; el que crees a Weë AI és privat fins que decideixes publicar-ho. Pots esborrar les teves publicacions i els teus projectes quan vulguis.',
+  askPrefill: 'Una pregunta per a Weë: ',
+  legalOperator: 'Weë l\'opera {{empresa}}, amb seu a Lima (Perú). RUC (identificador fiscal): {{ruc}}. Domicili: {{domicilio}}. Correu de contacte: {{correo}}.',
+  legalAge: 'Weë és només per a persones de {{edad}} anys o més.',
+  legalIdentity: 'El teu Perfil Weë separa la teva identitat davant de les altres persones: qui el veu no sap quin és el teu Perfil real. Això no t\'amaga de Weë: Weë sap quin compte hi ha darrere dels teus dos perfils i pot fer servir aquesta informació per protegir la comunitat o quan la llei ho exigeixi.',
+  legalReport: 'Pots denunciar publicacions, Weëls, comentaris, perfils i pàgines des del seu menú. Cada denúncia queda registrada perquè l\'equip de Weë la revisi. Denunciar no costa Credits i la persona denunciada no sap qui ho ha fet.',
+  legalBlock: 'També pots blocar algú des del seu perfil, les seves publicacions, els seus comentaris o una conversa de WeeTalk: deixaràs de veure el que publiqui i els seus missatges. No se l\'avisa i pots desfer-ho quan vulguis.',
+  legalDelete: 'Pots eliminar el teu compte quan vulguis des de Configuració. S\'esborra tot el que és teu a Weë: els teus dos perfils, les teves publicacions, els teus missatges i les teves creacions. Només es conserven els registres comptables, sense relació amb tu.',
+  legalHeadlines: 'Algunes seccions mostren titulars de notícies d\'altres mitjans. Weë mostra només el titular i enllaça a la font original, que pertany a qui l\'ha publicat: no és contingut de Weë ni de la seva comunitat.',
+};

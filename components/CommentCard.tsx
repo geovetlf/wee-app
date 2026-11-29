@@ -3,16 +3,19 @@ import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ImageViewer from './ImageViewer';
 import { useTheme } from '../contexts/ThemeContext';
-import { useIdioma } from '../contexts/IdiomaContext';
+import { useIdioma, useT } from '../contexts/IdiomaContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useUserById } from '../hooks/useUserById';
 import { referenciaPublicaDe } from '../utils/identidadPublica';
 import { Comment } from '../services/firestoreService';
-import { voteService, VoteType } from '../services/voteService';
+import { voteService, CommentVoteType } from '../services/voteService';
 import { getRelativeTime } from '../utils/formatoCorto';
 import AvatarDisplay from './avatars/AvatarDisplay';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS, ICON_SIZE } from '../constants/design';
 import { scale } from '../utils/scale';
+import EtiquetaPersonajeWee from './personaje/EtiquetaPersonajeWee';
+import MenuDeSeguridad from './MenuDeSeguridad';
+import { useBloqueados, useEsCaraPropia } from '../hooks/useBloqueados';
 
 interface CommentCardProps {
   comment: Comment;
@@ -39,13 +42,21 @@ const CommentCard: React.FC<CommentCardProps> = ({ comment, onProfilePress }) =>
   const { user } = useAuth();
   const { userProfile: commentAuthor, loading: loadingAuthor } = useUserById(comment.userId);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
+  /*
+   * DENUNCIAR Y BLOQUEAR (pauta 1.2 de Apple). El ⋯ del comentario abre el menú común: «Denunciar» lleva a la hoja de
+   * siempre con `COMMENT` y «Bloquear» a la lista privada de la cuenta. Solo con sesión y nunca en un comentario propio.
+   */
+  const [opciones, setOpciones] = useState(false);
+  const { estaBloqueado } = useBloqueados();
+  const esPropia = useEsCaraPropia();
+  const ofreceOpciones = !!user && !!comment.id && !esPropia(comment.userId);
 
   /*
    * El voto, con respuesta inmediata. Se pinta lo que la persona acaba de
    * tocar y se manda por detrás; si el envío falla se vuelve a lo que había,
    * que es mejor que un pulgar que tarda medio segundo en encenderse.
    */
-  const [voto, setVoto] = useState<VoteType | null>(null);
+  const [voto, setVoto] = useState<CommentVoteType | null>(null);
   const [aFavor, setAFavor] = useState(comment.agreementCount || 0);
   const [enContra, setEnContra] = useState(comment.disagreementCount || 0);
 
@@ -66,7 +77,7 @@ const CommentCard: React.FC<CommentCardProps> = ({ comment, onProfilePress }) =>
     setEnContra(comment.disagreementCount || 0);
   }, [comment.agreementCount, comment.disagreementCount]);
 
-  const votar = async (tipo: VoteType) => {
+  const votar = async (tipo: CommentVoteType) => {
     if (!user || !comment.id || voto === tipo) return;
     const antes = { voto, aFavor, enContra };
     setVoto(tipo);
@@ -90,7 +101,7 @@ const CommentCard: React.FC<CommentCardProps> = ({ comment, onProfilePress }) =>
     return new Date();
   };
 
-  const pulgar = (tipo: VoteType, cuenta: number, etiqueta: string) => {
+  const pulgar = (tipo: CommentVoteType, cuenta: number, etiqueta: string) => {
     const puesto = voto === tipo;
     return (
       <TouchableOpacity
@@ -116,6 +127,9 @@ const CommentCard: React.FC<CommentCardProps> = ({ comment, onProfilePress }) =>
       </TouchableOpacity>
     );
   };
+
+  /* El comentario de una identidad bloqueada no se pinta. */
+  if (estaBloqueado(comment.userId)) return null;
 
   return (
     <View style={styles.fila}>
@@ -143,7 +157,7 @@ const CommentCard: React.FC<CommentCardProps> = ({ comment, onProfilePress }) =>
             </Text>
           </TouchableOpacity>
           <Text style={[styles.cuando, { color: theme.colors.textSecondary }]}>
-            {getRelativeTime(fechaDelComentario(), locale)}
+            {comment.autonomo ? <EtiquetaPersonajeWee /> : null}{getRelativeTime(fechaDelComentario(), locale)}
           </Text>
         </View>
 
@@ -160,11 +174,34 @@ const CommentCard: React.FC<CommentCardProps> = ({ comment, onProfilePress }) =>
         <View style={styles.acciones}>
           {pulgar('agree', aFavor, t('wall.agreeWithComment'))}
           {pulgar('disagree', enContra, t('wall.disagreeWithComment'))}
+          {ofreceOpciones && (
+            <TouchableOpacity
+              style={styles.pulgar}
+              onPress={() => setOpciones(true)}
+              activeOpacity={0.6}
+              accessibilityRole="button"
+              accessibilityLabel={t('wall.moreOptions')}
+              hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+            >
+              <Ionicons name="ellipsis-horizontal" size={ICON_SIZE.xs} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
       {!!comment.imageUrl && (
         <ImageViewer visible={imageViewerVisible} imageUrls={[comment.imageUrl]} onClose={() => setImageViewerVisible(false)} />
+      )}
+
+      {ofreceOpciones && opciones && (
+        <MenuDeSeguridad
+          visible={opciones}
+          onClose={() => setOpciones(false)}
+          denuncia={{ type: 'COMMENT', id: comment.id! }}
+          identidad={comment.userId}
+          nombre={commentAuthor?.displayName}
+          surface="comment"
+        />
       )}
     </View>
   );

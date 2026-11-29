@@ -250,27 +250,22 @@ console.log('\n── F · El botón de volver del perfil, que no volvía ──
   const PERFIL = leer('screens/ProfileScreen.tsx');
 
   /*
-   * 22 · `handleLogout` se declaraba DESPUÉS del `return` temprano que lo usa:
-   * al pulsar el botón saltaba "Cannot access 'handleLogout' before
-   * initialization". Ahora se declara antes de los dos `return` tempranos.
+   * 22 · El botón del estado de error usaba un manejador declarado DESPUÉS del `return` temprano. Desde el
+   * 2026-11-28 (QA-26, coordinación UX) ese botón ya no cierra la sesión: vuelve atrás con `volver`, que también se declara
+   * antes de los dos `return` tempranos, para que el fallo de entonces no pueda repetirse.
    */
-  const declarado = PERFIL.indexOf('const handleLogout = async () =>');
+  const declarado = PERFIL.indexOf('const volver = () =>');
   const cargando = PERFIL.indexOf('if (profileLoading) {');
   const conError = PERFIL.indexOf('if (profileError || !userProfile) {');
-  const usado = PERFIL.indexOf('onPress={() => handleLogout()}');
-  check('22) handleLogout se declara una sola vez', (PERFIL.match(/const handleLogout = async \(\) =>/g) || []).length === 1);
+  const usado = PERFIL.indexOf('onPress={volver}');
+  check('22) volver se declara una sola vez', (PERFIL.match(/const volver = \(\) =>/g) || []).length === 1);
   check('22) y antes del return de "cargando"', declarado > 0 && declarado < cargando, declarado + ' < ' + cargando);
   check('22) y antes del return de "error", que es el que lo usa', declarado < conError && declarado < usado,
     declarado + ' < ' + conError + ' / ' + usado);
-
-  /*
-   * 23 · Sin cambiar nada de lo que hace: el mismo cuerpo, el mismo botón. + cierre 2026-10-01: el aviso de error pasa
-   * de Alert.alert (vacío en la web) a notify, con la misma clave; lo demás, idéntico.
-   */
-  check('23) hace exactamente lo mismo que hacía',
-    /const handleLogout = async \(\) => \{\s*try \{\s*await logout\(\);\s*\} catch \(error\) \{\s*console\.error\('Error logging out:', error\);\s*notify\(t\('common\.error'\), t\('profile\.signOutFailed'\)\);\s*\}\s*\};/.test(PERFIL));
-  check('23) y el botón sigue siendo el mismo, con el mismo texto',
-    /onPress=\{\(\) => handleLogout\(\)\}/.test(PERFIL) && /\{t\('profile\.backToLogin'\)\}/.test(PERFIL));
+  check('23) vuelve a donde venías y, sin historia, al Wäll',
+    /const volver = \(\) => \{\s*if \(navigation\.canGoBack\(\)\) navigation\.goBack\(\);\s*else \(navigation as any\)\.navigate\('Home', \{ screen: 'Landing' \}\);\s*\};/.test(PERFIL));
+  check('23) y el botón del error dice «Volver» y ya no cierra la sesión',
+    /onPress=\{volver\}/.test(PERFIL) && /\{t\('common\.back'\)\}/.test(PERFIL) && !/handleLogout|logout\(\)/.test(PERFIL));
   check('23) no se creó ningún manejador nuevo',
     !/handleBackToLogin|handleVolver|handleSignOut/.test(PERFIL));
 }

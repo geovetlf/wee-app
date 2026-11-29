@@ -147,7 +147,11 @@ const MAPA = [
   { id: 'financial', canonico: ['core/financial/account.js', 'core/financial/commerce.js', 'core/financial/ledger.js', 'core/financial/money.js', 'core/financial/payment.js'],
     composicion: 'financial/index.js', fabrica: null, enUso: ['credits/creditEngine.js'], cargada: false, motor: 'NOT CONNECTED', simbolos: [] },
   { id: 'identity', canonico: ['core/account-identity.js', 'core/identity.js'], composicion: 'identity/cuentas.js', fabrica: 'nacerLoQueTocaDeUnPerfilNuevo', enUso: ['identity/nacimiento.js'], cargada: true,
-    motor: 'CONNECTED', simbolos: ['asegurarCuenta', 'asegurarEntidadDeCaraWee', 'crearPagina', 'cuentaWeeValida', 'entidadDeCuentaValida', 'esIdDeCuenta', 'esIdDePrincipal', 'normalizarNumeroDeCuenta', 'resolverCuentaDelPrincipal'] },
+    motor: 'CONNECTED', simbolos: ['asegurarCuenta', 'asegurarEntidadDeCaraWee', 'crearPagina', 'cuentaWeeValida', 'entidadDeCuentaValida', 'esIdDeCuenta', 'esIdDePrincipal', 'normalizarNumeroDeCuenta', 'resolverCuentaDelPrincipal',
+      /* F4: los alter egos (crear, retirar, su límite, su rechazo) y la forma de su identificador. */
+      'AlterEgoRechazado', 'crearAlterEgo', 'esIdDeEntidad', 'limiteDeAlterEgos', 'retirarAlterEgo',
+      /* 2026-11-28: la ficha interna (número de doce y números de entidad) para la consola y el dueño. */
+      'fichaInternaDeCuenta'] },
   { id: 'registry', canonico: ['core/registry/capabilities.js', 'core/registry/registry.js', 'core/registry/validate.js'], composicion: 'registry/index.js', fabrica: 'registroDeWee', enUso: ['planner/index.js'], cargada: true,
     motor: 'CONNECTED', simbolos: ['CAPABILITY_CATALOG', 'crearRegistro', 'validarRegistro'] },
   /* Fase 12-A/B. Nació conectada: no hay una moderación «de antes» con la que convivir (docs/MODERATION.md). */
@@ -248,6 +252,12 @@ const OTROS_DEL_CORE = {
    */
   'core/continuity-check.js': ['revisarEstructura'],
   /*
+   * Filmmaker D1 (7552a2a8, «contratos sin cablear al Core») y su porte (44c36e63): el contrato de capacidades por modelo.
+   * Producción usa su versión, los papeles de una referencia y su validador del plano (creator/plano, creator/video y
+   * el adaptador de Seedance), y nada más: ni elegir modelo ni ejecutar nada.
+   */
+  'core/model-capability.js': ['MODEL_CAPABILITIES_VERSION', 'ROLES_DE_REFERENCIA', 'validarPlano'],
+  /*
    * C10: la frontera de la planificación —`planner/index.ts`— estrena las dos
    * piezas que convierten «conserva a Luna» en `elementId@version`. Es el
    * cambio que esta fase existe para hacer, y aquí es donde se ve: de C5
@@ -294,7 +304,30 @@ const FUNCTIONS = {
    * (ops/despliegue/grupos.json → no_se_despliegan): está en el mapa porque el código la exporta.
    */
   './creator/mundo': ['generateWorld'],
+  /*
+   * WeëPages (2026-11-02): crear/editar una Página de la cuenta y seguirla. Sin IA ni Credits. NO están desplegadas
+   * (ops/despliegue/grupos.json → no_se_despliegan); están en el mapa porque el código las exporta. docs/WEEPAGES.md.
+   */
+  './social/pages': ['savePage', 'followPage'],
+  /*
+   * Comunidades por identidad (2026-11-05): crear, unirse, salir, papeles, expulsar, transferir, editar, reclamar una
+   * heredada y listar las de la cara activa. Sin IA ni Credits. NO están desplegadas (ops/despliegue/grupos.json →
+   * no_se_despliegan; orden de producción en docs/COMUNIDADES-IDENTIDAD.md §9); están en el mapa porque el código las exporta.
+   */
+  './social/comunidades': ['createCommunity', 'joinCommunity', 'leaveCommunity', 'setCommunityRole', 'removeCommunityMember',
+    'transferCommunityOwnership', 'updateCommunity', 'claimLegacyCommunity', 'listMyCommunities'],
+  /*
+   * Boost (2026-11-04): promocionar publicaciones propias; reserva y liquida SOLO por el Credit Engine. NO están
+   * desplegadas (ops/despliegue/grupos.json → no_se_despliegan); están en el mapa porque el código las exporta. docs/BOOST.md.
+   */
+  './boost': ['boost', 'boostSweep'],
   './engine/webhooks': ['seedanceCallback'],
+  /* WITE con BytePlus empresarial (2026-11-26): la vuelta de la prueba de vida de la persona. Sin desplegar (grupos.json). */
+  './wite/retorno': ['witeVerificacion'],
+  /* Motores de contenido (2026-11-26): titulares con enlace a su fuente, como cuentas oficiales de Weë. Programado, puerta cerrada, sin desplegar. */
+  './motores': ['motoresDeContenido'],
+  /* Contadores del servidor (auditoría correctiva 2026-11-29, A2 y M5): comentarios y reposts por disparador, vistas por lotes (programada) y la duración del vídeo al publicar. Sin IA ni Credits, sin desplegar. */
+  './social/contadores': ['alCrearComentario', 'alBorrarComentario', 'alCrearPublicacion', 'alBorrarPublicacion', 'agregarVistas'],
   './public/postPage': ['publicPostPage'],
   './engine/admin': ['engineAdmin'],
   /*
@@ -309,6 +342,9 @@ const FUNCTIONS = {
   './social/weetalk': ['burnViewOnce'],
   './social/econtact': ['requestEContact', 'acceptEContact'],
   './identity/nacimiento': ['nacimientoDeCuenta'],
+  /* Alter egos (F4, 2026-11-23): crear un Perfil Weë más (gratis) y retirar uno (inmediato). Sin IA ni Credits. Sin desplegar. */
+  './identity/alterEgos': ['crearAlterEgo', 'retirarAlterEgo'],
+  './identity/perfilPublico': ['espejoDelPerfilPublico'],
   './moderation': ['reportContent', 'moderationAdmin'],
   /*
    * S5: la puerta de las cosas de una cuenta. Crea, lee, cambia, archiva y
@@ -336,6 +372,26 @@ const FUNCTIONS = {
   './settlement/programado': ['barridoDeLiquidacion'],
   /* MC-4.5: la ÚNICA puerta de Media Cloud. De administración, y no es una API. */
   './media/canary': ['mediaCanary'],
+  /*
+   * AUTONOMÍA DEL PERSONAJE (docs/AUTONOMIA.md): una puerta de usuario
+   * (programar, apagar, ver el estado del pase) y una tarea programada que pone
+   * al día los pases; y dos disparadores que contestan como el personaje en
+   * WeeTalk y en comentarios. Las cuatro detrás de `aiSettings/autonomia.abierta`,
+   * CERRADA por defecto; los disparadores salen sin leer nada mientras lo esté.
+   */
+  './personajes/servidor': ['autonomiaPersonaje', 'nivelDelPaseAlGuardarLaFicha'],
+  './personajes/ciclo': ['cicloDeAutonomia'],
+  './personajes/acciones': ['personajeRespondeWeeTalk', 'personajeRespondeComentario'],
+  './personajes/materialServidor': ['procesarMaterialDelPersonaje', 'materialPersonaje'],
+  './personajes/encargos': ['encargoDelPersonaje'],
+  /* La campanita del dueño (2026-11-23): sin IA ni Credits; agrupa los avisos del personaje en una notificación. */
+  './personajes/campanita': ['campanitaDelPersonaje'],
+  /*
+   * La cuenta (2026-11-22), sin IA ni Credits: desactivar (`eliminarCuenta`),
+   * volver dentro de los 30 días (`reactivarCuenta`) y la tarea diaria que borra
+   * del todo las vencidas (`borrarCuentasVencidas`).
+   */
+  './cuenta': ['eliminarCuenta', 'reactivarCuenta', 'borrarCuentasVencidas'],
   './credits': ['getCreditsBalance', 'getCreditHistory', 'getCreditCost', 'spendCredits', 'grantCredits', 'refundCredits', 'validatePurchase', 'restorePurchase', 'creditsAdmin'],
   '(index)': ['sendPushNotification', 'sendMessagePushNotification'],
 };
@@ -395,7 +451,7 @@ console.log('\n── B · Las Functions que producción expone ──');
   const declaradas = Object.values(FUNCTIONS).flat();
   const reales = Object.values(porModulo).flat();
   check('4) son exactamente las declaradas en el mapa: ninguna Function nace sin clasificar', igual(declaradas, reales), diferencia(declaradas, reales));
-  check('5) y son treinta y siete: las treinta y cinco de antes (hasta Productions, F1-B), evalRun (F2-C1, de administración, sin desplegar) y generateWorld (misión mundo3d, sin desplegar)', reales.length === 37, `${reales.length}`);
+  check('5) y son sesenta y tres: las treinta y cinco de antes (hasta Productions, F1-B), evalRun (F2-C1, de administración, sin desplegar), generateWorld (misión mundo3d, sin desplegar), savePage/followPage (WeëPages, sin desplegar), boost/boostSweep (Boost, sin desplegar), las nueve de Comunidades por identidad (sin desplegar) y espejoDelPerfilPublico (seguridad de users, sin desplegar); más las nueve de la autonomía del personaje (pase, nivel al guardar la ficha, ciclo, WeeTalk, comentarios, las dos del material, encargos y la campanita) y las tres de la cuenta (desactivar, reactivar, borrar las vencidas), y las dos de los alter egos (crear y retirar, F4), todas sin desplegar, witeVerificacion (WITE, la vuelta de la prueba de vida de BytePlus, sin desplegar) y motoresDeContenido (los motores de contenido, programado, sin desplegar): sesenta y siete; y las cinco de los contadores del servidor (auditoría correctiva 2026-11-29: dos de comentarios, dos de publicaciones y la agregación de vistas, sin desplegar): setenta y dos. Las cuatro nuevas de Filmmaker NO están: archivado (docs/ARCHIVO.md)', reales.length === 72, `${reales.length}`);
   /*
    * ── LA PRUEBA DE QUE ESTA GUARDA SIGUE MORDIENDO (S5) ────────────────────
    *
@@ -419,7 +475,10 @@ console.log('\n── B · Las Functions que producción expone ──');
 /* ── Símbolos del Core que nombra el código vivo ──────────────────────────── */
 
 const definidoEn = new Map();
-for (const abs of andar(path.join(LIB, 'core'), '.js')) {
+/* Primero los módulos que reexporta `core/index` (lo que se pide «al Core» sin ruta es de uno de ellos); después el resto. */
+const delIndice = new Set([...codigo(path.join(LIB, 'core/index.js')).matchAll(/__exportStar\(require\("\.\/([\w/-]+)"\)/g)].map((m) => `core/${m[1]}.js`));
+const modulosDelCore = andar(path.join(LIB, 'core'), '.js').sort((a, b) => Number(!delIndice.has(rel(a))) - Number(!delIndice.has(rel(b))));
+for (const abs of modulosDelCore) {
   if (abs.endsWith(`${path.sep}index.js`)) continue;
   for (const m of codigo(abs).matchAll(/^exports\.(\w+) = (?!void 0|exports\.)/gm)) if (!definidoEn.has(m[1])) definidoEn.set(m[1], rel(abs));
   for (const m of codigo(abs).matchAll(/^function (\w+)\(/gm)) if (new RegExp(`^exports\\.${m[1]} = ${m[1]};`, 'm').test(codigo(abs)) && !definidoEn.has(m[1])) definidoEn.set(m[1], rel(abs));
@@ -431,8 +490,15 @@ for (const r of vivosFueraDelCore) {
   for (const m of codigo(abs).matchAll(REQUIRE)) {
     const destino = resolver(abs, m[2]);
     if (!destino || !rel(destino).startsWith('core/')) continue;
+    /*
+     * Desde Filmmaker D1 (7552a2a8) hay DOS `validarPlano` en el Core: el de `core/shot` (lo reexporta `core/index`) y el
+     * de `core/model-capability` (no lo reexporta; se importa por su ruta). Si el `require` va a un módulo concreto que
+     * exporta ese símbolo, el símbolo es de ESE módulo; si va al índice, el de `definidoEn`. Así un nombre repetido no
+     * se apunta al módulo equivocado.
+     */
+    const directo = rel(destino) !== 'core/index.js' ? codigo(destino) : '';
     for (const u of codigo(abs).matchAll(new RegExp(`\\b${m[1]}\\.(\\w+)`, 'g'))) {
-      const origen = definidoEn.get(u[1]);
+      const origen = directo && new RegExp(`^exports\\.${u[1]} = `, 'm').test(directo) ? rel(destino) : definidoEn.get(u[1]);
       if (!origen) continue;
       if (!nombrados.has(origen)) nombrados.set(origen, new Set());
       nombrados.get(origen).add(u[1]);
@@ -488,8 +554,11 @@ console.log('\n── C · Motor por motor: qué está conectado y qué no ─�
    */
   check(`${n++}) algorithm: SOMBRA — la fábrica del ciclo la invoca la sombra del plan, y nadie más`,
     igual(['creator/sombra.js'], invocadaDesde('crearCicloAlgoritmico')), invocadaDesde('crearCicloAlgoritmico').join(', ') || 'nadie');
-  check(`${n++}) algorithm: y lo que decide no lo consume nadie: ni \`paraRouter\`, ni el cierre del ciclo, en ningún módulo vivo`,
-    invocadaDesde('paraRouter').length === 0 && vivosFueraDelCore.every((r) => !/\.cerrar\(\{|\bparaRouter\b/.test(codigo(path.join(LIB, r)))),
+  /* (Misión de cierre) `/\.cerrar\(\{/` no veía una llamada posicional —`cerrar(r, obs)`, que es la forma real—. El
+   * cierre solo puede llamarlo quien tiene el ciclo, y solo la sombra lo crea (arriba): se mira en ella, sin la llave. */
+  check(`${n++}) algorithm: y lo que decide no lo consume nadie: ni \`paraRouter\` en ningún módulo vivo, ni el cierre del ciclo —solo podría llamarlo quien lo crea, la sombra, y no lo llama—`,
+    invocadaDesde('paraRouter').length === 0 && vivosFueraDelCore.every((r) => !/\bparaRouter\b/.test(codigo(path.join(LIB, r))))
+      && !/\.cerrar\(/.test(codigo(path.join(LIB, 'creator/sombra.js'))),
     [...invocadaDesde('paraRouter')].join(', ') || 'nadie');
   const otros = Object.entries(OTROS_DEL_CORE);
   for (const [mod, simbolos] of otros) check(`${n++}) ${mod}: símbolos nombrados [${simbolos.join(', ')}]`, igual(simbolos, [...(nombrados.get(mod) || [])]), diferencia(simbolos, [...(nombrados.get(mod) || [])]));
@@ -515,8 +584,18 @@ console.log('\n── C · Motor por motor: qué está conectado y qué no ─�
   check(`${n - 1}c) productions: cada uno de los veinte es del módulo del Core en el que está autorizado`,
     Object.entries(DE_PRODUCTIONS).every(([modulo, simbolos]) => simbolos.every((s) => definidoEn.get(s) === modulo)),
     Object.entries(DE_PRODUCTIONS).flatMap(([modulo, simbolos]) => simbolos.filter((s) => definidoEn.get(s) !== modulo).map((s) => `${s} → ${definidoEn.get(s)}`)).join(', '));
-  check(`${n - 1}d) productions: y lo que carga son cinco módulos —la puerta, el almacén y \`modelo\`, \`validacion\` y \`operaciones\` de F1-A—`,
-    igual([...VIVOS].filter(deFilmmaker), ['filmmaker/modelo.js', 'filmmaker/operaciones.js', 'filmmaker/validacion.js', 'productions/index.js', 'productions/puerta.js']),
+  /*
+   * Porte de filmmaker/core (2026-11-18, decisión del dueño; 44c36e63, ad3b2f78, ba5790b9, f4c10135) — cuatro más, por nombre:
+   *   · productions/referenciasAlCrear y productions/preferenciasAlGuardar: `productions.create` acepta referencias de
+   *     la propia cuenta y valida las preferencias de modelo al guardar;
+   *   · filmmaker/requisitos: el requisito del servidor de una toma (creator/requisitoDelServidor, que usa generateVideo);
+   *   · filmmaker/recomendaciones: lo que Weë Brain recomienda como director (creator/produccionEnBrain), detrás de la
+   *     puerta `aiSettings/filmmakerBrain`, CERRADA.
+   * Todos puros o de la propia cuenta; ninguno llama a un proveedor. Un décimo hace fallar esto.
+   */
+  check(`${n - 1}d) productions: y lo que carga son nueve módulos —la puerta, el almacén, \`modelo\`, \`validacion\` y \`operaciones\` de F1-A, y los cuatro del porte de Filmmaker—`,
+    igual([...VIVOS].filter(deFilmmaker), ['filmmaker/modelo.js', 'filmmaker/operaciones.js', 'filmmaker/recomendaciones.js', 'filmmaker/requisitos.js', 'filmmaker/validacion.js',
+      'productions/index.js', 'productions/preferenciasAlGuardar.js', 'productions/puerta.js', 'productions/referenciasAlCrear.js']),
     [...VIVOS].filter(deFilmmaker).join(', '));
   const declarados = new Set([...MAPA.flatMap((c) => c.canonico), ...Object.keys(OTROS_DEL_CORE)]);
   const sinDeclarar = [...nombrados.keys()].filter((m) => !declarados.has(m));
@@ -542,14 +621,28 @@ console.log('\n── D · Un solo motor EN USO por pieza ──');
    * sin transacción de Credits, y detrás de un interruptor cerrado por defecto.
    * Que aparezca aquí es la prueba de que NO se abrió un camino paralelo.
    *
-   * `evals/dominios/router.ts` entra con F2-C1: el dominio real del Router en el Eval
-   * Engine ejecuta una generación REAL por el MISMO embudo —Router y libro incluidos—, con
-   * `attribution: 'eval'` para que el gasto se mida aparte y sin tocar los Credits
-   * del usuario. Que aparezca aquí prueba que las evals NO rodean el motor.
+   * `personajes/acciones.ts` (autonomía del personaje, docs/AUTONOMIA.md) entra
+   * por el MISMO embudo y con el MISMO modelo que Weë Brain, pedido por su nombre:
+   * el personaje es Weë Brain con el contexto de su ficha (regla 10). Va
+   * incluido en el pase de autonomía ya cobrado (`creditsEstimated: 0`) y detrás
+   * de `aiSettings/autonomia.abierta`, cerrada por defecto.
+   *
+   * `personajes/encargos.ts` son los ENCARGOS del personaje a Weë AI (imagen,
+   * búsqueda; el vídeo va por `videoEngine`, como Weë Studio): decisión del dueño
+   * (2026-11-22). Mismo embudo y mismo cobro que Weë AI —precio oficial,
+   * `spendCredits` → motor → `completeCredits`/`refundCredits`—, a la cuenta del
+   * dueño y dentro de su tope diario. No es un camino paralelo: es otra puerta.
+   */
+  /*
+   * Y tres puertas más, cada una con su decisión y por el MISMO embudo, cobrando con spend → complete/refund:
+   *   · creator/documentos/index.ts — leer guiones y libros (Filmmaker, 2fa12fac; DeepSeek primario, respaldo por la cadena);
+   *   · creator/imagenes/index.ts — las imágenes de Filmmaker (universo y storyboard), ruta LEGACY (regla 10);
+   *   · wite/index.ts — WITE en Weëls (decisiones del dueño 2026-11-26/27, docs/WITE.md), puerta cerrada por defecto.
    */
   const embudo = donde(/\bengine\.generate\(/, (r) => !r.startsWith('core/'));
   check('102) todo lo que pide IA entra por un único embudo: `engine.generate`',
-    igual(embudo, ['creator/brain.ts', 'creator/index.ts', 'engine/video.ts', 'evals/dominios/router.ts', 'gateway/index.ts']), embudo.join(', '));
+    igual(embudo, ['creator/brain.ts', 'creator/documentos/index.ts', 'creator/imagenes/index.ts', 'creator/index.ts', 'engine/video.ts', 'evals/dominios/router.ts', 'gateway/index.ts',
+      'personajes/acciones.ts', 'personajes/encargos.ts', 'wite/index.ts']), embudo.join(', '));
   check('103) y a `runCapability` solo lo llama Weë Creator', igual(donde(/\brunCapability\(/, (r) => r !== 'gateway/index.ts'), ['creator/index.ts', 'creator/planner.ts']));
   /*
    * LA ÚNICA DUPLICACIÓN DE RUNTIME QUE EXISTE HOY, y está a la vista a propósito:
@@ -562,7 +655,8 @@ console.log('\n── D · Un solo motor EN USO por pieza ──');
   const fueraDelMotor = donde(new RegExp(`${patronDeHosts(hostsDeProveedores(RAIZ)).source}|GoogleGenAI|@google\\/genai|volces`, 'i'),
     (r) => !r.startsWith('engine/providers/') && !r.startsWith('core/'));
   check('104) fuera de los adaptadores, solo `vertexAI.ts` (avatar) habla con un proveedor — y está registrado como deuda',
-    igual(fueraDelMotor.filter((r) => !['engine/registry.ts', 'engine/verification.ts'].includes(r)), ['vertexAI.ts']), fueraDelMotor.join(', '));
+    /* music/matrix.ts y music/providers.ts anotan la dirección como dato y no llaman a nadie: lo exige gateway-autoridad y music.test (A3–A6). */
+    igual(fueraDelMotor.filter((r) => !['engine/registry.ts', 'engine/verification.ts', 'music/matrix.ts', 'music/providers.ts'].includes(r)), ['vertexAI.ts']), fueraDelMotor.join(', '));
   check('105) y a `vertexAI.ts` solo lo usa el avatar', igual(donde(/from '\.\/vertexAI'/), ['generateAvatar.ts']));
   check('106) el código ya dice cuál es el canónico y cuál está en uso, y que no cabe un tercero',
     /CANÓNICO {3}`core\/job\.ts`/.test(leer('functions/src/creator/types.ts')) && /NO PUEDE HABER UN TERCERO/.test(leer('functions/src/creator/types.ts')));
@@ -626,15 +720,31 @@ console.log('\n── E · Quién llama desde la app ──');
     /* + misión mundo3d: la tercera puerta del conductor tiene UN servicio en la app (sin desplegar, y su pantalla tras su puerta). */
     generateWorld: 'services/mundoService.ts',
   };
+  /*
+   * Dos servicios más, cada uno con su decisión, y los dos por la MISMA callable (sin puerta nueva):
+   *   · brainChat ← services/filmmakerDirectorService.ts: Weë Brain como director de Filmmaker (f4c10135), con contexto,
+   *     detrás de `aiSettings/filmmakerBrain` (cerrada) y siempre por la ruta legacy (`&& !director`);
+   *   · generateVideo ← services/witeService.ts: WITE (2026-11-26, docs/WITE.md), la rama `transformarIdentidad`.
+   */
+  const ADEMAS = { brainChat: ['services/filmmakerDirectorService.ts'], generateVideo: ['services/witeService.ts'] };
   let n = 120;
-  for (const [fn, servicio] of Object.entries(ESPERADO)) check(`${n++}) \`${fn}\` la invoca ${servicio}, y nadie más`, igual(quienNombraLaCallable(fn), [servicio]), quienNombraLaCallable(fn).join(', '));
+  for (const [fn, servicio] of Object.entries(ESPERADO)) {
+    const esperados = [servicio, ...(ADEMAS[fn] ?? [])];
+    check(`${n++}) \`${fn}\` la invoca ${esperados.join(' y ')}, y nadie más`, igual(quienNombraLaCallable(fn), esperados), quienNombraLaCallable(fn).join(', '));
+  }
   check(`${n++}) el flujo guiado y el chat de Weë Brain tienen pantallas detrás`, importadores('creatorService').includes('screens/CreatorFlowScreen.tsx') && importadores('brainService').includes('hooks/useBrainChat.ts'));
   /*
    * Desplegada y protegida por pruebas; el vídeo de Weë Studio entra por `creatorRun`. Desde F1-D la usa
    * UN consumidor nominal: la toma de un plano de Weë Filmmaker (`hooks/useTomaDePlano.ts`), que le manda
    * el plano y nunca un texto. Ninguna pantalla ni componente la importa directamente.
    */
-  check(`${n++}) \`generateVideo\` tiene UN consumidor nominal, la toma de un plano: ninguna pantalla importa su servicio`, igual(importadores('videoService'), ['hooks/useTomaDePlano.ts']), importadores('videoService').join(', '));
+  /*
+   * + el porte de Filmmaker (44c36e63, 2026-11-18): las capacidades de vídeo (`hooks/useCapacidadesDeVideo.ts`) y el lote y
+   *   cancelar una toma desde la producción (`components/filmmaker/produccion/ProduccionDeFilmmaker.tsx`). Filmmaker está
+   *   ARCHIVADO (2026-11-23): son los consumidores nominales de su taller, y ninguna otra pantalla importa el servicio.
+   */
+  check(`${n++}) \`generateVideo\` tiene sus consumidores nominales (la toma de un plano y el taller de Filmmaker): ninguna otra pantalla importa su servicio`,
+    igual(importadores('videoService'), ['hooks/useTomaDePlano.ts', 'hooks/useCapacidadesDeVideo.ts', 'components/filmmaker/produccion/ProduccionDeFilmmaker.tsx']), importadores('videoService').join(', '));
   check(`${n++}) \`generateWorld\` tiene UN consumidor nominal, la pantalla «Crear mundo 3D»: ninguna otra importa su servicio`, igual(importadores('mundoService'), ['screens/Mundo3DScreen.tsx']), importadores('mundoService').join(', '));
   check(`${n++}) los proyectos los escribe el cliente directamente: no hay callable de Project`, /collection\(db, 'creatorProjects'\)|doc\(db, 'creatorProjects'/.test(leer('services/projectsService.ts')) && !Object.values(FUNCTIONS).flat().some((f) => /project/i.test(f)));
   check(`${n++}) y las publicaciones también: \`posts\` no pasa por el modelo de Publication del Core`, /'posts'/.test(leer('services/firestoreService.ts')) && (nombrados.get('core/content/publication.js') || new Set()).size === 0);

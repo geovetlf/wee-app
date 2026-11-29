@@ -77,4 +77,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'メールアドレスでの登録は現在利用できません',
   googleFailedTitle: 'Googleで続行できませんでした',
   guestFailedTitle: 'ゲストとしてログインできませんでした',
+  continueWithApple: 'Appleで続ける',
+  appleFailed: 'Appleでログインできませんでした。もう一度お試しください。',
+  appleFailedTitle: 'Appleで続行できませんでした',
 };

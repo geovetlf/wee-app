@@ -12,12 +12,12 @@
  * y una producción se cuenta «tagning för tagning». Por eso la TOMA —cada vídeo que Weë genera para un plano, que se
  * puede repetir— no puede ser también «tagning»: es «version», la palabra con la que el resto de Weë dice «hazlo otra
  * vez» (`weeai.anotherVersion`, «Skapa en ny version»). «Bild» se descartó para el plano aunque los tipos de plano de
- * Weë Studio sean «-bild» (närbild, halvbild): en una app que crea imágenes, «Lägg till bild» o «Generera den här
+ * WeëStudio sean «-bild» (närbild, halvbild): en una app que crea imágenes, «Lägg till bild» o «Generera den här
  * bilden» se leerían como «añadir/generar una imagen». Las dos palabras, «scen» y «tagning», son de género común, así
  * que los motivos de F1-D, que hablan de un plano o de una escena sin decir cuál, empiezan por «Den».
  *
  * El storyboard es «Bildmanus» (el término sueco de la producción de cine) y el panel Director, «Regi»; dirigir una
- * escena o un plano, «Regissera». La duración es «Längd» como en Weë Studio (`studio.optDuration`): «Mållängd»,
+ * escena o un plano, «Regissera». La duración es «Längd» como en WeëStudio (`studio.optDuration`): «Mållängd»,
  * «Total längd». La proporción es «Bildförhållande» y «Formato», «Format», como `studio.optFormat`. Los personajes son
  * «Karaktärer» (`studio.charactersTitle`), su vestuario, «klädsel», y una línea de diálogo, «replik». «Atardecer» es
  * «Solnedgång», como el tema de WeeTalk, y «Amanecer», «Soluppgång»: es la pareja exacta del español. «Gryning»
@@ -31,7 +31,7 @@
  * devolución, «få tillbaka» (`weeai.creditsNote`).
  *
  * REVISIÓN (nativa). Se confirma «tagning» para el plano y «version» para la toma: «bild» chocaría de frente con la
- * «bild» de Weë Studio («Bilder», «Bild till video», donde es la imagen de partida), y en la escuela sueca de cine
+ * «bild» de WeëStudio («Bilder», «Bild till video», donde es la imagen de partida), y en la escuela sueca de cine
  * la cadena es «bildruta, tagning, scen, sekvens». Los tipos de plano de Studio («Närbild», «Halvbild») son tamaños
  * de encuadre («bildutsnitt»), no la unidad: «Tagning 2 · Närbild» se lee bien. «Version» vale para la toma y para la versión
  * guardada de la producción porque nunca comparten pantalla: la toma vive en el panel de generación y la otra en el
@@ -45,7 +45,7 @@
  * «Escena 1 · Plano 2» es «Scen 1 · tagning 2»: solo la primera palabra va en mayúscula, como pide el sueco.
  *
  * Se escriben igual que en español o en inglés porque no se traducen: TikTok, YouTube y YouTube Shorts (plataformas),
- * y «Format», que es la palabra sueca. Weë, Weë Studio y Credits son marca y no se declinan («ditt Weë-konto»).
+ * y «Format», que es la palabra sueca. Weë, WeëStudio y Credits son marca y no se declinan («ditt Weë-konto»).
  */
 export const filmmaker: typeof import('../es/filmmaker').filmmaker = {
   sectionName: 'Flera scener',
@@ -57,20 +57,20 @@ export const filmmaker: typeof import('../es/filmmaker').filmmaker = {
   createProduction: 'Skapa produktion',
   creatingProduction: 'Skapar produktionen…',
   openProduction: 'Öppna {{titulo}}',
-  goToStudio: 'Gå till Weë Studio',
+  goToStudio: 'Gå till WeëStudio',
   loadMore: 'Visa mer',
   backToList: 'Tillbaka till dina produktioner',
   updatedAgo: 'Uppdaterad {{cuando}}',
 
   emptyListTitle: 'Inga produktioner ännu',
-  emptyListText: 'Börja i Weë Studio: öppna Videor, välj ”Flera scener” och tala om för Weë vad du vill berätta.',
+  emptyListText: 'Börja i WeëStudio: öppna Videor, välj ”Flera scener” och tala om för Weë vad du vill berätta.',
   emptyArchived: 'Du har inga arkiverade produktioner.',
   emptyStoryboardTitle: 'Den här produktionen har inga scener ännu',
   emptyStoryboardText: 'Lägg till den första och bygg upp berättelsen tagning för tagning.',
   addFirstScene: 'Lägg till den första scenen',
 
   yourIdea: 'Din idé',
-  ideaFromStudio: 'Idén skriver du i Weë Studio. Om du vill ändra den går du tillbaka dit.',
+  ideaFromStudio: 'Idén skriver du i WeëStudio. Om du vill ändra den går du tillbaka dit.',
   whereWillItPlay: 'Var ska den visas?',
   otherFormat: 'Annat format',
   continueOne: 'Eller fortsätt med en av dina produktioner',
@@ -368,4 +368,161 @@ export const filmmaker: typeof import('../es/filmmaker').filmmaker = {
   takeReasonConflict: 'Den versionen har redan begärts på ett annat sätt.',
   takeReasonDone: 'Den versionen är redan klar: du hittar den i ”Mina skapelser”.',
   takeReasonInvalid: 'Den gick inte att förbereda för generering.',
+  /* Primera capa de Filmmaker (2026-11-17). PROVISIONAL en inglés, SIN traducir (pendiente de traducción y revisión nativa). */
+  hubTitle: 'Skapa din produktion',
+  hubSub: 'Prata med Weë och ge liv åt din idé',
+  hubPlaceholder: 'Berätta vad du vill skapa…',
+  hubTypeSection: 'Välj projekttyp',
+  hubTypeSectionHint: 'Vad vill du producera i dag?',
+  hubTypeFilm: 'Långfilm',
+  hubTypeFilmSub: 'Film i full längd',
+  hubTypeShort: 'Kortfilm',
+  hubTypeShortSub: 'En kort berättelse',
+  hubTypeSeries: 'Serie',
+  hubTypeSeriesSub: 'Säsonger och avsnitt',
+  hubTypeAd: 'Reklamfilm',
+  hubTypeAdSub: 'Reklam och kommersiellt innehåll',
+  hubTypeSeriesWhy: 'Serie kommer snart.',
+  hubCreateError: 'Vi kunde inte skapa din produktion.',
+  hubCreating: 'Skapar din produktion…',
+  hubNeedSession: 'Logga in för att skapa din produktion.',
+  hubAuto: 'Automatiskt',
+  hubSeconds: '{{n}} s',
+  hubFormatLabel: 'Format, längd och modell',
+  hubBrain: 'Weë Brain',
+  hubContinue: 'Fortsätt med din produktion',
+  hubNotYet: 'Inte tillgänglig än',
+  /* Taller de Idea de Filmmaker (2026-11-17). PROVISIONAL en inglés, SIN traducir (pendiente de traducción y revisión nativa). */
+  attachTitle: 'Lägg till i din idé',
+  attachPaste: 'Klistra in text',
+  attachPasteHint: 'Klistra in ditt manus eller dina anteckningar här. Namn, konflikter och genre gör resultatet bättre.',
+  attachPastePlaceholder: 'Klistra in eller skriv din text…',
+  attachPasteCount: '{{n}} / {{max}}',
+  attachPasteUse: 'Använd texten',
+  askDoneNeedIdea: 'Berätta lite mer så att vi kan gå vidare.',
+  ideaFieldDone: 'Klar',
+  /* Universo de Filmmaker (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  stagesLabel: 'Produktionens steg',
+  stageIdea: 'Idé',
+  stageUniverse: 'Universum',
+  stageBatches: 'Kapitel',
+  stageProduction: 'Produktion',
+  stageJoin: 'Sätt ihop',
+  stageOutput: 'Export',
+  stageSoon: 'Det här steget kommer i en senare fas.',
+  uniTitle: 'Universumet i din film',
+  uniCharacters: 'Karaktärer',
+  uniPlaces: 'Platser',
+  uniObjects: 'Föremål',
+  uniEmptyCharacters: 'Inga karaktärer än. Skriv den första nedan: namn – beskrivning.',
+  uniEmptyPlaces: 'Inga platser än. Skriv den första nedan: namn – beskrivning.',
+  uniEmptyObjects: 'Inga föremål än. Skriv det första nedan: namn – beskrivning.',
+  uniAddCharacter: 'Lägg till en karaktär: namn – beskrivning',
+  uniAddPlace: 'Lägg till en plats: namn – beskrivning',
+  uniAddObject: 'Lägg till ett föremål: namn – beskrivning',
+  uniGroupMain: 'Huvudpersoner',
+  uniGroupImportant: 'Viktiga',
+  uniGroupGroups: 'Grupper',
+  uniGroupOther: 'Övrigt',
+  uniRegenerateClosed: 'Snart: Weë skapar bilderna till ditt universum.',
+  uniApproveWhy: 'Exemplen räknas inte. Lägg till minst en karaktär: skriv namnet nedan, ladda upp en bild eller välj den i Mina projekt.',
+  uniContinue: 'Fortsätt till Kapitel',
+  uniOpenSheet: 'Öppna detaljer',
+  sheetTitle: 'Detaljer',
+  sheetName: 'Namn',
+  sheetLine: 'Beskrivning',
+  sheetGroup: 'Grupp',
+  sheetRemove: 'Ta bort',
+  sheetRemoveSure: 'Tryck igen för att ta bort',
+  /* Voz y sonidos de la ficha (ola 2, simplificado por el dueño). PROVISIONAL en inglés, SIN traducir. */
+  sheetVoiceLabel: 'Figurens röst',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  uniExampleBadge: 'Exempel',
+  uniLoadExample: 'Visa ett exempeluniversum',
+  uniClearExample: 'Ta bort exemplet',
+  uniEx1: 'Envis och modig fyrvaktare. Hon bär på en hemlighet från havet.',
+  uniEx2: 'Hennes storebror. En fåordig sjöman som kommer hem efter många år borta.',
+  uniEx3: 'Nyfiken journalist som utreder skeppsbrottet.',
+  uniEx4: 'Byborna: fiskare och gamlingar som ser allt.',
+  uniEx5: 'En gammal fyr på en klippa, alltid i dimma.',
+  uniEx6: 'En antik kompass som inte pekar mot norr.',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  projOpen: 'Projektinställningar',
+  projDuration: 'Längd',
+  projFormat: 'Format',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  ideaGreetShort: 'Vilken kortfilm vill du skapa?',
+  ideaGreetFilm: 'Vilken film vill du skapa?',
+  ideaGreetAd: 'Vilken reklamfilm vill du skapa?',
+  pillChange: 'Ändra typ eller stil',
+  styleTitle: 'Vilken stil vill du ha?',
+  styleRealistic: 'Realistisk',
+  styleScifi: 'Sci-fi',
+  styleFantasy: 'Fantasi',
+  styleAnime: 'Anime',
+  styleAnimation3d: '3D-animation',
+  styleNoir: 'Film noir',
+  styleGothic: 'Gotisk',
+  styleVintage: 'Vintage',
+  styleDocumentary: 'Dokumentär',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  styleCartoon: 'Tecknad film',
+  styleClaymation: 'Leranimation',
+  styleWatercolor: 'Akvarell',
+  stylePixel: 'Pixelgrafik',
+  styleComic: 'Serier',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  pickTypeFirst: 'Välj projekttyp först.',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  ideaKept: 'Din idé finns kvar här.',
+  stageOf: '{{etapa}} · {{n}} av {{total}}',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  projResolution: 'Upplösning',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  hubRetry: 'Försök igen',
+  /* Claves nuevas (Universo y Capítulos). PROVISIONAL en inglés, SIN traducir. */
+  uniOriginMine: 'Din',
+  uniOriginWee: 'Förslag från Weë',
+  uniOriginDoc: 'Från dokumentet',
+  uniWorldTitle: 'Världen',
+  uniWorldPlaceholder: 'Beskriv din värld eller överlåt den till Weë',
+  uniWorldWee: 'Weë föreslår den utifrån din berättelse, din typ och din stil.',
+  uniWorldHint: 'Ändra den när du vill med dina egna ord: ta till exempel bort vulkanen eller lägg till dimma.',
+  uniFoundTitle: 'Karaktärer som hittades i ditt dokument: {{contador}}',
+  uniFoundAsk: 'Vill du ladda upp ett karaktärsblad, eller ska jag göra det?',
+  uniFoundUpload: 'Ladda upp ett karaktärsblad',
+  uniFoundWee: 'Gör du det, Weë',
+  uniUploadImage: 'Ladda upp en bild',
+  uniUploadCreate: 'Skapa i Weë-bilder',
+  uniUploadHint: 'Det du skapar hamnar i Mina projekt: välj det senare via ”+”.',
+  uniSheetMode: 'Karaktärsblad',
+  uniSheetUpload: 'Ladda upp karaktärsblad',
+  uniSheetWee: 'Låt Weë tolka det',
+  sheetSoon: 'Snart: visuell stil och varianter.',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  refFromProjects: 'Från Mina projekt',
+  refRoleReference: 'Referens',
+  refRoleCharacter: 'Karaktär',
+  refRoleWorld: 'Världen',
+  refUploading: 'Laddar upp…',
+  refError: 'Det gick inte att ladda upp bilden. Tryck för att försöka igen.',
+  refTooBig: 'Bilden är för stor (högst 10 MB).',
+  refPermission: 'Ge åtkomst till dina foton för att ladda upp en bild.',
+  refRemove: 'Ta bort {{nombre}}',
+  refCharacterName: 'Karaktär {{n}}',
+  refWorldName: 'Världen',
+  refPickerEmpty: 'Du har inga bilder skapade i Weë än.',
+  refPickerError: 'Vi kunde inte läsa in dina bilder.',
+  refWaitUpload: 'Vänta tills bilden har laddats upp.',
+  hubSoon: 'Snart',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  attachImage: 'Bild',
+  attachProjects: 'Mina projekt',
+  attachText: 'Text',
+  attachDocument: 'Dokument',
+  attachHint: 'Det räcker med en bild. Din första bild är karaktären.',
+  refRoleChange: 'Ändra rollen för {{nombre}}',
+  demoSampleIdea: 'En exempelberättelse för att förhandsgranska skärmen',
 };

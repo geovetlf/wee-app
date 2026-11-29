@@ -334,8 +334,13 @@ check('58) la relación solo la leen sus dos partes', /allow read: if isAuthenti
  * `misIdentidadesHeredadas()`, la frontera de compatibilidad declarada arriba
  * del archivo de reglas. El día que los perfiles se renumeren se cambia ahí.
  */
+/*
+ * F3 del plan de alter egos (2026-11-23): `misIdentidades()` ya no es local del bloque. Es la global, que suma a la
+ * frontera heredada las caras de `accounts/{cuenta}.identidadesWee` (las escribe solo el servidor).
+ */
 check('58b) mis identidades salen de la frontera de compatibilidad, no de un prefijo escrito a mano',
-  /return misIdentidadesHeredadas\(\);/.test(bloque)
+  !/function misIdentidades\(\)/.test(bloque)
+  && /function misIdentidades\(\) \{\s*\n\s*return misIdentidadesHeredadas\(\)\.concat\(identidadesExtraDeLaCuenta\(\)\);/.test(reglas)
   && /function misIdentidadesHeredadas\(\) \{\s*\n\s*return \[request\.auth\.uid, identidadWeeHeredadaDe\(request\.auth\.uid\)\];/.test(reglas)
   && /function identidadWeeHeredadaDe\(uid\) \{\s*\n\s*return 'hidi_' \+ uid;/.test(reglas));
 check('58c) participo si alguna de las dos está en la relación', /resource\.data\.users\.hasAny\(misIdentidades\(\)\)/.test(bloque));
@@ -403,24 +408,29 @@ const menu = await import('data:text/javascript;base64,' + Buffer.from(jsMenu).t
  */
 check('75) la agenda está en la fuente única del menú, con su nombre por defecto', menu.MENU_ITEM.econtact?.label === 'ËContact', menu.MENU_ITEM.econtact?.label);
 /*
- * El sitio exacto: después de Credits —lo último de tu cuenta— y antes de
- * Comunidades —lo primero de los destinos—.
+ * EL SITIO, DESDE LA COORDINACIÓN UX DEL 2026-11-28 (decisión del dueño; sustituye a «Tu mundo», 88dd9ec0). El ☰ ya no
+ * tiene un bloque propio fuera del catálogo: la agenda vuelve a ser una FILA de `WEE_MENU`, en el bloque «Tú» y justo
+ * después de las WeëPages (WeëPages · agenda · Guardados). Su NOMBRE sigue siendo el de la cara puesta (ËContact con el
+ * Real, ẄContact con el Perfil Weë): los dos menús lo sobrescriben con `useIdentidadActiva`.
  */
 const orden = menu.MENU_ORDER;
-check('76) va justo después de Credits', orden[orden.indexOf('credits') + 1] === 'econtact', orden.join(','));
-check('77) y antes de Comunidades', orden.indexOf('econtact') < orden.indexOf('communities'));
-check('78) en su propio grupo, sin rótulo', menu.WEE_MENU.some((g) => g.items.join() === 'econtact' && !g.label));
-check('79) y con una línea que lo separa de tu cuenta', menu.WEE_MENU.find((g) => g.items.join() === 'econtact')?.divisor === true);
-check('80) los grupos con nombre siguen siendo PERFIL y EXPLORA', menu.WEE_MENU.map((g) => g.label).filter(Boolean).join() === 'PERFIL,EXPLORA');
-
+check('76) es una fila del catálogo, en el bloque «Tú», justo después de las WeëPages', orden.indexOf('econtact') === orden.indexOf('pages') + 1 && !!menu.MENU_ITEM.econtact, orden.join(','));
 const cajon = read('components/DrawerMenu.tsx');
 const barra = read('components/Sidebar.tsx');
-check('81) el cajón pinta la agenda con el nombre de la identidad activa', /fila\('econtact', goEContact, \{ label: nombreLista \}\)/.test(cajon));
-check('82) y su línea', /renderDivisor\(\)/.test(cajon) && /divisor: \{/.test(cajon));
-check('83) la barra de escritorio también', /<Opcion id="econtact" label=\{nombreLista\}/.test(barra) && /styles\.divisor/.test(barra));
+const grupoTu = menu.WEE_MENU.find((g) => g.items.includes('econtact'));
+check('77) su grupo es «Tú»: WeëPages, agenda y Guardados', !!grupoTu && grupoTu.items.join(',') === 'pages,econtact,saved' && !!grupoTu.divisor);
+check('78) y el cajón lo pinta (no es de los que solo van en la barra lateral)', menu.MENU_DEL_CAJON.includes(grupoTu) && /MENU_DEL_CAJON\.map\(/.test(cajon));
+check('79) ninguno de los dos pinta ya un bloque «Tu mundo» aparte', !/alterEgo\.yourWorld|styles\.mundo/.test(sinComentarios(cajon) + sinComentarios(barra)));
+check('80) el catálogo ya no tiene grupos con nombre', menu.WEE_MENU.map((g) => g.label).filter(Boolean).length === 0);
+
+check('81) el cajón pinta la agenda con el nombre de la identidad activa', /label: id === 'econtact' \? nombreDeLaAgenda : undefined/.test(cajon) && /const \{ nombreLista: nombreDeLaAgenda \} = useIdentidadActiva\(\);/.test(cajon));
+check('82) y le da su acción', /econtact: goAgenda,/.test(cajon));
+check('83) la barra de escritorio también', /label=\{id === 'econtact' \? nombreDeLaAgenda : undefined\}/.test(barra) && /const \{ nombreLista: nombreDeLaAgenda \} = useIdentidadActiva\(\);/.test(barra));
 check('84) ninguno escribe la etiqueta a mano', !/'ËContact'|"ËContact"/.test(sinComentarios(cajon) + sinComentarios(barra)));
-check('85) los dos llevan a la misma pantalla', /navigateRoot\('EContact'\)/.test(cajon) && /navigate\('EContact'\)/.test(barra));
-check('86) y sin sesión piden entrar', /goEContact = \(\) => \(user \?/.test(cajon) && /id="econtact"[\s\S]{0,160}user \?/.test(barra));
+check('85) los dos llevan a la misma pantalla', /const goAgenda = conCuenta\('EContact'\);/.test(cajon) && /econtact: \{ onPress: conCuenta\('EContact'\)/.test(barra));
+check('86) y sin sesión piden entrar',
+  /const conCuenta = \(pantalla: string, params\?: object\) => \(\) => \(user \? [^:]+ : requireLogin\(\)\);/.test(cajon)
+  && /const conCuenta = \(pantalla: string, params\?: object\) => \(\) => \(user \? [^:]+ : requireLogin\(\)\);/.test(barra));
 
 /*
  * EL NOMBRE DEL MENÚ SALE DE LA MISMA FUENTE QUE LA PANTALLA.
@@ -446,8 +456,9 @@ check('86) y sin sesión piden entrar', /goEContact = \(\) => \(user \?/.test(ca
     }));
   check('86e) y NO dicen lo mismo: son dos nombres distintos', menuDe(ANA) !== menuDe(`hidi_${ANA}`));
   /* Los dos menús lo piden a la misma fuente que la pantalla. */
-  check('86f) el cajón lo toma de useIdentidadActiva', /const \{ nombreLista \} = useIdentidadActiva\(\);/.test(cajon) && /from '\.\.\/hooks\/useEContact'/.test(cajon));
-  check('86g) y la barra de escritorio también', /const \{ nombreLista \} = useIdentidadActiva\(\);/.test(barra) && /from '\.\.\/hooks\/useEContact'/.test(barra));
+  /* Rediseño del ☰ (88dd9ec0): el mismo dato, renombrado `nombreDeLaAgenda` en los dos menús. */
+  check('86f) el cajón lo toma de useIdentidadActiva', /const \{ nombreLista(?:: nombreDeLaAgenda)? \} = useIdentidadActiva\(\);/.test(cajon) && /from '\.\.\/hooks\/useEContact'/.test(cajon));
+  check('86g) y la barra de escritorio también', /const \{ nombreLista(?:: nombreDeLaAgenda)? \} = useIdentidadActiva\(\);/.test(barra) && /from '\.\.\/hooks\/useEContact'/.test(barra));
   /*
    * Control: si alguien vuelve a escribir el nombre a mano en la parte dinámica,
    * la 84 lo caza. Aquí se comprueba que la 84 sabría cazarlo.
@@ -555,6 +566,8 @@ const { createEContactEngine, decidirAceptacion, idDeContacto: idServidor } = se
 const clonar = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 class FakeRef {
   constructor(db, ruta) { this.db = db; this.path = ruta; this.id = ruta.split('/').pop(); }
+  /* F4: el resolutor lee la entidad de un alter ego por su ruta. */
+  async get() { await null; const d = this.db.leer(this.path); return { exists: d !== undefined, id: this.id, data: () => d }; }
 }
 /*
  * Una consulta por campo, que es como se busca un perfil: los documentos de
@@ -577,7 +590,7 @@ class FakeQuery {
 }
 class FakeColl {
   constructor(db, ruta) { this.db = db; this.path = ruta; }
-  doc(id) { return new FakeRef(this.db, `${this.path}/${id}`); }
+  doc(id) { return new FakeRef(this.db, `${this.path}/${id ?? `auto${++this.db.autoId}`}`); }
   where(campo, _op, valor) { return new FakeQuery(this.db, this.path, campo, valor); }
 }
 class FakeTx {
@@ -592,7 +605,7 @@ class FakeTx {
   create(ref, data) { this.escrituras.push({ path: ref.path, data, crear: true }); }
 }
 class FakeDb {
-  constructor() { this.docs = new Map(); this.versiones = new Map(); this.reintentos = 0; }
+  constructor() { this.docs = new Map(); this.versiones = new Map(); this.reintentos = 0; this.autoId = 0; }
   collection(n) { return new FakeColl(this, n); }
   leer(r) { return this.docs.has(r) ? clonar(this.docs.get(r)) : undefined; }
   version(r) { return this.versiones.get(r) || 0; }
@@ -712,8 +725,9 @@ check('130) corren en us-central1, como el cliente espera', /region: 'us-central
  * `users` a comprobar que ese perfil es de esa cuenta antes de nada.
  */
 check('131) la cuenta sale de request.auth, no del cuerpo', /return request\.auth\.uid as string;/.test(codigoFuncion) && !/data\.(uid|accountUid|myUid)/.test(codigoFuncion));
-check('131b) la identidad propia se comprueba contra users', /resolver\(desdeIdentidad, cuentaDeLaSesion, true\)/.test(codigoFuncion) && /resolver\(comoIdentidad, cuentaDeLaSesion, true\)/.test(codigoFuncion));
-check('131c) y la ajena también tiene que existir', /resolver\(haciaIdentidad, cuentaDeLaSesion, false\)/.test(codigoFuncion) && /resolver\(otraIdentidad, cuentaDeLaSesion, false\)/.test(codigoFuncion));
+/* Desde F1 (2026-11-23) se resuelve con `resolverConPerfil`: la misma comprobación, con el perfil a mano para el aviso. */
+check('131b) la identidad propia se comprueba contra users', /resolverConPerfil\(desdeIdentidad, cuentaDeLaSesion, true\)/.test(codigoFuncion) && /resolverConPerfil\(comoIdentidad, cuentaDeLaSesion, true\)/.test(codigoFuncion));
+check('131c) y la ajena también tiene que existir', /resolverConPerfil\(haciaIdentidad, cuentaDeLaSesion, false\)/.test(codigoFuncion) && /resolverConPerfil\(otraIdentidad, cuentaDeLaSesion, false\)/.test(codigoFuncion));
 check('131d) el perfil se busca por el campo uid, que es lo que las reglas no pueden', /collection\(PERFILES\)\.where\('uid', '==', identidad\)/.test(codigoFuncion));
 check('132) el id del documento lo calcula el servidor', /idDeContacto\(de\.identity, para\.identity\)/.test(codigoFuncion) && !/data\.contactId/.test(codigoFuncion));
 check('133) sin sesión no se hace nada', /if \(!request\.auth\) throw new HttpsError\('unauthenticated'/.test(codigoFuncion));
@@ -771,7 +785,7 @@ console.log('\n── N) El perfil de otra persona ──');
 const perfilAjeno = read('screens/UserProfileScreen.tsx');
 const codigoAjeno = sinComentarios(perfilAjeno);
 
-check('155) usa el hook de ËContact, no el de seguir', /useEContact\(userId\)/.test(codigoAjeno) && !/useFollow/.test(codigoAjeno));
+check('155) usa el hook de ËContact, no el de seguir', /useEContact\(userProfile\?\.uid\)/.test(codigoAjeno) && !/useFollow/.test(codigoAjeno));
 check('156) y no llama a followsService para personas', !/followsService|toggleFollow/.test(codigoAjeno));
 /*
  * Los cuatro estados. No es un interruptor: pedir no conecta, hay que aceptar,
@@ -907,9 +921,15 @@ check('191) hay tipos propios de ËContact', /'econtact_request'/.test(notis) &&
  * seguidores ya enviadas dirían de pronto algo que nunca pasó.
  */
 check('192) sin mezclarse con el tipo histórico', /'follow'/.test(notis) && !/type: 'follow'[\s\S]{0,200}econtact/.test(notis));
-check('193) el servicio de ËContact los usa', /createEContactRequestNotification/.test(codigoServicio) && /createEContactAcceptedNotification/.test(codigoServicio));
-check('194) y no crea un sistema paralelo', /from '\.\/notificationService'/.test(codigoServicio) && !/collection\(db, 'econtactNotifications'\)/.test(codigoServicio));
-check('195) un aviso que falle no deshace la conexión', /catch \(error\) \{[\s\S]{0,120}no se pudo avisar/i.test(servicio));
+/*
+ * F1 del plan de alter egos (2026-11-23): los avisos de ËContact los escribe el SERVIDOR, en la misma transacción que
+ * la relación. El cliente ya no los crea (ni necesita la cuenta de nadie para hacerlo).
+ */
+check('193) el servidor escribe los dos avisos de ËContact', /avisoDeEContact\('econtact_request'/.test(codigoFuncion) && /avisoDeEContact\('econtact_accepted'/.test(codigoFuncion)
+  && !/createEContactRequestNotification|createEContactAcceptedNotification/.test(codigoServicio));
+check('194) en la colección de avisos de siempre, sin un sistema paralelo', /const AVISOS = 'notifications';/.test(codigoFuncion) && !/econtactNotifications/.test(codigoServicio + codigoFuncion)
+  && !/notificationService/.test(codigoServicio));
+check('195) el aviso va en la MISMA transacción que la relación (los dos o ninguno)', (codigoFuncion.match(/tx\.create\(db\.collection\(AVISOS\)\.doc\(\), avisoDeEContact\(/g) || []).length === 2);
 check('196) la pantalla los sabe decir',
   /notifications\.econtactRequest/.test(pantallaNotis) && /notifications\.econtactAccepted/.test(pantallaNotis)
   && /quiere agregarte a ËContact/.test(read('i18n/textos/es/notifications.ts')) && /aceptó tu solicitud de ËContact/.test(read('i18n/textos/es/notifications.ts')));
@@ -941,7 +961,7 @@ check('203) las reglas de follows siguen en pie, ya sin la identidad Biz',
   /match \/follows\/\{followId\}/.test(reglas) && !/followerId\.matches\('biz_/.test(reglas));
 check('204) businessFollows intacto', /match \/businessFollows\/\{followId\}[\s\S]{0,200}request\.resource\.data\.userId == request\.auth\.uid/.test(reglas));
 /* Sus rótulos pasaron por i18n al entrar el japonés: weebiz.following / weebiz.follow. */
-check('205) y el perfil de negocio sigue con su propio seguir', /isFollowing \? t\('weebiz\.following'\) : t\('weebiz\.follow'\)/.test(read('screens/WeeBizProfileScreen.tsx')));
+check('205) el perfil de negocio de WeeBiz se retiró (2026-11-03): no queda otro «seguir» que confundir', !existe('screens/WeeBizProfileScreen.tsx'));
 check('206) la píldora ËContact del compositor ya está viva, y sigue sin tocar relaciones', /setShowEContacts/.test(read('screens/CreateScreen.tsx')) && !/econtactService/.test(sinComentarios(read('screens/CreateScreen.tsx'))));
 check('207) ËContact no gasta Credits ni llama a IA', !/spendCredits|gemini|provider/i.test(codigoPantalla + sinComentarios(read('hooks/useEContact.ts'))));
 check('208) sin índices nuevos', !/econtact/i.test(read('firestore.indexes.json')));
@@ -1167,6 +1187,19 @@ for (const c of CRUCES) {
   await rechaza('271) tu Perfil Real no se agrega a tu Perfil Weë', () => engine.request({ cuentaDeLaSesion: ANA, desdeIdentidad: ANA, haciaIdentidad: WEE_ANA }), 'misma-persona');
   await rechaza('272) ni al revés', () => engine.request({ cuentaDeLaSesion: ANA, desdeIdentidad: WEE_ANA, haciaIdentidad: ANA }), 'misma-persona');
   check('273) y no se ha escrito nada en ningún caso', relacionesDe(db).length === 0);
+  /*
+   * D6 del dueño (F3 de alter egos, 2026-11-23): dos caras Weë de la MISMA cuenta sí se conectan (cada alter ego
+   * tiene su lista); Real ↔ Weë sigue bloqueado (271-272). Hoy solo se puede decidir en puro: la segunda cara Weë
+   * de una cuenta es un `ent_…`, que se resuelve con `cuentaDeIdentidadLeida` cuando F4 lo cablee.
+   */
+  const { decidirSolicitud } = servidor;
+  const cara = (identity, type) => ({ identity, accountUid: ANA, type });
+  check('273b) D6: Weë ↔ Weë de la misma cuenta, sí',
+    decidirSolicitud({ de: cara(WEE_ANA, 'wee'), para: cara('ent_jay00000000000000000000000', 'wee'), existente: null }).ok === true);
+  check('273c) Real ↔ Weë de la misma cuenta, no',
+    decidirSolicitud({ de: cara(ANA, 'real'), para: cara('ent_jay00000000000000000000000', 'wee'), existente: null }).motivo === 'misma-persona');
+  check('273d) y la misma identidad nunca',
+    decidirSolicitud({ de: cara(WEE_ANA, 'wee'), para: cara(WEE_ANA, 'wee'), existente: null }).motivo === 'misma-persona');
 }
 
 {
@@ -1268,18 +1301,25 @@ check('285) las reglas dejan borrar solo a quien participa con UNA DE SUS identi
     conVocabularioViejo.length === 0,
     conVocabularioViejo.map(([f, malas]) => `${f}: ${malas.join('|')}`).join(' · ')
   );
+  /* Coordinación UX (dueño, 2026-11-28): la barra lateral y el ☰ montan la misma cabecera de caras, que nombra la cara puesta con su clave. */
   check('289) el Perfil Weë se llama así en la barra lateral',
-    /t\('menu\.activeWee'\)/.test(read('components/Sidebar.tsx'))
-    && /activeWee: 'Perfil Weë activo'/.test(read('i18n/textos/es/menu.ts'))
-    && /activeWee: 'Weë profile active'/.test(read('i18n/textos/en/menu.ts')));
+    /<CabeceraDeCaras\b/.test(read('components/Sidebar.tsx'))
+    && /t\(esWee \? 'menu\.weeProfile' : 'menu\.realProfile'\)/.test(read('components/CabeceraDeCaras.tsx'))
+    && /weeProfile: 'Perfil Weë'/.test(read('i18n/textos/es/menu.ts')));
   /*
    * El texto pasó por i18n, así que ya no está escrito en el cajón: está en el
    * diccionario. Se comprueban las dos mitades —que el cajón pide esa clave y
    * que en español dice lo que tiene que decir—, que es más fuerte que antes.
    */
+  /* Con alter egos (88dd9ec0) crear la cara vive en la lista común (`HojaDeAlterEgos`, «Crear alter ego»), que el cajón monta. */
   check('290) y crearlo también',
-    /t\('menu\.createWeeProfile'\)/.test(read('components/DrawerMenu.tsx'))
-    && /createWeeProfile: 'Crear mi perfil Weë'/.test(read('i18n/textos/es/menu.ts')));
+    (/t\('menu\.createWeeProfile'\)/.test(read('components/DrawerMenu.tsx'))
+      && /createWeeProfile: 'Crear mi perfil Weë'/.test(read('i18n/textos/es/menu.ts')))
+    || (/<CabeceraDeCaras\b/.test(read('components/DrawerMenu.tsx')) && /t\('menu\.createWeeProfile'\)/.test(read('components/CabeceraDeCaras.tsx'))
+      && /createWeeProfile: 'Crear mi perfil Weë'/.test(read('i18n/textos/es/menu.ts')))
+    || (/<ListaDeCaras\b/.test(read('components/DrawerMenu.tsx')) && /t\('alterEgo\.create'\)/.test(read('components/HojaDeAlterEgos.tsx'))
+      && /navegarEnLaRaiz\('WeeProfileCreation'\)/.test(read('components/HojaDeAlterEgos.tsx'))
+      && /create: 'Crear alter ego'/.test(read('i18n/textos/es/alterEgo.ts'))));
   check('291) la pantalla de crearlo ya no se llama Hidi', !existe('screens/HidiCreationScreen.tsx') && read('screens/WeeProfileCreationScreen.tsx').length > 0);
   check('292) ni su ruta', /WeeProfileCreation: undefined;/.test(navegacion) && !/HidiCreation/.test(navegacion));
   check('293) los videos de una comunidad se llaman Weëls', /Weëls/.test(read('screens/CommunityScreen.tsx')) && !/>\s*Hids\s*</.test(read('screens/CommunityScreen.tsx')));
@@ -1287,7 +1327,14 @@ check('285) las reglas dejan borrar solo a quien participa con UNA DE SUS identi
 
 // ─── Los identificadores históricos siguen funcionando ───────────────────────
 
-check('294) las reglas siguen reconociendo hidi_ como identidad de la cuenta', (reglas.match(/"hidi_" \+ request\.auth\.uid/g) || []).length > 10);
+/*
+ * F3 de alter egos (2026-11-23): la forma heredada se reconoce en `esMia` (vía `identidadWeeHeredadaDe`), que usan
+ * ahora casi todas las reglas; en línea queda en la creación del perfil y en los votos y likes antiguos.
+ */
+check('294) las reglas siguen reconociendo hidi_ como identidad de la cuenta',
+  /function esMia\(id\) \{\s*\n\s*return id == request\.auth\.uid \|\| id == identidadWeeHeredadaDe\(request\.auth\.uid\)/.test(reglas)
+  && (reglas.match(/esMia\(/g) || []).length > 15
+  && (reglas.match(/"hidi_" \+ request\.auth\.uid/g) || []).length >= 6);
 check('295) un Perfil Weë se sigue guardando con profileType hidi', /profileType: 'hidi'/.test(read('services/firestoreService.ts')));
 /* Desde la Fase 11.x-2 el identificador heredado se compone en UN sitio, `identidadWeeDe` (econtactModel), y el servicio lo pide. */
 check('296) y su uid se sigue formando con el prefijo histórico', /export const identidadWeeDe = \(accountUid: string\): string => PREFIJO_PERFIL_WEE \+ accountUid;/.test(read('utils/econtactModel.ts'))
@@ -1302,14 +1349,23 @@ check('297) el tipo de perfil guardado no se ha renombrado', (() => {
 })());
 check('298) el vínculo se escribe al crear el Perfil Weë', /profileType: 'hidi',\s*\n\s*linkedAccountId: cuenta,/.test(read('services/firestoreService.ts')));
 /* Desde la Fase 11.x-2 el enlace lo escribe la misma transacción que crea la cara (`asegurarPerfilWee`), no la pantalla. */
+/*
+ * Con alter egos (F3/F4, 2026-11-23; 88dd9ec0) la pantalla ya no crea la cara: la pide al servidor (`alterEgosService.crear`
+ * → callable `crearAlterEgo`), que la ata a la cuenta en `entities`/`accounts.identidadesWee` y NUNCA pone el vínculo en el
+ * perfil público (`CAMPOS_PROHIBIDOS_EN_EL_PERFIL`). La transacción heredada de `perfilCanonico` sigue enlazando la cara
+ * `hidi_<uid>` desde el Real.
+ */
 check('299) y en el perfil real, apuntando de vuelta', /tx\.actualizar\(idReal, \{ linkedAccountId: identidadWee \}/.test(read('utils/perfilCanonico.ts'))
-  && /usersService\.ensureWeeProfile\(user\.uid, realProfile\.id/.test(read('screens/WeeProfileCreationScreen.tsx')));
+  && (/usersService\.ensureWeeProfile\(user\.uid, realProfile\.id/.test(read('screens/WeeProfileCreationScreen.tsx'))
+    || (/await alterEgosService\.crear\(/.test(read('screens/WeeProfileCreationScreen.tsx'))
+      && /CAMPOS_PROHIBIDOS_EN_EL_PERFIL = Object\.freeze\(\['linkedAccountId'/.test(read('functions/src/core/account-identity.ts')))));
 check('300) no hay ninguna migración en el código', !/migrat|migrar|backfill/i.test(codigoServicio + codigoFuncion));
 
 // ─── Follows y businessFollows, intactos ─────────────────────────────────────
 
 check('301) el seguir antiguo se retiró del cliente (sus datos y sus reglas siguen, 302)', seguirAntiguoRetirado());
-check('302) las reglas de follows siguen aceptando hidi_', /match \/follows\/\{followId\}[\s\S]{0,600}followerId == \("hidi_" \+ request\.auth\.uid\)/.test(reglas));
+/* F3 (2026-11-23): el seguidor es cualquier cara de la cuenta, con `esMia`, que incluye la heredada (294). */
+check('302) las reglas de follows siguen aceptando hidi_', /match \/follows\/\{followId\}[\s\S]{0,1200}function seguidorDeQuienEscribe\(followerId\) \{\s*\n\s*return esMia\(followerId\);/.test(reglas));
 check('303) businessFollows no se ha tocado', /match \/businessFollows\/\{followId\}[\s\S]{0,200}request\.resource\.data\.userId == request\.auth\.uid/.test(reglas));
 check('304) y ninguna pieza de ËContact vuelve a traerlo', !RE_IMPORTA_SEGUIR_ANTIGUO.test(read('services/econtactService.ts') + read('hooks/useEContact.ts') + read('screens/EContactScreen.tsx')));
 check('305) ningún negocio entra en econtacts', !/businessFollows/.test(codigoServicio + codigoFuncion));
@@ -1324,19 +1380,54 @@ check('305) ningún negocio entra en econtacts', !/businessFollows/.test(codigoS
  */
 {
   const avisos = read('services/notificationService.ts');
+  const codigoAvisos = sinComentarios(avisos);
   check('306) el aviso va dirigido a la identidad, no a la cuenta', /Identidad de perfil que recibe/.test(avisos));
-  check('307) y guarda la cuenta de quien recibe', /recipientAccountId\?: string;/.test(avisos));
-  check('308) y con qué cara escribe quien lo genera', /senderProfileType\?: string;/.test(avisos));
+  /* F1 (2026-11-23): el aviso ya no guarda la cuenta de quien recibe; el push la resuelve en el servidor por `recipientId`. */
+  check('307) y ya NO guarda la cuenta de quien recibe', !/recipientAccountId/.test(codigoAvisos) && !/recipientAccountId/.test(codigoServicio));
+  check('308) y con qué cara escribe quien lo genera', /senderProfileType\?: string;/.test(avisos) && /senderProfileType: de\.type/.test(codigoFuncion));
   /*
    * Los dos tipos son propios. `follow` sigue existiendo para las notificaciones
    * de seguidores que ya se enviaron: si ËContact lo reutilizara, esas dirían de
    * pronto algo que nunca pasó.
    */
-  const creadoresEContact = avisos.slice(avisos.indexOf('createEContactRequestNotification'));
-  check('309) los dos tipos de ËContact son propios y no reutilizan follow', /'econtact_request'/.test(creadoresEContact) && /'econtact_accepted'/.test(creadoresEContact) && !/type: 'follow'/.test(creadoresEContact));
+  check('309) los dos tipos de ËContact son propios y no reutilizan follow', /'econtact_request' \| 'econtact_accepted'/.test(codigoFuncion) && !/'follow'/.test(codigoFuncion));
   check('309b) y el tipo follow histórico sigue en pie', /type: 'follow'/.test(avisos));
-  check('310) el servicio los rellena con lo que devolvió el servidor', /recipientAccountId: paraCuenta/.test(codigoServicio) && /hecho\.to\.accountUid/.test(codigoServicio));
-  check('311) y no se manda un aviso por cada cara: uno por transición', (codigoServicio.match(/await avisar\(/g) || []).length === 2);
+  check('310) el cliente ya no recibe ni envía la cuenta de nadie', !/accountUid/.test(codigoServicio) && !/recipientAccountId/.test(codigoServicio));
+  check('311) y no se manda un aviso por cada cara: uno por transición', (codigoFuncion.match(/avisoDeEContact\('econtact_/g) || []).length === 2);
+  const reglasAvisos = (reglas.match(/function camposDeAvisoDeLaApp\(\) \{([\s\S]*?)\}/) || [])[1] || '';
+  check('311b) las reglas ya no dejan al cliente escribir recipientAccountId', !!reglasAvisos && !/recipientAccountId/.test(reglasAvisos)
+    && !/textoDeAviso\('recipientAccountId'/.test(reglas));
+  check('311c) ni crear avisos de ËContact (son del servidor)', /return \['like', 'comment', 'recreate'\];/.test(reglas));
+}
+
+/*
+ * F1 — LA RESPUESTA DE ËCONTACT NO LLEVA NINGUNA CUENTA, Y EL AVISO TAMPOCO. Se EJECUTA el motor: Ana (Perfil Real)
+ * pide conexión al Perfil Weë de Beto, Beto la acepta desde su Perfil Weë. Ni la respuesta ni el aviso pueden traer el
+ * uid de la cuenta de Beto (que es su Perfil Real): eso es lo que unía las dos caras de una persona.
+ */
+{
+  const valores = (o, acc = []) => { if (o && typeof o === 'object') { for (const [k, v] of Object.entries(o)) { acc.push(k); valores(v, acc); } } else acc.push(o); return acc; };
+  const { db, engine } = montar([]);
+  const pedida = await engine.request({ cuentaDeLaSesion: ANA, desdeIdentidad: ANA, haciaIdentidad: WEE_BETO });
+  const vp = valores(pedida);
+  check('F1a) requestEContact no devuelve accountUid ni la cuenta de Beto', !vp.includes('accountUid') && !vp.includes(BETO)
+    && pedida.to.identity === WEE_BETO && pedida.to.type === 'wee', JSON.stringify(pedida));
+  const avisos1 = [...db.docs.entries()].filter(([p]) => p.startsWith('notifications/')).map(([, d]) => d);
+  check('F1b) el servidor escribe el aviso de la solicitud, a la IDENTIDAD que recibe', avisos1.length === 1 && avisos1[0].type === 'econtact_request'
+    && avisos1[0].recipientId === WEE_BETO && avisos1[0].senderId === ANA && avisos1[0].senderProfileType === 'real' && avisos1[0].read === false, JSON.stringify(avisos1));
+  check('F1c) y el aviso no lleva recipientAccountId ni la cuenta de Beto', avisos1.length === 1 && !('recipientAccountId' in avisos1[0]) && !valores(avisos1[0]).includes(BETO));
+  const aceptada = await engine.accept({ cuentaDeLaSesion: BETO, comoIdentidad: WEE_BETO, otraIdentidad: ANA });
+  const va = valores(aceptada);
+  check('F1d) acceptEContact tampoco devuelve cuentas', !va.includes('accountUid') && !va.includes(BETO) && aceptada.status === 'accepted', JSON.stringify(aceptada));
+  const avisos2 = [...db.docs.entries()].filter(([p]) => p.startsWith('notifications/')).map(([, d]) => d);
+  const deAceptada = avisos2.find((d) => d.type === 'econtact_accepted');
+  check('F1e) y el aviso de aceptación va a quien la pidió, firmado por la cara que acepta, sin cuenta', avisos2.length === 2 && !!deAceptada
+    && deAceptada.recipientId === ANA && deAceptada.senderId === WEE_BETO && deAceptada.senderProfileType === 'wee'
+    && !('recipientAccountId' in deAceptada) && !valores(deAceptada).includes(BETO));
+  // Una solicitud rechazada no deja aviso: va en la misma transacción.
+  const { db: db2, engine: engine2 } = montar([pendienteEntre(ANA, BETO)]);
+  await engine2.request({ cuentaDeLaSesion: ANA, desdeIdentidad: ANA, haciaIdentidad: BETO }).catch(() => null);
+  check('F1f) si la relación no se escribe, el aviso tampoco', ![...db2.docs.keys()].some((p) => p.startsWith('notifications/')));
 }
 
 // ─── ËContact sigue sin costar Credits ───────────────────────────────────────
@@ -1533,7 +1624,6 @@ check('357) y la de una enviada, a quién se la pidió', (() => {
 /*
  * Un negocio no es una cara de una persona: es una PÁGINA de la cuenta. La
  * identidad Biz se eliminó, y lo que queda es que su uid ya no pasa ni la forma.
- * Weë Business, el producto, sigue existiendo y gestionará Páginas.
  */
 check('362) un uid de negocio antiguo no es una identidad de agenda', !esIdentidadDePersona('biz_n1'));
 check('362b) ni una identidad válida siquiera', !esIdentidadValida('biz_n1'));
@@ -1543,7 +1633,7 @@ check('364) la pantalla enseña un estado propio para eso',
   /t\('econtact\.noAgenda'\)/.test(pantallaEC) && /noAgenda: 'Este perfil no tiene agenda'/.test(read('i18n/textos/es/econtact.ts')));
 check('365) y no cae en la lista de la cuenta', /if \(!user\) return vacia\('sin-sesion'\);/.test(codigoGancho) && !/return user\.uid;/.test(codigoGancho.slice(codigoGancho.indexOf('perfil-sin-agenda'))));
 check('366) businessFollows no se toca desde aquí', !/businessFollows/.test(codigoPantalla + codigoGancho + codigoServicio));
-check('367) y el perfil de negocio sigue con su propio seguir', /isFollowing \? t\('weebiz\.following'\) : t\('weebiz\.follow'\)/.test(read('screens/WeeBizProfileScreen.tsx')));
+check('367) y no vuelve un perfil de negocio con su propio seguir', !existe('screens/WeeBizProfileScreen.tsx'));
 
 // ─── P · Nada de follows para estas listas ───────────────────────────────────
 
@@ -1609,6 +1699,9 @@ console.log('\n── V) "No hay relación" es una respuesta, no un error ──
   const fuenteRechazar = trozo(/ {2}rechazarSolicitud: async \([\s\S]*?\n {2}\},/);
   const fuenteCancelar = trozo(/ {2}cancelarSolicitud: async \([\s\S]*?\n {2}\},/);
   const fuenteEliminar = trozo(/ {2}eliminarContacto: async \([\s\S]*?\n {2}\},/);
+  /* Alter egos, D6/D6b (88dd9ec0): `estadoCon` usa ahora `bloqueadaPorMismaPersona` del servicio; viaja tal cual, con
+     `bloqueaMismaPersona` del modelo real y el `esMia` de cada prueba. */
+  const fuenteMismaPersona = trozo(/const bloqueadaPorMismaPersona = \([\s\S]*?\n {2}esMia\(otra\) && bloqueaMismaPersona\(yo, otra\);/);
   /*
    * Los errores que llegan a la pantalla llevan su clave de traducción: la clase viaja con las funciones que la usan.
    * Vive en el MODELO (también lanza los suyos y no puede importar nada); el servicio la importa de allí.
@@ -1627,7 +1720,8 @@ ${fuenteLeerDoc}
 export const fabricarAcciones = (d) => {
   const { esMia, esIdentidadDePersona, estadoEntre, leerDoc,
           exigirIdentidadPropia, exigirIdentidadAjena,
-          puedeAceptar, puedeCancelar, puedeEliminar, deleteDoc, refDe } = d;
+          puedeAceptar, puedeCancelar, puedeEliminar, deleteDoc, refDe, bloqueaMismaPersona } = d;
+${fuenteMismaPersona}
   const s = {
 ${fuenteEstadoCon}
 ${fuenteRechazar}
@@ -1705,6 +1799,7 @@ ${fuenteEliminar}
     exigirIdentidadPropia: (i) => { if (!(i === ANA || i === WEE_ANA)) throw new Error('Ese perfil no es tuyo.'); return i; },
     exigirIdentidadAjena: (i) => { if (!esIdentidadDePersona(i)) throw new Error('Ese perfil no puede tener ËContacts.'); return i; },
     puedeAceptar, puedeCancelar, puedeEliminar,
+    bloqueaMismaPersona: modelo.bloqueaMismaPersona,
     deleteDoc: async () => { throw new Error('no debería llegar a borrar'); },
     refDe: refFalsa,
   });
@@ -1788,6 +1883,89 @@ ${fuenteEliminar}
   check('409) y borrar sigue siendo solo de quien participa',
     /allow delete: if isAuthenticated\(\) && participo\(\)/.test(bloque));
   check('410) el servicio no toca las reglas ni las rodea', !/firestore\.rules/.test(codigoServicio));
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+console.log('\n── Alter egos (F2) · Las dos formas de un Perfil Weë en el servidor ──');
+// ═════════════════════════════════════════════════════════════════════════════
+/*
+ * La segunda forma es el alter ego opaco: su `uid` ES su identificador de entidad
+ * (`ent_` + 26). La forma solo dice que está bien escrito; de quién es se LEE de
+ * su entidad (`cuentaDeIdentidadLeida`). La copia del cliente (`utils/econtactModel.ts`)
+ * se pone al día en la fase del cliente; aquí se vigila el servidor.
+ */
+{
+  const ALTER = 'ent_0123456789abcdefghjkmnpqrs';
+  check('411) el servidor acepta las dos formas de Perfil Weë y el Real',
+    servidor.esIdentidadValida(WEE_ANA) && servidor.esIdentidadValida(ALTER) && servidor.esIdentidadValida(ANA));
+  check('412) y ninguna lleva `_` propio: ni ent_a_b, ni hidi_ent_x, ni el prefijo solo',
+    !servidor.esIdentidadValida('ent_a_b') && !servidor.esIdentidadValida('hidi_ent_x')
+    && !servidor.esIdentidadValida('ent_') && !servidor.esIdentidadValida('uid_raro') && !servidor.esIdentidadValida('biz_n1'));
+  check('413) ent_ es Weë solo como pista de enrutado; la cuenta no sale de la forma',
+    servidor.tipoDeIdentidad(ALTER) === 'wee' && servidor.tipoDeIdentidad(WEE_ANA) === 'wee' && servidor.tipoDeIdentidad(ANA) === 'real'
+    && servidor.cuentaDeIdentidad(ALTER, { uid: ALTER, profileType: 'hidi' }) === null
+    && servidor.cuentaDeIdentidad(ALTER, { uid: ALTER, profileType: 'real' }) === null
+    && servidor.cuentaDeIdentidad(ALTER, { uid: ALTER, profileType: 'hidi', linkedAccountId: ANA }) === null);
+  check('414) una pareja con un alter ego se une igual, y sin ambigüedad con las otras formas',
+    servidor.idDeContacto(ALTER, WEE_ANA) === servidor.idDeContacto(WEE_ANA, ALTER)
+    && new Set([servidor.idDeContacto(ALTER, ANA), servidor.idDeContacto(ALTER, WEE_ANA), servidor.idDeContacto(ANA, WEE_ANA)]).size === 3);
+  check('415) la heredada se resuelve como siempre en el servidor',
+    servidor.cuentaDeIdentidad(WEE_ANA, perfilWee(ANA)) === ANA && servidor.cuentaDeIdentidad(ANA, perfilReal(ANA)) === ANA);
+  check('416) y nada del servidor de ËContact parte un id por `_`',
+    !/\.split\(\s*(['"`])_\1\s*\)|\.split\(\s*\/_\/\s*\)/.test(read('functions/src/social/econtact.ts').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
+}
+
+const compatF4 = lib('identity/compatibilidad.js');
+// ═════════════════════════════════════════════════════════════════════════════
+console.log('\n── Alter egos (F4) · El motor de ËContact con alter egos `ent_` ──');
+// ═════════════════════════════════════════════════════════════════════════════
+/*
+ * Cableado de F4: la cuenta de un alter ego se LEE de su entidad (`cuentaDelPerfilLeido`). Jay y Lina son alter egos
+ * de Ana; Kai es de Beto; Zoe está retirada.
+ */
+{
+  const ent = (n) => `ent_${n.padEnd(26, '0')}`;
+  /* Solo el alfabeto de los ids de entidad (sin i, l, o, u). */
+  const JAY = ent('jay'), LINA = ent('shade'), KAI = ent('kay'), ZOE = ent('zed');
+  const entidad = (id, cuenta, status = 'ACTIVE') => ({
+    contract: '2.1', entityId: id, ownerAccountId: cuenta, entityType: 'WEE_PROFILE', entitySequence: 3,
+    profileRef: { coleccion: 'users', uid: id }, status, createdAt: 1, updatedAt: 1,
+  });
+  const alter = (id) => ({ uid: id, entityId: id, profileType: 'hidi', displayName: id });
+  const montarF4 = (relaciones = []) => {
+    const r = montar(relaciones, [...PERFILES, alter(JAY), alter(LINA), alter(KAI), alter(ZOE)]);
+    r.db.sembrar(`entities/${JAY}`, entidad(JAY, ANA));
+    r.db.sembrar(`entities/${LINA}`, entidad(LINA, ANA));
+    r.db.sembrar(`entities/${KAI}`, entidad(KAI, BETO));
+    r.db.sembrar(`entities/${ZOE}`, entidad(ZOE, ANA, 'RETIRED'));
+    return r;
+  };
+  {
+    const { db, engine } = montarF4();
+    const r = await engine.request({ cuentaDeLaSesion: ANA, desdeIdentidad: JAY, haciaIdentidad: BETO });
+    check('417) Ana pide como Jay (ent_) a Beto: se resuelve por la entidad', r.status === 'pending' && leerRelacion(db, JAY, BETO)?.requestedBy === JAY);
+    check('418) y la respuesta no lleva ninguna cuenta', !JSON.stringify(r).includes(ANA) && !('accountUid' in r.from) && !('accountUid' in r.to));
+    const aviso = [...db.docs.entries()].find(([p]) => p.startsWith('notifications/'))?.[1];
+    check('419) el aviso va a la identidad y sale firmado por Jay, sin recipientAccountId', aviso?.recipientId === BETO && aviso.senderId === JAY && !('recipientAccountId' in aviso));
+  }
+  {
+    const { engine } = montarF4();
+    const r = await engine.request({ cuentaDeLaSesion: ANA, desdeIdentidad: JAY, haciaIdentidad: LINA });
+    check('420) D6: Jay y Lina (misma cuenta) SÍ pueden conectar', r.status === 'pending');
+    const ok = await engine.accept({ cuentaDeLaSesion: ANA, comoIdentidad: LINA, otraIdentidad: JAY });
+    check('421) y Lina acepta', ok.status === 'accepted');
+  }
+  await rechaza('422) el Perfil Real de Ana no conecta con su propio Jay', () => montarF4().engine.request({ cuentaDeLaSesion: ANA, desdeIdentidad: ANA, haciaIdentidad: JAY }), 'misma-persona');
+  await rechaza('423) ni Jay con el Perfil Real de Ana', () => montarF4().engine.request({ cuentaDeLaSesion: ANA, desdeIdentidad: JAY, haciaIdentidad: ANA }), 'misma-persona');
+  await rechaza('424) Ana no actúa como Kai (alter ego de Beto)', () => montarF4().engine.request({ cuentaDeLaSesion: ANA, desdeIdentidad: KAI, haciaIdentidad: CARO }), 'identidad-ajena');
+  await rechaza('425) un alter ego retirado no es de nadie', () => montarF4().engine.request({ cuentaDeLaSesion: ANA, desdeIdentidad: ZOE, haciaIdentidad: BETO }), 'identidad-desconocida');
+  await rechaza('426) un ent_ sin entidad tampoco', () => montarF4().engine.request({ cuentaDeLaSesion: ANA, desdeIdentidad: ANA, haciaIdentidad: ent('nada') }), 'identidad-desconocida');
+  {
+    const { db } = montarF4();
+    const p = alter(JAY);
+    check('427) un perfil ent_ que dice un vínculo con la cuenta no se acepta (el perfil no afirma su dueño)',
+      (await compatF4.cuentaDelPerfilLeido(db, JAY, { ...p, linkedAccountId: ANA })) === null && (await compatF4.cuentaDelPerfilLeido(db, JAY, p)) === ANA);
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

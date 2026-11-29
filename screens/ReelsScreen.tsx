@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
+import MedioNoDisponible from '../components/media/MedioNoDisponible';
 import {
   View,
   Text,
@@ -17,12 +18,15 @@ import { isWeb } from '../utils/platform';
 import { Video, ResizeMode, AVPlaybackStatus, Audio } from 'expo-av';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import IconoMeGusta from '../components/IconoMeGusta';
+import IconoDireccional from '../components/IconoDireccional';
+import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DocumentSnapshot } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { useUserProfile } from '../contexts/UserProfileContext';
 import { useUserById } from '../hooks/useUserById';
+import { referenciaPublicaDe } from '../utils/identidadPublica';
 import { useVote } from '../hooks/useVote';
 import { Post, postsService } from '../services/firestoreService';
 import { MainStackParamList } from '../navigation/MainStackNavigator';
@@ -31,9 +35,20 @@ import AvatarDisplay from '../components/avatars/AvatarDisplay';
 import { scale } from '../utils/scale';
 import { compartirFueraDeWee } from '../utils/compartirFuera';
 import { useT, useIdioma } from '../contexts/IdiomaContext';
+import { esVisibleEnWeels } from '../utils/visibilidadDeWeels';
+import { useAjusteVerticalWeb } from '../hooks/useAjusteVerticalWeb';
+import { MARCA } from '../constants/marca';
+import { RellenoDeMarca } from '../components/GradienteDeMarca';
+import MenuDeSeguridad from '../components/MenuDeSeguridad';
+import { useBloqueados, useEsCaraPropia } from '../hooks/useBloqueados';
+import { useOcultas } from '../hooks/useOcultas';
+import { notify } from '../utils/notify';
+import { SPACING, FONT_SIZE, FONT_WEIGHT } from '../constants/design';
 
 /* Solo para el gesto de volver (umbral y recorrido); el tamaño de cada Weël NO sale de aquí. */
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+/** Ancho máximo del visor en la web: el mismo que el Ẅall (ANCHO_MAXIMO de screens/WallScreen.tsx). */
+const ANCHO_MAXIMO_WEB = 520;
 
 type ReelsRouteProp = RouteProp<MainStackParamList, 'Reels'>;
 
@@ -62,23 +77,52 @@ interface Viewport {
 interface ReelItemProps {
   post: Post;
   isActive: boolean;
+  /** El siguiente al visible: monta su reproductor en pausa para que arranque al momento. */
+  precargar?: boolean;
   /** El tamaño del visor, medido: cada Weël ocupa exactamente eso. */
   viewport: Viewport;
   onBack: () => void;
   onComment: (postId: string) => void;
+  /** Crear un Weël: una acción aparte del visor, que lleva al compositor en modo Weël (o a entrar). */
+  onCreate: () => void;
   initialPositionMillis?: number;
 }
 
-const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport, onBack, onComment, initialPositionMillis }) => {
+const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precargar, viewport, onBack, onComment, onCreate, initialPositionMillis }) => {
   const t = useT();
   const { locale, idioma } = useIdioma();
   const { user } = useAuth();
   const { userProfile: activeProfile } = useUserProfile();
   const { userProfile: postAuthor } = useUserById(post.userId);
+  /*
+   * EL AUTOR SE PUEDE TOCAR (QA-16, coordinación UX 2026-11-28). Abre el perfil de la CARA que publicó por su referencia
+   * pública (nunca la cuenta), igual que PostCard; mientras el perfil no ha llegado, por el identificador de siempre.
+   */
+  const navegacionDelWeel = useNavigation<any>();
+  const abrirAutor = () => {
+    const referencia = referenciaPublicaDe(postAuthor) ?? post.userId;
+    if (referencia) navegacionDelWeel.navigate('UserProfile', { userId: referencia });
+  };
   const videoRef = useRef<Video>(null);
   const [isPaused, setIsPaused] = useState(false);
+  /*
+   * EL ⋯ DE UN WEËL (2026-11-28, antes eran una bandera y un círculo sueltos en la columna): abre el menú común
+   * (`MenuDeSeguridad`) con «No quiero ver esto», «Denunciar» —la hoja única de toda la app— y «Bloquear» —con
+   * confirmación—. Solo con sesión y nunca en lo propio (cualquier cara). Un titular de motor se denuncia como todo lo
+   * demás (decisión del dueño del 2026-11-28), pero su cuenta oficial no se bloquea: no es una persona.
+   */
+  const [opciones, setOpciones] = useState(false);
+  const esCaraPropia = useEsCaraPropia();
+  const esMio = activeProfile?.uid === post.userId || user?.uid === post.userId || esCaraPropia(post.userId);
+  const esTitular = !!(post.motor && post.enlace);
+  /* Recién ocultado en esta sesión: en su sitio, el aviso con «Deshacer» (y el vídeo se para). */
+  const { ocultaAhora, mostrar } = useOcultas();
+  const oculto = ocultaAhora(post.id);
   const [isBuffering, setIsBuffering] = useState(true);
   const [hasStartedPlaying, setHasStartedPlaying] = useState(false);
+  /* Sube al reintentar: remonta el reproductor para que vuelva a pedir el archivo. */
+  const [videoRoto, setVideoRoto] = useState(false);
+  const [intentoDeVideo, setIntentoDeVideo] = useState(0);
   const [showTapIcon, setShowTapIcon] = useState(false);
   const [tapIconType, setTapIconType] = useState<'pause' | 'play'>('pause');
   const tapIconTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -102,6 +146,16 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport
   });
 
   const hasSeekedRef = useRef(false);
+
+  /*
+   * En el teléfono, un reproductor para el Weël que se ve y OTRO, en pausa, para el siguiente: así, al deslizar, ya
+   * está cargado y arranca al momento (2026-11-02). No más de dos: Android tiene pocos decodificadores y, con varios a
+   * la vez, el vídeo no llega a arrancar. El resto enseña su miniatura.
+   */
+  const montarVideo = isWeb || isActive || !!precargar;
+  useEffect(() => {
+    if (!montarVideo) setHasStartedPlaying(false);
+  }, [montarVideo]);
 
   // Set audio mode once on mount
   useEffect(() => {
@@ -195,24 +249,40 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport
   return (
     <View style={[styles.reelContainer, { width: viewport.width, height: viewport.height }]}>
       {/* Video layer */}
+      {montarVideo && (
       <Video
         ref={videoRef}
+        key={intentoDeVideo}
+        onError={(e) => {
+          setVideoRoto(true);
+        }}
         source={{ uri: post.videoUrl! }}
         style={StyleSheet.absoluteFill}
+        /* En la web, expo-av deja el <video> a su tamaño natural si no se le dice otra cosa. */
+        videoStyle={isWeb ? { width: '100%', height: '100%' } : undefined}
         resizeMode={ResizeMode.COVER}
-        shouldPlay={isActive}
+        shouldPlay={isActive && !oculto}
         isMuted={false}
         isLooping
         progressUpdateIntervalMillis={100}
         onPlaybackStatusUpdate={handlePlaybackStatus}
       />
+      )}
 
       {/* Poster image — visible until video plays */}
-      {!!(post.imageUrls?.[0] && !hasStartedPlaying) && (
+      {!!((post.imageUrls?.[0] || post.imageUrlsThumbnails?.[0]) && !hasStartedPlaying) && (
         <Image
-          source={{ uri: post.imageUrls[0] }}
+          source={{ uri: post.imageUrls?.[0] || post.imageUrlsThumbnails?.[0] }}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
+        />
+      )}
+
+      {videoRoto && (
+        <MedioNoDisponible
+          /* Un recuadro, no toda la pantalla: la cabecera, el autor y las acciones siguen a mano. */
+          style={{ position: 'absolute', top: '32%', left: 32, right: 76, minHeight: 130, borderRadius: 12, zIndex: 6 }}
+          alReintentar={() => { setVideoRoto(false); setIntentoDeVideo((n) => n + 1); }}
         />
       )}
 
@@ -235,7 +305,7 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport
         <View style={styles.likeHeartOverlay} pointerEvents="none">
           {isWeb ? (
             <View style={styles.likeHeartContainer}>
-              <Ionicons name="heart" size={scale(100)} color="#EF4444" />
+              <IconoMeGusta size={scale(100)} color="white" activo colorActivo="#22C55E" />
             </View>
           ) : (
             <Animated.View
@@ -247,7 +317,7 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport
                 },
               ]}
             >
-              <Ionicons name="heart" size={scale(100)} color="#EF4444" />
+              <IconoMeGusta size={scale(100)} color="white" activo colorActivo="#22C55E" />
             </Animated.View>
           )}
         </View>
@@ -259,10 +329,12 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport
         style={[styles.topGradient, { paddingTop: insets.top, pointerEvents: 'box-none' }]}
       >
         <TouchableOpacity onPress={onBack} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={scale(26)} color="white" />
+          <IconoDireccional name="arrow-back" size={scale(26)} color="white" />
         </TouchableOpacity>
         <Text style={styles.topTitle}>{t('weels.title')}</Text>
-        <View style={{ width: scale(26) }} />
+        <TouchableOpacity onPress={onCreate} style={styles.backButton} accessibilityRole="button" accessibilityLabel={t('weels.create')}>
+          <Ionicons name="add-circle-outline" size={scale(26)} color="white" />
+        </TouchableOpacity>
       </LinearGradient>
 
       {/* Progress bar */}
@@ -281,7 +353,8 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport
           {/* Left: user info + description */}
           <View style={styles.bottomLeft}>
             {/* Username row */}
-            <View style={styles.userRow}>
+            <TouchableOpacity style={styles.userRow} onPress={abrirAutor} activeOpacity={0.75} accessibilityRole="button"
+              accessibilityLabel={postAuthor?.displayName || t('common.user')}>
               {postAuthor && (
                 <AvatarDisplay
                   size={scale(32)}
@@ -289,7 +362,7 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport
                   avatarId={postAuthor.avatarId || 'male'}
                   photoURL={typeof postAuthor.photoURL === 'string' ? postAuthor.photoURL : undefined}
                   photoURLThumbnail={typeof postAuthor.photoURLThumbnail === 'string' ? postAuthor.photoURLThumbnail : undefined}
-                  backgroundColor="#F5B731"
+                  backgroundColor={MARCA.primario}
                   showBorder={false}
                 />
               )}
@@ -299,7 +372,7 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport
               <Text style={styles.timeAgo}>
                 {getRelativeTime(post.createdAt.toDate(), locale)}
               </Text>
-            </View>
+            </TouchableOpacity>
 
             {/* Description */}
             {post.content ? (
@@ -320,27 +393,13 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport
           <View style={styles.rightSidebar}>
             {/* Agree */}
             <TouchableOpacity style={styles.sidebarBtn} onPress={voteAgree}>
-              <Ionicons
-                name={voteStats.userVote === 'agree' ? 'thumbs-up' : 'thumbs-up-outline'}
-                size={scale(26)}
-                color={voteStats.userVote === 'agree' ? '#22C55E' : 'white'}
-              />
+              <IconoMeGusta size={scale(26)} color="white" activo={voteStats.userVote === 'agree'} colorActivo="#22C55E" />
               <Text style={styles.sidebarCount}>
                 {formatNumber(voteStats.agreementCount, locale)}
               </Text>
             </TouchableOpacity>
 
-            {/* Disagree */}
-            <TouchableOpacity style={styles.sidebarBtn} onPress={voteDisagree}>
-              <Ionicons
-                name={voteStats.userVote === 'disagree' ? 'thumbs-down' : 'thumbs-down-outline'}
-                size={scale(26)}
-                color={voteStats.userVote === 'disagree' ? '#EF4444' : 'white'}
-              />
-              <Text style={styles.sidebarCount}>
-                {formatNumber(voteStats.disagreementCount, locale)}
-              </Text>
-            </TouchableOpacity>
+            {/* 👎 ya no se muestra (decisión del dueño, 2026-11-16). */}
 
             {/* Comment */}
             <TouchableOpacity style={styles.sidebarBtn} onPress={() => onComment(post.id!)}>
@@ -359,7 +418,7 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport
               una publicación con `isWeel`, así que se abre en `PostDetail` como
               cualquier otra— y la tarjeta la arma la app de destino con las
               etiquetas Open Graph de la página pública. Mismo camino que el
-              vídeo del Wäll, y el mismo código: `compartirFueraDeWee`.
+              vídeo del Ẅall, y el mismo código: `compartirFueraDeWee`.
             */}
             <TouchableOpacity
               style={styles.sidebarBtn}
@@ -371,10 +430,44 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, viewport
                 {formatNumber(post.shares, locale)}
               </Text>
             </TouchableOpacity>
+
+            {/* Más opciones: ocultar, denunciar y bloquear, en el mismo ⋯ que el resto de Weë. */}
+            {user && !esMio && post.id ? (
+              <TouchableOpacity style={styles.sidebarBtn} accessibilityRole="button" accessibilityLabel={t('wall.moreOptions')} onPress={() => setOpciones(true)}>
+                <Ionicons name="ellipsis-horizontal" size={scale(26)} color="white" />
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
       </LinearGradient>
 
+      {oculto && post.id ? (
+        /* Debajo de la barra de arriba: «atrás» y crear siguen a mano mientras se ve el aviso. */
+        <View style={[StyleSheet.absoluteFill, styles.avisoDeOculto, { top: insets.top + scale(64) }]} accessibilityLiveRegion="polite">
+          <Ionicons name="eye-off-outline" size={scale(32)} color="white" />
+          <Text style={styles.textoDeOculto}>{t('moderation.hiddenNotice')}</Text>
+          <TouchableOpacity
+            style={styles.botonDeshacer}
+            onPress={() => { mostrar(post.id!).catch(() => notify(t('moderation.hideFailed'))); }}
+            accessibilityRole="button"
+            accessibilityLabel={t('moderation.undoHide')}
+          >
+            <Text style={styles.textoDeshacer}>{t('moderation.undoHide')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {opciones && post.id ? (
+        <MenuDeSeguridad
+          visible={opciones}
+          onClose={() => setOpciones(false)}
+          denuncia={{ type: 'POST', id: post.id }}
+          identidad={esTitular ? null : post.userId}
+          nombre={postAuthor?.displayName}
+          ocultar={post.id}
+          surface="weels"
+        />
+      ) : null}
     </View>
   );
 });
@@ -407,12 +500,59 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
     setViewport((actual) => (actual && actual.width === width && actual.height === height ? actual : { width, height }));
   }, []);
 
-  const [videoPosts, setVideoPosts] = useState<Post[]>(initialVideoPosts);
+  const { user } = useAuth();
+  const t = useT();
+  const insets = useSafeAreaInsets();
+  const [videoPosts, setVideoPosts] = useState<Post[]>(() => initialVideoPosts.filter(esVisibleEnWeels));
+  /* Los Weëls de una identidad bloqueada por la cuenta no entran en el visor. */
+  const { estaBloqueado } = useBloqueados();
+  /* Ni lo que la cuenta ocultó antes con «No quiero ver esto» (lo de esta sesión se queda, con su «Deshacer»). */
+  const { debeQuitarse } = useOcultas();
+  const weelsVisibles = useMemo(
+    () => videoPosts.filter((p) => !estaBloqueado(p.userId)).filter((p) => !debeQuitarse(p.id)),
+    [videoPosts, estaBloqueado, debeQuitarse],
+  );
+  /*
+   * EL FEED CARGA LO SUYO. Antes el visor solo enseñaba la lista que le pasaba quien lo abría, y quien lo abría, si no
+   * tenía Weëls cargados, mandaba al compositor en vez de al feed. Ahora, sin lista de entrada, pide la primera página
+   * al servicio de siempre (`postsService.getVideoPostsPaginated`) y dice en qué estado está: cargando, error o vacío.
+   */
+  const [fase, setFase] = useState<'cargando' | 'lista' | 'error'>(initialVideoPosts.length > 0 ? 'lista' : 'cargando');
   const [loadingMore, setLoadingMore] = useState(false);
+  const [falloAlCargarMas, setFalloAlCargarMas] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [lastDoc, setLastDoc] = useState<DocumentSnapshot | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const loadedIds = useRef(new Set<string>(initialVideoPosts.map(p => p.id!)));
+
+  const cargarPrimeraPagina = useCallback(async () => {
+    setFase('cargando');
+    try {
+      const result = await postsService.getVideoPostsPaginated(15, undefined, communitySlug);
+      const visibles = result.documents.filter(esVisibleEnWeels);
+      loadedIds.current = new Set(visibles.map(p => p.id!));
+      setVideoPosts(visibles);
+      setLastDoc(result.lastDoc);
+      setHasMore(!!result.hasMore);
+      setFase('lista');
+    } catch (err) {
+      console.error('Error cargando los Weëls:', err);
+      setFase('error');
+    }
+  }, [communitySlug]);
+
+  /* Una sola vez, al entrar en el feed: con lista de entrada no se vuelve a pedir lo que ya se tiene. */
+  const [pedida, setPedida] = useState(initialVideoPosts.length > 0);
+  useFocusEffect(useCallback(() => {
+    if (pedida) return;
+    setPedida(true);
+    void cargarPrimeraPagina();
+  }, [pedida, cargarPrimeraPagina]));
+
+  /* Crear es una acción aparte: el compositor en modo Weël (vídeo de hasta 30 s), o entrar si no hay sesión. */
+  const crearWeel = useCallback(() => {
+    (navigation as any).navigate(user ? 'Create' : 'Login', user ? { kind: 'weel' } : undefined);
+  }, [navigation, user]);
 
   // Swipe horizontal para volver al wall (solo desde borde izquierdo)
   const translateX = useRef(new Animated.Value(0)).current;
@@ -459,7 +599,9 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
 
   // Calculate initial scroll index
   const initialIndex = useMemo(() => {
-    const idx = initialVideoPosts.findIndex(p => p.id === initialPost.id);
+    /* Sin Weël de partida (se abrió el feed, no un vídeo concreto) se empieza por el primero. */
+    if (!initialPost) return 0;
+    const idx = videoPosts.findIndex(p => p.id === initialPost.id);
     return idx >= 0 ? idx : 0;
   }, []);
 
@@ -494,29 +636,33 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
     }
   }).current;
 
-  // Load more videos
-  const handleEndReached = useCallback(async () => {
-    if (loadingMore || !hasMore) return;
+  // Load more videos. `forzar` es el reintento tras un fallo: el final de la lista ya no se vuelve a alcanzar solo.
+  const cargarMas = useCallback(async (forzar: boolean) => {
+    if (fase !== 'lista' || loadingMore || !hasMore || (falloAlCargarMas && !forzar)) return;
+    setFalloAlCargarMas(false);
 
     setLoadingMore(true);
     try {
       const result = await postsService.getVideoPostsPaginated(15, lastDoc || undefined, communitySlug);
-      const newPosts = result.documents.filter(p => !loadedIds.current.has(p.id!));
-
+      const newPosts = result.documents.filter(p => esVisibleEnWeels(p) && !loadedIds.current.has(p.id!));
+      setLastDoc(result.lastDoc);
       if (newPosts.length > 0) {
         newPosts.forEach(p => loadedIds.current.add(p.id!));
         setVideoPosts(prev => [...prev, ...newPosts]);
-        setLastDoc(result.lastDoc);
-        setHasMore(newPosts.length > 0);
-      } else {
-        setHasMore(false);
       }
+      /* Lo que dice el servicio: si quedan publicaciones por recorrer, aunque esta vuelta no trajera vídeos nuevos. */
+      setHasMore(!!result.hasMore);
     } catch (err) {
       console.error('Error loading more reels:', err);
+      /* Un fallo no cierra el feed: se avisa al final de la lista y se puede reintentar. */
+      setFalloAlCargarMas(true);
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, hasMore, lastDoc, communitySlug]);
+  }, [fase, loadingMore, hasMore, falloAlCargarMas, lastDoc, communitySlug]);
+
+  const handleEndReached = useCallback(() => { void cargarMas(false); }, [cargarMas]);
+  const reintentarCargarMas = useCallback(() => { void cargarMas(true); }, [cargarMas]);
 
   /* La misma medida para el alto de cada Weël y para la posición de cada uno: así las páginas coinciden. */
   const altoDelWeel = viewport?.height ?? 0;
@@ -526,16 +672,21 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
     index,
   }), [altoDelWeel]);
 
+  /* Un Weël a la vez también en la web: ajuste al soltar la rueda y flechas del teclado (hooks/useAjusteVerticalWeb.ts). */
+  const { lista: listaDeWeels, alDesplazar } = useAjusteVerticalWeb<Post>(altoDelWeel, videoPosts.length, initialIndex);
+
   const renderItem = useCallback(({ item, index }: { item: Post; index: number }) => (
     <ReelItem
       post={item}
       isActive={index === activeIndex}
+      precargar={index === activeIndex + 1}
       viewport={viewport as Viewport}
       onBack={handleBack}
       onComment={handleComment}
+      onCreate={crearWeel}
       initialPositionMillis={index === initialIndex ? initialPositionMillis : undefined}
     />
-  ), [activeIndex, viewport, handleBack, handleComment, initialIndex, initialPositionMillis]);
+  ), [activeIndex, viewport, handleBack, handleComment, crearWeel, initialIndex, initialPositionMillis]);
 
   const keyExtractor = useCallback((item: Post) => item.id!, []);
 
@@ -546,15 +697,59 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
     onTouchMove: handleTouchMove,
     onTouchEnd: handleTouchEnd,
   };
-  const containerStyle = isWeb ? styles.container : [styles.container, { transform: [{ translateX }] }];
+  const containerStyle = isWeb ? [styles.container, styles.columnaWeb] : [styles.container, { transform: [{ translateX }] }];
 
-  return (
+  const visor = (
     <ContainerComponent style={containerStyle} onLayout={medirViewport} {...containerProps}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      {/*
+        Mientras no hay Weëls que enseñar, el feed dice por qué —cargando, un fallo con su reintento, o que todavía no hay
+        ninguno— con la misma cabecera que cada Weël: volver, el título y crear. Nunca un compositor en su lugar.
+      */}
+      {(fase !== 'lista' || videoPosts.length === 0) && (
+        <View style={styles.estado}>
+          <View style={[styles.estadoCabecera, { paddingTop: insets.top + scale(8) }]}>
+            <TouchableOpacity onPress={handleBack} style={styles.backButton} accessibilityRole="button" accessibilityLabel={t('common.back')}>
+              <IconoDireccional name="arrow-back" size={scale(26)} color="white" />
+            </TouchableOpacity>
+            <Text style={styles.topTitle}>{t('weels.title')}</Text>
+            <TouchableOpacity onPress={crearWeel} style={styles.backButton} accessibilityRole="button" accessibilityLabel={t('weels.create')}>
+              <Ionicons name="add-circle-outline" size={scale(26)} color="white" />
+            </TouchableOpacity>
+          </View>
+          <View style={styles.estadoCuerpo}>
+            {fase === 'cargando' ? (
+              <ActivityIndicator size="large" color={MARCA.primario} />
+            ) : fase === 'error' ? (
+              <>
+                <Ionicons name="cloud-offline-outline" size={scale(44)} color="rgba(255,255,255,0.8)" />
+                <Text style={styles.estadoTitulo}>{t('weels.loadFailed')}</Text>
+                <TouchableOpacity style={styles.estadoBoton} onPress={() => void cargarPrimeraPagina()} accessibilityRole="button">
+                  <RellenoDeMarca radio={scale(22)} />
+                  <Text style={styles.estadoBotonTexto}>{t('common.retry')}</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <Ionicons name="film-outline" size={scale(44)} color="rgba(255,255,255,0.8)" />
+                <Text style={styles.estadoTitulo}>{t('weels.empty')}</Text>
+                <Text style={styles.estadoPista}>{t('weels.emptyHint')}</Text>
+                <TouchableOpacity style={styles.estadoBoton} onPress={crearWeel} accessibilityRole="button">
+                  <RellenoDeMarca radio={scale(22)} />
+                  <Text style={styles.estadoBotonTexto}>{t('weels.create')}</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        </View>
+      )}
       {/* Sin medida no hay lista: el primer Weël ya nace del alto exacto del visor. */}
-      {viewport && (
+      {viewport && fase === 'lista' && videoPosts.length > 0 && (
         <FlatList
-          data={videoPosts}
+          ref={listaDeWeels}
+          onScroll={alDesplazar}
+          scrollEventThrottle={32}
+          data={weelsVisibles}
           renderItem={renderItem}
           keyExtractor={keyExtractor}
           pagingEnabled={!isWeb}
@@ -571,7 +766,15 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
           ListFooterComponent={
             loadingMore ? (
               <View style={[styles.loadingFooter, { height: altoDelWeel * 0.3 }]}>
-                <ActivityIndicator size="large" color="#F5B731" />
+                <ActivityIndicator size="large" color={MARCA.primario} />
+              </View>
+            ) : falloAlCargarMas ? (
+              <View style={[styles.loadingFooter, { height: altoDelWeel * 0.3 }]}>
+                <Text style={styles.estadoTitulo}>{t('weels.loadFailed')}</Text>
+                <TouchableOpacity style={styles.estadoBoton} onPress={reintentarCargarMas} accessibilityRole="button">
+                  <RellenoDeMarca radio={scale(22)} />
+                  <Text style={styles.estadoBotonTexto}>{t('common.retry')}</Text>
+                </TouchableOpacity>
               </View>
             ) : null
           }
@@ -579,13 +782,40 @@ const ReelsScreen: React.FC<ReelsScreenProps> = (props) => {
       )}
     </ContainerComponent>
   );
+
+  /*
+   * En tableta y escritorio (web), el visor es una columna centrada con la proporción de un teléfono sobre fondo negro,
+   * igual que el Ẅall (screens/WallScreen.tsx): un vídeo vertical no se recorta para llenar 1440 de ancho.
+   * El viewport se sigue midiendo en el contenedor, así que cada Weël nace del ancho de la columna.
+   */
+  return isWeb ? <View style={styles.pantallaWeb}>{visor}</View> : visor;
 };
 
 const styles = StyleSheet.create({
+  avisoDeOculto: {
+    zIndex: 20,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.xl,
+  },
+  textoDeOculto: { color: 'white', fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, textAlign: 'center' },
+  botonDeshacer: { minHeight: 44, paddingHorizontal: SPACING.lg, borderRadius: 22, borderWidth: 1, borderColor: 'white', justifyContent: 'center' },
+  textoDeshacer: { color: 'white', fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold },
   container: {
     flex: 1,
     backgroundColor: '#000',
   },
+  pantallaWeb: { flex: 1, backgroundColor: '#000', alignItems: 'center' },
+  columnaWeb: { width: '100%', maxWidth: ANCHO_MAXIMO_WEB },
+  estado: { ...StyleSheet.absoluteFillObject, backgroundColor: '#000' },
+  estadoCabecera: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: scale(16), paddingBottom: scale(16) },
+  estadoCuerpo: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: scale(12), paddingHorizontal: scale(32) },
+  estadoTitulo: { color: 'white', fontSize: scale(17), fontWeight: '600', textAlign: 'center' },
+  estadoPista: { color: 'rgba(255,255,255,0.75)', fontSize: scale(14), textAlign: 'center' },
+  estadoBoton: { marginTop: scale(8), backgroundColor: MARCA.primario, borderRadius: scale(22), paddingHorizontal: scale(22), paddingVertical: scale(11) },
+  estadoBotonTexto: { color: '#1F2937', fontSize: scale(15), fontWeight: '600' },
   /* Ancho y alto los pone el viewport medido, por props; aquí solo el fondo. */
   reelContainer: {
     backgroundColor: '#000',
