@@ -39,10 +39,10 @@ const env = {
 for (const k of Object.keys(env)) if (/^EXPO_PUBLIC_.*EMULATOR/.test(k)) delete env[k];
 
 const archs = process.env.AVATAR_ARCHS || 'arm64-v8a';
-const gradlew = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
+const gradlew = path.join(RAIZ, 'android', process.platform === 'win32' ? 'gradlew.bat' : 'gradlew');
 console.log(`assembleRelease (${archs}) con Firebase ${init.projectId}, Google ${web ? 'sí' : 'no'}…`);
 const r = spawnSync(gradlew, ['assembleRelease', `-PreactNativeArchitectures=${archs}`, '--max-workers=1', '--console=plain'], {
-  cwd: path.join(RAIZ, 'android'), env, stdio: 'inherit', shell: process.platform === 'win32',
+  cwd: path.join(RAIZ, 'android'), env, stdio: 'inherit', shell: process.platform === 'win32' ? true : false,
 });
 if (r.status !== 0) process.exit(r.status || 1);
 
