@@ -1,0 +1,67 @@
+# Enganche del avatar en vivo en el compositor de Weëls (pieza 6)
+
+Cuando esta rama se integre con el grabador del PR #50 (`components/crear/GrabadorDeWeel.tsx`, montado en
+`screens/CreateScreen.tsx` bajo `{isWeel && <GrabadorDeWeel … />}`), el avatar se activa con un cambio de unas líneas
+en `CreateScreen`. `GrabadorDeWeel` no se toca.
+
+## Lo que aporta esta rama
+
+- `components/crear/GrabadorConAvatar.tsx` — mismas props que `GrabadorDeWeelProps` más `avatar` e `imagenAvatar`; exporta
+  también `puedeGrabarConAvatar()` (= `avatarEnVivoDisponible()`: módulo nativo + OpenGL ES 3 + cámara + H.264).
+  Tope: `min(maxSegundos ?? 30, 30)`.
+- `hooks/useAvatarPreparado.ts` — `useAvatarPreparado(url)` → `{ avatar, estado }`. Calcula el formato en el teléfono
+  la primera vez y lo cachea (memoria + AsyncStorage `avatarPreparado:v1:<url>`). Nunca lanza.
+- Textos: módulo `avatarLive` (`t('avatarLive.…')`), en los 16 idiomas.
+
+## El diff mínimo en `CreateScreen`
+
+La URL del avatar del Perfil Weë ya está a mano: `const { userProfile, activeProfileType } = useUserProfile();`
+(`contexts/UserProfileContext`). Con el Perfil Weë activo, `userProfile` ES el perfil Weë (`weeProfile`), y su imagen es
+`userProfile.aiAvatarPortraitUrl` (la misma que usa `AiAvatarScreen` y WITE; si no hay, `userProfile.photoURL`).
+`caraWee` ya existe en `CreateScreen` (`isWeel && activeProfileType === 'hidi' && !!userProfile?.uid`).
+
+```tsx
+import GrabadorConAvatar, { puedeGrabarConAvatar } from '../components/crear/GrabadorConAvatar';
+import { useAvatarPreparado } from '../hooks/useAvatarPreparado';
+
+// junto a `caraWee`:
+const imagenAvatarWee = caraWee ? (userProfile?.aiAvatarPortraitUrl ?? userProfile?.photoURL ?? null) : null;
+const conAvatar = caraWee && !!imagenAvatarWee && puedeGrabarConAvatar() && topeDelGrabador === undefined;
+const { avatar: avatarWee } = useAvatarPreparado(conAvatar ? imagenAvatarWee : null);
+
+// donde hoy se monta <GrabadorDeWeel …>:
+{isWeel && (conAvatar ? (
+  <GrabadorConAvatar
+    visible={grabadorAbierto}
+    maxSegundos={30}
+    avatar={avatarWee}
+    imagenAvatar={imagenAvatarWee}
+    {/* mismos onCerrar / onListo / onFallo que el GrabadorDeWeel de al lado */}
+  />
+) : (
+  <GrabadorDeWeel … />   // sin cambios
+))}
+```
+
+Reglas del enganche:
+
+1. **Por defecto con el Perfil Weë**: `caraWee` + avatar + `puedeGrabarConAvatar()`. En la web, con el Perfil Real o
+   sin módulo nativo se queda el `GrabadorDeWeel` de siempre.
+2. **WITE sigue aparte** (IA + Credits, tope de 15 s): «Grabar uno de 15 s» del paso de WITE pone
+   `topeDelGrabador = DURACION_SIN_MODELO_LARGO`; con `topeDelGrabador !== undefined` se monta el grabador normal
+   (`conAvatar` es false), porque ahí la persona va a transformarse con WITE, no a llevar el avatar encima.
+3. Los `onCerrar` / `onListo` / `onFallo` son los mismos: el vídeo vuelve como `uri` local MP4 + segundos y entra por
+   `ponerVideoDelWeel(uri, segundos)`.
+4. Sustituye el comentario «ENGANCHE · AVATAR EN VIVO» que hoy hay sobre `<GrabadorDeWeel>` en `CreateScreen`.
+5. `useAvatarPreparado` es un hook: va junto a los demás de `CreateScreen`, no dentro del `&&`.
+
+## Qué falta
+
+- **Guardar el formato con el Perfil Weë.** Hoy `useAvatarPreparado` detecta y calcula la primera vez que se abre la
+  cámara (provisional, con caché local por URL). La decisión pendiente es dónde se calcula y guarda al crear el Perfil
+  Weë (PLANO § 3: ~40 KB de JSON junto al perfil, solo datos de la imagen). Cuando esté guardado, el hook se reduce a
+  leerlo y valida con `validarAvatarPreparado`.
+- **Web**: `AvatarEnVivoView.web.tsx` devuelve `null` y `puedeGrabarConAvatar()` es false; la web sigue con su grabador.
+- **iOS**: lado Swift sin compilar ni probar (sin Mac).
+- Si el avatar no está listo o no valida, el grabador abre la cámara sin filtro (la vista lo hace sola); el selector
+  «Avatar / Solo cara / Sin filtro» sigue disponible.

@@ -48,6 +48,7 @@ import { aiAvatar } from './aiAvatar';
 import { weebiz } from './weebiz';
 import { moderation } from './moderation';
 import { filmmaker } from './filmmaker';
+import { avatarLive } from './avatarLive';
 export const es = {
   common,
   help,
@@ -86,6 +87,7 @@ export const es = {
   brain,
   moderation,
   filmmaker,
+  avatarLive,
 };
 
 /**

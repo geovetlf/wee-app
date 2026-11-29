@@ -63,6 +63,7 @@ import { aiAvatar } from './aiAvatar';
 import { weebiz } from './weebiz';
 import { moderation } from './moderation';
 import { filmmaker } from './filmmaker';
+import { avatarLive } from './avatarLive';
 import { FormaDelDiccionario } from '../es';
 
 export const ru: FormaDelDiccionario = {
@@ -103,4 +104,5 @@ export const ru: FormaDelDiccionario = {
   brain,
   moderation,
   filmmaker,
+  avatarLive,
 };

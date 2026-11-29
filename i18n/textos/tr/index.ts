@@ -73,6 +73,7 @@ import { aiAvatar } from './aiAvatar';
 import { weebiz } from './weebiz';
 import { moderation } from './moderation';
 import { filmmaker } from './filmmaker';
+import { avatarLive } from './avatarLive';
 import { FormaDelDiccionario } from '../es';
 
 export const tr: FormaDelDiccionario = {
@@ -113,4 +114,5 @@ export const tr: FormaDelDiccionario = {
   brain,
   moderation,
   filmmaker,
+  avatarLive,
 };
