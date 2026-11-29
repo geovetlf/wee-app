@@ -79,7 +79,7 @@ const LLAMADAS = {
   'mediaCanary.procesar': [mediaCanary, { accion: 'procesar', operationId: 'operacion-1' }],
   'mediaCanary.entregar': [mediaCanary, { accion: 'entregar', operationId: 'operacion-1' }],
 };
-const OWNER = { uid: 'duena', token: { admin: true, weeRole: 'owner', auth_time: 2_000_000_000 } };
+const OWNER = { uid: 'duena', token: { admin: true, weeRole: 'owner', auth_time: 2_000_000_000, firebase: { sign_in_provider: 'google.com' } } };
 const conRol = (rol) => ({ uid: `u-${rol}`, token: { admin: true, weeRole: rol, auth_time: 2_000_000_000 } });
 
 const A = administracionDePrueba(lib);
@@ -356,11 +356,11 @@ const crearDb = (semilla = {}) => {
 };
 const montar = (semilla) => {
   const db = crearDb(semilla);
-  const d = { auditoria: crearAuditoria({ db, ahora: () => T0, entorno: 'demo' }), lecturas: crearLecturas({ db, auth: () => ({ getUser: async () => { throw Object.assign(new Error('x'), { code: 'auth/user-not-found' }); } }), ahora: () => T0 }), vigente: async (a) => a };
+  const d = { auditoria: crearAuditoria({ db, ahora: () => T0, entorno: 'demo' }), lecturas: crearLecturas({ db, auth: () => ({ getUser: async () => { throw Object.assign(new Error('x'), { code: 'auth/user-not-found' }); } }), ahora: () => T0 }), vigente: async (a) => ({ ...a, emailVerificado: true }) };
   return { db, ops: (s, data) => atenderOps(d, s, data), cuentas: (s, data) => atenderCuentas(d, s, data), audit: () => [...(db.datos.get('adminAudit')?.values() ?? [])] };
 };
-const PROPIETARIA = { uid: 'duena', token: { admin: true, weeRole: 'owner' } };
-const SOPORTE = { uid: 's', token: { admin: true, weeRole: 'support' } };
+const PROPIETARIA = { uid: 'duena', token: { admin: true, weeRole: 'owner', firebase: { sign_in_provider: 'google.com' } } };
+const SOPORTE = { uid: 's', token: { admin: true, weeRole: 'support', firebase: { sign_in_provider: 'google.com' } } };
 
 console.log('\n── D · A quién se miró ──');
 await silenciar(async () => {

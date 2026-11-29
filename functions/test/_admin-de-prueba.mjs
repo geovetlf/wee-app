@@ -13,6 +13,8 @@ export const administracionDePrueba = (lib) => {
   const estado = {
     claims: { admin: true },
     disabled: false,
+    /** El correo verificado de la cuenta en Auth (la puerta de la consola lo exige). */
+    emailVerified: true,
     tokensValidAfterTime: undefined,
     /** Un error que `getUser` debe lanzar. */
     fallaAuth: null,
@@ -26,7 +28,7 @@ export const administracionDePrueba = (lib) => {
     getUser: async (uid) => {
       estado.consultasAuth++;
       if (estado.fallaAuth) throw estado.fallaAuth;
-      return { uid, disabled: estado.disabled, customClaims: estado.claims, tokensValidAfterTime: estado.tokensValidAfterTime };
+      return { uid, disabled: estado.disabled, emailVerified: estado.emailVerified, customClaims: estado.claims, tokensValidAfterTime: estado.tokensValidAfterTime };
     },
   });
   dependencias.db = () => ({

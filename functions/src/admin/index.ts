@@ -2,7 +2,7 @@ import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/
 import { assertUserId } from '../credits/creditValidation';
 import { leerNumeroDeCuenta } from './consola/numeros';
 import { crearAuditoria } from './auditoria';
-import { dependencias, lecturaAuditada, lecturaSinAuditar, sesionAdministrativa, type DepsDeOperacion } from './autorizacion';
+import { crearRegistroDeAccesos, dependencias, lecturaAuditada, lecturaSinAuditar, puertaDeConsola, sesionAdministrativa, type DepsDeOperacion, type RegistroDeAccesos } from './autorizacion';
 import { capacidades, crearLecturas, leerLimite, type Visibilidad } from './lecturas';
 import { soloFichas } from './operaciones';
 import { atenderConsola, type DepsDeConsola } from './consola';
@@ -36,6 +36,8 @@ const OPTS = { region: 'us-central1' as const, timeoutSeconds: 30 };
 type Sesion = SesionDeAuth | undefined;
 
 export interface DepsDeAdministracion extends DepsDeOperacion {
+  /** Los intentos de entrar de quien no es administración (con tope). Por defecto, sobre la Firestore real. */
+  accesos?: RegistroDeAccesos;
   lecturas: ReturnType<typeof crearLecturas>;
   /** Una cara de una cuenta (`accountsAdmin.perfil`). Por defecto, sobre la Firestore real. */
   cuentas?: ReturnType<typeof crearCuentas>;
@@ -43,6 +45,7 @@ export interface DepsDeAdministracion extends DepsDeOperacion {
 
 const deps = (): DepsDeAdministracion => ({
   auditoria: crearAuditoria({ db: dependencias.db() }),
+  accesos: crearRegistroDeAccesos({ db: dependencias.db() }),
   lecturas: crearLecturas({ db: dependencias.db(), auth: dependencias.auth }),
 });
 
@@ -60,8 +63,11 @@ const uidValido = (v: unknown): string | undefined => {
   try { return assertUserId(v); } catch { return undefined; }
 };
 
-export const atenderOps = async (d: DepsDeAdministracion, auth: Sesion, data: Record<string, unknown>): Promise<unknown> => {
+export const atenderOps = async (d0: DepsDeAdministracion, auth: Sesion, data: Record<string, unknown>): Promise<unknown> => {
   const action = accionDe(data);
+  /* La puerta de la consola (Google, rol, correo verificado) antes que nada; la sesión ya releída se reutiliza. */
+  const sesionDeConsola = await puertaDeConsola(d0, auth, `opsAdmin.${action}`);
+  const d: DepsDeAdministracion = { ...d0, vigente: async () => sesionDeConsola };
   const peticion = (permiso: Permiso, tipo: string, claves: string[], id?: string) =>
     ({ accion: `opsAdmin.${action}`, permiso, recurso: { tipo, ...(id ? { id } : {}) }, metadatos: filtros(data, claves) });
   const leer = <T extends object>(permiso: Permiso, tipo: string, claves: string[], fn: (ver: Visibilidad) => Promise<T>, id?: string) =>
@@ -106,8 +112,10 @@ export const atenderOps = async (d: DepsDeAdministracion, auth: Sesion, data: Re
   }
 };
 
-export const atenderCuentas = async (d: DepsDeAdministracion, auth: Sesion, data: Record<string, unknown>): Promise<unknown> => {
+export const atenderCuentas = async (d0: DepsDeAdministracion, auth: Sesion, data: Record<string, unknown>): Promise<unknown> => {
   const action = accionDe(data);
+  const sesionDeConsola = await puertaDeConsola(d0, auth, `accountsAdmin.${action}`);
+  const d: DepsDeAdministracion = { ...d0, vigente: async () => sesionDeConsola };
   if (action === 'perfil') {
     /* UNA cara, por su id o su @usuario: nunca la cuenta que hay detrás ni la otra cara. */
     const id = (() => { try { return leerPerfilId(data.perfilId); } catch { return undefined; } })();
@@ -132,6 +140,7 @@ const depsDeConsola = (): DepsDeConsola => {
   const db = dependencias.db();
   return {
     auditoria: crearAuditoria({ db }),
+    accesos: crearRegistroDeAccesos({ db }),
     limiteDeRevelaciones: crearLimiteDeRevelaciones({ db }),
     dinero: crearDinero({ db }),
     ia: crearIa({ db }),

@@ -70,6 +70,8 @@ export const MATRIZ: Readonly<Record<RolDePlataforma, readonly Permiso[]>> = Obj
 export interface SesionDeAuth {
   uid: string;
   token?: Record<string, unknown>;
+  /** Si la cuenta de Auth, RELEÍDA, tiene el correo verificado (lo pone `sesionVigente`; el token no cuenta). */
+  emailVerificado?: boolean;
 }
 
 const esRol = (v: unknown): v is RolDePlataforma => typeof v === 'string' && (ROLES as readonly string[]).includes(v);

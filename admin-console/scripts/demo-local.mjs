@@ -11,8 +11,10 @@
  *      emuladores de Auth (29099), Firestore (28080) y Functions (25001), hub 24400 y registro 24500, sin interfaz. Los
  *      puertos de siempre (9099/8080/5001/9199/4400/4500) y Metro (8082) son de OTRA sesión: no se tocan.
  *   3. Arranca `firebase emulators:start` en segundo plano (registro y PID en esa carpeta) y espera a que respondan.
- *   4. Siembra Firestore (`sembrar-demo.mjs`) y crea el usuario dueño en el emulador de Auth con `admin: true` y
- *      `weeRole: owner` (como `admin-local.mjs --owner`). La contraseña se pasa a mano y no se guarda en ningún sitio.
+ *   4. Siembra Firestore (`sembrar-demo.mjs`) y crea el usuario dueño en el emulador de Auth con `admin: true`,
+ *      `weeRole: owner` y el correo verificado (como `admin-local.mjs --owner`). La contraseña se pasa a mano y no se
+ *      guarda en ningún sitio. Crea además una cuenta de GOOGLE SIMULADA (`--email-google`, por defecto `google.<email>`)
+ *      con rol owner, para probar «Entrar con Google» contra el emulador.
  *   5. Deja los emuladores corriendo. Para la consola: `VITE_*` de abajo y `npm run dev` en admin-console/.
  *
  * Requiere `functions/lib` compilado (`npx tsc -p functions`).
@@ -89,8 +91,24 @@ export const crearDueno = async ({ email, clave }) => {
   let { ok, json } = await postJson(`${base}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=emulador`, { email, password: clave, returnSecureToken: true });
   if (!ok && json?.error?.message === 'EMAIL_EXISTS') ({ ok, json } = await postJson(`${base}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=emulador`, { email, password: clave, returnSecureToken: true }));
   if (!ok || !json.localId) throw new Error(`No se pudo crear el usuario en el emulador (${json?.error?.message ?? 'sin detalle'})`);
-  const claim = await postJson(`${base}/identitytoolkit.googleapis.com/v1/projects/${PROYECTO}/accounts:update`, { localId: json.localId, customAttributes: JSON.stringify({ admin: true, weeRole: 'owner' }) }, { authorization: 'Bearer owner' });
+  /* El correo verificado: la puerta de la consola lo exige también en el emulador (allí sí vale la contraseña). */
+  const claim = await postJson(`${base}/identitytoolkit.googleapis.com/v1/projects/${PROYECTO}/accounts:update`, { localId: json.localId, emailVerified: true, customAttributes: JSON.stringify({ admin: true, weeRole: 'owner' }) }, { authorization: 'Bearer owner' });
   if (!claim.ok) throw new Error('El emulador no aceptó el claim');
+  return json.localId;
+};
+
+/**
+ * Una cuenta de GOOGLE SIMULADA del emulador de Auth, con rol owner: para probar el botón «Entrar con Google». El
+ * emulador acepta `accounts:signInWithIdp` con un id_token falso (JSON) y no habla con Google. En la ventana de Google
+ * del emulador, se elige esta cuenta (mismo correo). Solo existe en el emulador.
+ */
+export const crearDuenoGoogle = async ({ email }) => {
+  const base = `http://127.0.0.1:${PUERTOS.auth}`;
+  const idToken = JSON.stringify({ sub: `google-demo-${email.replace(/[^a-z0-9]/gi, '')}`, email, email_verified: true, name: 'Dueña (Google de prueba)' });
+  const { ok, json } = await postJson(`${base}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=emulador`, { postBody: `id_token=${encodeURIComponent(idToken)}&providerId=google.com`, requestUri: 'http://localhost', returnSecureToken: true });
+  if (!ok || !json.localId) throw new Error(`No se pudo crear la cuenta de Google simulada (${json?.error?.message ?? 'sin detalle'})`);
+  const claim = await postJson(`${base}/identitytoolkit.googleapis.com/v1/projects/${PROYECTO}/accounts:update`, { localId: json.localId, emailVerified: true, customAttributes: JSON.stringify({ admin: true, weeRole: 'owner' }) }, { authorization: 'Bearer owner' });
+  if (!claim.ok) throw new Error('El emulador no aceptó el claim de la cuenta de Google');
   return json.localId;
 };
 
@@ -160,6 +178,9 @@ const principal = async () => {
     }
   }
   const uid = await crearDueno({ email: args.email, clave: args.password });
+  const correoGoogle = args['email-google'] || `google.${args.email}`;
+  const uidGoogle = await crearDuenoGoogle({ email: correoGoogle });
+  console.log(`✔ Cuenta de Google SIMULADA ${correoGoogle} (uid ${uidGoogle}) con rol owner, solo en el emulador: elígela en la ventana de Google del emulador.`);
   console.log(`✔ Sembrado: ${r.cuentas} cuentas, ${r.caras} caras, ${r.publicaciones} publicaciones, ${r.denuncias} denuncias; estadísticas de comunidad ${r.estadisticas.desde} → ${r.estadisticas.hasta}.`);
   console.log(`✔ Dueño ${args.email} (uid ${uid}) con admin y weeRole=owner, SOLO en el emulador.`);
   console.log('\nPara la consola (admin-console/.env.local o en la línea de órdenes):');

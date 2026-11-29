@@ -145,18 +145,20 @@ const { crearModeracionDeConsola, VEDADAS_AL_SUSPENDER } = lib('admin/consola/mo
 const { ADAPTADORES_DE_SALDO, cuentaDeProveedor } = lib('admin/consola/saldos.js');
 const CAT = lib('admin/consola/catalogoDeModeracion.js');
 const P = lib('admin/permisos.js');
-const { exigirAccionSensible } = lib('admin/autorizacion.js');
+const { exigirAccionSensible, accesoDeConsola, crearRegistroDeAccesos } = lib('admin/autorizacion.js');
+const { avisosDeAcceso } = await import(new URL('../../ops/admin/asignar-owner.mjs', import.meta.url));
 const { crearLimiteDeRevelaciones, topeDeRevelaciones } = lib('admin/consola/limites.js');
 /* Las pruebas corren «en el emulador de un proyecto demo»: el segundo factor no se exige (se prueba aparte, en R). */
 process.env.GCLOUD_PROJECT = 'demo-prueba';
 process.env.FUNCTIONS_EMULATOR = 'true';
 
 const T0_S = Date.UTC(2027, 0, 15, 12, 0, 0) / 1000;
-const OWNER = { uid: 'duena', token: { admin: true, weeRole: 'owner', auth_time: T0_S - 60 } };
-const MODERADOR = { uid: 'moder1', token: { admin: true, weeRole: 'moderation', auth_time: T0_S - 60 } };
-const SOPORTE = { uid: 'soporte1', token: { admin: true, weeRole: 'support' } };
-const FINANZAS = { uid: 'fin1', token: { admin: true, weeRole: 'finance' } };
-const OPERACIONES = { uid: 'ops1', token: { admin: true, weeRole: 'operations' } };
+/* A la consola se entra con Google (puerta de la consola, 2026-11-29). */
+const OWNER = { uid: 'duena', token: { admin: true, weeRole: 'owner', auth_time: T0_S - 60, firebase: { sign_in_provider: 'google.com' } } };
+const MODERADOR = { uid: 'moder1', token: { admin: true, weeRole: 'moderation', auth_time: T0_S - 60, firebase: { sign_in_provider: 'google.com' } } };
+const SOPORTE = { uid: 'soporte1', token: { admin: true, weeRole: 'support', firebase: { sign_in_provider: 'google.com' } } };
+const FINANZAS = { uid: 'fin1', token: { admin: true, weeRole: 'finance', firebase: { sign_in_provider: 'google.com' } } };
+const OPERACIONES = { uid: 'ops1', token: { admin: true, weeRole: 'operations', firebase: { sign_in_provider: 'google.com' } } };
 const NORMAL = { uid: 'persona', token: {} };
 
 /* 2027-01-15 12:00 UTC */
@@ -248,7 +250,8 @@ const montar = ({ ia, saldos, envLimite } = {}) => {
     auditoria,
     ahora,
     limiteDeRevelaciones: crearLimiteDeRevelaciones({ db, env: envLimite ?? {} }),
-    vigente: async (a) => a,
+    vigente: async (a) => ({ ...a, emailVerificado: a.emailVerificado ?? true }),
+    accesos: crearRegistroDeAccesos({ db, entorno: 'demo-prueba' }),
     dinero: crearDinero({ db, ahora }),
     ia: crearIa({ db, ahora, ...(saldos ? { saldos } : {}) }),
     comunidad: crearComunidad({ db, ahora }),
@@ -256,7 +259,7 @@ const montar = ({ ia, saldos, envLimite } = {}) => {
     cuentas: crearCuentas({ db }),
     moderacion: crearModeracionDeConsola({ db, ahora, entorno: 'demo-prueba', ...(ia ? { ia } : {}) }),
   };
-  const dCuentas = { auditoria, vigente: async (a) => a, lecturas: crearLecturas({ db, auth: () => auth, ahora }), cuentas: crearCuentas({ db }) };
+  const dCuentas = { auditoria, accesos: crearRegistroDeAccesos({ db, entorno: 'demo-prueba' }), vigente: async (a) => ({ ...a, emailVerificado: a.emailVerificado ?? true }), lecturas: crearLecturas({ db, auth: () => auth, ahora }), cuentas: crearCuentas({ db }) };
   return { db, d, c: (ses, data) => atenderConsola(d, ses, data), cuentas: (ses, data) => atenderCuentas(dCuentas, ses, data) };
 };
 const intentar = (fn) => fn().then((v) => ({ ok: true, v }), (e) => ({ ok: false, code: e?.code, message: e?.message, details: e?.details }));
@@ -638,11 +641,11 @@ await silenciar(async () => {
     const demoEmu = { GCLOUD_PROJECT: 'demo-x', FUNCTIONS_EMULATOR: 'true' };
     const prueba = (ses, env) => { try { exigirAccionSensible(ses, T0, env); return 'ok'; } catch (e) { return e.details?.motivo ?? e.code; } };
     check('R1) sesión de hace más de 10 minutos, o sin fecha: reautenticar', prueba(s({ auth_time: T0_S - 11 * 60 }), demoEmu) === 'reautenticar' && prueba(s({ auth_time: undefined }), demoEmu) === 'reautenticar');
-    check('R2) en un proyecto real el segundo factor es obligatorio, también con FUNCTIONS_EMULATOR o WEE_ADMIN_2FA', prueba(s(), { GCLOUD_PROJECT: 'get-wee' }) === 'segundo-factor' && prueba(s(), { GCLOUD_PROJECT: 'get-wee', FUNCTIONS_EMULATOR: 'true', WEE_ADMIN_2FA: 'desactivado' }) === 'segundo-factor');
-    check('R3) con segundo factor, sí', prueba(s({ firebase: { sign_in_second_factor: 'totp' } }), { GCLOUD_PROJECT: 'get-wee' }) === 'ok');
-    check('R4) solo en demo-* (emulador o WEE_ADMIN_2FA=desactivado) no se exige', prueba(s(), demoEmu) === 'ok' && prueba(s(), { GCLOUD_PROJECT: 'demo-x', WEE_ADMIN_2FA: 'desactivado' }) === 'ok' && prueba(s(), { GCLOUD_PROJECT: 'demo-x' }) === 'segundo-factor');
+    check('R2) el segundo factor de Firebase es OPCIONAL por defecto (la cuenta de Google ya puede tener el suyo), también en un proyecto real', prueba(s(), { GCLOUD_PROJECT: 'get-wee' }) === 'ok' && prueba(s(), { GCLOUD_PROJECT: 'get-wee', WEE_ADMIN_2FA: 'desactivado' }) === 'ok');
+    check('R3) con segundo factor, también', prueba(s({ firebase: { sign_in_second_factor: 'totp' } }), { GCLOUD_PROJECT: 'get-wee' }) === 'ok');
+    check('R4) con WEE_ADMIN_2FA=obligatorio se exige, en cualquier proyecto', prueba(s(), { GCLOUD_PROJECT: 'get-wee', WEE_ADMIN_2FA: 'obligatorio' }) === 'segundo-factor' && prueba(s(), { ...demoEmu, WEE_ADMIN_2FA: 'obligatorio' }) === 'segundo-factor' && prueba(s({ firebase: { sign_in_second_factor: 'totp' } }), { GCLOUD_PROJECT: 'get-wee', WEE_ADMIN_2FA: 'obligatorio' }) === 'ok');
     const m = montar();
-    const viejo = { uid: 'duena', token: { admin: true, weeRole: 'owner', auth_time: T0_S - 3600 } };
+    const viejo = { uid: 'duena', token: { admin: true, weeRole: 'owner', auth_time: T0_S - 3600, firebase: { sign_in_provider: 'google.com' } } };
     const rev = await intentar(() => m.c(viejo, { action: 'cuentas.revelarVinculo', perfilId: 'hidi_cuentaA', motivo: 'seguridad', detalle: 'Prueba de sesión antigua' }));
     check('R5) revelar con una sesión antigua: rechazado (reautenticar) y consta como denegado', rev.code === 'failed-precondition' && rev.details?.motivo === 'reautenticar' && auditoriaDe(m.db).some((a) => a.accion === 'consolaAdmin.cuentas.revelarVinculo' && a.resultado === 'denegado' && a.codigoDeError === 'reautenticar'));
     const ret = await intentar(() => m.c({ ...viejo, uid: 'moder1', token: { ...viejo.token, weeRole: 'moderation' } }, { action: 'moderacion.decidir', casoId: 'POST.p1', decision: 'retirar', motivo: 'Estafa: promete dinero fácil' }));
@@ -656,6 +659,53 @@ await silenciar(async () => {
     check('R9) el tope por defecto es 20 y nunca pasa de 50', topeDeRevelaciones({}) === 20 && topeDeRevelaciones({ WEE_ADMIN_REVELACIONES_DIA: '500' }) === 50 && topeDeRevelaciones({ WEE_ADMIN_REVELACIONES_DIA: 'x' }) === 20);
     check('R10) reglas: el contador y las estadísticas, cerrados a los clientes', /match \/adminRateLimits\/\{clave\} \{\s*allow read, write: if false;/.test(leer('firestore.rules')) && /match \/communityStats\/\{id\} \{\s*allow read, write: if false;/.test(leer('firestore.rules')));
     check('R11) el programado está exportado y marcado «no se despliega»', /estadisticasDeComunidad/.test(leer('functions/src/index.ts')) && JSON.parse(leer('ops/despliegue/grupos.json')).no_se_despliegan.some((g) => g.funcion === 'estadisticasDeComunidad'));
+  }
+
+
+  /* ── S · la puerta de la consola: solo Google, solo con rol, correo verificado (decisión del dueño, 2026-11-29) ── */
+  console.log('\n── S · Puerta de la consola ──');
+  {
+    const real = { GCLOUD_PROJECT: 'get-wee' };
+    const demoEmu = { GCLOUD_PROJECT: 'demo-x', FUNCTIONS_EMULATOR: 'true' };
+    const ses = (token, emailVerificado = true) => ({ uid: 'duena', token: { admin: true, weeRole: 'owner', ...token }, emailVerificado });
+    check('S1) proveedor password en un proyecto real: sin acceso', accesoDeConsola(ses({ firebase: { sign_in_provider: 'password' } }), real) === false);
+    check('S2) Google con el correo SIN verificar: sin acceso', accesoDeConsola(ses({ firebase: { sign_in_provider: 'google.com' } }, false), real) === false);
+    check('S3) Google sin rol (administración heredada): sin acceso', accesoDeConsola({ uid: 'x', token: { admin: true, firebase: { sign_in_provider: 'google.com' } }, emailVerificado: true }, real) === false);
+    check('S4) owner con Google y correo verificado: entra', accesoDeConsola(ses({ firebase: { sign_in_provider: 'google.com' } }), real) === true);
+    check('S5) en el emulador de un demo-*, también con contraseña', accesoDeConsola(ses({ firebase: { sign_in_provider: 'password' } }), demoEmu) === true && accesoDeConsola(ses({ firebase: { sign_in_provider: 'password' } }), { GCLOUD_PROJECT: 'demo-x' }) === false && accesoDeConsola(ses({ firebase: { sign_in_provider: 'password' } }), { GCLOUD_PROJECT: 'get-wee', FUNCTIONS_EMULATOR: 'true' }) === false);
+    check('S6) ni anónimo ni ningún otro proveedor', accesoDeConsola(ses({ firebase: { sign_in_provider: 'anonymous' } }), demoEmu) === false && accesoDeConsola(ses({}), demoEmu) === false);
+
+    /* Por las callables, en «proyecto real» (las variables solo durante esta sección). */
+    const antes = { p: process.env.GCLOUD_PROJECT, e: process.env.FUNCTIONS_EMULATOR };
+    process.env.GCLOUD_PROJECT = 'get-wee'; delete process.env.FUNCTIONS_EMULATOR;
+    try {
+      const m = montar();
+      const conPassword = await intentar(() => m.c({ uid: 'duena', token: { admin: true, weeRole: 'owner', firebase: { sign_in_provider: 'password' } } }, { action: 'config.puertas' }));
+      const sinVerificar = await intentar(() => m.c({ uid: 'duena', emailVerificado: false, token: { admin: true, weeRole: 'owner', firebase: { sign_in_provider: 'google.com' } } }, { action: 'config.puertas' }));
+      const legado = await intentar(() => m.cuentas({ uid: 'admin1', token: { admin: true, firebase: { sign_in_provider: 'google.com' } } }, { action: 'buscar', uid: 'cuentaA' }));
+      const dueña = await m.c(OWNER, { action: 'config.puertas' });
+      const motivos = [conPassword, sinVerificar, legado].map((x) => `${x.code}:${x.details?.motivo}`);
+      check('S7) por la callable: contraseña, correo sin verificar y sin rol → el MISMO sin-acceso; la dueña con Google entra', motivos.every((x) => x === 'permission-denied:sin-acceso') && dueña.items.length === 8, motivos.join(' '));
+      check('S8) esos rechazos de administración constan (consola.acceso, sin correo)', auditoriaDe(m.db).filter((a) => a.accion === 'consola.acceso' && a.resultado === 'denegado' && a.codigoDeError === 'sin-acceso').length === 3 && !/@/.test(JSON.stringify(auditoriaDe(m.db))));
+      const desconocido = { uid: 'intruso', token: { firebase: { sign_in_provider: 'google.com' }, email: 'alguien@ejemplo.com' } };
+      const intentos = [];
+      for (let i = 0; i < 6; i++) intentos.push(await intentar(() => m.c(desconocido, { action: 'dinero.resumen' })));
+      const deIntruso = auditoriaDe(m.db).filter((a) => a.actorUid === 'intruso');
+      check('S9) quien no es administración: sin-acceso, auditado con uid y proveedor, nunca el correo, y el 6.º intento del día ya no escribe', intentos.every((x) => x.code === 'permission-denied' && x.details?.motivo === 'sin-acceso') && deIntruso.length === 5 && deIntruso.every((a) => a.accion === 'consola.acceso' && a.metadatos.proveedor === 'google.com' && !/alguien@/.test(JSON.stringify(a))) && m.db.col('adminRateLimits').get('acceso_intruso_2027-01-15').intentos === 5);
+      m.db.col('adminRateLimits').set('acceso_global_2027-01-15', { intentos: 200 });
+      const otro = await intentar(() => m.c({ uid: 'otroIntruso', token: {} }, { action: 'opsAdmin' }));
+      check('S10) con el tope global del día alcanzado, la misma respuesta y ninguna entrada más', otro.details?.motivo === 'sin-acceso' && !auditoriaDe(m.db).some((a) => a.actorUid === 'otroIntruso'));
+      const sinSesion = await intentar(() => m.c(undefined, { action: 'dinero.resumen' }));
+      check('S11) sin sesión sigue siendo unauthenticated (y no se anota nada)', sinSesion.code === 'unauthenticated');
+    } finally {
+      process.env.GCLOUD_PROJECT = antes.p; if (antes.e === undefined) delete process.env.FUNCTIONS_EMULATOR; else process.env.FUNCTIONS_EMULATOR = antes.e;
+    }
+    const m2 = montar();
+    const enEmu = await m2.c({ uid: 'duena', token: { admin: true, weeRole: 'owner', firebase: { sign_in_provider: 'password' } } }, { action: 'config.puertas' });
+    check('S12) en el emulador de un demo-*, la dueña entra con correo y contraseña', enEmu.items.length === 8);
+    const antiguas = leer('functions/src/engine/admin.ts') + leer('functions/src/credits/index.ts') + leer('functions/src/moderation/index.ts');
+    check('S13) las callables antiguas que usa la app no pasan por la puerta de la consola', !/puertaDeConsola/.test(antiguas));
+    check('S14) asignar-owner avisa (sin bloquear) si la cuenta no es de Google o no tiene el correo verificado', avisosDeAcceso({ providerData: [{ providerId: 'password' }], emailVerified: false }).length === 2 && avisosDeAcceso({ providerData: [{ providerId: 'google.com' }], emailVerified: true }).length === 0);
   }
 
   /* ── L · el código ─────────────────────────────────────────────────────── */

@@ -36,6 +36,19 @@ export const motivosParaNoEjecutar = ({ concederAdmin, confirmarAdmin, ...datos 
   return motivos;
 };
 
+/**
+ * Pura: avisos (NO bloquean) para la cuenta a la que se va a dar `owner`. Decisión del dueño, 2026-11-29: a la consola
+ * se entra solo con Google y con el correo verificado; si la cuenta no lo cumple, el rol se asigna igual pero la consola
+ * no la dejará entrar. No se imprime ni se guarda ningún correo.
+ */
+export const avisosDeAcceso = (usuario) => {
+  const avisos = [];
+  const proveedores = Array.isArray(usuario?.providerData) ? usuario.providerData.map((p) => p?.providerId) : [];
+  if (!proveedores.includes('google.com')) avisos.push('la cuenta no tiene el proveedor google.com: con ella no se podrá entrar en la consola');
+  if (usuario?.emailVerified !== true) avisos.push('la cuenta no tiene el correo verificado: la consola la rechazará hasta verificarlo');
+  return avisos;
+};
+
 /** Pura: los claims resultantes, o por qué no. Exige que ya sea administración y conserva todo lo demás. */
 export const claimsConOwner = (actuales, { concederAdmin = false } = {}) => {
   const claims = actuales && typeof actuales === 'object' ? actuales : {};
@@ -61,6 +74,7 @@ const principal = async () => {
     console.error('✘ No se hace nada: la cuenta está deshabilitada; un owner deshabilitado no recupera nada.');
     process.exit(1);
   }
+  for (const aviso of avisosDeAcceso(usuario)) console.warn(`⚠ Aviso: ${aviso}.`);
   const resultado = claimsConOwner(usuario.customClaims, { concederAdmin });
   if (resultado.error) {
     console.error(`✘ No se hace nada: ${resultado.error}.`);

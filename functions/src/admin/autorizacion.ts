@@ -3,7 +3,7 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { sanitizeForLog } from '../engine/sanitize';
 import { isAdmin } from '../shared/admin';
-import { crearAuditoria, nuevaCorrelacion, type EntradaDeAuditoria } from './auditoria';
+import { COLECCION_DE_AUDITORIA, crearAuditoria, entornoActual, nuevaCorrelacion, registroDeAuditoria, type EntradaDeAuditoria } from './auditoria';
 import { assertOperacionAntigua, assertPermiso, rolDe, type Permiso, type SesionDeAuth } from './permisos';
 
 /**
@@ -44,7 +44,7 @@ export const sesionVigente = async (auth: SesionDeAuth): Promise<SesionDeAuth> =
   /* Un token sin fecha de autenticación cuando la cuenta tiene un corte no se da por bueno. */
   if (Number.isFinite(validoDesde) && !(emitido >= validoDesde)) throw new HttpsError('unauthenticated', 'La sesión ya no es válida');
   const { admin: _a, weeRole: _r, ...resto } = auth.token ?? {};
-  return { uid: auth.uid, token: { ...resto, ...(usuario.customClaims ?? {}) } };
+  return { uid: auth.uid, token: { ...resto, ...(usuario.customClaims ?? {}) }, emailVerificado: usuario.emailVerified === true };
 };
 
 export interface DepsDeOperacion {
@@ -135,14 +135,109 @@ export const exigirAccionSensible = (sesion: SesionDeAuth, ahora: number = Date.
   if (!Number.isFinite(autenticada) || autenticada > ahora + 60_000 || ahora - autenticada > VENTANA_DE_REAUTENTICACION_MS) {
     throw new HttpsError('failed-precondition', 'reautenticar', { motivo: 'reautenticar' });
   }
-  const proyecto = env.GCLOUD_PROJECT || env.GCP_PROJECT || '';
-  const demo = proyecto.startsWith('demo-');
-  const sinSegundoFactor = demo && (env.FUNCTIONS_EMULATOR === 'true' || env.WEE_ADMIN_2FA === 'desactivado');
+  /*
+   * El segundo factor de Firebase queda PREPARADO y es opcional (decisión del dueño, 2026-11-29): se entra con su cuenta
+   * de Google, que ya puede tener su verificación en dos pasos. Solo se exige con `WEE_ADMIN_2FA=obligatorio`.
+   */
   const firebase = sesion.token?.firebase as { sign_in_second_factor?: unknown } | undefined;
-  if (!sinSegundoFactor && !(typeof firebase?.sign_in_second_factor === 'string' && firebase.sign_in_second_factor)) {
+  if (env.WEE_ADMIN_2FA === 'obligatorio' && !(typeof firebase?.sign_in_second_factor === 'string' && firebase.sign_in_second_factor)) {
     throw new HttpsError('failed-precondition', 'segundo-factor', { motivo: 'segundo-factor' });
   }
 };
+
+/**
+ * ¿Es el emulador de un proyecto demo-*? (`FUNCTIONS_EMULATOR === 'true'` y proyecto `demo-`). Solo ahí se relaja la
+ * puerta de la consola. En un proyecto real no hay variable que lo cambie.
+ */
+export const esEmuladorDeDemo = (env: Record<string, string | undefined> = process.env): boolean =>
+  env.FUNCTIONS_EMULATOR === 'true' && (env.GCLOUD_PROJECT || env.GCP_PROJECT || '').startsWith('demo-');
+
+/** El rechazo de la puerta de la consola: el MISMO para no-admin, sin rol, proveedor que no es Google o correo sin verificar. */
+export const sinAcceso = () => new HttpsError('permission-denied', 'sin-acceso', { motivo: 'sin-acceso' });
+
+/**
+ * ¿Puede esta sesión (ya releída en Auth) entrar en la CONSOLA? Pura. Decisión del dueño, 2026-11-29: a la consola se
+ * entra SOLO con una cuenta de Google y solo quien tiene rol. Exige:
+ *   · un rol de la matriz (`weeRole`); la administración sin rol (el legado) no entra en la consola;
+ *   · `token.firebase.sign_in_provider === 'google.com'` (en el emulador de un demo-*, también `password`);
+ *   · el correo verificado en la cuenta de Auth releída.
+ * Las callables antiguas (`engineAdmin`, `creditsAdmin`, `moderationAdmin`) no pasan por aquí: las usa la app.
+ */
+export const accesoDeConsola = (sesion: SesionDeAuth, env: Record<string, string | undefined> = process.env): boolean => {
+  if (!rolDe(sesion)) return false;
+  const proveedor = (sesion.token?.firebase as { sign_in_provider?: unknown } | undefined)?.sign_in_provider;
+  if (!(proveedor === 'google.com' || (proveedor === 'password' && esEmuladorDeDemo(env)))) return false;
+  return sesion.emailVerificado === true;
+};
+
+/** Los intentos de entrar de quien NO es administración: auditados con tope por persona y global por día. */
+export interface RegistroDeAccesos {
+  anotar: (e: { uid: string; proveedor: string | null; accion: string; ahora: number }) => Promise<boolean>;
+}
+
+/**
+ * LA PUERTA DE LA CONSOLA (`opsAdmin`, `accountsAdmin`, `consolaAdmin`). Antes que la de siempre:
+ *   · sin sesión → `unauthenticated`, como hasta hoy;
+ *   · quien NO es administración → `sin-acceso`, y su intento queda en `adminAudit` (`consola.acceso`, `denegado`, uid y
+ *     proveedor, nunca el correo) con tope: 5 por persona y día, 200 en total por día (`adminRateLimits/acceso_*`);
+ *     pasado el tope, solo un aviso en el registro y la misma respuesta;
+ *   · administración que no cumple `accesoDeConsola` → `sin-acceso`, auditado como cualquier rechazo de administración.
+ * Devuelve la sesión vigente, para que la operación no vuelva a leer Auth.
+ */
+export const puertaDeConsola = async (d: DepsDeOperacion & { accesos?: RegistroDeAccesos; ahora?: () => number }, auth: SesionDeAuth | undefined, accion: string, env: Record<string, string | undefined> = process.env): Promise<SesionDeAuth> => {
+  if (!auth) throw new HttpsError('unauthenticated', 'Debes iniciar sesión');
+  const proveedorDe = (s: SesionDeAuth) => {
+    const p = (s.token?.firebase as { sign_in_provider?: unknown } | undefined)?.sign_in_provider;
+    return typeof p === 'string' && /^[A-Za-z0-9_.:-]{1,40}$/.test(p) ? p : null;
+  };
+  let previa: SesionDeAuth;
+  try {
+    previa = filtroPrevio(auth);
+  } catch {
+    try {
+      const anotado = await (d.accesos ?? crearRegistroDeAccesos({ db: dependencias.db() })).anotar({ uid: String(auth.uid).slice(0, 128), proveedor: proveedorDe(auth), accion, ahora: (d.ahora ?? Date.now)() });
+      if (!anotado) console.warn('ADMIN: intento de entrar en la consola sin constancia (tope del día alcanzado)');
+    } catch (e) {
+      console.warn('ADMIN: no se pudo anotar un intento de entrar en la consola', texto(e));
+    }
+    throw sinAcceso();
+  }
+  const sesion = await (d.vigente ?? sesionVigente)(previa);
+  if (!accesoDeConsola(sesion, env)) {
+    try {
+      await d.auditoria.registrar({ accion: 'consola.acceso', recurso: { tipo: 'consola' }, metadatos: { pedida: accion, ...(proveedorDe(sesion) ? { proveedor: proveedorDe(sesion) as string } : {}) }, correlationId: nuevaCorrelacion(), actorUid: sesion.uid, actorRol: rolDe(sesion), resultado: 'denegado', codigoDeError: 'sin-acceso' });
+    } catch (e) {
+      console.error('ADMIN: no se pudo registrar el rechazo de la consola', texto(e));
+    }
+    throw sinAcceso();
+  }
+  return sesion;
+};
+
+export const TOPE_DE_ACCESOS_POR_PERSONA = 5;
+export const TOPE_DE_ACCESOS_GLOBAL = 200;
+
+/** El registro con tope, sobre `adminRateLimits` y `adminAudit`, en una sola transacción. */
+export const crearRegistroDeAccesos = ({ db, entorno }: { db: Firestore; entorno?: string }): RegistroDeAccesos => ({
+  anotar: async ({ uid, proveedor, accion, ahora }) => {
+    const dia = new Date(ahora).toISOString().slice(0, 10);
+    const persona = db.collection('adminRateLimits').doc(`acceso_${uid.replace(/[^A-Za-z0-9_-]/g, '_')}_${dia}`);
+    const global = db.collection('adminRateLimits').doc(`acceso_global_${dia}`);
+    return db.runTransaction(async (tx) => {
+      const [p, g] = await Promise.all([tx.get(persona), tx.get(global)]);
+      const np = Number(p.data()?.intentos) || 0;
+      const ng = Number(g.data()?.intentos) || 0;
+      if (np >= TOPE_DE_ACCESOS_POR_PERSONA || ng >= TOPE_DE_ACCESOS_GLOBAL) return false;
+      tx.set(persona, { dia, intentos: np + 1, actualizadoEn: ahora });
+      tx.set(global, { dia, intentos: ng + 1, actualizadoEn: ahora });
+      tx.create(db.collection(COLECCION_DE_AUDITORIA).doc(), registroDeAuditoria({
+        actorUid: uid, actorRol: null, accion: 'consola.acceso', recurso: { tipo: 'consola' }, resultado: 'denegado', correlationId: nuevaCorrelacion(),
+        codigoDeError: 'sin-acceso', metadatos: { pedida: accion, ...(proveedor ? { proveedor } : {}), noEsAdministracion: true },
+      }, { en: ahora, entorno: entorno ?? entornoActual() }));
+      return true;
+    });
+  },
+});
 
 /** ¿Sigue siendo administración AHORA? Sin ningún permiso concreto: para que la consola sepa qué enseñar. */
 export const sesionAdministrativa = async (auth: SesionDeAuth | undefined, d: Pick<DepsDeOperacion, 'vigente'> = {}): Promise<SesionDeAuth> => {

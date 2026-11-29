@@ -98,10 +98,11 @@ const { crearLecturas, capacidades, enmascarar } = lib('admin/lecturas.js');
 const { atenderOps, atenderCuentas } = lib('admin/index.js');
 const P = lib('admin/permisos.js');
 
-const OWNER = { uid: 'duena', token: { admin: true, weeRole: 'owner' } };
-const SOPORTE = { uid: 'soporte1', token: { admin: true, weeRole: 'support' } };
-const OPERACIONES = { uid: 'ops1', token: { admin: true, weeRole: 'operations' } };
-const ADMIN_SIN_ROL = { uid: 'admin1', token: { admin: true } };
+/* A la consola se entra con Google (puerta de la consola, 2026-11-29): las sesiones de prueba lo traen. */
+const OWNER = { uid: 'duena', token: { admin: true, weeRole: 'owner', firebase: { sign_in_provider: 'google.com' } } };
+const SOPORTE = { uid: 'soporte1', token: { admin: true, weeRole: 'support', firebase: { sign_in_provider: 'google.com' } } };
+const OPERACIONES = { uid: 'ops1', token: { admin: true, weeRole: 'operations', firebase: { sign_in_provider: 'google.com' } } };
+const ADMIN_SIN_ROL = { uid: 'admin1', token: { admin: true, firebase: { sign_in_provider: 'google.com' } } };
 const ROL_SIN_ADMIN = { uid: 'colado', token: { weeRole: 'owner' } };
 const NORMAL = { uid: 'persona', token: {} };
 const T0 = 1_800_000_000_000;
@@ -145,11 +146,11 @@ const montar = () => {
     auditoria: crearAuditoria({ db, ahora: () => T0, entorno: 'demo-prueba' }),
     lecturas: crearLecturas({ db, auth: () => auth, ahora: () => T0 }),
     /* Aquí se prueban los permisos sobre los claims que llegan; la relectura en Auth la prueba `admin-seguridad`. */
-    vigente: async (a) => a,
+    vigente: async (a) => ({ ...a, emailVerificado: true }),
   };
   return { db, d, ops: (ses, data) => atenderOps(d, ses, data), cuentas: (ses, data) => atenderCuentas(d, ses, data) };
 };
-const intentar = (fn) => fn().then((v) => ({ ok: true, v }), (e) => ({ ok: false, code: e?.code, message: e?.message }));
+const intentar = (fn) => fn().then((v) => ({ ok: true, v }), (e) => ({ ok: false, code: e?.code, message: e?.message, details: e?.details }));
 const silenciar = async (fn) => {
   const { warn, error } = console; console.warn = () => {}; console.error = () => {};
   try { return await fn(); } finally { console.warn = warn; console.error = error; }
@@ -197,7 +198,7 @@ await silenciar(async () => {
   const quien = await intentar(() => m.ops(ADMIN_SIN_ROL, { action: 'quienSoy' }));
   const quienNo = await intentar(() => m.ops(NORMAL, { action: 'quienSoy' }));
   const quienDueña = await intentar(() => m.ops(OWNER, { action: 'quienSoy' }));
-  check('B4) quienSoy: administración sin rol lo sabe; una sesión normal, no', quien.ok && quien.v.rol === null && quien.v.permisos.length === 0 && quienNo.code === 'permission-denied' && quienDueña.v.rol === 'owner');
+  check('B4) quienSoy: administración SIN ROL ya no entra en la consola (sin-acceso), ni una sesión normal; la dueña sí', quien.code === 'permission-denied' && quien.details?.motivo === 'sin-acceso' && quienNo.code === 'permission-denied' && quienNo.details?.motivo === 'sin-acceso' && quienDueña.v.rol === 'owner');
   const rara = await intentar(() => m.ops(OWNER, { action: 'setProvider', id: 'x' }));
   const raraN = await intentar(() => m.ops(NORMAL, { action: 'nadaDeEsto' }));
   const cuentaRara = await intentar(() => m.cuentas(OWNER, { action: 'suspender', uid: 'x' }));
@@ -223,7 +224,11 @@ await silenciar(async () => {
   const m3 = montar();
   await intentar(() => m3.ops(ADMIN_SIN_ROL, { action: 'reservas' }));
   const denegada = [...m3.db.datos.get('adminAudit').values()][0];
-  check('C4) un intento denegado de administración queda registrado', denegada?.resultado === 'denegado' && denegada.codigoDeError === 'permission-denied' && denegada.actorUid === 'admin1');
+  check('C4) un intento denegado de administración queda registrado (sin rol: en la puerta de la consola)', denegada?.resultado === 'denegado' && denegada.codigoDeError === 'sin-acceso' && denegada.accion === 'consola.acceso' && denegada.actorUid === 'admin1');
+  const mSop = montar();
+  await intentar(() => mSop.ops(SOPORTE, { action: 'reservas' }));
+  const sinPermiso = [...mSop.db.datos.get('adminAudit').values()][0];
+  check('C4b) y uno con rol pero sin el permiso, como siempre', sinPermiso?.resultado === 'denegado' && sinPermiso.codigoDeError === 'permission-denied' && sinPermiso.actorUid === 'soporte1');
   const m4 = montar();
   await intentar(() => m4.ops(NORMAL, { action: 'reservas' }));
   await intentar(() => m4.ops(undefined, { action: 'reservas' }));

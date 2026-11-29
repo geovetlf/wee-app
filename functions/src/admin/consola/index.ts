@@ -1,6 +1,6 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { nuevaCorrelacion } from '../auditoria';
-import { autorizarAdministracion, escrituraAuditada, exigirAccionSensible, lecturaAuditada, lecturaSinAuditar, type DepsDeOperacion } from '../autorizacion';
+import { autorizarAdministracion, escrituraAuditada, exigirAccionSensible, lecturaAuditada, lecturaSinAuditar, puertaDeConsola, type DepsDeOperacion, type RegistroDeAccesos } from '../autorizacion';
 import { crearLimiteDeRevelaciones } from './limites';
 import { soloFichas } from '../operaciones';
 import { rolDe, tienePermiso, type Permiso, type SesionDeAuth } from '../permisos';
@@ -33,6 +33,7 @@ import { crearModeracionDeConsola, leerCasoId, leerDecision } from './moderacion
  * Nada aquí mueve Credits, ni cambia configuración, ni toca Firebase Auth.
  */
 export interface DepsDeConsola extends DepsDeOperacion {
+  accesos?: RegistroDeAccesos;
   /** El reloj (pruebas). Por defecto, el de la máquina. */
   ahora?: () => number;
   limiteDeRevelaciones: ReturnType<typeof crearLimiteDeRevelaciones>;
@@ -52,9 +53,12 @@ export const ACCIONES_DE_CONSOLA = Object.freeze([
 const accionDe = (data: Record<string, unknown>): string => (typeof data.action === 'string' ? data.action : '');
 const conHora = <T extends object>(datos: T) => ({ ...datos, generadoEn: Date.now() });
 
-export const atenderConsola = async (d: DepsDeConsola, auth: SesionDeAuth | undefined, data: Record<string, unknown>): Promise<unknown> => {
+export const atenderConsola = async (d0: DepsDeConsola, auth: SesionDeAuth | undefined, data: Record<string, unknown>): Promise<unknown> => {
   const action = accionDe(data);
   const accion = `consolaAdmin.${action}`;
+  /* La puerta de la consola (Google, rol, correo verificado) antes que nada; la sesión ya releída se reutiliza. */
+  const sesionDeConsola = await puertaDeConsola(d0, auth, accion);
+  const d: DepsDeConsola = { ...d0, vigente: async () => sesionDeConsola };
   const agregado = <T extends object>(permiso: Permiso, tipo: string, fn: () => Promise<T>) =>
     lecturaSinAuditar({ accion, permiso, recurso: { tipo } }, auth, async () => conHora(await fn()), d);
 
