@@ -1,0 +1,807 @@
+package expo.modules.avatarenvivo
+
+import android.graphics.Bitmap
+import android.graphics.SurfaceTexture
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLExt
+import android.opengl.EGLSurface
+import android.opengl.GLES11Ext
+import android.opengl.GLES20
+import android.opengl.GLUtils
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.util.Log
+import android.view.Surface
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.nio.ShortBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/*
+ * Avatar en vivo — MOTOR de render (PLANO.md § 5.3). Hilo GL propio «avatar-gl», EGL14 con EGL_RECORDABLE_ANDROID,
+ * GLES 2.0. Pinta cada fotograma de la cámara (onFrameAvailable → updateTexImage): fondo OES + avatar (port de
+ * pintarAvatar/pintarSimple de app.js) en la vista previa y, si hay grabación, en la superficie del codificador.
+ *
+ * Reglas de hilos: TODO el estado GL/EGL se toca solo en el hilo GL. Los métodos públicos pueden llamarse desde
+ * cualquier hilo: publican por @Volatile/AtomicReference o encolan en el hilo GL. Soltar una superficie
+ * (fijarVistaPrevia(null), fijarSalidaDeGrabacion(null)) ESPERA a que el hilo GL la haya destruido, para que el
+ * dueño pueda liberarla justo después sin carreras.
+ */
+class MotorGL : MotorDeAvatar {
+
+  /** Aviso de errores no recuperables del motor (EGL/shaders). El coordinador puede engancharlo; no es del contrato. */
+  @Volatile var alFallar: ((ErrorAvatar) -> Unit)? = null
+
+  // ---------------------------------------------------------------- estado compartido (cualquier hilo)
+
+  private val hilo = HandlerThread("avatar-gl").apply { start() }
+  private val h = Handler(hilo.looper)
+  private val liberado = AtomicBoolean(false)
+
+  private val estado = AtomicReference<EstadoDeCara?>(null)
+  @Volatile private var modo = ModoAvatar.AVATAR
+  @Volatile private var intensidad = 1.1f
+  @Volatile private var escala = 1f
+  @Volatile private var rotacion = 0
+  @Volatile private var frontal = false
+  @Volatile private var fpsMedido = 0f
+
+  override val fps: Float get() = fpsMedido
+
+  // ---------------------------------------------------------------- estado del hilo GL
+
+  // EGL
+  private var dpy: EGLDisplay = EGL14.EGL_NO_DISPLAY
+  private var ctx: EGLContext = EGL14.EGL_NO_CONTEXT
+  private var cfg: EGLConfig? = null
+  private var sPbuf: EGLSurface = EGL14.EGL_NO_SURFACE
+  private var sPrev: EGLSurface = EGL14.EGL_NO_SURFACE
+  private var sRec: EGLSurface = EGL14.EGL_NO_SURFACE
+  private var actual: EGLSurface? = null
+  private var glListo = false
+  private var errorDeFotogramaAvisado = false
+
+  // Superficies de salida
+  private var objPrev: Surface? = null
+  private var prevAncho = 0
+  private var prevAlto = 0
+  private var objRec: Surface? = null
+  private var recEspejar = false
+  private var alPintar: ((Long) -> Unit)? = null
+  private val dim = IntArray(1)
+
+  // Programas
+  private class Prog(val id: Int) {
+    val res = GLES20.glGetUniformLocation(id, "u_res")
+    val espejo = GLES20.glGetUniformLocation(id, "u_espejo")
+    val tex = GLES20.glGetUniformLocation(id, "u_tex")
+    val alfa = GLES20.glGetUniformLocation(id, "u_alfa")
+    val ovalo = GLES20.glGetUniformLocation(id, "u_ovalo")
+    val texPx = GLES20.glGetUniformLocation(id, "u_texPx")
+    val matTex = GLES20.glGetUniformLocation(id, "u_matTex")
+  }
+  private var pMalla: Prog? = null
+  private var pOes: Prog? = null
+
+  // Cámara
+  private var texOes = 0
+  private var stCam: SurfaceTexture? = null
+  private var surfCam: Surface? = null
+  private var bufAncho = 0
+  private var bufAlto = 0
+  private val matSt = FloatArray(16)
+  private val matTex = FloatArray(16)
+
+  // Tamaño lógico (fotograma derecho) y fondo
+  private var lw = ANCHO_SALIDA
+  private var lh = ALTO_SALIDA
+  private var lwFondo = -1
+  private var lhFondo = -1
+  private val fondoArr = FloatArray(8)
+
+  // Avatar
+  private var av: AvatarPreparadoNativo? = null
+  private var texAv = 0
+  private var texParp = 0
+  private var texBoca = 0
+  private var texW = 1
+  private var texH = 1
+  private var def: Deformador? = null
+  private var bP: FloatBuffer? = null
+  private var bUv: FloatBuffer? = null
+  private var bAlfaCara: FloatBuffer? = null
+  private var bAlfaCabeza: FloatBuffer? = null
+  private var bTriCara: ShortBuffer? = null
+  private var bTriCabeza: ShortBuffer? = null
+  private var nTriCara = 0
+  private var nTriCabeza = 0
+
+  // T0 (avatar → neutro) cacheado
+  private var generacion = Int.MIN_VALUE
+  private var t0Base: Similitud? = null
+  private var t0Esc: Similitud? = null
+  private var t0Escala = Float.NaN
+
+  // Qué pintar este fotograma (se calcula una vez y se pinta en cada superficie)
+  private var plan = PLAN_NADA
+  private var planCara = false
+  private var planOvalo = false
+  private var planBoca = false
+
+  // Búferes directos reutilizados (arrays de vértices del lado cliente; sin VBO)
+  private val bBoca = bufF(2 * (Geometria.BOCA_INT.size + 1))
+  private val bParp = arrayOf(bufF(2 * (Geometria.CONTORNO_DER.size + 1)), bufF(2 * (Geometria.CONTORNO_IZQ.size + 1)))
+  private val bUvBoca = bufF(CapasSinIA.UV_BOCA.size).also { it.cargar(CapasSinIA.UV_BOCA) }
+  private val bUvParp = bufF(CapasSinIA.UV_PARPADO.size).also { it.cargar(CapasSinIA.UV_PARPADO) }
+  private val idxBoca = Geometria.BOCA_INT.size.let { n -> bufS(3 * n).also { it.cargar(CapasSinIA.abanico(n)) } }
+  private val idxParp = Geometria.CONTORNO_DER.size.let { n -> bufS(3 * n).also { it.cargar(CapasSinIA.abanico(n)) } }
+  private val bUnos = bufF(64).also { b -> b.cargar(FloatArray(64) { 1f }) }
+  private val bQuadUv = bufF(8).also { it.cargar(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)) }
+  private val bQuadIdx = bufS(6).also { it.cargar(shortArrayOf(0, 1, 2, 2, 1, 3)) }
+  private val bFondo = bufF(8)
+  // modo simple
+  private val qBoca = FloatArray(8)
+  private val qSup = FloatArray(8)
+  private val qInf = FloatArray(8)
+  private val uvSup = FloatArray(8)
+  private val uvInf = FloatArray(8)
+  private val bQBoca = bufF(8)
+  private val bQSup = bufF(8)
+  private val bQInf = bufF(8)
+  private val bUvSup = bufF(8)
+  private val bUvInf = bufF(8)
+
+  // fps
+  private var cuadros = 0
+  private var tFps = System.nanoTime()
+
+  // ---------------------------------------------------------------- MotorDeAvatar: ajustes (cualquier hilo)
+
+  override fun fijarModo(modo: ModoAvatar) { this.modo = modo }
+
+  override fun fijarAjustes(intensidad: Float, escala: Float) {
+    this.intensidad = intensidad
+    this.escala = escala
+  }
+
+  override fun actualizarCara(estado: EstadoDeCara) { this.estado.set(estado) }
+
+  override fun fijarOrientacion(rotacionGrados: Int, frontal: Boolean) {
+    this.rotacion = rotacionGrados
+    this.frontal = frontal
+  }
+
+  // ---------------------------------------------------------------- MotorDeAvatar: superficies
+
+  override fun fijarVistaPrevia(superficie: Surface?, ancho: Int, alto: Int) {
+    if (superficie == null) enGLSincrono { aplicarVistaPrevia(null, ancho, alto) }
+    else enGL { aplicarVistaPrevia(superficie, ancho, alto) }
+  }
+
+  override fun fijarSalidaDeGrabacion(superficie: Surface?, espejar: Boolean, alPintar: ((ptsNs: Long) -> Unit)?) {
+    if (superficie == null) enGLSincrono { aplicarSalida(null, espejar, null) }
+    else enGL { aplicarSalida(superficie, espejar, alPintar) }
+  }
+
+  override fun pedirSuperficie(anchoBuffer: Int, altoBuffer: Int, listo: (Surface) -> Unit) {
+    enGL {
+      if (!glListo) throw ErrorAvatar(CodigoError.NO_SOPORTADO, "gl context not ready")
+      asegurarContexto()
+      liberarCamara()
+      val t = IntArray(1)
+      GLES20.glGenTextures(1, t, 0)
+      GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, t[0])
+      GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+      GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+      GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+      GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+      val st = SurfaceTexture(t[0])
+      st.setDefaultBufferSize(anchoBuffer, altoBuffer)
+      val s = Surface(st)
+      texOes = t[0]; stCam = st; surfCam = s
+      bufAncho = anchoBuffer; bufAlto = altoBuffer
+      st.setOnFrameAvailableListener(SurfaceTexture.OnFrameAvailableListener { origen ->
+        if (!liberado.get() && origen === stCam) pintarFrame(origen)
+      }, h)
+      listo(s)
+    }
+  }
+
+  override fun superficieLiberada() {
+    enGL { liberarCamara() }
+  }
+
+  // ---------------------------------------------------------------- MotorDeAvatar: avatar
+
+  override fun cargarAvatar(avatar: AvatarPreparadoNativo?, imagen: Bitmap?) {
+    // Copia propia: el que llama puede reciclar su bitmap al volver; la copia también convierte HARDWARE → ARGB_8888.
+    val copia = try { imagen?.copy(Bitmap.Config.ARGB_8888, false) } catch (t: Throwable) { null }
+    if (avatar != null && copia == null) {
+      // sin imagen no hay nada que pintar: se trata como «sin avatar»
+      enGL { aplicarAvatar(null, null) }
+      return
+    }
+    enGL { aplicarAvatar(avatar, copia) }
+  }
+
+  override fun liberar() {
+    if (!liberado.compareAndSet(false, true)) return
+    val espera = CountDownLatch(1)
+    val encolado = h.post {
+      try { limpiar() } catch (t: Throwable) { Log.w(TAG, "release failed: ${t.javaClass.simpleName}") }
+      espera.countDown()
+      hilo.quitSafely()
+    }
+    if (!encolado) { hilo.quitSafely(); return }
+    if (Looper.myLooper() !== hilo.looper) espera.await(ESPERA_MS, TimeUnit.MILLISECONDS)
+  }
+
+  // ---------------------------------------------------------------- hilos
+
+  private fun enGL(bloque: () -> Unit) {
+    if (liberado.get()) return
+    h.post {
+      if (liberado.get()) return@post
+      try { bloque() } catch (t: Throwable) { fallo(t) }
+    }
+  }
+
+  private fun enGLSincrono(bloque: () -> Unit) {
+    if (liberado.get()) return
+    if (Looper.myLooper() === hilo.looper) {
+      try { bloque() } catch (t: Throwable) { fallo(t) }
+      return
+    }
+    val espera = CountDownLatch(1)
+    val encolado = h.post {
+      try { if (!liberado.get()) bloque() } catch (t: Throwable) { fallo(t) } finally { espera.countDown() }
+    }
+    if (encolado) espera.await(ESPERA_MS, TimeUnit.MILLISECONDS)
+  }
+
+  private fun fallo(t: Throwable) {
+    Log.w(TAG, "gl failure: ${t.javaClass.simpleName}: ${t.message}")
+    val e = t as? ErrorAvatar ?: ErrorAvatar(CodigoError.NO_SOPORTADO, "gl failure: ${t.javaClass.simpleName}", t)
+    alFallar?.invoke(e)
+  }
+
+  // ---------------------------------------------------------------- EGL
+
+  private fun iniciarEgl() {
+    dpy = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+    if (dpy == EGL14.EGL_NO_DISPLAY) throw ErrorAvatar(CodigoError.NO_SOPORTADO, "no egl display")
+    val ver = IntArray(2)
+    if (!EGL14.eglInitialize(dpy, ver, 0, ver, 1)) throw ErrorAvatar(CodigoError.NO_SOPORTADO, "egl init failed")
+    cfg = elegirConfig(true) ?: elegirConfig(false) ?: throw ErrorAvatar(CodigoError.NO_SOPORTADO, "no egl config")
+    ctx = EGL14.eglCreateContext(dpy, cfg, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
+    if (ctx == EGL14.EGL_NO_CONTEXT) throw ErrorAvatar(CodigoError.NO_SOPORTADO, "egl context failed")
+    // pbuffer 1×1 para tener contexto actual cuando no hay vista previa (si no se puede, contexto sin superficie)
+    sPbuf = EGL14.eglCreatePbufferSurface(dpy, cfg, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
+    if (!hacerActual(sPbuf)) throw ErrorAvatar(CodigoError.NO_SOPORTADO, "egl make current failed")
+
+    pOes = crearPrograma(Shaders.FRAG_OES)
+    pMalla = crearPrograma(Shaders.FRAG_MALLA)
+    GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+    GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+    GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+    for (i in 0..2) GLES20.glEnableVertexAttribArray(i)
+    GLES20.glEnable(GLES20.GL_BLEND)
+    GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+    GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    glListo = true
+  }
+
+  private fun elegirConfig(conPbuffer: Boolean): EGLConfig? {
+    val tipo = EGL14.EGL_WINDOW_BIT or (if (conPbuffer) EGL14.EGL_PBUFFER_BIT else 0)
+    val atrib = intArrayOf(
+      EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+      EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+      EGL14.EGL_SURFACE_TYPE, tipo,
+      EGL_RECORDABLE_ANDROID, 1,
+      EGL14.EGL_NONE,
+    )
+    val configs = arrayOfNulls<EGLConfig>(1)
+    val n = IntArray(1)
+    if (!EGL14.eglChooseConfig(dpy, atrib, 0, configs, 0, 1, n, 0) || n[0] <= 0) return null
+    return configs[0]
+  }
+
+  private fun hacerActual(s: EGLSurface): Boolean {
+    if (actual == s) return true
+    val ok = EGL14.eglMakeCurrent(dpy, s, s, ctx)
+    if (ok) actual = s
+    return ok
+  }
+
+  /** Deja el contexto actual (en la vista previa si existe, si no en el pbuffer) para crear/borrar objetos GL. */
+  private fun asegurarContexto() {
+    if (!hacerActual(if (sPrev != EGL14.EGL_NO_SURFACE) sPrev else sPbuf)) {
+      throw ErrorAvatar(CodigoError.NO_SOPORTADO, "egl make current failed")
+    }
+  }
+
+  private fun crearVentana(s: Surface): EGLSurface {
+    val r = EGL14.eglCreateWindowSurface(dpy, cfg, s, intArrayOf(EGL14.EGL_NONE), 0)
+    if (r == EGL14.EGL_NO_SURFACE) return r
+    if (hacerActual(r)) EGL14.eglSwapInterval(dpy, 0)
+    return r
+  }
+
+  private fun destruir(s: EGLSurface) {
+    if (s == EGL14.EGL_NO_SURFACE) return
+    if (actual == s) hacerActual(sPbuf)
+    EGL14.eglDestroySurface(dpy, s)
+  }
+
+  private fun aplicarVistaPrevia(s: Surface?, w: Int, hh: Int) {
+    if (s != null && s === objPrev && sPrev != EGL14.EGL_NO_SURFACE) { prevAncho = w; prevAlto = hh; return }
+    destruir(sPrev); sPrev = EGL14.EGL_NO_SURFACE; objPrev = null
+    if (s != null && s.isValid && glListo) {
+      sPrev = crearVentana(s)
+      if (sPrev == EGL14.EGL_NO_SURFACE) Log.w(TAG, "preview window surface failed: 0x${Integer.toHexString(EGL14.eglGetError())}")
+      else { objPrev = s; prevAncho = w; prevAlto = hh }
+    }
+  }
+
+  private fun aplicarSalida(s: Surface?, espejar: Boolean, cb: ((Long) -> Unit)?) {
+    if (s == null || s !== objRec) {
+      destruir(sRec); sRec = EGL14.EGL_NO_SURFACE; objRec = null
+    }
+    alPintar = cb
+    recEspejar = espejar
+    if (s != null && objRec == null && s.isValid && glListo) {
+      sRec = crearVentana(s)
+      if (sRec == EGL14.EGL_NO_SURFACE) {
+        Log.w(TAG, "record window surface failed: 0x${Integer.toHexString(EGL14.eglGetError())}")
+        throw ErrorAvatar(CodigoError.GRABACION_FALLIDA, "egl window surface for the encoder failed")
+      }
+      objRec = s
+    }
+  }
+
+  // ---------------------------------------------------------------- GL: programas, texturas
+
+  private fun crearPrograma(frag: String): Prog {
+    val vs = compilar(GLES20.GL_VERTEX_SHADER, Shaders.VERT)
+    val fs = compilar(GLES20.GL_FRAGMENT_SHADER, frag)
+    val p = GLES20.glCreateProgram()
+    GLES20.glAttachShader(p, vs)
+    GLES20.glAttachShader(p, fs)
+    GLES20.glBindAttribLocation(p, 0, "a_pos")
+    GLES20.glBindAttribLocation(p, 1, "a_uv")
+    GLES20.glBindAttribLocation(p, 2, "a_alfa")
+    GLES20.glLinkProgram(p)
+    val ok = IntArray(1)
+    GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
+    GLES20.glDeleteShader(vs)
+    GLES20.glDeleteShader(fs)
+    if (ok[0] == 0) {
+      val log = GLES20.glGetProgramInfoLog(p)
+      GLES20.glDeleteProgram(p)
+      throw ErrorAvatar(CodigoError.NO_SOPORTADO, "program link failed: $log")
+    }
+    return Prog(p)
+  }
+
+  private fun compilar(tipo: Int, fuente: String): Int {
+    val s = GLES20.glCreateShader(tipo)
+    GLES20.glShaderSource(s, fuente)
+    GLES20.glCompileShader(s)
+    val ok = IntArray(1)
+    GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, ok, 0)
+    if (ok[0] == 0) {
+      val log = GLES20.glGetShaderInfoLog(s)
+      GLES20.glDeleteShader(s)
+      throw ErrorAvatar(CodigoError.NO_SOPORTADO, "shader compile failed: $log")
+    }
+    return s
+  }
+
+  /** Sube un Bitmap (premultiplicado) a una textura 2D nueva y lo recicla. */
+  private fun subirTextura(bmp: Bitmap): Int {
+    val t = IntArray(1)
+    GLES20.glGenTextures(1, t, 0)
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, t[0])
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+    GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+    bmp.recycle()
+    return t[0]
+  }
+
+  private fun borrarTextura(t: Int) {
+    if (t != 0) GLES20.glDeleteTextures(1, intArrayOf(t), 0)
+  }
+
+  private fun liberarCamara() {
+    if (texOes != 0 || stCam != null) asegurarContexto()
+    stCam?.setOnFrameAvailableListener(null)
+    surfCam?.release(); surfCam = null
+    stCam?.release(); stCam = null
+    borrarTextura(texOes); texOes = 0
+  }
+
+  private fun liberarAvatarGl() {
+    borrarTextura(texAv); texAv = 0
+    borrarTextura(texParp); texParp = 0
+    def = null; bP = null; bUv = null; bAlfaCara = null; bAlfaCabeza = null; bTriCara = null; bTriCabeza = null
+    av = null; t0Base = null; t0Esc = null; plan = PLAN_NADA
+  }
+
+  private fun aplicarAvatar(avatar: AvatarPreparadoNativo?, bmp: Bitmap?) {
+    if (!glListo) { bmp?.recycle(); return }
+    asegurarContexto()
+    liberarAvatarGl()
+    if (avatar == null || bmp == null) { bmp?.recycle(); return }
+    texW = bmp.width; texH = bmp.height
+    texAv = subirTextura(bmp)
+    if (texBoca == 0) texBoca = subirTextura(CapasSinIA.boca())
+    when (avatar) {
+      is AvatarPreparadoNativo.Malla -> {
+        def = Deformador(avatar)
+        val vv = avatar.vertices.size / 2
+        bP = bufF(2 * vv)
+        bUv = bufF(2 * vv).also { it.cargar(avatar.uv) }
+        bAlfaCara = bufF(vv).also { it.cargar(avatar.alfaCara) }
+        bAlfaCabeza = bufF(vv).also { it.cargar(avatar.alfaCabeza) }
+        bTriCara = bufS(avatar.triCara.size).also { it.cargar(avatar.triCara) }
+        bTriCabeza = bufS(avatar.triCabeza.size).also { it.cargar(avatar.triCabeza) }
+        nTriCara = avatar.triCara.size
+        nTriCabeza = avatar.triCabeza.size
+        texParp = subirTextura(CapasSinIA.parpado(avatar.piel, avatar.pestana))
+      }
+      is AvatarPreparadoNativo.Simple -> {}
+    }
+    av = avatar
+    t0Base = null; t0Esc = null
+  }
+
+  private fun limpiar() {
+    if (glListo || dpy != EGL14.EGL_NO_DISPLAY) {
+      try { hacerActual(sPbuf) } catch (_: Throwable) {}
+    }
+    if (glListo) {
+      try {
+        liberarCamara()
+        liberarAvatarGl()
+        borrarTextura(texBoca); texBoca = 0
+        pOes?.let { GLES20.glDeleteProgram(it.id) }
+        pMalla?.let { GLES20.glDeleteProgram(it.id) }
+      } catch (_: Throwable) {}
+    } else {
+      stCam?.release(); surfCam?.release()
+    }
+    stCam = null; surfCam = null
+    pOes = null; pMalla = null; glListo = false
+    if (dpy != EGL14.EGL_NO_DISPLAY) {
+      EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+      actual = null
+      for (s in arrayOf(sPrev, sRec, sPbuf)) if (s != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(dpy, s)
+      sPrev = EGL14.EGL_NO_SURFACE; sRec = EGL14.EGL_NO_SURFACE; sPbuf = EGL14.EGL_NO_SURFACE
+      if (ctx != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(dpy, ctx)
+      ctx = EGL14.EGL_NO_CONTEXT
+      EGL14.eglReleaseThread()
+      EGL14.eglTerminate(dpy)
+      dpy = EGL14.EGL_NO_DISPLAY
+    }
+    objPrev = null; objRec = null; alPintar = null
+  }
+
+  // ---------------------------------------------------------------- un fotograma
+
+  private fun pintarFrame(st: SurfaceTexture) {
+    if (!glListo) return
+    try {
+      asegurarContexto()
+      st.updateTexImage()
+      st.getTransformMatrix(matSt)
+      calcularLogico()
+      calcularMatriz()
+      calcularPlan()
+
+      if (sPrev != EGL14.EGL_NO_SURFACE && hacerActual(sPrev)) {
+        var w = consultar(sPrev, EGL14.EGL_WIDTH); var hh = consultar(sPrev, EGL14.EGL_HEIGHT)
+        if (w <= 0) w = prevAncho
+        if (hh <= 0) hh = prevAlto
+        if (w > 0 && hh > 0) {
+          dibujarEscena(w, hh, frontal)
+          if (!EGL14.eglSwapBuffers(dpy, sPrev)) soltarSiMuerta(true)
+        }
+      }
+      if (sRec != EGL14.EGL_NO_SURFACE && hacerActual(sRec)) {
+        dibujarEscena(ANCHO_SALIDA, ALTO_SALIDA, recEspejar)
+        val pts = System.nanoTime()
+        EGLExt.eglPresentationTimeANDROID(dpy, sRec, pts)
+        if (EGL14.eglSwapBuffers(dpy, sRec)) alPintar?.invoke(pts) else soltarSiMuerta(false)
+      }
+      contarFps()
+    } catch (t: Throwable) {
+      if (!errorDeFotogramaAvisado) {
+        errorDeFotogramaAvisado = true
+        fallo(t)
+      }
+    }
+  }
+
+  private fun consultar(s: EGLSurface, que: Int): Int {
+    dim[0] = 0
+    EGL14.eglQuerySurface(dpy, s, que, dim, 0)
+    return dim[0]
+  }
+
+  /** Si un swap falla porque la superficie ya no existe (vista destruida), se descarta sin tumbar el motor. */
+  private fun soltarSiMuerta(vistaPrevia: Boolean) {
+    val e = EGL14.eglGetError()
+    if (e == EGL14.EGL_BAD_SURFACE || e == EGL14.EGL_BAD_NATIVE_WINDOW) {
+      if (vistaPrevia) { destruir(sPrev); sPrev = EGL14.EGL_NO_SURFACE; objPrev = null }
+      else { destruir(sRec); sRec = EGL14.EGL_NO_SURFACE; objRec = null }
+    } else if (e == EGL14.EGL_CONTEXT_LOST) {
+      throw ErrorAvatar(CodigoError.NO_SOPORTADO, "egl context lost")
+    }
+  }
+
+  private fun contarFps() {
+    cuadros++
+    val ahora = System.nanoTime()
+    val dt = ahora - tFps
+    if (dt >= 1_000_000_000L) {
+      fpsMedido = cuadros * 1e9f / dt
+      cuadros = 0
+      tFps = ahora
+    }
+  }
+
+  /** Tamaño lógico = fotograma derecho de la detección; si aún no hay, el buffer de la cámara girado. */
+  private fun calcularLogico() {
+    val e = estado.get()
+    val par = (((rotacion % 360) + 360) % 360) / 90 % 2 == 0
+    val rw = if (par) bufAncho else bufAlto
+    val rh = if (par) bufAlto else bufAncho
+    if (e != null && e.ancho > 0 && e.alto > 0) { lw = e.ancho; lh = e.alto }
+    else if (rw > 0 && rh > 0) { lw = rw; lh = rh }
+    else { lw = ANCHO_SALIDA; lh = ALTO_SALIDA }
+    if (lw != lwFondo || lh != lhFondo) {
+      lwFondo = lw; lhFondo = lh
+      fondoArr[0] = 0f; fondoArr[1] = 0f
+      fondoArr[2] = lw.toFloat(); fondoArr[3] = 0f
+      fondoArr[4] = 0f; fondoArr[5] = lh.toFloat()
+      fondoArr[6] = lw.toFloat(); fondoArr[7] = lh.toFloat()
+      bFondo.cargar(fondoArr)
+    }
+  }
+
+  /**
+   * u_matTex = SurfaceTexture.getTransformMatrix() ∘ giro(−rotación) ∘ recorte center-crop, en coordenadas 2D:
+   * (u, v) del cuadro de salida (v hacia abajo) → v hacia arriba → giro antihorario `rotacion` alrededor de 0,5
+   * (deshace el giro horario que pide CameraX) → matriz del SurfaceTexture.
+   */
+  private fun calcularMatriz() {
+    val k = (((rotacion % 360) + 360) % 360) / 90
+    val par = k % 2 == 0
+    val rw = (if (par) bufAncho else bufAlto).toFloat()
+    val rh = (if (par) bufAlto else bufAncho).toFloat()
+    var fx = 1f; var fy = 1f
+    if (rw > 0f && rh > 0f) {
+      val ar = rw / rh
+      val al = lw.toFloat() / lh.toFloat()
+      if (ar > al) fx = al / ar else fy = ar / al
+    }
+    val co = when (k) { 0 -> 1f; 2 -> -1f; else -> 0f }
+    val si = when (k) { 1 -> 1f; 3 -> -1f; else -> 0f }
+    // A1: recorte y paso a «v hacia arriba»
+    val a1 = fx; val b1 = 0f; val x1 = 0.5f - 0.5f * fx
+    val c1 = 0f; val d1 = -fy; val y1 = 0.5f + 0.5f * fy
+    // A2: giro antihorario alrededor del centro
+    val a2 = co; val b2 = -si; val x2 = 0.5f - 0.5f * co + 0.5f * si
+    val c2 = si; val d2 = co; val y2 = 0.5f - 0.5f * si - 0.5f * co
+    // B = A2 ∘ A1
+    val ba = a2 * a1 + b2 * c1; val bb = a2 * b1 + b2 * d1; val bx = a2 * x1 + b2 * y1 + x2
+    val bc = c2 * a1 + d2 * c1; val bd = c2 * b1 + d2 * d1; val by = c2 * x1 + d2 * y1 + y2
+    // A3: matriz del SurfaceTexture (columna mayor)
+    val a3 = matSt[0]; val b3 = matSt[4]; val x3 = matSt[12]
+    val c3 = matSt[1]; val d3 = matSt[5]; val y3 = matSt[13]
+    // C = A3 ∘ B
+    val m = matTex
+    java.util.Arrays.fill(m, 0f)
+    m[0] = a3 * ba + b3 * bc; m[4] = a3 * bb + b3 * bd; m[12] = a3 * bx + b3 * by + x3
+    m[1] = c3 * ba + d3 * bc; m[5] = c3 * bb + d3 * bd; m[13] = c3 * bx + d3 * by + y3
+    m[10] = 1f; m[15] = 1f
+  }
+
+  // ---------------------------------------------------------------- avatar: qué pintar
+
+  private fun calcularPlan() {
+    plan = PLAN_NADA
+    val a = av ?: return
+    if (texAv == 0) return
+    val e = estado.get() ?: return
+    val U = e.puntos ?: return
+    if (e.sinCara > 8 || modo == ModoAvatar.OFF) return
+    if (e.generacion != generacion) { generacion = e.generacion; t0Base = null; t0Esc = null }
+    planCara = modo == ModoAvatar.CARA
+    val bs = e.blendshapes
+    when (a) {
+      is AvatarPreparadoNativo.Malla -> {
+        val Nu = e.neutros ?: return
+        val d = def ?: return
+        val bp = bP ?: return
+        var base = t0Base
+        if (base == null) { base = ajustar(a.vertices, Nu, Geometria.RIGIDOS); t0Base = base; t0Esc = null }
+        val esc = escala
+        var t0 = t0Esc
+        if (t0 == null || esc != t0Escala) {
+          var cx = 0.0; var cy = 0.0
+          for (k in Geometria.RIGIDOS) { cx += Nu[2 * k]; cy += Nu[2 * k + 1] }
+          cx /= Geometria.RIGIDOS.size; cy /= Geometria.RIGIDOS.size
+          t0 = escalarAlrededor(base, esc.toDouble(), cx, cy)
+          t0Esc = t0; t0Escala = esc
+        }
+        d.deformar(
+          U, Nu, t0,
+          cierreDeOjo(bs["eyeBlinkRight"] ?: 0f), cierreDeOjo(bs["eyeBlinkLeft"] ?: 0f),
+          e.guinada, intensidad,
+        )
+        bp.cargar(d.P)
+        bBoca.cargar(d.bocaPos)
+        bParp[0].cargar(d.parpadoPos[0])
+        bParp[1].cargar(d.parpadoPos[1])
+        plan = PLAN_MALLA
+      }
+      is AvatarPreparadoNativo.Simple -> {
+        calcularSimple(a, U, bs, e.guinada)
+        plan = PLAN_SIMPLE
+      }
+    }
+  }
+
+  /** Modo simple: port de pintarSimple() — el avatar entero como recorte que sigue la cara, con apertura de boca. */
+  private fun calcularSimple(a: AvatarPreparadoNativo.Simple, U: FloatArray, bs: Map<String, Float>, guinada: Float) {
+    var sumX = 0.0; var sumY = 0.0
+    for (k in Geometria.OVALO) { sumX += U[2 * k]; sumY += U[2 * k + 1] }
+    val cx = sumX / Geometria.OVALO.size
+    val cy = sumY / Geometria.OVALO.size
+    val anchoCara = hypot((U[2 * 454] - U[2 * 234]).toDouble(), (U[2 * 454 + 1] - U[2 * 234 + 1]).toDouble())
+    val ang = atan2((U[2 * 263 + 1] - U[2 * 33 + 1]).toDouble(), (U[2 * 263] - U[2 * 33]).toDouble())
+    val sx = 0.8 + 0.2 * cos(guinada * PI / 180.0)
+    val w = anchoCara * (if (planCara) 1.2 else 1.75) * escala
+    val hh = w * a.alto / a.ancho
+    val m = a.bocaY.toDouble()
+    val baja = remap((bs["jawOpen"] ?: 0f).toDouble(), 0.04, 0.6) * hh * 0.13
+    val co = cos(ang)
+    val si = sin(ang)
+    val yb = (m - 0.5) * hh
+
+    planBoca = baja > 1.0
+    if (planBoca) {
+      cuadrilatero(qBoca, cx, cy, sx, co, si, -0.2 * w, yb - 0.012 * hh, 0.2 * w, yb + baja + 0.012 * hh)
+      bQBoca.cargar(qBoca)
+    }
+    cuadrilatero(qSup, cx, cy, sx, co, si, -w / 2, -hh / 2, w / 2, yb)
+    cuadrilatero(qInf, cx, cy, sx, co, si, -w / 2, yb + baja, w / 2, hh / 2 + baja)
+    val mf = m.toFloat()
+    uvSup[0] = 0f; uvSup[1] = 0f; uvSup[2] = 1f; uvSup[3] = 0f; uvSup[4] = 0f; uvSup[5] = mf; uvSup[6] = 1f; uvSup[7] = mf
+    uvInf[0] = 0f; uvInf[1] = mf; uvInf[2] = 1f; uvInf[3] = mf; uvInf[4] = 0f; uvInf[5] = 1f; uvInf[6] = 1f; uvInf[7] = 1f
+    bQSup.cargar(qSup); bQInf.cargar(qInf); bUvSup.cargar(uvSup); bUvInf.cargar(uvInf)
+    planOvalo = a.recorteOvalo
+  }
+
+  /**
+   * quad() de pintarSimple: tr(x, y) = [cx + (x·sx)·cos − y·sin, cy + (x·sx)·sin + y·cos] en las esquinas
+   * sup-izq, sup-der, inf-izq, inf-der.
+   */
+  private fun cuadrilatero(
+    q: FloatArray, cx: Double, cy: Double, sx: Double, co: Double, si: Double,
+    x0: Double, y0: Double, x1: Double, y1: Double,
+  ) {
+    q[0] = (cx + (x0 * sx) * co - y0 * si).toFloat(); q[1] = (cy + (x0 * sx) * si + y0 * co).toFloat()
+    q[2] = (cx + (x1 * sx) * co - y0 * si).toFloat(); q[3] = (cy + (x1 * sx) * si + y0 * co).toFloat()
+    q[4] = (cx + (x0 * sx) * co - y1 * si).toFloat(); q[5] = (cy + (x0 * sx) * si + y1 * co).toFloat()
+    q[6] = (cx + (x1 * sx) * co - y1 * si).toFloat(); q[7] = (cy + (x1 * sx) * si + y1 * co).toFloat()
+  }
+
+  // ---------------------------------------------------------------- dibujo
+
+  /** Pinta la escena (fondo + avatar) en la superficie actual de tamaño vw×vh con center-crop del cuadro lógico. */
+  private fun dibujarEscena(vw: Int, vh: Int, espejo: Boolean) {
+    val oes = pOes ?: return
+    val mal = pMalla ?: return
+    val esc = max(vw.toFloat() / lw, vh.toFloat() / lh)
+    val pw = (lw * esc).roundToInt()
+    val ph = (lh * esc).roundToInt()
+    GLES20.glViewport((vw - pw) / 2, (vh - ph) / 2, pw, ph)
+    GLES20.glClearColor(0f, 0f, 0f, 1f)
+    GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+    val signo = if (espejo) -1f else 1f
+
+    // 1) fondo: cámara
+    GLES20.glUseProgram(oes.id)
+    GLES20.glUniform2f(oes.res, lw.toFloat(), lh.toFloat())
+    GLES20.glUniform1f(oes.espejo, signo)
+    GLES20.glUniform1i(oes.tex, 0)
+    GLES20.glUniformMatrix4fv(oes.matTex, 1, false, matTex, 0)
+    GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texOes)
+    trazar(bFondo, bQuadUv, bUnos, bQuadIdx, 6)
+
+    if (plan == PLAN_NADA) return
+
+    // 2) avatar
+    GLES20.glUseProgram(mal.id)
+    GLES20.glUniform2f(mal.res, lw.toFloat(), lh.toFloat())
+    GLES20.glUniform1f(mal.espejo, signo)
+    GLES20.glUniform1i(mal.tex, 0)
+    GLES20.glUniform2f(mal.texPx, texW.toFloat(), texH.toFloat())
+    if (plan == PLAN_MALLA) {
+      val d = def ?: return
+      // interior de la boca, debajo
+      capa(texBoca, bBoca, bUvBoca, bUnos, idxBoca, 3 * Geometria.BOCA_INT.size, 1f, false)
+      // el avatar deformado
+      if (planCara) capa(texAv, bP!!, bUv!!, bAlfaCara!!, bTriCara!!, nTriCara, 1f, false)
+      else capa(texAv, bP!!, bUv!!, bAlfaCabeza!!, bTriCabeza!!, nTriCabeza, 1f, false)
+      // párpados cerrados, encima
+      for (i in 0..1) {
+        val a = d.parpadoAlfa[i]
+        if (a < 0.01f) continue
+        capa(texParp, bParp[i], bUvParp, bUnos, idxParp, 3 * Geometria.CONTORNO_DER.size, a, false)
+      }
+    } else {
+      if (planBoca) capa(texBoca, bQBoca, bQuadUv, bUnos, bQuadIdx, 6, 1f, false)
+      capa(texAv, bQSup, bUvSup, bUnos, bQuadIdx, 6, 1f, planOvalo)
+      capa(texAv, bQInf, bUvInf, bUnos, bQuadIdx, 6, 1f, planOvalo)
+    }
+  }
+
+  private fun capa(tex: Int, pos: FloatBuffer, uv: FloatBuffer, alfa: FloatBuffer, idx: ShortBuffer, n: Int, alfaGlobal: Float, ovalo: Boolean) {
+    val mal = pMalla ?: return
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex)
+    GLES20.glUniform1f(mal.alfa, alfaGlobal)
+    GLES20.glUniform1f(mal.ovalo, if (ovalo) 1f else 0f)
+    trazar(pos, uv, alfa, idx, n)
+  }
+
+  private fun trazar(pos: FloatBuffer, uv: FloatBuffer, alfa: FloatBuffer, idx: ShortBuffer, n: Int) {
+    GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, pos)
+    GLES20.glVertexAttribPointer(1, 2, GLES20.GL_FLOAT, false, 0, uv)
+    GLES20.glVertexAttribPointer(2, 1, GLES20.GL_FLOAT, false, 0, alfa)
+    GLES20.glDrawElements(GLES20.GL_TRIANGLES, n, GLES20.GL_UNSIGNED_SHORT, idx)
+  }
+
+  // ---------------------------------------------------------------- utilidades de búferes
+
+  private fun bufF(n: Int): FloatBuffer = ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+  private fun bufS(n: Int): ShortBuffer = ByteBuffer.allocateDirect(n * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+
+  private fun FloatBuffer.cargar(src: FloatArray) { clear(); put(src, 0, src.size); position(0) }
+  private fun ShortBuffer.cargar(src: ShortArray) { clear(); put(src, 0, src.size); position(0) }
+
+  // ---------------------------------------------------------------- arranque (al final: todo lo de arriba ya existe)
+
+  init {
+    enGL { iniciarEgl() }
+  }
+
+  private companion object {
+    const val TAG = "AvatarGL"
+    const val EGL_RECORDABLE_ANDROID = 0x3142
+    const val ESPERA_MS = 1500L
+    const val PLAN_NADA = 0
+    const val PLAN_MALLA = 1
+    const val PLAN_SIMPLE = 2
+  }
+}
