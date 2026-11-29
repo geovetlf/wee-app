@@ -105,7 +105,7 @@ export const esV2 = {
       idiomasSinUsuarios: '{{n}} de los {{total}} idiomas de la app todavía no los usa nadie',
     },
     cuentas: {
-      placeholder: '0084 3217 50·00 · @usuario · uid',
+      titulo: 'Buscar cuenta', placeholder: '0084 3217 50·00 · @usuario · uid',
       descripcionV2: 'Una cuenta por su número, su uid o una de sus caras. Cada consulta queda registrada con quién la hizo.',
       buscar: 'Buscar', buscarEtiqueta: 'Número de cuenta, @usuario o uid',
       buscarAyuda: 'Número de 12 dígitos (0084 3217 50·00) o el antiguo de 9; @usuario para una cara; o el uid de la cuenta.',
@@ -294,7 +294,7 @@ export const enV2: Paridad<typeof esV2> = {
       idiomasSinUsuarios: '{{n}} of the {{total}} app languages are not used by anyone yet',
     },
     cuentas: {
-      placeholder: '0084 3217 50·00 · @username · uid',
+      titulo: 'Find account', placeholder: '0084 3217 50·00 · @username · uid',
       descripcionV2: 'An account by its number, its uid or one of its faces. Every lookup is recorded with who made it.',
       buscar: 'Search', buscarEtiqueta: 'Account number, @username or uid',
       buscarAyuda: '12-digit number (0084 3217 50·00) or the old 9-digit one; @username for a face; or the account uid.',

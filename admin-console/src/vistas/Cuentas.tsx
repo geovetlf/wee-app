@@ -90,7 +90,7 @@ const FichaDeCuenta = ({ consulta }: { consulta: Extract<Consulta, { tipo: 'cuen
             )}
           </ul>
           <dl className="datos">
-            <div className="dato"><dt>{t('admin.cuentas.estado')}</dt><dd>{c.estado ?? '—'}</dd></div>
+            <div className="dato"><dt>{t('admin.cuentas.estado')}</dt><dd>{c.estado && ['ACTIVE', 'SUSPENDED', 'CLOSED'].includes(c.estado) ? t(`admin.cuentas.estados.${c.estado}`) : c.estado ?? '—'}</dd></div>
             <div className="dato"><dt>{t('admin.cuentas.creada')}</dt><dd>{fecha(c.creada)}</dd></div>
             {c.acceso && <>
               <div className="dato"><dt>{t('admin.cuentas.acceso')}</dt><dd>{c.acceso.deshabilitado ? t('admin.cuentas.deshabilitada') : t('admin.cuentas.habilitada')}</dd></div>

@@ -215,8 +215,11 @@
   .volver { display: inline-flex; }
 }
 @media (max-width: 30rem) {
-  .cifras.c4, .cifras.c3 { grid-template-columns: minmax(0, 1fr); }
-  .cifra-valor { font-size: 1.5rem; }
+  /* En el móvil las cifras van de dos en dos y más compactas: lo importante (la cola, el caso) tiene que verse antes. */
+  .cifras.c4, .cifras.c3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .cifra { padding: .75rem; }
+  .cifra-valor { font-size: 1.25rem; }
+  .cifra-contexto { font-size: .75rem; }
   .reparto li { grid-template-columns: minmax(0, 1fr) auto; }
   .reparto-barra { grid-column: 1 / -1; grid-row: 2; }
   .entidad { grid-template-columns: minmax(0, 1fr); gap: .125rem; }
