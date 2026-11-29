@@ -24,4 +24,10 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errBusy: 'Já está a gravar.',
   errUnsupported: 'Este telemóvel não pode gravar com avatar.',
   errGeneric: 'Ocorreu um problema com a câmara. Tenta outra vez.',
+  testTitle: 'Teste do avatar em direto',
+  testOpen: 'Abrir a câmara com avatar',
+  testPreparing: 'A preparar o teu avatar…',
+  testNoAvatar: 'O teu perfil não tem imagem de avatar',
+  testUnavailable: 'Este dispositivo não tem o avatar em direto',
+  testResult: 'Vídeo: {{segundos}} s',
 };

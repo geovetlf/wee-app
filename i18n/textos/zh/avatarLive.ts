@@ -24,4 +24,10 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errBusy: '正在录制中。',
   errUnsupported: '这部手机不能用头像录制。',
   errGeneric: '相机出了点问题，请重试。',
+  testTitle: '实时头像测试',
+  testOpen: '打开带头像的相机',
+  testPreparing: '正在准备你的头像…',
+  testNoAvatar: '你的个人资料没有头像图片',
+  testUnavailable: '此设备不支持实时头像',
+  testResult: '视频：{{segundos}} 秒',
 };

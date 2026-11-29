@@ -233,6 +233,8 @@ const linking: any = {
       } } : {}),
       /* Con la puerta de «Crear mundo 3D» cerrada, tampoco tiene enlace. Ni la foto (es local) ni las palabras de la persona viajan en la dirección. */
       ...(MUNDO_3D_EN_LA_APP ? { Mundo3D: { path: 'studio/mundo-3d', stringify: { imageUri: nuncaEnLaUrl, descripcion: nuncaEnLaUrl } } } : {}),
+      /* Solo en desarrollo: en producción no hay ni ruta ni enlace. */
+      ...(__DEV__ ? { PruebaAvatarEnVivo: 'prueba-avatar' } : {}),
       Design: 'design',
       PostDetail: {
         path: 'post/:postId',

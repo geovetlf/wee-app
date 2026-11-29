@@ -24,4 +24,10 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errBusy: 'Zaten kayıt yapılıyor.',
   errUnsupported: 'Bu telefon avatarla kayıt yapamıyor.',
   errGeneric: 'Kamerayla ilgili bir sorun oldu. Tekrar dene.',
+  testTitle: 'Canlı avatar testi',
+  testOpen: 'Kamerayı avatarla aç',
+  testPreparing: 'Avatarın hazırlanıyor…',
+  testNoAvatar: 'Profilinde avatar görseli yok',
+  testUnavailable: 'Bu cihazda canlı avatar yok',
+  testResult: 'Video: {{segundos}} sn',
 };

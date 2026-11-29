@@ -27,4 +27,10 @@ export const avatarLive = {
   errBusy: 'Ya se está grabando.',
   errUnsupported: 'Este teléfono no puede grabar con avatar.',
   errGeneric: 'Algo salió mal con la cámara. Inténtalo de nuevo.',
+  testTitle: 'Prueba del avatar en vivo',
+  testOpen: 'Abrir la cámara con avatar',
+  testPreparing: 'Preparando tu avatar…',
+  testNoAvatar: 'Tu perfil no tiene imagen de avatar',
+  testUnavailable: 'Este dispositivo no tiene el avatar en vivo',
+  testResult: 'Video: {{segundos}} s',
 };

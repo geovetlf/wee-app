@@ -24,4 +24,10 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errBusy: '이미 녹화 중이에요.',
   errUnsupported: '이 휴대폰은 아바타로 녹화할 수 없어요.',
   errGeneric: '카메라에 문제가 생겼어요. 다시 시도해 주세요.',
+  testTitle: '실시간 아바타 테스트',
+  testOpen: '아바타로 카메라 열기',
+  testPreparing: '아바타를 준비하는 중…',
+  testNoAvatar: '프로필에 아바타 이미지가 없어요',
+  testUnavailable: '이 기기에서는 실시간 아바타를 쓸 수 없어요',
+  testResult: '영상: {{segundos}}초',
 };

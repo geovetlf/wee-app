@@ -24,4 +24,10 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errBusy: 'रिकॉर्डिंग पहले से चल रही है।',
   errUnsupported: 'यह फ़ोन अवतार के साथ रिकॉर्ड नहीं कर सकता।',
   errGeneric: 'कैमरे में कुछ गड़बड़ हो गई। फिर से कोशिश करें।',
+  testTitle: 'लाइव अवतार का परीक्षण',
+  testOpen: 'अवतार के साथ कैमरा खोलें',
+  testPreparing: 'आपका अवतार तैयार हो रहा है…',
+  testNoAvatar: 'आपकी प्रोफ़ाइल में अवतार की छवि नहीं है',
+  testUnavailable: 'इस डिवाइस में लाइव अवतार नहीं है',
+  testResult: 'वीडियो: {{segundos}} सेकंड',
 };

@@ -24,4 +24,10 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errBusy: 'Det spelas redan in.',
   errUnsupported: 'Den här telefonen kan inte spela in med avatar.',
   errGeneric: 'Något gick fel med kameran. Försök igen.',
+  testTitle: 'Test av live-avataren',
+  testOpen: 'Öppna kameran med avatar',
+  testPreparing: 'Förbereder din avatar …',
+  testNoAvatar: 'Din profil har ingen avatarbild',
+  testUnavailable: 'Den här enheten har inte live-avataren',
+  testResult: 'Video: {{segundos}} s',
 };

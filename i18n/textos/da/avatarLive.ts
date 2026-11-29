@@ -24,4 +24,10 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errBusy: 'Der optages allerede.',
   errUnsupported: 'Denne telefon kan ikke optage med en avatar.',
   errGeneric: 'Noget gik galt med kameraet. Prøv igen.',
+  testTitle: 'Test af live-avataren',
+  testOpen: 'Åbn kameraet med avatar',
+  testPreparing: 'Forbereder din avatar …',
+  testNoAvatar: 'Din profil har intet avatarbillede',
+  testUnavailable: 'Denne enhed har ikke live-avataren',
+  testResult: 'Video: {{segundos}} sek.',
 };

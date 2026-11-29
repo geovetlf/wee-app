@@ -24,4 +24,10 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errBusy: 'Запись уже идёт.',
   errUnsupported: 'Этот телефон не может записывать с аватаром.',
   errGeneric: 'С камерой что-то пошло не так. Попробуй ещё раз.',
+  testTitle: 'Проверка живого аватара',
+  testOpen: 'Открыть камеру с аватаром',
+  testPreparing: 'Готовим твой аватар…',
+  testNoAvatar: 'В твоём профиле нет изображения аватара',
+  testUnavailable: 'На этом устройстве нет живого аватара',
+  testResult: 'Видео: {{segundos}} с',
 };

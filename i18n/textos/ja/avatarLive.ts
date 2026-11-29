@@ -24,4 +24,10 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errBusy: 'すでに録画中です。',
   errUnsupported: 'このスマートフォンではアバターで録画できません。',
   errGeneric: 'カメラで問題が発生しました。もう一度お試しください。',
+  testTitle: 'ライブアバターのテスト',
+  testOpen: 'アバター付きでカメラを開く',
+  testPreparing: 'アバターを準備中…',
+  testNoAvatar: 'プロフィールにアバター画像がありません',
+  testUnavailable: 'このデバイスはライブアバターに対応していません',
+  testResult: '動画：{{segundos}} 秒',
 };

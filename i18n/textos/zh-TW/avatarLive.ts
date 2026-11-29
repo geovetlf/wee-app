@@ -24,4 +24,10 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errBusy: '正在錄製中。',
   errUnsupported: '這支手機無法用頭像錄製。',
   errGeneric: '相機發生問題，請再試一次。',
+  testTitle: '即時頭像測試',
+  testOpen: '開啟帶頭像的相機',
+  testPreparing: '正在準備你的頭像…',
+  testNoAvatar: '你的個人檔案沒有頭像圖片',
+  testUnavailable: '此裝置不支援即時頭像',
+  testResult: '影片：{{segundos}} 秒',
 };

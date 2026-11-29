@@ -24,4 +24,10 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errBusy: 'Si sta già registrando.',
   errUnsupported: 'Questo telefono non può registrare con un avatar.',
   errGeneric: 'Qualcosa è andato storto con la fotocamera. Riprova.',
+  testTitle: 'Prova dell’avatar dal vivo',
+  testOpen: 'Apri la fotocamera con l’avatar',
+  testPreparing: 'Preparazione del tuo avatar…',
+  testNoAvatar: 'Il tuo profilo non ha un’immagine avatar',
+  testUnavailable: 'Questo dispositivo non supporta l’avatar dal vivo',
+  testResult: 'Video: {{segundos}} s',
 };
