@@ -92,6 +92,18 @@ const mundo = async (saldos = {}) => {
   llamadas = 0; fallarProximas = 0;
 };
 const txDe = (uid) => base.de('creditTransactions').filter((t) => t.userId === uid);
+/*
+ * REGLA DEL DOBLE (decisiones del dueño, 2026-11-28 y 2026-11-29): el bloque de doce respuestas ya no vale 1 Credit fijo,
+ * vale la regla sobre lo que cuestan esas doce respuestas (coste estimado de la que cierra × 12 × 2) con el catálogo de
+ * `ai_brain` de suelo (9); y la búsqueda con fuentes, 5 (antes 3). Como el coste estimado crece con el historial, un bloque
+ * puede valer 9 o 10 según la conversación: se exige que sea un entero ≥ el suelo y que el saldo cuadre EXACTO con lo cobrado.
+ */
+const { CREDIT_COSTS } = lib('credits/creditCosts.js');
+const SUELO_DEL_BLOQUE = CREDIT_COSTS.ai_brain;
+const BUSQUEDA = CREDIT_COSTS.ai_search;
+const esBloque = (n) => Number.isInteger(n) && n >= SUELO_DEL_BLOQUE;
+const cobradoDe = (uid) => usosDe(uid).filter((t) => t.status !== 'REFUNDED').reduce((s, t) => s - t.amount, 0);
+const cuadra = (uid, inicial = 240) => saldoDe(base, uid) === inicial - cobradoDe(uid);
 const usosDe = (uid) => txDe(uid).filter((t) => t.type === 'usage');
 const devolucionesDe = (uid) => txDe(uid).filter((t) => t.type === 'refund');
 const contador = (uid) => base.leer(`brainUsage/${uid}`) || {};
@@ -119,7 +131,7 @@ async function control() {
   const chat = await hastaOnce(ANA, 'ctl');
   exigir(await intento(() => enviar(ANA, { message: 'ctl 12', messageId: 'ctl_12', chatId: chat })), 'ctl 12');
   const f = foto(ANA);
-  check('C0', '12 respuestas distintas: 1 cobro de 1, saldo 240→239, bloque 0, 12 llamadas', f.cobros.length === 1 && f.saldo === 239 && f.bloque === 0 && f.totales === 12 && llamadas === 12, { ...f, llamadas });
+  check('C0', '12 respuestas distintas: 1 cobro del bloque (≥ 9), el saldo baja exactamente eso, bloque 0, 12 llamadas', f.cobros.length === 1 && esBloque(cobradoDe(ANA)) && cuadra(ANA) && f.bloque === 0 && f.totales === 12 && llamadas === 12, { ...f, llamadas });
 }
 
 /* ── 1 · misma cuenta, mismo messageId, conversaciones diferentes (F-01) ────── */
@@ -131,7 +143,7 @@ async function caso1() {
   const f = foto(ANA);
   decir('  1a:', JSON.stringify(f), '· llamadas', llamadas);
   check('1a', '24 respuestas en 24 conversaciones con el mismo id cuentan 24', f.totales === 24 && f.registros === 24, f);
-  check('1a', 'y cobran 2 bloques: 2 asientos, saldo 240→238', f.cobros.length === 2 && f.saldo === 238, f);
+  check('1a', 'y cobran 2 bloques: 2 asientos, cada uno ≥ el suelo, y el saldo baja exactamente eso', f.cobros.length === 2 && usosDe(ANA).every((t) => esBloque(-t.amount)) && cuadra(ANA), f);
   check('1a', 'cada conversación es una operación distinta (24 requestId distintos posibles; los 2 cobrados son distintos)', new Set(f.cobros.map((c) => c.split(':')[0])).size === 2);
   check('1a', '24 llamadas al modelo = 24 respuestas entregadas, ninguna gratis', llamadas === 24 && rs.every((r) => !r.duplicate));
 
@@ -144,10 +156,10 @@ async function caso1() {
   for (let i = 1; i <= 13; i++) reusos.push(exigir(await intento(() => enviar(ANA, { message: `nueva ${i}`, messageId: 'reuso_cobrado_12' })), `1b reuso #${i}`));
   const f2 = foto(ANA);
   decir('  1b tras la 12ª:', JSON.stringify(trasCobro), '· tras 13 reusos:', JSON.stringify(f2));
-  check('1b', 'la 12ª cobró 1', trasCobro.cobros.length === 1 && r12.credits === 1, trasCobro.cobros);
+  check('1b', 'la 12ª cobró el bloque', trasCobro.cobros.length === 1 && esBloque(r12.credits), trasCobro.cobros);
   check('1b', 'reutilizar el id de la cobrada en 13 conversaciones nuevas cuenta 13 (totales 25)', f2.totales === 25, f2);
-  check('1b', 'y cobra otro bloque: 2 asientos, saldo 239→238', f2.cobros.length === 2 && f2.saldo === 238, f2);
-  check('1b', 'ninguna de las 13 devolvió un asiento ajeno como «ya pagado» con credits 0 en la que cierra bloque', reusos.filter((r) => r.credits === 1).length === 1, reusos.map((r) => r.credits));
+  check('1b', 'y cobra otro bloque: 2 asientos, y el saldo baja exactamente lo cobrado', f2.cobros.length === 2 && usosDe(ANA).every((t) => esBloque(-t.amount)) && cuadra(ANA), f2);
+  check('1b', 'ninguna de las 13 devolvió un asiento ajeno como «ya pagado» con credits 0 en la que cierra bloque', reusos.filter((r) => r.credits > 0).length === 1 && reusos.filter((r) => esBloque(r.credits)).length === 1, reusos.map((r) => r.credits));
 }
 
 /* ── 2 · dos cuentas, mismo messageId (F-01b) ───────────────────────────────── */
@@ -163,7 +175,7 @@ async function caso2() {
   const ll = llamadas;
   const b12 = await intento(() => enviar(BEA, { message: 'b 12', messageId: 'compartido_cobro_12', chatId: cb }));
   decir('  2b A:', JSON.stringify(foto(ANA)), '· B:', JSON.stringify(foto(BEA)), '· respuesta B:', JSON.stringify(b12.ok ? { credits: b12.v.credits } : b12.e));
-  check('2b', 'la 12ª de B con el id cobrado de A se atiende y se le cobra a B', b12.ok && b12.v.credits === 1 && foto(BEA).cobros.length === 1 && foto(BEA).saldo === 239, b12.ok ? foto(BEA) : b12.e);
+  check('2b', 'la 12ª de B con el id cobrado de A se atiende y se le cobra a B', b12.ok && esBloque(b12.v.credits) && foto(BEA).cobros.length === 1 && cuadra(BEA) && cobradoDe(BEA) === b12.v.credits, b12.ok ? foto(BEA) : b12.e);
   check('2b', 'una sola llamada al modelo para B, y el cobro de A intacto', llamadas - ll === 1 && foto(ANA).cobros.length === 1 && foto(ANA).cobros[0].endsWith('COMPLETED'), foto(ANA).cobros);
   check('2b', 'los requestId de A y de B son distintos', foto(ANA).cobros[0].split(':')[0] !== foto(BEA).cobros[0]?.split(':')[0]);
 
@@ -171,7 +183,7 @@ async function caso2() {
   const as = exigir(await intento(() => enviar(ANA, { message: 'busca algo', messageId: 'compartido_busqueda', webSearch: true })), '2c A');
   const bs = await intento(() => enviar(BEA, { message: 'busca otra cosa', messageId: 'compartido_busqueda', webSearch: true }));
   decir('  2c A:', JSON.stringify(foto(ANA)), '· B:', JSON.stringify(foto(BEA)));
-  check('2c', 'la búsqueda de B con el mismo id se atiende y se le cobra a B (3 cada una)', as.credits === 3 && bs.ok && bs.v.credits === 3 && foto(BEA).saldo === 237 && foto(ANA).saldo === 237, bs.ok ? undefined : bs.e);
+  check('2c', 'la búsqueda de B con el mismo id se atiende y se le cobra a B (5 cada una)', as.credits === BUSQUEDA && BUSQUEDA === 5 && bs.ok && bs.v.credits === BUSQUEDA && foto(BEA).saldo === 235 && foto(ANA).saldo === 235, bs.ok ? undefined : bs.e);
 }
 
 /* ── 3 · repeticiones legítimas en la misma conversación ───────────────────── */
@@ -194,7 +206,7 @@ async function caso3() {
   const s1 = exigir(await intento(() => enviar(ANA, { message: 'busca', messageId: 'busqueda_rep', webSearch: true })), '3c');
   const fs1 = foto(ANA); const ls1 = llamadas;
   const s2 = exigir(await intento(() => enviar(ANA, { message: 'busca', messageId: 'busqueda_rep', webSearch: true, chatId: s1.chatId })), '3c bis');
-  check('3c', 'búsqueda repetida: duplicate, mismos credits (3), 1 solo cobro, sin llamada nueva', s2.duplicate && s2.credits === 3 && llamadas === ls1 && fs1.cobros.length === 1 && JSON.stringify(foto(ANA)) === JSON.stringify(fs1), foto(ANA));
+  check('3c', 'búsqueda repetida: duplicate, mismos credits (5), 1 solo cobro, sin llamada nueva', s2.duplicate && s2.credits === BUSQUEDA && llamadas === ls1 && fs1.cobros.length === 1 && JSON.stringify(foto(ANA)) === JSON.stringify(fs1), foto(ANA));
 }
 
 /* ── 4 · rechazos ANTES del proveedor ──────────────────────────────────────── */
@@ -267,7 +279,7 @@ async function caso6() {
   const par = await Promise.all([1, 2].map(() => intento(() => enviar(ANA, { message: 'busca a la vez', messageId: 'doble_s', webSearch: true, chatId: chatS }))));
   const fS = foto(ANA);
   decir('  6b:', JSON.stringify(par.map((r) => (r.ok ? { dup: r.v.duplicate, credits: r.v.credits } : r.e.motivo))), '· llamadas', llamadas, JSON.stringify(fS));
-  check('6b', 'búsqueda igual a la vez: 1 llamada, 1 cobro de 3, saldo 237, sin reembolso', llamadas === 1 && fS.cobros.length === 1 && fS.cobros[0].endsWith('COMPLETED') && fS.saldo === 237 && fS.devoluciones === 0, fS);
+  check('6b', 'búsqueda igual a la vez: 1 llamada, 1 cobro de 5, saldo 235, sin reembolso', llamadas === 1 && fS.cobros.length === 1 && fS.cobros[0].endsWith('COMPLETED') && fS.saldo === 235 && fS.devoluciones === 0, fS);
 
   /* 12 · dos operaciones distintas de la misma cuenta a la vez, rondando el 12. */
   await mundo();
@@ -275,14 +287,14 @@ async function caso6() {
   const [p, q] = await Promise.all(['msg_zA', 'msg_zB'].map((m) => intento(() => enviar(ANA, { message: m, messageId: m, chatId: c12 }))));
   const fE = foto(ANA);
   decir('  6c:', JSON.stringify([p, q].map((r) => (r.ok ? r.v.credits : r.e.motivo))), JSON.stringify(fE));
-  check('6c', 'dos mensajes distintos a la vez con 11 usadas: los dos responden, 1 solo cobro, totales 13, bloque 1', p.ok && q.ok && fE.cobros.length === 1 && fE.totales === 13 && fE.bloque === 1 && fE.saldo === 239, fE);
+  check('6c', 'dos mensajes distintos a la vez con 11 usadas: los dos responden, 1 solo cobro, totales 13, bloque 1', p.ok && q.ok && fE.cobros.length === 1 && fE.totales === 13 && fE.bloque === 1 && esBloque(cobradoDe(ANA)) && cuadra(ANA), fE);
 
   /* 13 · dos cuentas a la vez con el mismo id de cliente, las dos en su 12ª. */
   await mundo();
   const ca = await hastaOnce(ANA, 'fa'); const cb = await hastaOnce(BEA, 'fb');
   const [ra, rb] = await Promise.all([[ANA, ca], [BEA, cb]].map(([u, c]) => intento(() => enviar(u, { message: 'doce', messageId: 'mismo_12', chatId: c }))));
   decir('  6d A:', JSON.stringify(foto(ANA)), '· B:', JSON.stringify(foto(BEA)));
-  check('6d', 'dos cuentas a la vez con el mismo id: las dos atendidas y cobradas una vez cada una', ra.ok && rb.ok && foto(ANA).cobros.length === 1 && foto(BEA).cobros.length === 1 && foto(ANA).saldo === 239 && foto(BEA).saldo === 239, [ra.ok || ra.e, rb.ok || rb.e]);
+  check('6d', 'dos cuentas a la vez con el mismo id: las dos atendidas y cobradas una vez cada una', ra.ok && rb.ok && foto(ANA).cobros.length === 1 && foto(BEA).cobros.length === 1 && esBloque(cobradoDe(ANA)) && esBloque(cobradoDe(BEA)) && cuadra(ANA) && cuadra(BEA), [ra.ok || ra.e, rb.ok || rb.e]);
 }
 
 /* ── 7 · el reclamo: plazo, caída y propiedad ──────────────────────────────── */
@@ -387,7 +399,7 @@ async function caso8() {
   /* El dueño nuevo (cuando su reclamo vence porque, en esta simulación, no existe) retoma y cobra UNA vez. */
   base.docs.set(rZ, { ...base.leer(rZ), reclamadoHasta: Date.now() - 1 });
   const nuevo = await intento(() => enviar(ANA, { message: 'doce', messageId: 'm3_doce', chatId: cZ }));
-  check('8c', 'M-3: la recuperación sigue funcionando: el siguiente intento cuenta la 12ª y cobra exactamente 1', nuevo.ok && nuevo.v.credits === 1 && foto(ANA).cobros.length === 1 && foto(ANA).saldo === 239 && foto(ANA).totales === 12, foto(ANA));
+  check('8c', 'M-3: la recuperación sigue funcionando: el siguiente intento cuenta la 12ª y cobra exactamente un bloque', nuevo.ok && esBloque(nuevo.v.credits) && foto(ANA).cobros.length === 1 && cobradoDe(ANA) === nuevo.v.credits && cuadra(ANA) && foto(ANA).totales === 12, foto(ANA));
 
   /* M-3 · perder el reclamo DESPUÉS de contar: el zombi no deshace el apunte, el dueño nuevo lo reutiliza y cobra una vez. */
   await mundo();
@@ -400,7 +412,7 @@ async function caso8() {
   const fy = foto(ANA);
   check('8c', 'M-3: perder el reclamo tras contar: el zombi no cobra ni deshace (el apunte de la 12ª se queda)', !zb.ok && fy.totales === 12 && fy.cobros.length === 0, { r: zb.ok ? 'ok' : zb.e, fy });
   const zb2 = await intento(() => enviar(ANA, { message: 'doce', messageId: 'm3b_doce', chatId: cY }));
-  check('8c', 'M-3: el siguiente intento reutiliza el apunte (no cuenta otra vez) y cobra exactamente 1', zb2.ok && zb2.v.credits === 1 && foto(ANA).totales === 12 && foto(ANA).cobros.length === 1 && foto(ANA).saldo === 239, foto(ANA));
+  check('8c', 'M-3: el siguiente intento reutiliza el apunte (no cuenta otra vez) y cobra exactamente un bloque', zb2.ok && esBloque(zb2.v.credits) && foto(ANA).totales === 12 && foto(ANA).cobros.length === 1 && cobradoDe(ANA) === zb2.v.credits && cuadra(ANA), foto(ANA));
 
   /* M-3 · una búsqueda zombi que falla tras perder el reclamo NO reembolsa la reserva de la operación. */
   await mundo();
@@ -466,7 +478,7 @@ async function caso9() {
     const sol = await uso.soltarMensaje(db, R, rec.intento, 'fallido');
     base = original;
     check('9', 'recorrido completo (11 + la 12ª + búsqueda + fallo con compensación) y reclamar/renovar/soltar con la regla «lecturas antes que escrituras»: 0 violaciones',
-      lecturas.length === 0 && doce.ok && doce.v.credits === 1 && busq.ok && !falla.ok && rec.estado === 'reclamado' && ren && sol,
+      lecturas.length === 0 && doce.ok && esBloque(doce.v.credits) && busq.ok && !falla.ok && rec.estado === 'reclamado' && ren && sol,
       { violaciones: lecturas, doce: doce.ok || doce.e, busq: busq.ok || busq.e, falla: falla.ok || falla.e.motivo });
   } finally { base = original; }
 }

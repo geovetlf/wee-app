@@ -71,6 +71,15 @@ const uso = lib('creator/brainUsage.js');
 const { creditEngine } = lib('credits/creditEngine.js');
 const { ADAPTERS } = lib('engine/registry.js');
 const { ProviderError } = lib('engine/http.js');
+/*
+ * REGLA DEL DOBLE (decisiones del dueño, 2026-11-28 y 2026-11-29): el bloque de doce respuestas vale la regla sobre lo
+ * que cuestan esas doce (coste estimado de la que cierra × 12 × 2), con el catálogo de `ai_brain` de suelo (9) —antes 1
+ * Credit fijo—, y la búsqueda con fuentes vale 5 (antes 3). El coste estimado crece con el historial, así que un bloque
+ * puede valer 9 o 10: se exige un entero ≥ el suelo y que el saldo cuadre EXACTO con lo cobrado (`cobradoBrain`).
+ */
+const { CREDIT_COSTS } = lib('credits/creditCosts.js');
+const esBloque = (n) => Number.isInteger(n) && n >= CREDIT_COSTS.ai_brain;
+const TRAS_BUSQUEDA = 240 - CREDIT_COSTS.ai_search;
 if (typeof uso.operacionDeBrain !== 'function') { decir('BLOQUEADO: el compilado no trae A-02'); process.exit(2); }
 const reales = Object.entries(ADAPTERS).filter(([id, a]) => id !== 'mock' && a.isConfigured?.()).map(([id]) => id);
 if (reales.length) { decir('BLOQUEADO: proveedores reales configurados', reales.join(',')); process.exit(2); }
@@ -106,6 +115,8 @@ for (const id of ['deepseek', 'gemini']) {
  */
 const sesionDe = (uid) => ({ uid, token: { firebase: { sign_in_provider: 'password' } } });
 const enviar = (uid, data) => brain.brainChat.run({ auth: sesionDe(uid), data: { locale: 'es', ...data } });
+/* Lo que costaría el siguiente mensaje (el mismo cálculo que cobra): para dejar un saldo JUSTO del bloque (regla del doble). */
+const cotizar = (uid, data) => brain.brainQuote.run({ auth: sesionDe(uid), data: { locale: 'es', ...data } });
 const intento = async (fn) => { try { return { ok: true, v: await fn() }; } catch (e) { return { ok: false, e: { code: e.code, motivo: e.details?.code ?? e.code, message: String(e.message).slice(0, 120) } }; } };
 
 /* ══ MODO WORKER: una petición, soltada a una hora común ══════════════════════ */
@@ -178,7 +189,7 @@ async function invariantes(caso, uid, { permitirAutorizadas = false } = {}) {
   const reembPorOp = {}; for (const r of reemb) reembPorOp[r.requestId] = (reembPorOp[r.requestId] || 0) + 1;
   const autorizadas = t.filter((x) => x.type === 'usage' && x.status === 'AUTHORIZED').length;
   const f = { saldo: s, inicial: saldoInicial.get(uid), suma, totales: c.respuestasTotales ?? 0, registros: rs.length, cobradas,
-    cobrosBrain: usoBrain.map((x) => x.status), cobrosBusq: usoBusq.map((x) => x.status), reembolsos: reemb.length, entregadas: e, autorizadas };
+    cobrosBrain: usoBrain.map((x) => x.status), cobradoBrain: usoBrain.filter((x) => x.status === 'COMPLETED').reduce((a, x) => a - Number(x.amount || 0), 0), cobrosBusq: usoBusq.map((x) => x.status), reembolsos: reemb.length, entregadas: e, autorizadas };
   const ok = s >= 0
     && saldoInicial.get(uid) + suma === s
     && usoBrain.filter((x) => x.status === 'COMPLETED').length === cobradas
@@ -223,7 +234,7 @@ const ESCENARIOS = {
     const chat = await hastaOnce(u, 'ctl');
     await intento(() => enviar(u, { message: 'ctl 12', messageId: 'ctl_msg_12', chatId: chat }));
     const f = await invariantes('E0', u);
-    check('E0', '12 respuestas → 1 cobro, saldo 239, 12 llamadas', f.cobrosBrain.length === 1 && f.saldo === 239 && llamadas === 12, { llamadas });
+    check('E0', '12 respuestas → 1 cobro del bloque, el saldo baja exactamente eso, 12 llamadas', f.cobrosBrain.length === 1 && esBloque(f.cobradoBrain) && f.saldo === 240 - f.cobradoBrain && llamadas === 12, { llamadas });
   },
 
   /* E1 · la MISMA operación a la vez: en el proceso (×20) y entre procesos (3 procesos ×6). */
@@ -262,9 +273,9 @@ const ESCENARIOS = {
       const outs = await workers(3, u, chat, 'doble_busq', true);
       const llam = outs.reduce((a, o) => a + o.llamadas, 0);
       const f = await invariantes(`E1s#${i}`, u);
-      if (llam !== 1 || f.cobrosBusq.length !== 1 || f.cobrosBusq[0] !== 'COMPLETED' || f.saldo !== 237 || f.reembolsos) { malasS++; decir('  E1s ronda', i, JSON.stringify({ outs, f })); }
+      if (llam !== 1 || f.cobrosBusq.length !== 1 || f.cobrosBusq[0] !== 'COMPLETED' || f.saldo !== TRAS_BUSQUEDA || f.reembolsos) { malasS++; decir('  E1s ronda', i, JSON.stringify({ outs, f })); }
     }
-    check('E1s', 'búsqueda igual entre procesos, varias rondas: 1 llamada, 1 cobro de 3 COMPLETED, saldo 237, 0 reembolsos', malasS === 0, { rondasMalas: malasS });
+    check('E1s', 'búsqueda igual entre procesos, varias rondas: 1 llamada, 1 cobro de 5 COMPLETED, saldo 235, 0 reembolsos', malasS === 0, { rondasMalas: malasS });
   },
 
   /* E2 · el mismo messageId en conversaciones distintas. */
@@ -272,7 +283,7 @@ const ESCENARIOS = {
     const u = await alta(nuevaCuenta()); llamadas = 0;
     for (let i = 0; i < 25; i++) await intento(() => enviar(u, { message: `conv ${i}`, messageId: 'mismo_en_todas' }));
     const f = await invariantes('E2', u);
-    check('E2', '25 conversaciones con el mismo id: 25 contadas, 2 cobros, saldo 238, 25 llamadas', f.totales === 25 && f.cobrosBrain.length === 2 && f.saldo === 238 && llamadas === 25, { llamadas });
+    check('E2', '25 conversaciones con el mismo id: 25 contadas, 2 cobros (≥ el suelo cada uno), el saldo baja exactamente eso, 25 llamadas', f.totales === 25 && f.cobrosBrain.length === 2 && f.cobradoBrain >= 2 * CREDIT_COSTS.ai_brain && f.saldo === 240 - f.cobradoBrain && llamadas === 25, { llamadas });
   },
 
   /* E3 · el mismo messageId en cuentas distintas, a la vez, todas en su 12ª (×varias rondas, 3 cuentas). */
@@ -283,14 +294,14 @@ const ESCENARIOS = {
       for (let k = 0; k < 3; k++) { const u = await alta(nuevaCuenta()); cuentas.push([u, await hastaOnce(u, `e3_${i}_${k}`)]); }
       const rs = await Promise.all(cuentas.map(([u, c]) => intento(() => enviar(u, { message: 'doce', messageId: 'compartido_12', chatId: c }))));
       const prohibidos = rs.filter((r) => !r.ok);
-      for (const [u] of cuentas) { const f = await invariantes(`E3#${i}`, u); if (f.cobrosBrain.length !== 1 || f.saldo !== 239) malas++; }
+      for (const [u] of cuentas) { const f = await invariantes(`E3#${i}`, u); if (f.cobrosBrain.length !== 1 || !esBloque(f.cobradoBrain) || f.saldo !== 240 - f.cobradoBrain) malas++; }
       if (prohibidos.length) { malas++; decir('  E3 errores', JSON.stringify(prohibidos.map((r) => r.e))); }
     }
     check('E3', 'varias rondas × 3 cuentas a la vez con el mismo id en su 12ª: todas atendidas, ningún FORBIDDEN, 1 cobro cada una', malas === 0, { malas });
     const u1 = await alta(nuevaCuenta()), u2 = await alta(nuevaCuenta());
     const a = await intento(() => enviar(u1, { message: 'busca', messageId: 'busq_compartida', webSearch: true }));
     const b = await intento(() => enviar(u2, { message: 'busca', messageId: 'busq_compartida', webSearch: true }));
-    check('E3', 'búsqueda con el mismo id en dos cuentas: las dos cobradas a su dueña, sin FORBIDDEN', a.ok && b.ok && (await saldo(u1)) === 237 && (await saldo(u2)) === 237, [a.ok || a.e, b.ok || b.e]);
+    check('E3', 'búsqueda con el mismo id en dos cuentas: las dos cobradas a su dueña, sin FORBIDDEN', a.ok && b.ok && (await saldo(u1)) === TRAS_BUSQUEDA && (await saldo(u2)) === TRAS_BUSQUEDA, [a.ok || a.e, b.ok || b.e]);
   },
 
   /* E4 · reintentos antes y después de terminar, y tras un fallo. */
@@ -327,7 +338,7 @@ const ESCENARIOS = {
     const c1 = await contador(u); const reclamosTras1 = await reclamos(u); const saldoTras1 = await saldo(u);
     const r2 = await intento(() => enviar(u, { message: 'doce', messageId: 'e5a_doce', chatId: chat }));
     check('E5a', 'el cobro falla: error, bloque devuelto a 11, sin cobro, reclamo «fallido»', !r1.ok && c1.bloque === 11 && reclamosTras1.includes('fallido') && saldoTras1 === 240, { r1: r1.e, bloque: c1.bloque, reclamos: reclamosTras1, saldo: saldoTras1 });
-    check('E5a', 'el reintento se ejecuta y cobra UNA vez (239); 2 llamadas en total (la primera se perdió sin cobro)', r2.ok && r2.v.credits === 1 && (await saldo(u)) === 239 && llamadas === 2, { llamadas });
+    check('E5a', 'el reintento se ejecuta y cobra UNA vez (el bloque); 2 llamadas en total (la primera se perdió sin cobro)', r2.ok && esBloque(r2.v.credits) && (await saldo(u)) === 240 - r2.v.credits && llamadas === 2, { llamadas });
     await invariantes('E5a', u);
 
     /* b) cerrar el reclamo tras ENTREGAR falla: la respuesta ya es de la persona y la repetición sale por {M}_wee. */
@@ -373,7 +384,7 @@ const ESCENARIOS = {
     llamadas = 0;
     const d2 = await intento(() => enviar(z, { message: 'doce', messageId: 'e5d_doce', chatId: chatZ }));
     check('E5d', 'proceso muerto a mitad: queda «pensando»; reintento antes del plazo → DUPLICATE_REQUEST', colgado?.estado === 'pensando' && !d1.ok && d1.e.motivo === 'DUPLICATE_REQUEST', { estado: colgado?.estado, d1: d1.ok || d1.e });
-    check('E5d', '…tras el plazo se retoma y cobra exactamente 1 (saldo 239, un solo asiento)', d2.ok && d2.v.credits === 1 && (await saldo(z)) === 239 && llamadas === 1, { d2: d2.ok || d2.e });
+    check('E5d', '…tras el plazo se retoma y cobra exactamente un bloque (un solo asiento)', d2.ok && esBloque(d2.v.credits) && (await saldo(z)) === 240 - d2.v.credits && llamadas === 1, { d2: d2.ok || d2.e });
     await invariantes('E5d', z);
   },
 
@@ -381,9 +392,11 @@ const ESCENARIOS = {
   async E6() {
     let malasA = 0, malasB = 0, malasC = 0, perdidas = 0;
     for (let i = 0; i < R(5); i++) {
-      /* a) saldo 1, 11 usadas, 3 mensajes distintos a la vez: 1 cobro, saldo 0, los tres entregados. */
-      const u = await alta(nuevaCuenta(), 1);
+      /* a) saldo JUSTO del bloque (lo que cotiza la 12ª; con la regla del doble ya no es 1), 11 usadas, 3 mensajes distintos
+            a la vez: 1 cobro, saldo 0, los tres entregados. Las once primeras no cobran, así que el saldo se fija después. */
+      const u = await alta(nuevaCuenta(), 0);
       const chat = await hastaOnce(u, `e6a_${i}`);
+      await alta(u, (await cotizar(u, { message: 'x1', chatId: chat })).credits);
       const rs = await Promise.all(['x1', 'x2', 'x3'].map((m) => intento(() => enviar(u, { message: m, messageId: `e6a_${i}_${m}`, chatId: chat }))));
       const f = await invariantes(`E6a#${i}`, u);
       if (!rs.every((r) => r.ok) || f.cobrosBrain.length !== 1 || f.saldo !== 0 || f.totales !== 14) { malasA++; decir('  E6a', i, JSON.stringify({ rs: rs.map((r) => r.ok || r.e), f })); }
@@ -393,9 +406,11 @@ const ESCENARIOS = {
       const rb = await Promise.all(['y1', 'y2', 'y3'].map((m) => intento(() => enviar(v, { message: m, messageId: `e6b_${i}_${m}`, chatId: chatV }))));
       const fb = await invariantes(`E6b#${i}`, v);
       if (rb.some((r) => r.ok) || llamadas !== 0 || fb.saldo !== 0 || fb.totales !== 11) { malasB++; decir('  E6b', i, JSON.stringify({ rb: rb.map((r) => r.ok || r.e), llamadas, fb })); }
-      /* c) LA CARRERA DEL SALDO: saldo 3, 11 usadas; una búsqueda (3) y la 12ª a la vez. */
-      const w = await alta(nuevaCuenta(), 3);
-      const chatW = await hastaOnce(w, `e6c_${i}`); llamadas = 0;
+      /* c) LA CARRERA DEL SALDO: 11 usadas y un saldo que paga la búsqueda (5) O la 12ª (el bloque), nunca las dos; a la vez. */
+      const w = await alta(nuevaCuenta(), 0);
+      const chatW = await hastaOnce(w, `e6c_${i}`);
+      const bloqueW = (await cotizar(w, { message: 'doce', chatId: chatW })).credits;
+      await alta(w, Math.max(bloqueW, CREDIT_COSTS.ai_search)); llamadas = 0;
       const [busq, doce] = await Promise.all([
         intento(() => enviar(w, { message: 'busca', messageId: `e6c_${i}_busq`, webSearch: true })),
         intento(() => enviar(w, { message: 'doce', messageId: `e6c_${i}_doce`, chatId: chatW })),
@@ -404,11 +419,11 @@ const ESCENARIOS = {
       const entregadasYCobradas = (busq.ok ? 1 : 0) + (doce.ok ? 1 : 0);
       perdidas += llamadas - entregadasYCobradas;
       decir(`  E6c#${i}: búsqueda ${busq.ok ? 'ok' : busq.e.motivo} · 12ª ${doce.ok ? 'ok credits=' + doce.v.credits : doce.e.motivo} · llamadas ${llamadas} · saldo ${fc.saldo}`);
-      if (fc.saldo < 0 || (doce.ok && doce.v.credits !== 1) || (busq.ok && doce.ok)) malasC++;
+      if (fc.saldo < 0 || (doce.ok && doce.v.credits !== bloqueW) || (busq.ok && doce.ok)) malasC++;
     }
-    check('E6a', 'saldo 1 + 3 mensajes a la vez en la 12ª: 1 solo cobro, saldo 0, nunca negativo, todos entregados (varias rondas)', malasA === 0, { malasA });
+    check('E6a', 'saldo justo del bloque + 3 mensajes a la vez en la 12ª: 1 solo cobro, saldo 0, nunca negativo, todos entregados (varias rondas)', malasA === 0, { malasA });
     check('E6b', 'saldo 0 + 3 a la vez en la 12ª: todos rechazados SIN llamar al modelo (varias rondas)', malasB === 0, { malasB });
-    check('E6c', 'carrera búsqueda + 12ª con saldo 3: saldo nunca negativo, ninguna respuesta facturable entregada sin cobro (varias rondas)', malasC === 0, { malasC });
+    check('E6c', 'carrera búsqueda + 12ª con saldo para una sola de las dos: saldo nunca negativo, ninguna respuesta facturable entregada sin cobro (varias rondas)', malasC === 0, { malasC });
     decir(`  E6c · llamadas al modelo SIN respuesta entregada (coste del proveedor sin ingreso) en varias rondas: ${perdidas}`);
   },
 
@@ -461,9 +476,9 @@ const ESCENARIOS = {
       const nuevo = await intento(() => enviar(z, { message: 'doce', messageId: 'e8m3_doce', chatId: chatZ }));
       const zombi = await salidaZ;
       const f = await invariantes(`E8-M3#${i}`, z);
-      if (!nuevo.ok || nuevo.v.credits !== 1 || zombi.r.error !== 'DUPLICATE_REQUEST' || f.cobrosBrain.length !== 1 || f.saldo !== 239 || f.totales !== 12) { malasM3++; decir('  M3', i, JSON.stringify({ nuevo: nuevo.ok ? nuevo.v.credits : nuevo.e, zombi, f })); }
+      if (!nuevo.ok || !esBloque(nuevo.v.credits) || zombi.r.error !== 'DUPLICATE_REQUEST' || f.cobrosBrain.length !== 1 || f.saldo !== 240 - nuevo.v.credits || f.totales !== 12) { malasM3++; decir('  M3', i, JSON.stringify({ nuevo: nuevo.ok ? nuevo.v.credits : nuevo.e, zombi, f })); }
     }
-    check('E8-M3', 'entre procesos, varias rondas: el zombi que pierde el reclamo termina en DUPLICATE_REQUEST sin contar ni cobrar; el dueño nuevo cobra 1', malasM3 === 0, { malasM3 });
+    check('E8-M3', 'entre procesos, varias rondas: el zombi que pierde el reclamo termina en DUPLICATE_REQUEST sin contar ni cobrar; el dueño nuevo cobra el bloque', malasM3 === 0, { malasM3 });
 
     /* M-3 búsqueda zombi entre procesos: falla DESPUÉS de que el dueño nuevo completó → no reembolsa nada. */
     let malasM3s = 0;
@@ -480,9 +495,9 @@ const ESCENARIOS = {
       const nuevo = await intento(() => enviar(z, { message: 'busca', messageId: 'e8m3s_busq', webSearch: true, chatId: chatZ }));
       const zombi = await salidaZ;
       const f = await invariantes(`E8-M3s#${i}`, z);
-      if (!nuevo.ok || f.cobrosBusq.length !== 1 || f.cobrosBusq[0] !== 'COMPLETED' || f.reembolsos !== 0 || f.saldo !== 237) { malasM3s++; decir('  M3s', i, JSON.stringify({ nuevo: nuevo.ok || nuevo.e, zombi, f })); }
+      if (!nuevo.ok || f.cobrosBusq.length !== 1 || f.cobrosBusq[0] !== 'COMPLETED' || f.reembolsos !== 0 || f.saldo !== TRAS_BUSQUEDA) { malasM3s++; decir('  M3s', i, JSON.stringify({ nuevo: nuevo.ok || nuevo.e, zombi, f })); }
     }
-    check('E8-M3s', 'entre procesos, varias rondas: la búsqueda zombi que falla tras perder el reclamo NO reembolsa; 1 cobro COMPLETED, saldo 237', malasM3s === 0, { malasM3s });
+    check('E8-M3s', 'entre procesos, varias rondas: la búsqueda zombi que falla tras perder el reclamo NO reembolsa; 1 cobro COMPLETED, saldo 235', malasM3s === 0, { malasM3s });
 
     /* Fallos entre cada transición financiera (reclamo · cobro de búsqueda · contador · completar), con reintento. */
     const transicion = async (nombre, preparar, deshacer, data, esperado) => {
@@ -500,13 +515,13 @@ const ESCENARIOS = {
     const reclamar = uso.reclamarMensaje, spend = creditEngine.spendCredits, contar = uso.contarRespuesta, completar = creditEngine.completeCredits;
     let una1 = 0;
     await transicion('reclamo', () => { una1 = 1; uso.reclamarMensaje = async (...a) => { if (una1-- > 0) throw new Error('fallo de transacción'); return reclamar(...a); }; }, () => { uso.reclamarMensaje = reclamar; }, { busqueda: true },
-      { texto: 'nada reservado; el reintento cobra 3 una vez', ok: (r1, r2, t, f) => !r1.ok && t.saldo === 240 && t.autorizadas === 0 && r2.ok && f.saldo === 237 && f.cobrosBusq.length === 1 });
+      { texto: 'nada reservado; el reintento cobra 5 una vez', ok: (r1, r2, t, f) => !r1.ok && t.saldo === 240 && t.autorizadas === 0 && r2.ok && f.saldo === TRAS_BUSQUEDA && f.cobrosBusq.length === 1 });
     await transicion('cobro de la búsqueda', () => { una1 = 1; creditEngine.spendCredits = async (x) => { if (una1-- > 0) throw new Error('fallo del cobro'); return spend.call(creditEngine, x); }; }, () => { creditEngine.spendCredits = spend; }, { busqueda: true },
-      { texto: 'reclamo suelto, sin reserva; el reintento cobra una vez', ok: (r1, r2, t, f) => !r1.ok && t.saldo === 240 && r2.ok && f.saldo === 237 && f.cobrosBusq.length === 1 && f.reembolsos === 0 });
+      { texto: 'reclamo suelto, sin reserva; el reintento cobra una vez', ok: (r1, r2, t, f) => !r1.ok && t.saldo === 240 && r2.ok && f.saldo === TRAS_BUSQUEDA && f.cobrosBusq.length === 1 && f.reembolsos === 0 });
     await transicion('contador', () => { una1 = 1; uso.contarRespuesta = async (...a) => { if (una1-- > 0) throw new Error('fallo del contador'); return contar(...a); }; }, () => { uso.contarRespuesta = contar; }, { cerca12: true },
-      { texto: 'nada contado ni cobrado; el reintento cuenta la 12ª y cobra 1', ok: (r1, r2, t, f) => !r1.ok && t.totales === 11 && t.saldo === 240 && r2.ok && r2.v.credits === 1 && f.totales === 12 && f.saldo === 239 });
+      { texto: 'nada contado ni cobrado; el reintento cuenta la 12ª y cobra el bloque', ok: (r1, r2, t, f) => !r1.ok && t.totales === 11 && t.saldo === 240 && r2.ok && esBloque(r2.v.credits) && f.totales === 12 && f.saldo === 240 - r2.v.credits });
     await transicion('completar el cobro', () => { una1 = 1; creditEngine.completeCredits = async (x) => { if (una1-- > 0) throw new Error('fallo al completar'); return completar.call(creditEngine, x); }; }, () => { creditEngine.completeCredits = completar; }, { cerca12: true },
-      { texto: 'la respuesta ya entregada se cobra (COMPLETED, sin reserva colgada); el reintento es la misma respuesta', ok: (r1, r2, t, f) => t.totales === 12 && t.saldo === 239 && t.autorizadas === 0 && r2.ok && r2.v.duplicate && f.saldo === 239 && f.cobrosBrain.length === 1 });
+      { texto: 'la respuesta ya entregada se cobra (COMPLETED, sin reserva colgada); el reintento es la misma respuesta', ok: (r1, r2, t, f) => t.totales === 12 && esBloque(t.cobradoBrain) && t.saldo === 240 - t.cobradoBrain && t.autorizadas === 0 && r2.ok && r2.v.duplicate && f.saldo === t.saldo && f.cobrosBrain.length === 1 });
   },
 
   /* E7 · reclamos: vencido, intento distinto, soltar sin ser dueño (contra Firestore real). */

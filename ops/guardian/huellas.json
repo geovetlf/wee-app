@@ -104,36 +104,36 @@
       "titulos": [
         "09f600e8a4",
         "0dc322168e",
-        "2675eb6815",
+        "29921cf6cc",
         "2bd35a9840",
         "42fa322b3d",
-        "435ce2110c",
         "571ed8e1ed",
         "5eab1cbb86",
         "6929597fcd",
+        "695aa7e103",
         "6d3ad17207",
         "b348e33530",
         "c29834c943",
         "c96d58879e",
-        "e52567656a",
-        "e979918db2"
+        "dcff73578d",
+        "e52567656a"
       ],
       "aserciones": [
-        "0352a9be521c",
         "0d69908346cc",
+        "287b1786e06b",
         "2c70832a5782",
         "37671e97c3e4",
+        "473af400e1f0",
         "48bd5099acf2",
         "497e79ecdfbb",
+        "6e4f1f051e1a",
         "718f76d6f255",
         "97d77e31e1bb",
         "aa7d7f418bd7",
         "c80892f4594f",
-        "dfefe0261294",
         "f1f19dd90f51",
         "f4f860edf12b",
-        "f8555628eef1",
-        "f93e80dc6cfd"
+        "f8555628eef1"
       ]
     },
     "brain-operacion": {
@@ -173,6 +173,7 @@
         "06dcea8cbd8b",
         "0a41cc58caf5",
         "0d912a43f8e7",
+        "12e5dc09ad36",
         "138098488af4",
         "142b665116ee",
         "17ec97f4682b",
@@ -180,17 +181,18 @@
         "18ceb063e710",
         "18ef2ba50374",
         "354d8f2326b2",
-        "37279adb829e",
-        "4295194b68b9",
+        "3f56292729ef",
         "43a7e893bf98",
-        "47acb1affe7f",
+        "4462be927707",
         "4b2f83bee964",
-        "4f42ed779061",
+        "538fff6876bd",
         "53a75f245daa",
         "56410467510c",
         "57c38da2d951",
         "5db4a5d60eee",
+        "617cacb3e8f9",
         "61b5489ea542",
+        "6d5f74eb1842",
         "72fcba463eb8",
         "7fd19d98cf83",
         "824e29610c07",
@@ -200,16 +202,16 @@
         "8a6ac2a80a69",
         "8cb02d9b9c3c",
         "8ea75aac3b85",
-        "9104466c4bd4",
         "9916ad4f891a",
         "99c20809df71",
+        "9e03022bfa09",
         "9e0fef74ea6b",
+        "9f1d3a668192",
         "9f4cdee5bef5",
-        "a35866fcd833",
+        "a5792600630b",
         "b2fb08d7f48f",
         "b95d8ae9b0d5",
         "bb1f43a18148",
-        "bc1d83f9f432",
         "bcdc78b2bd2e",
         "c4a56c43c91a",
         "e2160afd283b",
@@ -217,9 +219,7 @@
         "e2d4784474f0",
         "ea573882792d",
         "eabb147530a7",
-        "ec2658a52fbd",
-        "ed33f718dd47",
-        "f27a9fd1efdd"
+        "ed33f718dd47"
       ]
     },
     "cabeceras-seguridad": {
@@ -1587,7 +1587,7 @@
       ]
     },
     "credits": {
-      "llamadas": 251,
+      "llamadas": 252,
       "titulos": [
         "006b37670d",
         "006c02e069",
@@ -1690,6 +1690,7 @@
         "63be19818f",
         "64fc56c13f",
         "65495bb818",
+        "6610234492",
         "662e25f161",
         "675e535b45",
         "68cb08df5a",
@@ -2052,6 +2053,7 @@
         "d775391339f4",
         "d89ba030b144",
         "dae5198c0f41",
+        "dbba1fc20ea6",
         "dc6a15e79616",
         "ddbd300db436",
         "ddd257afa533",
@@ -7644,6 +7646,14 @@
         "pricing-mode: 1 comprobación(es) con título guardado ya no están (borradas o con otro título): f1927591f0",
         "pricing-mode: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 341caed9ffb6",
         "security: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): da0e37f35d6f"
+      ]
+    },
+    {
+      "motivo": "Brain también por la regla del doble (decisión del dueño, 2026-11-29): el bloque de 12 respuestas vale la regla (suelo 9, antes 1) y la búsqueda 5; brain-operacion y brain-demo-no-cobra re-anclados",
+      "quitado": [
+        "brain-demo-no-cobra: 3 comprobación(es) con título guardado ya no están (borradas o con otro título): 2675eb6815, 435ce2110c, e979918db2",
+        "brain-demo-no-cobra: 3 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 0352a9be521c, dfefe0261294, f93e80dc6cfd",
+        "brain-operacion: 9 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 37279adb829e, 4295194b68b9, 47acb1affe7f, 4f42ed779061, 9104466c4bd4…"
       ]
     }
   ]

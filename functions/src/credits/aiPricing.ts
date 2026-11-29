@@ -86,6 +86,21 @@ const creditsOf = (service: CreditService, usd: number, settings: Pick<EngineSet
 export const creditosDeUnCoste = (service: CreditService, usd: number, settings: Pick<EngineSettings, 'pricingMode' | 'creditsPerUsd' | 'margin'>): number =>
   creditsOf(service, usd, settings);
 
+/**
+ * EL PRECIO DEL BLOQUE DE WEË BRAIN (decisión del dueño, 2026-11-29: Brain también va por la regla del doble).
+ *
+ * Brain cobra una vez cada `respuestas` (doce; quien cuenta es el propio Brain, no este módulo) y en enteros, sin µCredits. Lo que se cobra al
+ * cerrar el bloque es la REGLA sobre lo que cuestan esas respuestas —el coste estimado de la respuesta que cierra,
+ * por las del bloque, por dos—, con el redondeo de siempre (`usdToCredits`). Antes era el precio de UNA respuesta
+ * (1 Credit), así que doce respuestas se cobraban muy por debajo de su coste.
+ *
+ * El catálogo de `ai_brain` (9: ≈ USD 0.0036 por respuesta × 12 × 2) es el suelo configurable mientras el coste por
+ * respuesta no esté medido (`creditCosts/ai_brain.credits`): una conversación corta no baja de ahí, una larga —más
+ * historial, más tokens— sube con su coste.
+ */
+export const creditosDelBloqueDeBrain = (usdPorRespuesta: number, respuestas: number, settings: Pick<EngineSettings, 'creditsPerUsd' | 'margin'>): number =>
+  Math.max(getCreditCost('ai_brain'), usdToCredits(usdPorRespuesta * respuestas, { creditsPerUsd: settings.creditsPerUsd, margin: getCreditMargin('ai_brain', settings.margin) }));
+
 // ──────── COSTE DE PROVEEDOR DE CUALQUIER OPERACIÓN (texto, voz, búsqueda, audio) ────────
 
 /**

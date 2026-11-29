@@ -92,7 +92,8 @@ check('N2 se devuelve su reserva: un asiento REFUNDED, ninguno COMPLETED', asien
 check('N2 la respuesta no lleva Credits', b.credits === 0, `credits=${b.credits}`);
 check('N2 el saldo vuelve a 240', saldoDe(base, ANA) === 240, `saldo=${saldoDe(base, ANA)}`);
 
-/* P1 · CONTROL con IA real: la duodécima cobra 1 y la búsqueda cobra 5 (regla del doble, 2026-11-28: el doble de su coste, antes 3) */
+/* P1 · CONTROL con IA real: la duodécima cobra el BLOQUE (regla del doble, 2026-11-29: coste de 12 respuestas × 2, suelo 9; antes 1)
+   y la búsqueda cobra 5 (regla del doble, 2026-11-28: el doble de su coste, antes 3) */
 await mundo();
 conIaReal();
 llamadasReales = 0;
@@ -103,9 +104,10 @@ for (let i = 1; i <= RESPUESTAS_POR_CREDIT; i++) {
   chatP = ultima.chatId;
 }
 check('P1 con IA real la duodécima NO es de muestra', ultima.demo === false, `demo=${ultima.demo}`);
-check('P1 con IA real la duodécima cobra 1 Credit', ultima.credits === 1, `credits=${ultima.credits}`);
-check('P1 y queda un asiento COMPLETED de 1', usos(ANA).length === 1 && usos(ANA)[0].status === 'COMPLETED' && usos(ANA)[0].amount === -1, JSON.stringify(usos(ANA).map((t) => [t.amount, t.status])));
-check('P1 el saldo baja a 239', saldoDe(base, ANA) === 239, `saldo=${saldoDe(base, ANA)}`);
+const bloqueP1 = ultima.credits;
+check('P1 con IA real la duodécima cobra el bloque: un entero ≥ el suelo de ai_brain (9)', Number.isInteger(bloqueP1) && bloqueP1 >= 9, `credits=${ultima.credits}`);
+check('P1 y queda un asiento COMPLETED de ese bloque', usos(ANA).length === 1 && usos(ANA)[0].status === 'COMPLETED' && usos(ANA)[0].amount === -bloqueP1, JSON.stringify(usos(ANA).map((t) => [t.amount, t.status])));
+check('P1 el saldo baja exactamente el bloque', saldoDe(base, ANA) === 240 - bloqueP1, `saldo=${saldoDe(base, ANA)}`);
 const bp = await enviar(ANA, { message: 'busca con IA real', messageId: 'p1_busq', webSearch: true });
 check('P1 con IA real la búsqueda cobra 5 y queda COMPLETED', bp.credits === 5 && usos(ANA).some((t) => t.status === 'COMPLETED' && t.amount === -5), `credits=${bp.credits}`);
 check('P1 la conversación con IA real hizo llamadas al proveedor real', llamadasReales > 0, `llamadas=${llamadasReales}`);

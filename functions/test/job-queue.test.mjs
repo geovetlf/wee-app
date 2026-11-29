@@ -473,7 +473,8 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
      * El catálogo pasa a valer el doble del coste MÍNIMO de cada servicio (su suelo de modo prueba) y Weë Brain pierde
      * su margen propio del 20 % (conserva su modo real). Ni gasto, ni cobro, ni reembolso, ni un servicio nuevo, ni una
      * capacidad se mueven; los tres de WITE y el pase de autonomía quedan como estaban, y `ai_world` solo cambia su
-     * número (39 → 60, la misma fórmula con el margen nuevo). Se fija exacto, línea a línea, como los bloques de arriba.
+     * número (39 → 60, la misma fórmula con el margen nuevo). Y el 2026-11-29 (decisión del dueño: Brain también por la regla) `ai_brain` pasa
+     * de 1 a 9: el precio del BLOQUE de doce respuestas, no de una. Se fija exacto, línea a línea, como los bloques de arriba.
      */
     const QUITADAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE = [
       'ai_image_enhance_lite: 3,// Edición con FLUX.2 klein 9B: USD 0.015',
@@ -490,6 +491,7 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
       'ai_audio: 20,            // ElevenLabs: USD 0.10 por 1 000 caracteres',
       'ai_transcribe: 2,        // Gemini 3.5 Transcribe: ≈ USD 0.005 por minuto',
       'ai_music: 30,            // Weë Music pausada: sin proveedor activo',
+      'ai_brain: 1,',
       'ai_text: 2,              // Gemini 3.8 Flash: ≈ USD 0.005 por paso',
       'ai_text_pro: 7,          // Modelo de razonamiento (novela, guion, plan de negocio): ≈ USD 0.046',
       'ai_search: 3,',
@@ -512,6 +514,7 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
       'ai_audio: 4,             // ElevenLabs: USD 0.10 por 1 000 caracteres; mínimo facturado 200 caracteres = USD 0.02',
       'ai_transcribe: 2,        // Gemini 3.5 Flash-Lite: lo mínimo (la salida) ≈ USD 0.006',
       'ai_music: 30,            // Weë Music pausada: sin proveedor activo (cuando lo tenga, el doble de su coste)',
+      'ai_brain: 9,',
       'ai_text: 1,              // El paso de texto más barato (nivel estándar): ≈ USD 0.0037 → 0.74; la moneda es entera',
       'ai_text_pro: 2,          // Nivel máximo, lo mínimo ≈ USD 0.007; una novela o un plan largo ≈ USD 0.046 → 10 por la regla',
       'ai_search: 5,',

@@ -65,12 +65,14 @@ export const CREDIT_COSTS = {
    * Además su consumo queda separado en el historial y en las estadísticas, que es
    * lo que permitirá medir Brain por su cuenta.
    *
-   * Este número es el precio de catálogo y el suelo del modo prueba; con
-   * `pricingMode: 'real'` NO se usa como precio. Está en 1 porque es lo que da el
-   * cálculo real: DeepSeek-V4.1-Flash ≈ USD 0.0036 por respuesta, por dos (la regla
-   * del 2026-11-28), son 0.72 Credits, y la moneda de Weë es entera.
+   * Desde el 2026-11-29 (decisión del dueño: Brain también va por la regla del
+   * doble) este número es el precio de un BLOQUE de doce respuestas, no de una:
+   * DeepSeek-V4.1-Flash ≈ USD 0.0036 por respuesta × 12 = USD 0.043, por dos,
+   * 8.64 → 9. Es el suelo configurable mientras el coste por respuesta no esté
+   * medido; una conversación más cara sube con su coste
+   * (`creditosDelBloqueDeBrain` en aiPricing.ts).
    */
-  ai_brain: 1,
+  ai_brain: 9,
   ai_text: 1,              // El paso de texto más barato (nivel estándar): ≈ USD 0.0037 → 0.74; la moneda es entera
   ai_text_pro: 2,          // Nivel máximo, lo mínimo ≈ USD 0.007; una novela o un plan largo ≈ USD 0.046 → 10 por la regla
   // Las primeras 5 000 búsquedas de Google al mes son gratis en los modelos Gemini 3.x;

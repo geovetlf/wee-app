@@ -10,7 +10,7 @@ import { loadConfig } from '../engine/config';
 import { SourceRef } from '../engine/types';
 import { CapabilityId, ExperienceId } from './types';
 import { CreditService } from '../credits/creditCosts';
-import { priceOperation } from '../credits/aiPricing';
+import { creditosDelBloqueDeBrain, priceOperation } from '../credits/aiPricing';
 import { tarifaDeModeloDeTexto } from '../engine/pricing';
 import { DEEPSEEK_TEXT_MODEL } from '../engine/providers/deepseek';
 import { creditEngine } from '../credits/creditEngine';
@@ -276,7 +276,13 @@ async function priceBrainMessage(input: Record<string, unknown>, webSearch: bool
    * sigue cotizándose con el techo por nivel, como siempre.
    */
   const modelo = webSearch ? undefined : tarifaDeModeloDeTexto(MODELO_DE_BRAIN);
-  const price = priceOperation(capability, input, service, settings, modelo);
+  const porRespuesta = priceOperation(capability, input, service, settings, modelo);
+  /*
+   * Y la conversación se cobra por BLOQUE (regla del doble, decisión del dueño 2026-11-29): `credits` es lo que cuesta
+   * el bloque de doce que esta respuesta cerraría —la regla sobre doce respuestas como esta, con el catálogo de
+   * `ai_brain` de suelo—, no el precio de una sola. `usd` sigue siendo el coste de ESTA respuesta. La búsqueda, igual.
+   */
+  const price = webSearch ? porRespuesta : { ...porRespuesta, credits: creditosDelBloqueDeBrain(porRespuesta.usd, RESPUESTAS_POR_CREDIT, settings) };
   return { price, settings, capability, service };
 }
 
@@ -758,7 +764,7 @@ export const brainChat = onCall({ region: 'us-central1', timeoutSeconds: 120, me
         accounting: {
           creditsEstimated: creditsDelMensaje,
           service,
-          ...(creditsDelMensaje === 0 ? { policyNote: `Weë Brain cobra 1 Credit cada ${RESPUESTAS_POR_CREDIT} respuestas` } : {}),
+          ...(creditsDelMensaje === 0 ? { policyNote: `Weë Brain cobra por bloques de ${RESPUESTAS_POR_CREDIT} respuestas` } : {}),
         },
       });
       /*

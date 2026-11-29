@@ -240,7 +240,7 @@ console.log('\n── E · El resto de Weë, intacto ──');
     /const credits = creditsFor\(capability, result\.costUSD, settings, demo, input\);/.test(leer('functions/src/engine/router.ts')));
 
   /* L) ai_brain sigue registrando proveedor, modelo y coste real de DeepSeek. */
-  check('L) Brain sigue cobrando con ai_brain y pidiendo deepseek-flash', /'ai_search' : 'ai_brain'/.test(brain) && /allowedProviders: \['deepseek'\]/.test(brain) && CREDIT_COSTS.ai_brain === 1);
+  check('L) Brain sigue cobrando con ai_brain y pidiendo deepseek-flash', /'ai_search' : 'ai_brain'/.test(brain) && /allowedProviders: \['deepseek'\]/.test(brain) && CREDIT_COSTS.ai_brain === 9); // 9 = suelo del BLOQUE desde la regla del doble (2026-11-29; antes 1)
   check('L2) y el coste real del modelo sigue viajando al libro', /estimatedUsd: price\.usd/.test(brain) && /tarifaDeModeloDeTexto\(MODELO_DE_BRAIN\)/.test(brain));
 
   /* El contador no puede tocarse desde el teléfono. */

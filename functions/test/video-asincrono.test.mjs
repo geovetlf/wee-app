@@ -344,10 +344,10 @@ const VIDEO = sinComentarios(VIDEO_SRC);
    */
   /* + corrección P0 Seedance (2026-10-07), autorizada: aiPricing.ts 69/20, el precio del vídeo lee la petición efectiva del cuerpo. */
   /* + WITE (2026-11-26, «liquidar el consumo real»): aiPricing.ts +8 (69/20 → 77/20), `creditosDeUnCoste` = la MISMA `creditsOf` con nombre público. */
-  /* + REGLA DEL DOBLE (decisión del dueño, 2026-11-28, autorización expresa; docs/CREDITS.md § 6b): aiPricing.ts +22 −11 (77/20 → 99/31):
+  /* + REGLA DEL DOBLE (decisión del dueño, 2026-11-28, autorización expresa; docs/CREDITS.md § 6b): aiPricing.ts +37 −11 (77/20 → 114/31; +15 el 2026-11-29: `creditosDelBloqueDeBrain`, Brain también por la regla):
      el suelo del modo prueba y el de la imagen pasan a ser la regla (`usdToCredits`, el doble del coste) en vez del coste pelado.
      La fórmula y su redondeo, intactos. */
-  const DE_LA_CORRECCION_P0 = '99\t31\tfunctions/src/credits/aiPricing.ts';
+  const DE_LA_CORRECCION_P0 = '114\t31\tfunctions/src/credits/aiPricing.ts';
   /* El número de cuenta de doce dígitos (2026-11-28) NO toca core/financial/account.ts: su comentario se revirtió al del commit desplegado (job-queue 63) y la explicación vive en docs/IDENTITY.md § 3. */
   /*
    * + Consolidación W0 (2026-11-06, candidato/desplegable): la compra por importe (creditCosts 18/26 con la misión fal;
@@ -356,9 +356,9 @@ const VIDEO = sinComentarios(VIDEO_SRC);
    */
   /* + el pase de autonomía (2026-11-22, autorización expresa) y los tres servicios de WITE (2026-11-26/27): creditCosts.ts +17
      (18/26 → 35/26), solo precio de prueba, etiqueta y comentario; líneas exactas en job-queue 63fal. El Credit Engine, sin tocar. */
-  /* + REGLA DEL DOBLE (2026-11-28, autorización expresa): creditCosts.ts +48 −31 (35/26 → 83/57): el catálogo vale el doble del coste
+  /* + REGLA DEL DOBLE (2026-11-28, autorización expresa): creditCosts.ts +53 −34 (35/26 → 88/60; el 2026-11-29 `ai_brain` 1 → 9, el precio del bloque de doce): el catálogo vale el doble del coste
      MÍNIMO de cada servicio y Weë Brain pierde su margen propio. Ni un servicio nuevo, ni gasto, ni cobro; líneas exactas en job-queue 63fal. */
-  const CREDITS_CON_LA_COMPRA_POR_IMPORTE = '2\t2\tfunctions/src/core/router.ts\n83\t57\tfunctions/src/credits/creditCosts.ts\n252\t59\tfunctions/src/credits/creditEngine.ts\n10\t2\tfunctions/src/credits/creditValidation.ts\n51\t6\tfunctions/src/credits/index.ts';
+  const CREDITS_CON_LA_COMPRA_POR_IMPORTE = '2\t2\tfunctions/src/core/router.ts\n88\t60\tfunctions/src/credits/creditCosts.ts\n252\t59\tfunctions/src/credits/creditEngine.ts\n10\t2\tfunctions/src/credits/creditValidation.ts\n51\t6\tfunctions/src/credits/index.ts';
   const ordenadas = (s) => s.split('\n').sort().join('\n');
   check('A13) y el Credit Engine es el de 61d2cdf + 8e91daa, sin tocar — salvo el cierre de spendCredits del Harness (b878068), el servicio ai_world de la misión fal, la compra por importe (2026-11-04), F-06 y Gran Motor, el Guest AI Gate y el precio de vídeo de la corrección P0 de Seedance, del tamaño exacto',
     ordenadas(git(`diff --numstat ${ANTES} -- functions/src/credits functions/src/core/financial functions/src/core/router.ts`).trim().replace(/\r/g, ''))

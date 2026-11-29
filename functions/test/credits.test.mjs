@@ -974,6 +974,12 @@ console.log('\n── REGLA DEL DOBLE (decisión del dueño, 2026-11-28): todo s
   const suelosAltos = Object.entries(CREDIT_COSTS).filter(([s]) => muestra.some(({ p }) => p.service === s && CREDIT_COSTS[s] > regla(p.usd))).map(([s]) => s);
   check('R4) ningún suelo del catálogo supera la regla en la muestra (solo ai_tryon, sin medir, podría)', suelosAltos.length === 0, suelosAltos.join(' '));
   const mundo = elib('pricing.js').creditsFor('world.generate', 0.3, real, false, {});
+  /* R5b · Weë Brain también por la regla (decisión del dueño, 2026-11-29): el BLOQUE de doce respuestas vale la regla sobre
+     doce respuestas como la que cierra, con el catálogo de `ai_brain` (9 ≈ USD 0.0036 × 12 × 2) de suelo; antes, 1 fijo. */
+  const { creditosDelBloqueDeBrain } = lib('aiPricing.js');
+  check('R5b) el bloque de Weë Brain cuesta el doble de sus doce respuestas, con 9 de suelo',
+    CREDIT_COSTS.ai_brain === 9 && creditosDelBloqueDeBrain(0.0036, 12, DS) === 9 && creditosDelBloqueDeBrain(0.001, 12, DS) === 9
+    && creditosDelBloqueDeBrain(0.01, 12, DS) === regla(0.01 * 12) && regla(0.01 * 12) === 24, String(creditosDelBloqueDeBrain(0.0036, 12, DS)));
   check('R5) un mundo 3D (USD 0.30 por petición) son 60 Credits y es su suelo de catálogo', CREDIT_COSTS.ai_world === regla(0.3) && CREDIT_COSTS.ai_world === 60 && mundo >= 60, String(mundo));
 
   /*

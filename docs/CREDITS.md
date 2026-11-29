@@ -164,7 +164,7 @@ Credits = techo( coste_USD × creditsPerUsd × (1 + margen) )      creditsPerUsd
 | `ai_text` | 1 | paso de texto estándar ≈ USD 0.0037 (0.74 → 1, la moneda es entera) |
 | `ai_text_pro` | 2 | nivel máximo, lo mínimo ≈ USD 0.007 |
 | `ai_search` | 5 | consulta con fuentes + texto ≈ USD 0.020 |
-| `ai_brain` | 1 | DeepSeek Flash ≈ USD 0.0036 → 0.72 → 1 (modo real: lo da la regla) |
+| `ai_brain` | 9 | precio de un **bloque de 12 respuestas** (2026-11-29): DeepSeek Flash ≈ USD 0.0036 × 12 = 0.043 → × 2 = 8.64 → 9; suelo configurable mientras no se mida el coste por respuesta |
 | `ai_world` | 60 | Hunyuan World vía fal: USD 0.30 por petición |
 | `wee_avatar` | 54 | **precio fijo** que ES la regla: dos llamadas a Nano Banana Pro = USD 0.268 → 53.6 |
 | `ai_video_edit` | 20 | fuera de la regla: montaje propio con ffmpeg, sin proveedor |
@@ -172,11 +172,11 @@ Credits = techo( coste_USD × creditsPerUsd × (1 + margen) )      creditsPerUsd
 | `ai_book` | 100 | fuera de la regla: sin proveedor propio (lo monta Weë) |
 | `wee_autonomy_pass` | 30 | fuera de la regla: tarifa plana del dueño por 24 h; lo que el personaje encargue a Weë AI sí va por la regla |
 
-**Dónde el suelo todavía manda** (y por qué): `ai_tryon` (coste sin medir), el redondeo a 1 Credit de lo que cuesta menos de medio céntimo (texto) y los precios fijos de la tabla. Y la excepción que va al revés —por debajo de la regla— es el bloque de Weë Brain (abajo). Cualquier otro caso en que el catálogo supere la regla es un error, y lo caza `functions/test/credits.test.mjs` (R1–R5: ningún margen propio, margen 1 y más de 240 operaciones de muestra que cuestan exactamente el doble de su coste en los dos modos).
+**Dónde el suelo todavía manda** (y por qué): `ai_tryon` (coste sin medir), el redondeo a 1 Credit de lo que cuesta menos de medio céntimo (texto) y los precios fijos de la tabla. Y en Weë Brain el catálogo (9 por bloque) es el suelo hasta medir el coste real por respuesta. Cualquier otro caso en que el catálogo supere la regla es un error, y lo caza `functions/test/credits.test.mjs` (R1–R5: ningún margen propio, margen 1 y más de 240 operaciones de muestra que cuestan exactamente el doble de su coste en los dos modos).
 
-**Ejemplos con la regla**: una imagen sencilla (FLUX klein, USD 0.015) = **3 Credits**; una imagen con texto (Nano Banana 2 a 1K, USD 0.067) = **14**; una de máxima precisión (USD 0.134) = **27**; un vídeo de 10 s a 720p con Seedance 2.0 fast (USD 1.21) = **242**; 10 s con 2.5 a 720p (USD 2.31) = **463**; una respuesta de Weë Brain (techo ≈ USD 0.0036) = **1**.
+**Ejemplos con la regla**: una imagen sencilla (FLUX klein, USD 0.015) = **3 Credits**; una imagen con texto (Nano Banana 2 a 1K, USD 0.067) = **14**; una de máxima precisión (USD 0.134) = **27**; un vídeo de 10 s a 720p con Seedance 2.0 fast (USD 1.21) = **242**; 10 s con 2.5 a 720p (USD 2.31) = **463**; un bloque de 12 respuestas de Weë Brain (≈ USD 0.043) = **9**; una búsqueda con fuentes (≈ USD 0.020) = **5**.
 
-**⚠ Conflicto pendiente con Weë Brain (no resuelto aquí).** Brain no cobra cada respuesta: cobra **1 Credit cada 12 respuestas** (`creator/brainUsage.ts`, decisión del 2026-09-16, protegida por `core-contracts` 31–32). Con el techo estimado de DeepSeek (≈ USD 0.0036 por respuesta), doce respuestas cuestan ≈ USD 0.043 y la regla pediría ≈ **9 Credits por bloque**, no 1: hoy Brain se cobra muy por DEBAJO del doble (y probablemente por debajo del coste). Cambiar el bloque, o pasar a µCredits (rama `credits/microcreditos`, sin integrar), es una decisión del dueño: este cambio no lo toca.
+**Weë Brain también va por la regla (decisión del dueño, 2026-11-29).** Se sigue cobrando por bloques de 12 respuestas y en enteros (`creator/brainUsage.ts`, sin µCredits), pero el bloque ya no vale 1 Credit fijo: vale la regla sobre lo que cuestan esas doce respuestas —el coste estimado de la respuesta que cierra el bloque × 12 × 2, con el redondeo de `usdToCredits`—, con el catálogo de `ai_brain` (9) como suelo configurable (`creditosDelBloqueDeBrain` en `credits/aiPricing.ts`). La búsqueda con fuentes sigue cobrándose por mensaje (`ai_search`). La app no cambia de texto: ya enseña «te quedan N de 12 respuestas» y el precio que le da el servidor.
 
 **Producción: el orden.** Firestore manda sobre el código, así que un `aiSettings/global.margin` antiguo o un margen por servicio seguirían ganando:
 
