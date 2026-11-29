@@ -181,36 +181,65 @@ región `ap-southeast-1`), por eso va en su propio llavero dormido (`BYTEPLUS_AS
 **Pendiente de comprobar con las llaves reales:** que la firma coincida (la documentación remite al SDK para el orden de
 los HMAC), que Seedance edite un vídeo-activo como fuente, y que el retrato del Perfil Weë pase como personaje virtual.
 
-### 2.5 «Ponerte como <tu Perfil Weë>»: WITE por defecto en el Weël del Perfil Weë (decisión del dueño, 2026-11-28)
+### 2.5 «Ponerte como <tu Perfil Weë>»: WITE como opción en el Weël del Perfil Weë (decisión del dueño, 2026-11-28)
 
-Quien publica un Weël **desde su Perfil Weë** (la cara alter ego activa) no enseña su cara real. Tras grabar o subir el
-vídeo, el compositor abre un paso **activado por defecto**: «Ponerte como Jay Reeds». Su cara, o su cuerpo entero
-según el modo, pasa a ser la de su Perfil Weë. Se conservan la escena, el movimiento y la voz, y la vista previa enseña
-el resultado **antes** de publicar. Con el Perfil Real activo el paso no existe y el vídeo va tal cual.
+Esta decisión sustituye a otra del mismo día, «WITE por defecto». Al filmar con el Perfil Weë irá **por defecto** el
+filtro gratuito de **avatar en vivo**. Funciona con MediaPipe en el dispositivo, se construye aparte en
+`poc/avatar-en-vivo` y aún no está en la app. WITE pasa a ser una **opción**. El Weël del Perfil Weë dura lo normal
+(30 s, `MAX_WEEL_SEC`); los 15 s solo cuentan si la persona elige transformar.
 
-- **Dónde:** `components/crear/PonerteComoPerfilWee.tsx`, montado por `screens/CreateScreen.tsx` entre el vídeo
-  (paso 1) y la descripción. Mientras está a la vista no hay botón Publicar.
-- **Es WITE tal cual:** `witeService.personajes → subirOriginal → cotizar → ejecutar → seguir → decidir`. El personaje es
-  el id del Perfil Weë activo, y el servidor tiene que reconocerlo como personaje de la cuenta con referencia visual.
+- **Dónde:** tras elegir el vídeo se va a la descripción, como en cualquier Weël. Bajo el vídeo hay una opción
+  discreta: «Ponerte como Jay Reeds · Con IA · cuesta Credits». Al tocarla se abre el paso `components/crear/PonerteComoPerfilWee.tsx`, montado por
+  `screens/CreateScreen.tsx`; mientras está abierto no hay botón Publicar.
+- **Avatar en vivo:** el enganche está comentado («ENGANCHE · AVATAR EN VIVO») en el `<GrabadorDeWeel>` de
+  `CreateScreen`. Ahí se activará por defecto con el Perfil Weë, sin Credits ni IA de pago.
+- **Es WITE tal cual:** `witeService.personajes → subirOriginal → cotizar → ejecutar → seguir → decidir`. El personaje
+  es el id del Perfil Weë activo, y el servidor tiene que reconocerlo como personaje de la cuenta con referencia visual.
   Ni motor, ni callable, ni Credits nuevos. Etapas y motivos se comparten con la pantalla de WITE (`utils/witeTextos.ts`).
-- **Siempre hay salida:** «Publicar sin transformar», a un toque en todas las fases, avisa de que se verá la cara real.
-- **Modo:** «Solo la cara» por defecto (lo más barato) o «Sustitución completa». El sujeto es `primer_plano`, porque
-  quien se graba es quien sale más cerca.
-- **Precio antes de gastar:** con las dos casillas de consentimiento marcadas (nacen vacías), el servidor cotiza y se
-  enseña «Hasta N Credits». Sin precio, sin consentimiento o sin saldo no se puede transformar. Sin saldo, el paso lo
-  dice y ofrece «Comprar Credits». La verificación facial de BytePlus aparece si el servidor la pide.
-- **15 s:** la cámara del compositor para a los 15 s cuando el Perfil Weë está activo (`maxSegundos`). Un vídeo subido
-  de más de 15 s ofrece tres salidas: «Recortar a 15 s» (el recortador del sistema, solo en iOS), «Grabar uno de 15 s»
-  o «Publicar sin transformar». Android y la web no tienen recortador.
-- **Si falla:** el motor devuelve los Credits. El paso solo lo dice si hubo reserva, y ofrece reintentar o publicar sin
+- **Salida:** «Publicar sin transformar», a un toque en todas las fases. Avisa de que se verá la cara real y vuelve a la
+  descripción.
+- **Modo:** «Solo la cara» por defecto (lo más barato) o «Sustitución completa». El sujeto es `primer_plano`.
+- **Precio antes de gastar:** con las dos casillas de consentimiento marcadas (nacen vacías), el servidor cotiza:
+  «Hasta N Credits».
+  - Sin precio, sin consentimiento o sin saldo no se puede transformar.
+  - Sin saldo, lo dice y ofrece «Comprar Credits».
+  - La verificación facial de BytePlus aparece si el servidor la pide.
+- **Duración:** WITE admite hasta 30 s (ver §2.6). Las salidas de 15 s solo vuelven si el servidor contesta
+  `price_pending`, es decir, si Seedance 2.5 se quedara sin tarifa:
+  - «Recortar a 15 s»: el recortador del sistema, solo en iOS.
+  - «Grabar uno de 15 s»: esa toma baja el tope de la cámara y, al volver, reabre el paso.
+  - «Publicar sin transformar».
+- **Si falla:** el motor devuelve los Credits. El paso lo dice solo si hubo reserva, y ofrece reintentar o publicar sin
   transformar.
-- **Sin WITE en el entorno:** puerta cerrada, sin claves o sin Functions. El paso dice que no está disponible y deja
-  publicar tal cual.
-- **Una muestra del modo de pruebas** se ve, pero no se puede usar, igual que en la pantalla de WITE.
-- **El resultado aceptado** entra en el Weël con su `assetId`: no se vuelve a subir. Encima del vídeo se lee
-  «Transformado como Jay Reeds».
-- **Textos:** 10 claves `weels.ponerte*` en los 42 idiomas, sin revisión nativa salvo es y en.
-- **Pruebas:** `composer.test.mjs` W13–W23 y `wite.test.mjs` M1–M8.
+- **Sin WITE en el entorno:** puerta cerrada, sin claves o sin Functions. El paso dice que no está disponible.
+- **Una muestra del modo de pruebas** se ve, pero no se puede usar.
+- **El resultado aceptado** entra en el Weël con su `assetId`, y se lee «Transformado como Jay Reeds».
+- **Textos:** 11 claves `weels.ponerte*` en los 42 idiomas, sin revisión nativa salvo es y en.
+- **Pruebas:** `composer.test.mjs` W13–W23 (con W14b y W15b) y `wite.test.mjs` M1–M9.
+
+### 2.6 WITE hasta 30 s: Seedance 2.0 o 2.5 según la duración (aprobado por el dueño, 2026-11-28)
+
+- **Duración:** WITE admite originales de 4 a 30 s (`DURACION_MAXIMA_SEC = 30` en `functions/src/wite/modelo.ts`; en la
+  app, `DURACION_MAXIMA_DE_WITE = 30`).
+- **Qué modelo, y quién lo decide:** el servidor, con la duración MEDIDA por FFmpeg (`modeloDeEdicionPara`). La app
+  nunca lo pide.
+  - Hasta 15 s, con el medio segundo de margen: el modelo de `aiSettings/identityTransform.modelo` (Seedance 2.0, el
+    más barato por defecto).
+  - De más de 15 s a 30 s: **Seedance 2.5**, `dreamina-seedance-2-5-260628`.
+- **Lo verificado en la documentación oficial** (ai.byteplus.com/ark/…/docs/seedance-2-5, 2026-11-28):
+  - el vídeo de referencia dura de 4 a 30 s y la salida tiene la misma duración (hasta 0,4 s menos);
+  - `duration: -1`, `ratio: "adaptive"` y `omni_reference_task_type: "edit"`;
+  - mp4/mov de hasta 200 MB, de 24 a 60 fps.
+- **Precio:** la tarifa de lista que ya estaba en el catálogo (`SEEDANCE_SPECS`): con vídeo de entrada, 6,4 USD por
+  millón de tokens a 480p/720p y 7,0 a 1080p. Pasa por `priceVideoRequest`, sobre la misma petición normalizada que se
+  ejecuta. La persona ve «Hasta N Credits» antes de aceptar; se reserva, se cobra lo real y se devuelve si falla.
+- **Sin tarifa, falla cerrada:** si el modelo no tuviera tarifa con vídeo de entrada (`tieneTarifaDeEdicion`), WITE
+  contesta `price_pending` y no cotiza. Nunca inventa un precio.
+- **Solo familia Seedance:** WaveSpeed (dormido) se queda en 15 s, y ni Kling, ni Runway, ni Veo.
+- **En el compositor:** con más de 15 s, el paso ya no pide recortar: cotiza el servidor con 2.5.
+- **Pendiente:** el canario real de 2.5 en modo edición con un vídeo de más de 15 s, porque el registro del modelo sigue
+  en `verified: false`.
+- **Pruebas:** `wite.test.mjs` A16, M4 y N1–N5.
 
 ## 3. Archivos
 

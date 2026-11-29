@@ -237,4 +237,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Deze verandering is nog niet beschikbaar. Je kunt je video plaatsen zoals hij is.',
   ponerteRefunded: 'Veranderen is niet gelukt. We hebben je Credits teruggegeven.',
   ponerteDone: 'Veranderd als {{nombre}}',
+  ponerteOptionHint: 'Met AI · kost Credits',
 };

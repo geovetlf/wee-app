@@ -243,4 +243,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Þessi umbreyting er ekki tiltæk enn. Þú getur birt myndbandið eins og það er.',
   ponerteRefunded: 'Ekki tókst að umbreyta. Við skiluðum þér Credits.',
   ponerteDone: 'Umbreytt sem {{nombre}}',
+  ponerteOptionHint: 'Með gervigreind · kostar Credits',
 };

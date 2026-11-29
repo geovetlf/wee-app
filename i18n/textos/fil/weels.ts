@@ -253,4 +253,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Hindi pa available ang pagbabagong ito. Puwede mong i-post ang video mo nang ganito.',
   ponerteRefunded: 'Hindi nabago. Ibinalik namin ang Credits mo.',
   ponerteDone: 'Binago bilang si {{nombre}}',
+  ponerteOptionHint: 'May AI · gagamit ng Credits',
 };

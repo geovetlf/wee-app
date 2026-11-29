@@ -82,7 +82,11 @@ export type RespuestaDeWite ={ status: string; reason?: string; code?: string; j
 /** Lo mismo que el servidor: ModelArk acepta un vídeo de referencia de hasta 200 MB, mp4 o mov. */
 export const BYTES_MAXIMOS_DE_WITE = 200 * 1024 * 1024;
 export const DURACION_MINIMA_DE_WITE = 4;
-export const DURACION_MAXIMA_DE_WITE = 15;
+/* Hasta 30 s (dueño, 2026-11-28): hasta 15 s edita Seedance 2.0 y de más, Seedance 2.5. El modelo lo elige el SERVIDOR
+ * con la duración medida; la app solo enseña lo que contesta. */
+export const DURACION_MAXIMA_DE_WITE = 30;
+/** Solo para los textos de «más de 15 s» cuando el servidor contesta `price_pending` (Seedance 2.5 aún sin tarifa). */
+export const DURACION_SIN_MODELO_LARGO = 15;
 /** La foto original: lo mismo que el servidor y las reglas de Storage. */
 export const BYTES_MAXIMOS_DE_FOTO_WITE = 20 * 1024 * 1024;
 const TIPOS_DE_FOTO: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif' };

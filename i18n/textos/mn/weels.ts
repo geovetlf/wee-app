@@ -228,7 +228,7 @@ export const weels: typeof import('../es/weels').weels = {
   motorGrupo_estilo: 'Бүтээлч байдал, хэв маяг',
   motorGrupo_vida: 'Өдөр тутмын амьдрал',
   ponerteTitle: '{{nombre}} болж харагдах',
-  ponerteIntro: 'Таны Weë профайл дээр жинхэнэ царай тань хэзээ ч харагдахгүй: Weë түүнийг {{nombre}}-ийн царайгаар сольж, дүр зураг, хөдөлгөөн, дуу хоолойг тань хадгална.',
+  ponerteIntro: 'Таны Weë профайл дээр жинхэнэ царай тань хэзээ ч харагдахгүй: Weë түүнийг {{nombre}} дүрийн царайгаар сольж, дүр зураг, хөдөлгөөн, дуу хоолойг тань хадгална.',
   ponerteWithout: 'Хувиргалгүй нийтлэх',
   ponerteWithoutNote: 'Ингэвэл жинхэнэ царай тань харагдана.',
   ponerteTooLong: 'Хувиргахын тулд видео дээд тал нь {{maximo}} сек байх ёстой. Таных {{segundos}} сек.',
@@ -237,4 +237,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Энэ хувиргалт одоогоор боломжгүй байна. Видеогоо байгаагаар нь нийтэлж болно.',
   ponerteRefunded: 'Хувиргаж чадсангүй. Credits-ийг тань буцаалаа.',
   ponerteDone: '{{nombre}} болж хувирсан',
+  ponerteOptionHint: 'AI-тай · Credits зарцуулна',
 };

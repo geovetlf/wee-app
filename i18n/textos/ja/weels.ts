@@ -242,4 +242,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'この変身はまだ使えません。動画はそのまま投稿できます。',
   ponerteRefunded: '変身できませんでした。Creditsはお返ししました。',
   ponerteDone: '{{nombre}}に変身済み',
+  ponerteOptionHint: 'AIを使用 · Creditsがかかります',
 };

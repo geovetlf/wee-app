@@ -244,4 +244,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: '이 변환은 아직 사용할 수 없어요. 영상을 그대로 게시할 수 있어요.',
   ponerteRefunded: '변환하지 못했어요. Credits는 돌려드렸어요.',
   ponerteDone: '{{nombre}}(으)로 변환됨',
+  ponerteOptionHint: 'AI 사용 · Credits 필요',
 };

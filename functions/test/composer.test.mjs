@@ -544,21 +544,29 @@ console.log('\n── 127 · El workspace "Nueva publicación", rediseñado ─�
     && idiomas.every((l) => /weelPickTitle: '[^']*Weël/.test(leerCrudo('i18n/textos/' + l + '/composer.ts'))), huecos.slice(0, 6).join(' '));
 
   /*
-   * ─── «PONERTE COMO <TU PERFIL WEË>» (decisión del dueño, 2026-11-28) ───────────────────────────────────────────
-   * «Cuando alguien publica un Weël desde su Perfil Weë, al grabar o subir el vídeo, por defecto se aplica WITE: su
-   * cara (o cuerpo) se sustituye por la de su Perfil Weë, conservando escena, movimiento y voz, y la vista previa ya lo
-   * muestra transformado ANTES de publicar. Con el Perfil Real activo no cambia nada.»
+   * ─── «PONERTE COMO <TU PERFIL WEË>»: WITE como OPCIÓN (decisión del dueño, 2026-11-28) ─────────────────────────
+   * Sustituye a «WITE por defecto» del mismo día: «lo que irá POR DEFECTO al filmar con el Perfil Weë es el filtro
+   * gratuito de AVATAR EN VIVO (MediaPipe en el dispositivo). WITE pasa a ser una OPCIÓN, no el paso por defecto. Y la
+   * duración con el Perfil Weë vuelve a ser 30 s; los 15 s solo aplican si la persona elige transformar con WITE.»
    */
   const ponerte = soloCodigo(leerCrudo('components/crear/PonerteComoPerfilWee.tsx'));
-  check('W13) solo con el Perfil Weë activo y en un Weël: con el Perfil Real el vídeo va tal cual (no se monta el paso)',
+  check('W13) la opción solo existe con el Perfil Weë activo y en un Weël (con el Perfil Real el vídeo va tal cual)',
     /const caraWee = isWeel && activeProfileType === 'hidi' && !!userProfile\?\.uid;/.test(codigo)
-    && /const mostrarPonerte = caraWee && !!videoDelWeel && !videoDelWeel\.assetId && pasoWite === 'pendiente';/.test(codigo));
-  check('W14) POR DEFECTO: tras elegir el vídeo el paso aparece solo (estado inicial «pendiente»), y mientras está no hay Publicar',
-    /useState<'pendiente' \| 'hecho' \| 'sinTransformar'>\('pendiente'\)/.test(codigo) && /!mostrarPonerte && renderPublicar\(\)/.test(codigo)
-    && /useEffect\(\(\) => \{ if \(!videoDelWeel\) setPasoWite\('pendiente'\); \}, \[videoDelWeel\]\);/.test(codigo));
-  check('W15) «Publicar sin transformar» a un toque, en todas las fases, y dice que se verá la cara real',
-    /onSinTransformar=\{\(\) => setPasoWite\('sinTransformar'\)\}/.test(codigo) && /t\('weels\.ponerteWithout'\)/.test(ponerte) && /t\('weels\.ponerteWithoutNote'\)/.test(ponerte)
+    && /const ofrecerPonerte = caraWee && !!videoDelWeel && !videoDelWeel\.assetId && pasoWite === 'cerrado';/.test(codigo)
+    && /const mostrarPonerte = caraWee && !!videoDelWeel && !videoDelWeel\.assetId && pasoWite === 'abierto';/.test(codigo));
+  check('W14) NO por defecto: tras elegir el vídeo se va a la descripción (estado inicial «cerrado»); el paso solo se abre al tocar la opción',
+    /useState<'cerrado' \| 'abierto' \| 'hecho'>\('cerrado'\)/.test(codigo) && /onPress=\{\(\) => setPasoWite\('abierto'\)\}/.test(codigo)
+    && /!mostrarPonerte && renderPublicar\(\)/.test(codigo) && /useEffect\(\(\) => \{ if \(!videoDelWeel\) setPasoWite\('cerrado'\); \}, \[videoDelWeel\]\);/.test(codigo));
+  /* WITE admite hasta 30 s (dueño, 2026-11-28): la opción ya no avisa de los 15 s; lo decide el servidor con Seedance 2.0 / 2.5. */
+  check('W14b) la opción es discreta y clara: dice que es IA y cuesta Credits (WITE admite hasta 30 s, la opción no pide recortar)',
+    /\{ofrecerPonerte && userProfile \? \(/.test(codigo) && /t\('weels\.ponerteOptionHint'\)/.test(codigo) && !/ponerteTooLong/.test(codigo));
+  check('W15) «Publicar sin transformar» a un toque, en todas las fases, dice que se verá la cara real y vuelve a la descripción',
+    /onSinTransformar=\{\(\) => setPasoWite\('cerrado'\)\}/.test(codigo) && /t\('weels\.ponerteWithout'\)/.test(ponerte) && /t\('weels\.ponerteWithoutNote'\)/.test(ponerte)
     && (ponerte.match(/\{salida\}/g) || []).length === 3 && /principal\(t\('weels\.ponerteWithout'\), sinTransformar\)/.test(ponerte));
+  check('W15b) con el Perfil Weë la cámara graba hasta MAX_WEEL_SEC (30 s) y el texto de «Grabar» lo dice; hay un enganche para el avatar en vivo por defecto',
+    /maxSegundos=\{topeDelGrabador\}/.test(codigo) && !/maxSegundos=\{caraWee/.test(codigo)
+    && /'composer\.weelRecordDesc' : 'composer\.weelRecordUnavailable', \{ segundos: maxVideoDurationSeconds \}/.test(codigo)
+    && /ENGANCHE · AVATAR EN VIVO/.test(crudo) && /poc\/avatar-en-vivo/.test(crudo));
   check('W16) WITE tal cual: personajes → subirOriginal → cotizar → ejecutar → seguir → decidir; ni otro motor ni Credits calculados aquí',
     ['personajes()', 'subirOriginal(', 'cotizar(', 'ejecutar(', 'seguir(', "decidir(trabajo.jobId, 'aceptado')", 'cancelar('].every((x) => ponerte.includes('witeService.' + x))
     && !/httpsCallable|fetch\(|creditsFor|priceVideo|spendCredits/.test(ponerte));
@@ -567,9 +575,12 @@ console.log('\n── 127 · El workspace "Nueva publicación", rediseñado ─�
     && /if \(!peticion \|\| precio === null\) return;/.test(ponerte) && /witeService\.ejecutar\(peticion, precio\)/.test(ponerte));
   check('W18) sin saldo lo dice y ofrece comprar (o publicar sin transformar)',
     /sinSaldo \? avisoCaja\(t\('weels\.witeNoBalance'\)\)/.test(ponerte) && /navigation\.navigate\('CreditStore'\)/.test(ponerte));
-  check('W19) más de 15 s: recortar (iOS) o grabar uno de 15 s, o publicar sin transformar; la cámara del Perfil Weë para a los 15 s',
-    /video\.segundos > DURACION_MAXIMA_DE_WITE \+ 0\.5/.test(ponerte) && /t\('weels\.ponerteTooLong'/.test(ponerte) && /t\('weels\.ponerteTrim'/.test(ponerte) && /t\('weels\.ponerteRecordShort'/.test(ponerte)
-    && /maxSegundos=\{caraWee \? DURACION_MAXIMA_DE_WITE : undefined\}/.test(codigo) && /const recortarParaWite = Platform\.OS === 'ios'/.test(codigo) && /videoMaxDuration: DURACION_MAXIMA_DE_WITE/.test(codigo));
+  check('W19) hasta 30 s cotiza el servidor (Seedance 2.5 de más de 15 s); solo si 2.5 no tiene tarifa (price_pending) vuelven las salidas de 15 s: recortar (iOS), grabar uno de 15 s (esa toma baja el tope y reabre el paso) o publicar tal cual',
+    /const topeVigente = tope15 \? DURACION_SIN_MODELO_LARGO : DURACION_MAXIMA_DE_WITE;/.test(ponerte) && /const largo = video\.segundos > topeVigente;/.test(ponerte)
+    && /t\('weels\.ponerteTooLong'/.test(ponerte) && /t\('weels\.ponerteTrim'/.test(ponerte) && /t\('weels\.ponerteRecordShort'/.test(ponerte)
+    && /setTopeDelGrabador\(DURACION_SIN_MODELO_LARGO\); reabrirWite\.current = true; grabarVideoDelWeel\(\);/.test(codigo)
+    && /if \(reabrirWite\.current\) \{ reabrirWite\.current = false; setPasoWite\('abierto'\); \}/.test(codigo)
+    && /const recortarParaWite = Platform\.OS === 'ios'/.test(codigo) && /videoMaxDuration: DURACION_SIN_MODELO_LARGO/.test(codigo));
   check('W20) si falla: el reembolso lo hace el motor y aquí solo se dice si hubo reserva; se puede reintentar o publicar sin transformar',
     /setReembolsado\(tr\.status === 'FAILED' && \(tr\.reservedCredits \?\? 0\) > 0\)/.test(ponerte) && /'weels\.witeRetry'/.test(ponerte));
   check('W21) sin WITE en el entorno (puerta cerrada, sin claves o sin servidor) el paso dice que no está disponible y deja publicar tal cual',
@@ -577,10 +588,10 @@ console.log('\n── 127 · El workspace "Nueva publicación", rediseñado ─�
   check('W22) vista previa transformada ANTES de publicar: «Usar este video» acepta en WITE y pone el resultado (con su ficha) en el Weël; una muestra no se usa',
     /principal\(t\('weels\.witeUse'\), usar, trabajo\.demo \|\| !trabajo\.outputUrl, ocupado\)/.test(ponerte) && /onUsar\(trabajo\.outputUrl, trabajo\.outputAssetId\)/.test(ponerte)
     && /\.\.\.\(assetId \? \{ assetId \} : \{\}\) \}\]\);\s*setPasoWite\('hecho'\);/.test(codigo));
-  const clavesPonerte = ['ponerteTitle', 'ponerteIntro', 'ponerteWithout', 'ponerteWithoutNote', 'ponerteTooLong', 'ponerteTrim', 'ponerteRecordShort', 'ponerteUnavailable', 'ponerteRefunded', 'ponerteDone'];
+  const clavesPonerte = ['ponerteTitle', 'ponerteIntro', 'ponerteWithout', 'ponerteWithoutNote', 'ponerteTooLong', 'ponerteTrim', 'ponerteRecordShort', 'ponerteUnavailable', 'ponerteRefunded', 'ponerteDone', 'ponerteOptionHint'];
   const huecosPonerte = idiomas.flatMap((l) => { const t = leerCrudo('i18n/textos/' + l + '/weels.ts'); return clavesPonerte.filter((k) => !new RegExp('\\b' + k + ':').test(t)).map((k) => l + ':' + k); });
   check('W23) los textos del paso «Ponerte como…» en los ' + idiomas.length + ' diccionarios, con «Credits» sin traducir', idiomas.length === 42 && huecosPonerte.length === 0
-    && idiomas.every((l) => /ponerteRefunded: '[^']*Credits/.test(leerCrudo('i18n/textos/' + l + '/weels.ts'))), huecosPonerte.slice(0, 6).join(' '));
+    && idiomas.every((l) => /ponerteRefunded: '[^']*Credits/.test(leerCrudo('i18n/textos/' + l + '/weels.ts')) && /ponerteOptionHint: '[^']*Credits/.test(leerCrudo('i18n/textos/' + l + '/weels.ts'))), huecosPonerte.slice(0, 6).join(' '));
 }
 
 console.log(failures ? `\n${failures} comprobación(es) fallaron` : '\nCompositor global: un compositor, diez fotos, quince segundos y los destinos que elija quien publica');

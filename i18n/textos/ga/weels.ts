@@ -239,4 +239,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Níl an t-athrú seo ar fáil fós. Is féidir leat d’fhíseán a fhoilsiú mar atá.',
   ponerteRefunded: 'Níorbh fhéidir é a athrú. Thugamar do Credits ar ais duit.',
   ponerteDone: 'Athraithe i do {{nombre}}',
+  ponerteOptionHint: 'Le IS · cosnaíonn sé Credits',
 };

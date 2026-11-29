@@ -244,4 +244,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Ovaj preobražaj još nije dostupan. Možeš da objaviš video kakav jeste.',
   ponerteRefunded: 'Preobražaj nije uspeo. Vratili smo ti Credits.',
   ponerteDone: 'Preobraženo kao {{nombre}}',
+  ponerteOptionHint: 'Uz AI · košta Credits',
 };

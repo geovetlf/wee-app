@@ -236,4 +236,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Ez az átalakítás még nem érhető el. A videódat így is közzéteheted.',
   ponerteRefunded: 'Az átalakítás nem sikerült. Visszaadtuk a Creditsedet.',
   ponerteDone: 'Átalakítva: {{nombre}}',
+  ponerteOptionHint: 'MI-vel · Creditsbe kerül',
 };

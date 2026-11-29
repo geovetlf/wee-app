@@ -241,4 +241,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Diese Verwandlung ist noch nicht verfügbar. Du kannst dein Video so posten, wie es ist.',
   ponerteRefunded: 'Die Verwandlung hat nicht geklappt. Wir haben dir die Credits zurückgegeben.',
   ponerteDone: 'Verwandelt als {{nombre}}',
+  ponerteOptionHint: 'Mit KI · kostet Credits',
 };

@@ -239,4 +239,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'ការប្តូរនេះមិនទាន់មាននៅឡើយទេ។ អ្នកអាចបង្ហោះវីដេអូដូចដើម។',
   ponerteRefunded: 'មិនអាចប្តូរបានទេ។ យើងបានប្រគល់ Credits ជូនអ្នកវិញ។',
   ponerteDone: 'បានប្តូរជា {{nombre}}',
+  ponerteOptionHint: 'ប្រើ AI · ចំណាយ Credits',
 };

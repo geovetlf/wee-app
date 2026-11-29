@@ -229,7 +229,7 @@ export const weels = {
   motorGrupo_ocio: 'Ocio y cultura',
   motorGrupo_estilo: 'Creatividad y estilo',
   motorGrupo_vida: 'Vida diaria',
-  /* «Ponerte como <tu Perfil Weë>»: WITE por defecto al publicar un Weël con el Perfil Weë activo (dueño, 2026-11-28). */
+  /* «Ponerte como <tu Perfil Weë>»: WITE como OPCIÓN al publicar un Weël con el Perfil Weë activo (dueño, 2026-11-28). */
   ponerteTitle: 'Ponerte como {{nombre}}',
   ponerteIntro: 'En tu Perfil Weë no sale tu cara real: Weë la cambia por la de {{nombre}} y conserva la escena, el movimiento y tu voz.',
   ponerteWithout: 'Publicar sin transformar',
@@ -240,4 +240,5 @@ export const weels = {
   ponerteUnavailable: 'Esta transformación todavía no está disponible. Puedes publicar tu video tal cual.',
   ponerteRefunded: 'No se pudo transformar. Te devolvimos los Credits.',
   ponerteDone: 'Transformado como {{nombre}}',
+  ponerteOptionHint: 'Con IA · cuesta Credits',
 };

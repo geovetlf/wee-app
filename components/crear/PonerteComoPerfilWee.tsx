@@ -13,16 +13,18 @@ import { RellenoDeMarca } from '../GradienteDeMarca';
 import { VerificarCaraBytePlus, PROVEEDOR_DE_VERIFICACION } from './VerificarCaraBytePlus';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../../constants/design';
 import {
-  witeService, ModoDeWite, PersonajeDeWite, PeticionDeWite, TrabajoDeWite, DURACION_MAXIMA_DE_WITE, DURACION_MINIMA_DE_WITE,
+  witeService, ModoDeWite, PersonajeDeWite, PeticionDeWite, TrabajoDeWite, DURACION_MAXIMA_DE_WITE, DURACION_MINIMA_DE_WITE, DURACION_SIN_MODELO_LARGO,
 } from '../../services/witeService';
 import { ETAPAS_DE_WITE, ORDEN_DE_WITE, claveDelMotivoDeWite } from '../../utils/witeTextos';
 
 /**
  * «PONERTE COMO <TU PERFIL WEË>» — el paso de WITE dentro del compositor de Weëls (decisión del dueño, 2026-11-28).
  *
- * Quien publica un Weël DESDE SU PERFIL WEË (la cara alter ego activa) no enseña su cara real: tras grabar o subir el
- * vídeo, este paso aparece ACTIVADO POR DEFECTO y le pone la cara (o el cuerpo entero) de su Perfil Weë, conservando
- * escena, movimiento y voz. La vista previa enseña el resultado ANTES de publicar. Con el Perfil Real no se monta.
+ * Es una OPCIÓN, no el paso por defecto (decisión del dueño, 2026-11-28, que sustituye a «WITE por defecto»): por
+ * defecto, con el Perfil Weë, irá el filtro gratuito de avatar en vivo de la cámara. Quien publica un Weël desde su
+ * Perfil Weë ve bajo el vídeo «Ponerte como <Perfil Weë> (IA · Credits)»; al tocarlo se abre este paso, que le pone la
+ * cara (o el cuerpo entero) de su Perfil Weë conservando escena, movimiento y voz, y enseña el resultado ANTES de
+ * publicar. Con el Perfil Real no se ofrece.
  *
  * No es otro motor: es WITE tal cual (`witeService` → `generateVideo` con `transformarIdentidad`). El servidor resuelve
  * el personaje, pide el consentimiento, cotiza con la tarifa oficial, reserva los Credits por el Credit Engine y los
@@ -75,6 +77,11 @@ const PonerteComoPerfilWee: React.FC<PonerteComoPerfilWeeProps> = ({ video, perf
 
   const fueraDeTope = video.segundos > 0 && (video.segundos > DURACION_MAXIMA_DE_WITE + 0.5 || video.segundos < DURACION_MINIMA_DE_WITE);
   const [fase, setFase] = useState<Fase>('cargando');
+  /*
+   * Hasta 30 s (dueño, 2026-11-28): de más de 15 s el servidor cotiza con Seedance 2.5. Solo si contesta `price_pending`
+   * (2.5 aún sin tarifa) vuelve el tope de 15 s con sus salidas: recortar, grabar uno de 15 s o publicar tal cual.
+   */
+  const [tope15, setTope15] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [subiendo, setSubiendo] = useState(false);
   /* «cara» por defecto: es lo más barato (la misma decisión que la pantalla de WITE, 2026-11-26). */
@@ -142,6 +149,7 @@ const PonerteComoPerfilWee: React.FC<PonerteComoPerfilWeeProps> = ({ video, perf
           if (r.status === 'QUOTED' && typeof r.credits === 'number') { setPrecio(r.credits); setAviso(null); setVerificar(false); }
           else if (r.reason === 'face_not_verified') { setPrecio(null); setVerificar(true); }
           else if (r.reason === 'too_long' || r.reason === 'too_short') { setPrecio(null); setFase('duracion'); }
+          else if (r.reason === 'price_pending') { setPrecio(null); setTope15(true); setFase('duracion'); }
           else if (r.reason === 'not_available' || r.reason === 'video_disabled') { setPrecio(null); setFase('noDisponible'); }
           else { setPrecio(null); setAviso(claveDelMotivoDeWite(r.reason, r.code)); }
         })
@@ -228,7 +236,8 @@ const PonerteComoPerfilWee: React.FC<PonerteComoPerfilWeeProps> = ({ video, perf
   /* Con saldo nuevo (vuelve de comprar), el aviso del servidor deja de valer. */
   useEffect(() => { setAviso((a) => (a === 'weels.witeNoBalance' ? null : a)); }, [balance]);
   const puedeTransformar = !!peticion && soyYo && losDemas && precio !== null && !cotizando && !sinSaldo && !subiendo;
-  const maximo = formato.numero(DURACION_MAXIMA_DE_WITE);
+  const topeVigente = tope15 ? DURACION_SIN_MODELO_LARGO : DURACION_MAXIMA_DE_WITE;
+  const maximo = formato.numero(topeVigente);
 
   /* ── Piezas ── */
   const reproductor = (uri: string, ancho: number | `${number}%`, maxAncho: number) => (
@@ -324,7 +333,7 @@ const PonerteComoPerfilWee: React.FC<PonerteComoPerfilWeeProps> = ({ video, perf
       </>
     );
   } else if (fase === 'duracion') {
-    const largo = video.segundos > DURACION_MAXIMA_DE_WITE;
+    const largo = video.segundos > topeVigente;
     cuerpo = (
       <>
         {reproductor(video.uri, '56%', 240)}

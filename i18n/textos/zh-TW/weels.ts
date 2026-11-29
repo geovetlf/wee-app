@@ -246,4 +246,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: '這個變換暫時還不能用。你可以直接發布原影片。',
   ponerteRefunded: '變換沒有成功。Credits 已經退還給你。',
   ponerteDone: '已變換為 {{nombre}}',
+  ponerteOptionHint: '使用 AI · 需要 Credits',
 };

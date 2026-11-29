@@ -241,4 +241,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Ta przemiana nie jest jeszcze dostępna. Możesz opublikować film bez zmian.',
   ponerteRefunded: 'Przemiana się nie udała. Zwróciliśmy ci Credits.',
   ponerteDone: 'Po przemianie w {{nombre}}',
+  ponerteOptionHint: 'Z AI · kosztuje Credits',
 };

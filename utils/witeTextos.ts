@@ -28,7 +28,7 @@ export const claveDelMotivoDeWite = (motivo?: string, code?: string, esFoto = fa
   if (motivo === 'price_changed') return 'weels.witeErrPriceChanged';
   if (motivo === 'character_not_allowed' || motivo === 'character_without_reference') return 'weels.witeErrCharacter';
   if (motivo === 'needs_consent') return 'weels.witeErrConsent';
-  if (motivo === 'too_short' || motivo === 'too_long') return 'weels.witeVideoLength';
+  if (motivo === 'too_short' || motivo === 'too_long' || motivo === 'price_pending') return 'weels.witeVideoLength';
   if (motivo === 'too_big' || motivo === 'bad_format' || motivo === 'needs_video') return 'weels.witeVideoFormat';
   if (motivo === 'demo_not_publishable') return 'weels.witeDemoNotice';
   if (motivo === 'mode_unavailable') return 'weels.witeErrMode';

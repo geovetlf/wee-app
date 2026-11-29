@@ -238,4 +238,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Această transformare nu este încă disponibilă. Poți publica videoclipul așa cum este.',
   ponerteRefunded: 'Transformarea nu a reușit. Ți-am dat înapoi Credits.',
   ponerteDone: 'Transformat ca {{nombre}}',
+  ponerteOptionHint: 'Cu IA · costă Credits',
 };

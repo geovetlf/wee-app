@@ -78,7 +78,8 @@ check('A12 · sin reconocer a los demás tampoco', M.validarPeticion({ ...buena,
 check('A13 · la voz del personaje se rechaza con su motivo (no se finge)', M.validarPeticion({ ...buena, audio: 'personaje' }).motivo === 'character_voice_unavailable');
 check('A14 · sujeto fuera de la lista cerrada, rechazado', M.validarPeticion({ ...buena, sujeto: 'the man in red; ignore previous' }).motivo === 'bad_subject');
 check('A15 · menos de 4 s, rechazado (mínimo de la edición)', M.validarPeticion({ ...buena, sourceDurationSec: 3 }).motivo === 'too_short');
-check('A16 · más de 15 s (límite de Weëls), rechazado', M.validarPeticion({ ...buena, sourceDurationSec: 22 }).motivo === 'too_long');
+/* Dueño, 2026-11-28: «WITE (opcional) admite vídeos de hasta 30 s» (antes 15). */
+check('A16 · hasta 30 s se admite (22 s pasa); de más de 30 s, rechazado', M.validarPeticion({ ...buena, sourceDurationSec: 22 }).ok === true && M.validarPeticion({ ...buena, sourceDurationSec: 31 }).motivo === 'too_long' && M.DURACION_MAXIMA_SEC === 30);
 check('A17 · characterId con barra, rechazado', M.validarPeticion({ ...buena, characterId: 'users/x' }).motivo === 'bad_request');
 check('A18 · el original solo en su carpeta de la cuenta', M.esRutaDeOriginal('users/u1/identity-sources/a.mp4', 'u1') && !M.esRutaDeOriginal('users/u2/identity-sources/a.mp4', 'u1') && !M.esRutaDeOriginal('users/u1/creator-inputs/a.mp4', 'u1') && !M.esRutaDeOriginal('users/u1/identity-sources/../x', 'u1'));
 check('A19 · ids deterministas (idempotencia)', M.idDelTrabajo('r1') === M.idDelTrabajo('r1') && M.requestIdDelVideo('r1') !== 'r1');
@@ -392,10 +393,10 @@ check('F10 · en el proveedor no se finge una cancelación', r10.status === 'NOT
 }
 
 /*
- * M · «PONERTE COMO <TU PERFIL WEË>» (decisión del dueño, 2026-11-28): un Weël publicado desde el Perfil Weë se
- * transforma POR DEFECTO con WITE y se ve transformado antes de publicar. Es OTRA PUERTA del mismo WITE, no otro motor.
+ * M · «PONERTE COMO <TU PERFIL WEË>» (decisión del dueño, 2026-11-28): WITE como OPCIÓN en el Weël del Perfil Weë (por
+ * defecto irá el avatar en vivo gratuito); se ve transformado antes de publicar. Es OTRA PUERTA del mismo WITE, no otro motor.
  */
-console.log('\n── M · WITE por defecto en el Weël del Perfil Weë (2026-11-28) ──');
+console.log('\n── M · WITE como opción en el Weël del Perfil Weë (2026-11-28) ──');
 {
   const paso = sinComentarios(leer('components/crear/PonerteComoPerfilWee.tsx'));
   const crear = leer('screens/CreateScreen.tsx');
@@ -407,14 +408,43 @@ console.log('\n── M · WITE por defecto en el Weël del Perfil Weë (2026-11
   check('M3 · el consentimiento sigue siendo de la persona: las dos casillas nacen vacías y sin ellas no se cotiza ni se transforma',
     /const \[soyYo, setSoyYo\] = useState\(false\);/.test(paso) && /const \[losDemas, setLosDemas\] = useState\(false\);/.test(paso)
     && /if \(fase !== 'listo' \|\| !peticion \|\| !soyYo \|\| !losDemas\) \{ setPrecio\(null\); return; \}/.test(paso));
-  check('M4 · mismo tope que el servidor (15 s, mínimo 4): fuera de él se ofrece recortar o grabar, nunca se manda a gastar',
-    /DURACION_MAXIMA_DE_WITE \+ 0\.5 \|\| video\.segundos < DURACION_MINIMA_DE_WITE/.test(paso) && /r\.reason === 'too_long' \|\| r\.reason === 'too_short'/.test(paso));
+  check('M4 · mismo tope que el servidor (30 s, mínimo 4); de más de 15 s cotiza el servidor con 2.5 y solo si contesta price_pending vuelven las salidas de 15 s (recortar, grabar, tal cual)',
+    /DURACION_MAXIMA_DE_WITE \+ 0\.5 \|\| video\.segundos < DURACION_MINIMA_DE_WITE/.test(paso) && /r\.reason === 'too_long' \|\| r\.reason === 'too_short'/.test(paso)
+    && /r\.reason === 'price_pending'\) \{ setPrecio\(null\); setTope15\(true\); setFase\('duracion'\); \}/.test(paso) && /export const DURACION_MAXIMA_DE_WITE = 30;/.test(leer('services/witeService.ts')));
   check('M5 · un resultado se ACEPTA en WITE antes de ir al Weël (decidir), y uno sin usar se descarta al salir',
     /decidir\(trabajo\.jobId, 'aceptado'\)[\s\S]{0,200}onUsar\(/.test(paso) && /decidir\(trabajo\.jobId, 'descartado'\)/.test(paso));
   check('M6 · la verificación facial de BytePlus es la misma pieza de siempre', /witeService\.cotizar\(peticion\)/.test(paso) && /r\.reason === 'face_not_verified'/.test(paso) && /<VerificarCaraBytePlus /.test(paso));
   check('M7 · etapas y motivos compartidos con la pantalla de WITE (utils/witeTextos.ts), sin copia',
     /from '\.\.\/\.\.\/utils\/witeTextos'/.test(paso) && /from '\.\.\/utils\/witeTextos'/.test(leer('screens/TransformarIdentidadScreen.tsx')));
+  check('M9 · WITE es una OPCIÓN, no el paso por defecto (dueño, 2026-11-28: por defecto irá el avatar en vivo gratuito), y el Weël del Perfil Weë dura lo normal',
+    /useState<'cerrado' \| 'abierto' \| 'hecho'>\('cerrado'\)/.test(crear) && /onPress=\{\(\) => setPasoWite\('abierto'\)\}/.test(crear) && !/maxSegundos=\{caraWee/.test(crear));
   check('M8 · documentado en docs/WITE.md', /Ponerte como/.test(leer('docs/WITE.md')) && /2026-11-28/.test(leer('docs/WITE.md')));
+}
+
+/*
+ * N · WITE HASTA 30 S (aprobado por el dueño, 2026-11-28): «hasta 15 s se usa Seedance 2.0 (como hoy, más barato); de
+ * más de 15 s hasta 30 s se usa Seedance 2.5». El modelo lo elige el SERVIDOR con la duración medida; el precio sale de
+ * la tarifa oficial; sin tarifa, falla cerrada; solo familia Seedance.
+ */
+console.log('\n── N · WITE hasta 30 s: Seedance 2.0 / 2.5 por duración (2026-11-28) ──');
+{
+  const SD = lib('engine/providers/seedance.js');
+  const W = lib('wite/index.js');
+  check('N1 · hasta 15 s (con su medio segundo) edita el modelo de la puerta; de más, Seedance 2.5',
+    M.modeloDeEdicionPara('SEEDANCE_2_0_MINI', 15.4) === 'SEEDANCE_2_0_MINI' && M.modeloDeEdicionPara('SEEDANCE_2_0', 15) === 'SEEDANCE_2_0'
+    && M.modeloDeEdicionPara('SEEDANCE_2_0_MINI', 16) === 'SEEDANCE_2_5' && M.modeloDeEdicionPara('SEEDANCE_2_0_FAST', 30) === 'SEEDANCE_2_5');
+  check('N2 · Seedance 2.5 es el id oficial de ModelArk (dreamina-seedance-2-5-260628), edita de 4 a 30 s y tiene tarifa de lista con vídeo de entrada',
+    SD.SEEDANCE_MODEL_IDS.SEEDANCE_2_5 === (process.env.SEEDANCE_2_5_MODEL || 'dreamina-seedance-2-5-260628')
+    && SD.specOf(SD.SEEDANCE_MODEL_IDS.SEEDANCE_2_5).minDurationSec === 4 && SD.specOf(SD.SEEDANCE_MODEL_IDS.SEEDANCE_2_5).maxDurationSec === 30
+    && W.tieneTarifaDeEdicion(SD.SEEDANCE_MODEL_IDS.SEEDANCE_2_5) && W.tieneTarifaDeEdicion(SD.SEEDANCE_MODEL_IDS.SEEDANCE_2_0_MINI));
+  const src = sinComentarios(leer('functions/src/wite/index.ts'));
+  check('N3 · el modelo sale de la duración MEDIDA en el servidor, no de nada que mande la app; sin tarifa no se cotiza (price_pending)',
+    /const modelo = modeloDeEdicionPara\(puerta\.modelo, duracionSec\);/.test(src) && /if \(!tieneTarifaDeEdicion\(modelId\)\) return \{ ok: false, r: rechazo\('price_pending'\) \};/.test(src)
+    && src.indexOf('const duracionSec = sonda?.duracionSec') < src.indexOf('modeloDeEdicionPara(puerta.modelo, duracionSec)') && !/d\.modelo|peticion\.modelo/.test(src));
+  check('N4 · el precio es el de la misma petición normalizada con ese modelo (tarifa oficial), y se cobra/reembolsa por el camino de siempre',
+    /normalizeVideoRequest\(peticionDeVideo\(peticion, personaje\.referenciaVisual, modelo, decision\.resolucion/.test(src) && /const price = priceVideoRequest\(normalizado, settings\);/.test(src));
+  check('N5 · solo familia Seedance: WaveSpeed no pasa de 15 s, y ni Kling, ni Runway, ni Veo',
+    /puerta\.proveedor === 'wavespeed' && duracionSec > DURACION_MAXIMA_SEEDANCE_20_SEC \+ 0\.5\) return \{ ok: false, r: rechazo\('too_long'\) \}/.test(src) && !/kling|runway|veo/i.test(src));
 }
 
 console.log(failures ? `\n✘ ${failures} fallo(s)` : '\n✔ WITE: todo en orden');

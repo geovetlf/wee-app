@@ -242,4 +242,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Questa trasformazione non è ancora disponibile. Puoi pubblicare il video così com’è.',
   ponerteRefunded: 'Non è stato possibile trasformarlo. Ti abbiamo restituito i Credits.',
   ponerteDone: 'Trasformato come {{nombre}}',
+  ponerteOptionHint: 'Con l’IA · costa Credits',
 };

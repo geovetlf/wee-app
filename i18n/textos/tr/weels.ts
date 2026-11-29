@@ -246,4 +246,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Bu dönüşüm henüz kullanılamıyor. Videonu olduğu gibi paylaşabilirsin.',
   ponerteRefunded: 'Dönüştürülemedi. Credits’ini iade ettik.',
   ponerteDone: '{{nombre}} olarak dönüştürüldü',
+  ponerteOptionHint: 'Yapay zekâyla · Credits harcar',
 };

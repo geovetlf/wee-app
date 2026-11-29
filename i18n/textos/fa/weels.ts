@@ -237,4 +237,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'این دگرگونی هنوز در دسترس نیست. می‌توانی ویدیو را همان‌طور که هست منتشر کنی.',
   ponerteRefunded: 'دگرگونی انجام نشد. Credits را به تو برگرداندیم.',
   ponerteDone: 'دگرگون‌شده به شکل {{nombre}}',
+  ponerteOptionHint: 'با هوش مصنوعی · Credits هزینه دارد',
 };

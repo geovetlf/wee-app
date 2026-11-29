@@ -65,7 +65,7 @@ import type { UbicacionPublica } from '../utils/locationPrivacy';
 import { MARCA } from '../constants/marca';
 import GrabadorDeWeel, { puedeGrabarWeel } from '../components/crear/GrabadorDeWeel';
 import PonerteComoPerfilWee from '../components/crear/PonerteComoPerfilWee';
-import { DURACION_MAXIMA_DE_WITE } from '../services/witeService';
+import { DURACION_SIN_MODELO_LARGO } from '../services/witeService';
 import { RellenoDeMarca } from '../components/GradienteDeMarca';
 
 interface MediaItem {
@@ -479,18 +479,24 @@ const CreateScreen: React.FC = () => {
   const [grabadorAbierto, setGrabadorAbierto] = useState(false);
   const sePuedeGrabar = puedeGrabarWeel();
   /*
-   * «PONERTE COMO <TU PERFIL WEË>» (decisión del dueño, 2026-11-28): un Weël publicado DESDE el Perfil Weë (la cara
-   * alter ego activa) se transforma POR DEFECTO con WITE —tu cara, o tu cuerpo, pasan a ser los de tu Perfil Weë,
-   * conservando escena, movimiento y voz—, y se ve transformado ANTES de publicar: tu cara real no sale en el Perfil
-   * Weë. Es un paso entre el vídeo y la descripción, con «Publicar sin transformar» siempre a un toque. Con el Perfil
-   * Real no existe: el vídeo va tal cual. Un vídeo que ya es material de Weë AI (trae `assetId`) no se vuelve a pasar.
+   * «PONERTE COMO <TU PERFIL WEË>» = WITE como OPCIÓN (decisión del dueño, 2026-11-28, que sustituye a «WITE por
+   * defecto» del mismo día). Lo que irá POR DEFECTO al filmar con el Perfil Weë es el filtro gratuito de avatar en vivo
+   * (MediaPipe en el dispositivo; ver el enganche en <GrabadorDeWeel>). Tras elegir el vídeo se va a la descripción
+   * como en cualquier Weël, con una opción discreta «Ponerte como <Perfil Weë> (IA · Credits)» que abre el paso de WITE
+   * (precio visible, consentimiento, tope de 15 s con sus salidas, reembolso, «Publicar sin transformar»). La duración
+   * del Weël sigue siendo la normal (MAX_WEEL_SEC); los 15 s solo cuentan si se elige transformar. Con el Perfil Real no
+   * hay opción. Un vídeo que ya es material de Weë AI (trae `assetId`) no se ofrece para transformar.
    */
   const caraWee = isWeel && activeProfileType === 'hidi' && !!userProfile?.uid;
-  const [pasoWite, setPasoWite] = useState<'pendiente' | 'hecho' | 'sinTransformar'>('pendiente');
+  const [pasoWite, setPasoWite] = useState<'cerrado' | 'abierto' | 'hecho'>('cerrado');
   const transformadoAqui = pasoWite === 'hecho';
-  const mostrarPonerte = caraWee && !!videoDelWeel && !videoDelWeel.assetId && pasoWite === 'pendiente';
-  /* Otro vídeo (o ninguno) es otra decisión: se vuelve a empezar por el paso de WITE. */
-  useEffect(() => { if (!videoDelWeel) setPasoWite('pendiente'); }, [videoDelWeel]);
+  const ofrecerPonerte = caraWee && !!videoDelWeel && !videoDelWeel.assetId && pasoWite === 'cerrado';
+  const mostrarPonerte = caraWee && !!videoDelWeel && !videoDelWeel.assetId && pasoWite === 'abierto';
+  /* «Grabar uno de 15 s» desde el paso de WITE: la cámara para a los 15 s y, al volver, se reabre el paso. */
+  const [topeDelGrabador, setTopeDelGrabador] = useState<number | undefined>(undefined);
+  const reabrirWite = useRef(false);
+  /* Otro vídeo (o ninguno) es otra decisión: la opción vuelve a estar cerrada. */
+  useEffect(() => { if (!videoDelWeel) setPasoWite('cerrado'); }, [videoDelWeel]);
   const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid && (!isWeel || !!videoDelWeel);
 
   const handleClose = () => {
@@ -675,7 +681,7 @@ const CreateScreen: React.FC = () => {
    */
   const recortarParaWite = Platform.OS === 'ios' ? async () => {
     try {
-      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsMultipleSelection: false, allowsEditing: true, videoMaxDuration: DURACION_MAXIMA_DE_WITE });
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsMultipleSelection: false, allowsEditing: true, videoMaxDuration: DURACION_SIN_MODELO_LARGO });
       const a = !r.canceled ? r.assets?.[0] : undefined;
       if (a) ponerVideoDelWeel(a.uri, (a.duration || 0) / 1000);
     } catch {
@@ -1437,8 +1443,7 @@ const CreateScreen: React.FC = () => {
         <OpcionDeVideo
           icono="camaraCine"
           titulo={t('composer.weelRecord')}
-          /* Con el Perfil Weë la cámara para a los 15 s: es el tope de WITE, que transforma ese Weël por defecto (dueño, 2026-11-28). */
-          detalle={t(sePuedeGrabar ? 'composer.weelRecordDesc' : 'composer.weelRecordUnavailable', { segundos: caraWee ? DURACION_MAXIMA_DE_WITE : maxVideoDurationSeconds })}
+          detalle={t(sePuedeGrabar ? 'composer.weelRecordDesc' : 'composer.weelRecordUnavailable', { segundos: maxVideoDurationSeconds })}
           onPress={grabarVideoDelWeel}
           apagada={!sePuedeGrabar}
         />
@@ -1474,6 +1479,25 @@ const CreateScreen: React.FC = () => {
       {/* Transformado aquí con WITE: se dice como quién, y se puede volver a empezar con otro vídeo. */}
       {transformadoAqui && userProfile ? (
         <Text style={[styles.transformadoComo, { color: theme.colors.textSecondary }]} numberOfLines={1}>{t('weels.ponerteDone', { nombre: userProfile.displayName || t('composer.you') })}</Text>
+      ) : null}
+      {/* WITE como opción (2026-11-28): discreta y dice que es IA y cuesta Credits. Admite hasta 30 s: el servidor elige Seedance 2.0 o 2.5 por la duración. */}
+      {ofrecerPonerte && userProfile ? (
+        <TouchableOpacity
+          onPress={() => setPasoWite('abierto')}
+          activeOpacity={0.75}
+          style={[styles.opcionWite, { borderColor: theme.colors.border }]}
+          accessibilityRole="button"
+          accessibilityLabel={t('weels.ponerteTitle', { nombre: userProfile.displayName || t('composer.you') })}
+          accessibilityHint={t('weels.ponerteOptionHint')}
+        >
+          <IconoWee name="perfilWee" size={scale(18)} color={tinta} />
+          <View style={{ flexShrink: 1, minWidth: 0 }}>
+            <Text style={[styles.cambiarVideoTexto, { color: tinta }]} numberOfLines={1}>{t('weels.ponerteTitle', { nombre: userProfile.displayName || t('composer.you') })}</Text>
+            <Text style={[styles.transformadoComo, { color: theme.colors.textSecondary }]} numberOfLines={2}>
+              {t('weels.ponerteOptionHint')}
+            </Text>
+          </View>
+        </TouchableOpacity>
       ) : null}
       {(!videoDelWeel.assetId || transformadoAqui) && (
         <TouchableOpacity
@@ -1842,9 +1866,9 @@ const CreateScreen: React.FC = () => {
                 setAttachedMedia([{ id: `wite_${Date.now()}`, type: 'video', uri, segundos: videoDelWeel.segundos, ...(assetId ? { assetId } : {}) }]);
                 setPasoWite('hecho');
               }}
-              onSinTransformar={() => setPasoWite('sinTransformar')}
+              onSinTransformar={() => setPasoWite('cerrado')}
               onCambiarVideo={() => setAttachedMedia([])}
-              onGrabarCorto={() => { setAttachedMedia([]); grabarVideoDelWeel(); }}
+              onGrabarCorto={() => { setAttachedMedia([]); setTopeDelGrabador(DURACION_SIN_MODELO_LARGO); reabrirWite.current = true; grabarVideoDelWeel(); }}
               onRecortar={recortarParaWite}
             />
           ) : (
@@ -1911,14 +1935,28 @@ const CreateScreen: React.FC = () => {
         </View>
       )}
 
-      {/* La cámara del Weël (teléfono: expo-camera; web: getUserMedia + MediaRecorder). */}
+      {/*
+        La cámara del Weël (teléfono: expo-camera; web: getUserMedia + MediaRecorder). Graba hasta MAX_WEEL_SEC también
+        con el Perfil Weë; solo «Grabar uno de 15 s» del paso de WITE baja el tope (topeDelGrabador).
+
+        ENGANCHE · AVATAR EN VIVO (decisión del dueño, 2026-11-28): cuando llegue el filtro gratuito de avatar en vivo
+        (MediaPipe en el dispositivo, hoy en `poc/avatar-en-vivo`, fuera de la app), se activará AQUÍ POR DEFECTO con el
+        Perfil Weë: pasarle a <GrabadorDeWeel> algo como `avatarEnVivo={caraWee ? { retrato: userProfile.photoURL } : undefined}`
+        y que la cámara pinte y grabe el avatar en lugar de la cara. No cuesta Credits ni llama a ninguna IA de pago; WITE
+        sigue siendo la opción aparte, con IA y Credits.
+      */}
       {isWeel && (
         <GrabadorDeWeel
           visible={grabadorAbierto}
-          maxSegundos={caraWee ? DURACION_MAXIMA_DE_WITE : undefined}
-          onCerrar={() => setGrabadorAbierto(false)}
-          onListo={(uri, segundos) => { setGrabadorAbierto(false); ponerVideoDelWeel(uri, segundos); }}
-          onFallo={() => { setGrabadorAbierto(false); notify(t('common.error'), t('composer.weelRecordFailed')); }}
+          maxSegundos={topeDelGrabador}
+          onCerrar={() => { setGrabadorAbierto(false); setTopeDelGrabador(undefined); reabrirWite.current = false; }}
+          onListo={(uri, segundos) => {
+            setGrabadorAbierto(false);
+            setTopeDelGrabador(undefined);
+            ponerVideoDelWeel(uri, segundos);
+            if (reabrirWite.current) { reabrirWite.current = false; setPasoWite('abierto'); }
+          }}
+          onFallo={() => { setGrabadorAbierto(false); setTopeDelGrabador(undefined); reabrirWite.current = false; notify(t('common.error'), t('composer.weelRecordFailed')); }}
         />
       )}
     </SafeAreaView>
@@ -1943,6 +1981,7 @@ const styles = StyleSheet.create({
   videoDelWeelMarco: { width: '62%', maxWidth: 280, aspectRatio: 9 / 16, borderRadius: BORDER_RADIUS.xl, overflow: 'hidden' },
   cambiarVideo: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: SPACING.lg, borderRadius: BORDER_RADIUS.full },
   transformadoComo: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.medium },
+  opcionWite: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, maxWidth: '100%', paddingHorizontal: SPACING.lg, paddingVertical: 8, borderRadius: BORDER_RADIUS.lg, borderWidth: 1 },
   cambiarVideoTexto: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
   entradasWite: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.sm },
   entradaWite: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999, borderWidth: 1, minHeight: 44 },

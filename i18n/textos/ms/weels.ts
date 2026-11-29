@@ -238,4 +238,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Perubahan ini belum tersedia. Anda boleh menyiarkan video anda seperti sedia ada.',
   ponerteRefunded: 'Tidak dapat diubah. Kami telah memulangkan Credits anda.',
   ponerteDone: 'Diubah sebagai {{nombre}}',
+  ponerteOptionHint: 'Dengan AI · menggunakan Credits',
 };

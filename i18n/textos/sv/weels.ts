@@ -246,4 +246,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Den här förvandlingen är inte tillgänglig än. Du kan publicera videon som den är.',
   ponerteRefunded: 'Förvandlingen misslyckades. Vi har gett dig tillbaka dina Credits.',
   ponerteDone: 'Förvandlad som {{nombre}}',
+  ponerteOptionHint: 'Med AI · kostar Credits',
 };

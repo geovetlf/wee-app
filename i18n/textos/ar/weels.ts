@@ -239,4 +239,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'هذا التحويل غير متاح بعد. يمكنك نشر الفيديو كما هو.',
   ponerteRefunded: 'تعذّر التحويل. أعدنا إليك الـ Credits.',
   ponerteDone: 'بعد التحويل إلى {{nombre}}',
+  ponerteOptionHint: 'بالذكاء الاصطناعي · يكلّف Credits',
 };

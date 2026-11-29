@@ -197,9 +197,25 @@ export const puertaAbiertaPara = (p: PuertaDeWite, accountId: string): boolean =
 export const SUJETOS: readonly SujetoDeWite[] = ['unico', 'izquierda', 'centro', 'derecha', 'primer_plano'];
 export type ModoDeAudio = 'original' | 'personaje';
 
-/** Weëls dura hasta 15 s; la edición de Seedance pide un original de 4 s como mínimo (documentación de ModelArk). */
+/**
+ * WITE admite originales de 4 a 30 s (decisión del dueño, 2026-11-28: «WITE (opcional) admite vídeos de hasta 30 s»).
+ * La edición de ModelArk pide 4 s como mínimo. Hasta 15 s edita la familia Seedance 2.0 configurada en la puerta (la
+ * más barata por defecto); de más de 15 s a 30 s solo puede Seedance 2.5 («The reference video must be 4–30 seconds
+ * long», salida de la misma duración, `duration: -1`, `ratio: adaptive`, `omni_reference_task_type: edit`;
+ * ai.byteplus.com/ark/…/docs/seedance-2-5).
+ */
 export const DURACION_MINIMA_SEC = 4;
-export const DURACION_MAXIMA_SEC = 15;
+export const DURACION_MAXIMA_SEC = 30;
+/** Hasta aquí edita Seedance 2.0 (su tope oficial de vídeo de referencia); más allá, solo Seedance 2.5. */
+export const DURACION_MAXIMA_SEEDANCE_20_SEC = 15;
+export const MODELO_PARA_MAS_DE_15: ModeloDeEdicion = 'SEEDANCE_2_5';
+
+/**
+ * El modelo que edita, decidido en el SERVIDOR con la duración MEDIDA del original (nunca lo pide el cliente): hasta
+ * 15 s (con el mismo medio segundo de margen que la validación), el de la puerta; de más, Seedance 2.5.
+ */
+export const modeloDeEdicionPara = (configurado: ModeloDeEdicion, duracionSec: number): ModeloDeEdicion =>
+  duracionSec > DURACION_MAXIMA_SEEDANCE_20_SEC + 0.5 ? MODELO_PARA_MAS_DE_15 : configurado;
 /** Límite oficial de cada vídeo de referencia en ModelArk. */
 export const BYTES_MAXIMOS = 200 * 1024 * 1024;
 export const CARPETA_DE_ORIGINALES = 'identity-sources';

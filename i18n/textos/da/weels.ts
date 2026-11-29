@@ -248,4 +248,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Denne forvandling er ikke tilgængelig endnu. Du kan slå din video op, som den er.',
   ponerteRefunded: 'Forvandlingen lykkedes ikke. Vi har givet dig dine Credits tilbage.',
   ponerteDone: 'Forvandlet som {{nombre}}',
+  ponerteOptionHint: 'Med AI · koster Credits',
 };

@@ -242,4 +242,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'השינוי הזה עדיין לא זמין. אפשר לפרסם את הסרטון כמו שהוא.',
   ponerteRefunded: 'השינוי לא הצליח. החזרנו לך את ה־Credits.',
   ponerteDone: 'אחרי השינוי לדמות {{nombre}}',
+  ponerteOptionHint: 'עם AI · עולה Credits',
 };

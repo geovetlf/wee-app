@@ -37,6 +37,7 @@ import { sanitizeForLog } from '../engine/sanitize';
 import {
   BYTES_MAXIMOS, BYTES_MAXIMOS_DE_FOTO, COLECCION_WITE, FORMATO_DE_FOTO, SEGUNDOS_DE_ANIMACION, TIPOS_ANIMABLES, validarEscena, DOC_DE_LA_PUERTA, ETAPAS_DE_WITE, EstadoDeWite, MODOS_POR_PROVEEDOR, ModeloDeEdicion, PeticionDeWite, ProveedorDeWite, duracionValida, esRutaDeOriginal,
   activoParaElOriginal, proveedorDelModeloDeFoto, esTerminal, idDelOriginal, idDelTrabajo, leerPuertaDeWite, puedePasar, puertaAbiertaPara, requestIdDelVideo, revisarResultado, validarPeticion,
+  DURACION_MAXIMA_SEEDANCE_20_SEC, modeloDeEdicionPara,
 } from './modelo';
 import { DecisionDeCalidad, RasgosDelVideo, decidirResolucion } from './calidad';
 import { MediosDeWite, SondaDeWite, mediosDeWee } from './medios';
@@ -56,6 +57,10 @@ type Respuesta = Record<string, unknown>;
 const rechazo = (reason: string, extra: Respuesta = {}): Respuesta => ({ status: 'REJECTED', reason, ...extra });
 
 const trabajos = () => getFirestore().collection(COLECCION_WITE);
+
+/** ¿Tiene el modelo tarifa oficial de lista con vídeo de entrada? Sin ella, WITE no cotiza (falla cerrada). */
+export const tieneTarifaDeEdicion = (modelId: string): boolean =>
+  Object.values(specOf(modelId).rates).some((r) => !!r && Number.isFinite(r.video) && r.video > 0);
 
 const leerPuerta = async () => {
   const snap = await getFirestore().collection('aiSettings').doc(DOC_DE_LA_PUERTA).get();
@@ -116,11 +121,16 @@ const preparar = async (accountId: string, crudo: unknown, medios: MediosDeWite)
 
   /* El modo tiene que saberlo hacer quien transforma: nunca se cambia de modo a escondidas. */
   if (!MODOS_POR_PROVEEDOR[puerta.proveedor].includes(peticion.modo)) return { ok: false, r: rechazo('mode_unavailable') };
+  /* Más de 15 s solo lo edita Seedance 2.5 (solo familia Seedance, dueño 2026-11-28): WaveSpeed se queda en 15 s. */
+  if (puerta.proveedor === 'wavespeed' && duracionSec > DURACION_MAXIMA_SEEDANCE_20_SEC + 0.5) return { ok: false, r: rechazo('too_long') };
   if (puerta.proveedor === 'wavespeed') return prepararParaWaveSpeed(peticion, personaje, ref.objectKey, sonda, rasgos, duracionSec, puerta.modelo);
 
-  /* Una sola resolución, antes del render: la del controlador, o la siguiente si la persona la pidió y existe. */
-  const modelo = puerta.modelo;
+  /* El modelo, por la duración MEDIDA (dueño, 2026-11-28): hasta 15 s el de la puerta (Seedance 2.0); de más, Seedance 2.5. */
+  const modelo = modeloDeEdicionPara(puerta.modelo, duracionSec);
   const modelId = SEEDANCE_MODEL_IDS[modelo];
+  /* Sin tarifa oficial con vídeo de entrada para ese modelo no se cotiza: falla cerrada, nunca se inventa un precio. */
+  if (!tieneTarifaDeEdicion(modelId)) return { ok: false, r: rechazo('price_pending') };
+  /* Una sola resolución, antes del render: la del controlador, o la siguiente si la persona la pidió y existe. */
   const decision = decidirResolucion(rasgos, specOf(modelId).resolutions);
   if (peticion.resolucion && peticion.resolucion !== decision.resolucion) {
     if (peticion.resolucion !== decision.siguiente) return { ok: false, r: rechazo('resolution_unavailable') };

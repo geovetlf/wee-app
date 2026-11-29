@@ -240,4 +240,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Tämä muunnos ei ole vielä käytettävissä. Voit julkaista videosi sellaisenaan.',
   ponerteRefunded: 'Muuntaminen ei onnistunut. Palautimme Creditsisi.',
   ponerteDone: 'Muunnettu hahmoksi {{nombre}}',
+  ponerteOptionHint: 'Tekoälyllä · maksaa Credits',
 };

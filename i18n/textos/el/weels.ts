@@ -237,4 +237,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Αυτή η μεταμόρφωση δεν είναι ακόμα διαθέσιμη. Μπορείς να δημοσιεύσεις το βίντεο όπως είναι.',
   ponerteRefunded: 'Η μεταμόρφωση δεν έγινε. Σου επιστρέψαμε τα Credits.',
   ponerteDone: 'Μεταμορφωμένο ως {{nombre}}',
+  ponerteOptionHint: 'Με ΤΝ · κοστίζει Credits',
 };

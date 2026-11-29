@@ -243,4 +243,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: '这个变换暂时还不能用。你可以直接发布原视频。',
   ponerteRefunded: '变换没有成功。Credits 已经退还给你。',
   ponerteDone: '已变换为 {{nombre}}',
+  ponerteOptionHint: '使用 AI · 需要 Credits',
 };

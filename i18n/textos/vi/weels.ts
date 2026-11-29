@@ -238,4 +238,5 @@ export const weels: typeof import('../es/weels').weels = {
   ponerteUnavailable: 'Tính năng biến đổi này chưa dùng được. Bạn có thể đăng video như hiện tại.',
   ponerteRefunded: 'Không biến đổi được. Chúng tôi đã hoàn lại Credits cho bạn.',
   ponerteDone: 'Đã biến đổi thành {{nombre}}',
+  ponerteOptionHint: 'Dùng AI · tốn Credits',
 };
