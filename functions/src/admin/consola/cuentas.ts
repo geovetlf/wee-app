@@ -97,9 +97,17 @@ export const crearCuentas = ({ db }: { db: Firestore }) => {
     let id: string | null = null;
     let datos: Record<string, unknown> | undefined;
     if (dadoId) {
-      id = leerPerfilId(d.perfilId);
-      const snap = await db.collection('users').doc(id).get();
-      datos = snap.exists ? snap.data() : undefined;
+      /*
+       * A4: por id de DOCUMENTO nunca sale una cara Weë (su id heredado es `hidi_<uid de la cuenta>`): responde lo mismo
+       * que «no existe», sin distinguirlo. Una cara Weë solo se encuentra por su @ público o por su `entityId` opaco.
+       */
+      const pedido = leerPerfilId(d.perfilId);
+      const snap = await db.collection('users').doc(pedido).get();
+      if (snap.exists && caraDe(snap.data() as Record<string, unknown>) !== 'wee') { id = pedido; datos = snap.data(); }
+      else if (!snap.exists) {
+        const porEntidad = await db.collection('users').where('entityId', '==', pedido).limit(1).get();
+        if (!porEntidad.empty) { id = porEntidad.docs[0].id; datos = porEntidad.docs[0].data(); }
+      }
     } else {
       if (typeof d.usuario !== 'string' || !FORMA_DE_USUARIO.test(d.usuario)) throw argumento('usuario inválido');
       const snap = await db.collection('users').where('username', '==', d.usuario.replace(/^@/, '')).limit(1).get();

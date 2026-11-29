@@ -39,6 +39,8 @@ export const PERMISOS_DE_ESCRITURA = [
   'moderation.case.resolve', 'moderation.content.hide', 'moderation.content.restore', 'moderation.content.remove',
   'moderation.account.warn', 'moderation.account.suspend', 'moderation.account.block', 'moderation.sanction.lift',
   'moderation.appeal.review', 'moderation.ai.suggest',
+  /* Recalcular a mano las estadísticas de comunidad (auditoría A5): solo el dueño; el programado no necesita permiso. */
+  'stats.recompute',
 ] as const;
 /** Lo que el rol `moderation` puede decidir solo. Suspender, bloquear, levantar sanciones y revelar identidades: solo `owner`. */
 export const ESCRITURAS_DE_MODERACION = Object.freeze([

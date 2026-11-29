@@ -1,139 +1,100 @@
-import { FieldPath, Timestamp, type Firestore } from 'firebase-admin/firestore';
-import { DIA_MS, contar, inicioDelDiaUtc, ms, txt, ultimosDias } from './comun';
-import { CATALOGO_DE_LOCALES, localeValido } from './idiomas';
+import type { Firestore } from 'firebase-admin/firestore';
+import { argumento, DIA_MS, inicioDelDiaUtc, ms, reg, ultimosDias } from './comun';
+import { COLECCION_DE_ESTADISTICAS, idDelDia, recalcular } from './estadisticas';
+import { CATALOGO_DE_LOCALES } from './idiomas';
 
 /**
- * CUENTAS Y COMUNIDAD, SOLO AGREGADOS. Nada de esta lectura identifica a nadie: cifras, días y países. En particular,
- * los Perfiles Weë se CUENTAN, pero nunca se dice de qué cuenta es cada uno (eso es `cuentas.revelarVinculo`, solo el
- * dueño, con motivo y auditado).
+ * CUENTAS Y COMUNIDAD, SOLO AGREGADOS, Y SOLO DE LO PRECALCULADO (auditoría correctiva A5).
  *
- * Fuentes (esquema real de la app, PR #50):
- *   · cuentas: `accounts/{id}.createdAt` (número en ms, lo escribe `identity/cuentas.ts`);
- *   · caras: `users.profileType` = 'real' | 'hidi' (Perfil Weë, identificador heredado);
- *   · país: `users.country` (ISO) del Perfil Real, el que declara la persona al registrarse;
- *   · ËContacts: `econtacts.status` = 'accepted' | 'pending';
- *   · publicaciones: `posts` (`isWeel` para los Weëls, `motor` para los titulares de los motores, `respondeA.postId`
- *     para un Weël que comenta otra publicación — «Haz tu Weël sobre esto»).
+ * `resumen` no consulta `accounts`, `users`, `posts` ni `econtacts`: lee `communityStats/totales` y los
+ * `communityStats/daily_*` de las últimas 8 semanas (un `getAll` de 56 documentos). Los escribe `estadisticas.ts`
+ * (programado cada hora, o `comunidad.recalcular`). Si aún no hay estadísticas: `estadisticas.existe: false` y las cifras
+ * AUSENTES, nunca ceros que parezcan datos. Un día sin calcular sale `null`, no `0`.
  *
- * Los recuentos usan `count()` (una lectura por cada 1000 documentos contados). El país se calcula leyendo solo el
- * campo `country` de los Perfiles Reales hasta un techo: por encima, `parcial: true`. Cuando Weë crezca, esto pasa a un
- * agregado que se actualiza al registrarse (pendiente, ver 03-construccion.md).
+ * Nada identifica a nadie: los Perfiles Weë se cuentan, nunca se dice de qué cuenta es cada uno.
  */
-const TECHO_PAISES = 5000;
-const TECHO_TITULARES = 300;
+type Mapa = Record<string, number>;
+const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const nONulo = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const sumarMapa = (a: Mapa, b: unknown) => { for (const [k, v] of Object.entries(reg(b))) a[k] = (a[k] ?? 0) + n(v); };
 
 export const crearComunidad = ({ db, ahora = Date.now }: { db: Firestore; ahora?: () => number }) => ({
   async resumen() {
     const t = ahora();
     const hoy0 = inicioDelDiaUtc(t);
-    const dias = ultimosDias(t, 30);
-    const cuentas = db.collection('accounts');
-    const users = db.collection('users');
-    const posts = db.collection('posts');
-    const desde = (n: number) => hoy0 - (n - 1) * DIA_MS;
-
-    const [total, altasHoy, altas7d, altas30d, reales, wee, aceptados, pendientes, publicaciones, weels, titulares] = await Promise.all([
-      contar(cuentas),
-      contar(cuentas.where('createdAt', '>=', hoy0)),
-      contar(cuentas.where('createdAt', '>=', desde(7))),
-      contar(cuentas.where('createdAt', '>=', desde(30))),
-      contar(users.where('profileType', '==', 'real')),
-      contar(users.where('profileType', '==', 'hidi')),
-      contar(db.collection('econtacts').where('status', '==', 'accepted')),
-      contar(db.collection('econtacts').where('status', '==', 'pending')),
-      contar(posts),
-      contar(posts.where('isWeel', '==', true)),
-      contar(posts.where('motor.seccion', '>', '')),
-    ]);
-
-    /* Altas por día: un recuento por día (30 lecturas agregadas), sin leer las cuentas. */
-    const altasPorDia = await Promise.all(dias.map(async (dia, i) => {
-      const ini = desde(30) + i * DIA_MS;
-      return { dia, altas: await contar(cuentas.where('createdAt', '>=', ini).where('createdAt', '<', ini + DIA_MS)) };
-    }));
-
-    /* Publicaciones de los últimos 30 días: solo dos campos de cada una. */
-    const recientes = await posts.where('createdAt', '>=', Timestamp.fromMillis(desde(30))).select('createdAt', 'isWeel', 'motor', 'respondeA').get();
-    const porDia = new Map(dias.map((d) => [d, { publicaciones: 0, weels: 0 }]));
-    let publicaciones7d = 0, weels7d = 0, titulares7d = 0, weelsSobreTitulares = 0;
-    const titularesRecientes = new Set<string>();
-    const respondidos = new Set<string>();
-    for (const doc of recientes.docs) {
-      const p = doc.data();
-      const c = ms(p.createdAt);
-      if (c === null) continue;
-      const dia = new Date(c).toISOString().slice(0, 10);
-      const f = porDia.get(dia);
-      if (f) { f.publicaciones += 1; if (p.isWeel === true) f.weels += 1; }
-      const enSemana = c >= desde(7);
-      if (enSemana) { publicaciones7d += 1; if (p.isWeel === true) weels7d += 1; }
-      if (p.motor && typeof p.motor === 'object') { if (enSemana) { titulares7d += 1; if (titularesRecientes.size < TECHO_TITULARES) titularesRecientes.add(doc.id); } }
-      const responde = txt((p.respondeA as { postId?: unknown } | undefined)?.postId);
-      if (p.isWeel === true && responde) respondidos.add(responde);
-    }
-    const conWeel = [...titularesRecientes].filter((id) => respondidos.has(id)).length;
-    /* Weëls (30 días) que comentan un titular de los últimos 7 días. */
-    weelsSobreTitulares = recientes.docs.filter((d) => { const p = d.data(); const r = txt((p.respondeA as { postId?: unknown } | undefined)?.postId); return p.isWeel === true && !!r && titularesRecientes.has(r); }).length;
-
-    /* Países: el `country` del Perfil Real. Solo ese campo, por identificador, hasta el techo. */
-    /* … y el idioma ELEGIDO (`language`) y la fecha de la cara real, para los agregados de idioma. Nada sale por persona. */
-    const paisesSnap = await users.where('profileType', '==', 'real').orderBy(FieldPath.documentId()).select('country', 'language', 'createdAt').limit(TECHO_PAISES).get();
-    const paises = new Map<string, number>();
-    const idiomas = new Map<string, number>();
-    const cruce = new Map<string, number>();
-    let sinPais = 0, sinIdioma = 0;
+    const dias30 = ultimosDias(t, 30);
     /* Semanas de lunes a domingo (UTC): la actual y las 7 anteriores. */
-    const diaSemana = (new Date(hoy0).getUTCDay() + 6) % 7;
-    const lunes = hoy0 - diaSemana * DIA_MS;
-    const semanas = Array.from({ length: 8 }, (_, i) => lunes - (7 - i) * 7 * DIA_MS);
-    const porSemana = semanas.map(() => ({ porLocale: new Map<string, number>(), sinIdioma: 0 }));
-    for (const doc of paisesSnap.docs) {
-      const x = doc.data();
-      const c = txt(x.country);
-      const pais = c && /^[A-Z]{2}$/.test(c) ? c : null;
-      const locale = localeValido(x.language);
-      if (pais) paises.set(pais, (paises.get(pais) ?? 0) + 1); else sinPais += 1;
-      if (locale) idiomas.set(locale, (idiomas.get(locale) ?? 0) + 1); else sinIdioma += 1;
-      if (pais && locale) cruce.set(`${pais}|${locale}`, (cruce.get(`${pais}|${locale}`) ?? 0) + 1);
-      const creado = ms(x.createdAt);
-      if (creado !== null && creado >= semanas[0]) {
-        const i = Math.min(7, Math.floor((creado - semanas[0]) / (7 * DIA_MS)));
-        if (locale) porSemana[i].porLocale.set(locale, (porSemana[i].porLocale.get(locale) ?? 0) + 1); else porSemana[i].sinIdioma += 1;
-      }
-    }
-    const conUsuarios = new Set(idiomas.keys());
+    const lunes = hoy0 - ((new Date(hoy0).getUTCDay() + 6) % 7) * DIA_MS;
+    const inicios = Array.from({ length: 8 }, (_, i) => lunes - (7 - i) * 7 * DIA_MS);
+    const desde = Math.min(inicios[0], hoy0 - 29 * DIA_MS);
+    const todos = ultimosDias(t, Math.round((hoy0 - desde) / DIA_MS) + 1);
+
+    const col = db.collection(COLECCION_DE_ESTADISTICAS);
+    const refs = [col.doc('totales'), ...todos.map((d) => col.doc(idDelDia(d)))];
+    const snaps = await db.getAll(...refs);
+    const totales = snaps[0].exists ? snaps[0].data() as Record<string, unknown> : null;
+    const porDia = new Map<string, Record<string, unknown>>();
+    snaps.slice(1).forEach((s, i) => { if (s.exists) porDia.set(todos[i], s.data() as Record<string, unknown>); });
+
+    if (!totales) return { estadisticas: { existe: false as const, calculadoEn: null, parcial: null }, fuente: COLECCION_DE_ESTADISTICAS };
+
+    const sumaDe = (campo: string, ultimos: number) => dias30.slice(-ultimos).reduce((a, d) => a + n(porDia.get(d)?.[campo]), 0);
+    const delDia = (d: string, campo: string) => (porDia.has(d) ? n(porDia.get(d)?.[campo]) : null);
+    const paises = reg(totales.paises), idiomas = reg(totales.idiomas);
+    const conUsuarios = new Set(Object.keys(idiomas).filter((k) => n(idiomas[k]) > 0));
+    const titulares7 = sumaDe('titularesMirados', 7), conWeel7 = sumaDe('titularesConWeel', 7);
+    const parcialDias = [...porDia.values()].some((x) => x.parcial === true);
 
     return {
-      cuentas: { total, altasHoy, altas7d, altas30d },
-      altasPorDia,
-      perfiles: { reales, wee },
-      econtacts: { aceptados, pendientes },
-      paises: { items: [...paises.entries()].map(([pais, cuentas]) => ({ pais, cuentas })).sort((a, b) => b.cuentas - a.cuentas), sinPais, examinados: paisesSnap.size, parcial: paisesSnap.size === TECHO_PAISES },
+      estadisticas: { existe: true as const, calculadoEn: ms(totales.calculadoEn), parcial: totales.parcial === true || parcialDias, cobertura: reg(totales.cobertura), diasCalculados: porDia.size },
+      cuentas: { total: nONulo(totales.cuentas), altasHoy: delDia(dias30[29], 'altas'), altas7d: sumaDe('altas', 7), altas30d: sumaDe('altas', 30) },
+      altasPorDia: dias30.map((dia) => ({ dia, altas: delDia(dia, 'altas') })),
+      perfiles: { reales: nONulo(totales.perfilesReales), wee: nONulo(totales.perfilesWee) },
+      econtacts: { aceptados: nONulo(totales.econtactsAceptados), pendientes: nONulo(totales.econtactsPendientes) },
+      paises: {
+        items: Object.entries(paises).map(([pais, cuentas]) => ({ pais, cuentas: n(cuentas) })).sort((a, b) => b.cuentas - a.cuentas),
+        sinPais: n(totales.sinPais), examinados: n(totales.examinados), parcial: totales.parcial === true,
+      },
       idiomas: {
-        items: [...idiomas.entries()].map(([locale, usuarios]) => ({ locale, usuarios })).sort((a, b) => b.usuarios - a.usuarios || a.locale.localeCompare(b.locale)),
-        sinIdioma,
-        examinados: paisesSnap.size,
-        parcial: paisesSnap.size === TECHO_PAISES,
+        items: Object.entries(idiomas).map(([locale, usuarios]) => ({ locale, usuarios: n(usuarios) })).sort((a, b) => b.usuarios - a.usuarios || a.locale.localeCompare(b.locale)),
+        sinIdioma: n(totales.sinIdioma), examinados: n(totales.examinados), parcial: totales.parcial === true,
         catalogo: [...CATALOGO_DE_LOCALES],
-        /* Los locales que ofrece la app y que nadie ha elegido (todavía). */
         sinUsuarios: CATALOGO_DE_LOCALES.filter((l) => !conUsuarios.has(l)),
       },
-      /* País del registro × idioma elegido: aquí se ve, p. ej., quién en Perú usa Weë en inglés. */
-      paisIdioma: { items: [...cruce.entries()].map(([k, usuarios]) => { const [pais, locale] = k.split('|'); return { pais, locale, usuarios }; }).sort((a, b) => b.usuarios - a.usuarios || a.pais.localeCompare(b.pais)) },
+      paisIdioma: {
+        items: Object.entries(reg(totales.paisIdioma)).flatMap(([pais, porLocale]) => Object.entries(reg(porLocale)).map(([locale, usuarios]) => ({ pais, locale, usuarios: n(usuarios) })))
+          .sort((a, b) => b.usuarios - a.usuarios || a.pais.localeCompare(b.pais)),
+      },
       idiomasPorSemana: {
-        semanas: semanas.map((inicio, i) => ({
-          inicio: new Date(inicio).toISOString().slice(0, 10),
-          items: [...porSemana[i].porLocale.entries()].map(([locale, altas]) => ({ locale, altas })).sort((a, b) => b.altas - a.altas),
-          sinIdioma: porSemana[i].sinIdioma,
-        })),
+        semanas: inicios.map((inicio) => {
+          const items: Mapa = {};
+          let sinIdioma = 0;
+          for (let k = 0; k < 7; k++) {
+            const d = porDia.get(new Date(inicio + k * DIA_MS).toISOString().slice(0, 10));
+            if (!d) continue;
+            sumarMapa(items, d.idiomas);
+            sinIdioma += n(d.sinIdioma);
+          }
+          return { inicio: new Date(inicio).toISOString().slice(0, 10), items: Object.entries(items).map(([locale, altas]) => ({ locale, altas })).sort((a, b) => b.altas - a.altas), sinIdioma };
+        }),
       },
       actividad: {
-        publicaciones, publicaciones7d, weels, weels7d, titulares, titulares7d, weelsSobreTitulares,
-        /* «Titulares con Weël local»: de los titulares de los últimos 7 días, cuántos tienen al menos un Weël que los comenta. */
-        titularesConWeel: { examinados: titularesRecientes.size, conWeel: conWeel, porcentaje: titularesRecientes.size ? conWeel / titularesRecientes.size : null },
+        publicaciones: nONulo(totales.publicaciones), publicaciones7d: sumaDe('publicaciones', 7),
+        weels: nONulo(totales.weels), weels7d: sumaDe('weels', 7),
+        titulares: nONulo(totales.titulares), titulares7d: sumaDe('titulares', 7),
+        weelsSobreTitulares: sumaDe('weelsQueResponden', 7),
+        /* De los titulares de los últimos 7 días, cuántos tienen algún Weël que los comenta (al calcular cada día). */
+        titularesConWeel: { examinados: titulares7, conWeel: conWeel7, porcentaje: titulares7 ? conWeel7 / titulares7 : null },
       },
-      porDia: dias.map((dia) => ({ dia, ...(porDia.get(dia) ?? { publicaciones: 0, weels: 0 }) })),
-      fuente: 'accounts, users, econtacts, posts',
+      porDia: dias30.map((dia) => ({ dia, publicaciones: delDia(dia, 'publicaciones'), weels: delDia(dia, 'weels') })),
+      fuente: COLECCION_DE_ESTADISTICAS,
     };
+  },
+
+  /** Recalcula a mano un rango corto (por defecto 30 días, máximo 60). Solo el dueño (`stats.recompute`). */
+  async recalcular(d: Record<string, unknown>) {
+    const dias = d.dias === undefined ? 30 : (typeof d.dias === 'number' && Number.isInteger(d.dias) && d.dias >= 1 && d.dias <= 60 ? d.dias : null);
+    if (dias === null) throw argumento('dias: entre 1 y 60');
+    return recalcular(db, dias, ahora());
   },
 });

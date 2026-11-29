@@ -160,7 +160,7 @@ const principal = async () => {
     }
   }
   const uid = await crearDueno({ email: args.email, clave: args.password });
-  console.log(`✔ Sembrado: ${r.cuentas} cuentas, ${r.caras} caras, ${r.publicaciones} publicaciones, ${r.denuncias} denuncias.`);
+  console.log(`✔ Sembrado: ${r.cuentas} cuentas, ${r.caras} caras, ${r.publicaciones} publicaciones, ${r.denuncias} denuncias; estadísticas de comunidad ${r.estadisticas.desde} → ${r.estadisticas.hasta}.`);
   console.log(`✔ Dueño ${args.email} (uid ${uid}) con admin y weeRole=owner, SOLO en el emulador.`);
   console.log('\nPara la consola (admin-console/.env.local o en la línea de órdenes):');
   console.log(`  VITE_FIREBASE_PROJECT_ID=${PROYECTO} VITE_AUTH_EMULATOR_PORT=${PUERTOS.auth} VITE_FUNCTIONS_EMULATOR_PORT=${PUERTOS.functions} npm run dev`);

@@ -33,6 +33,9 @@ export interface EntradaDeAuditoria {
   codigoDeError?: string;
   /** Lo que dio quien actúa, si lo dio. Saneado y recortado; nunca un texto de otra persona. */
   motivo?: string;
+  /** El motivo de una lista cerrada (p. ej. de la revelación), y el texto que lo explica, en campos separados (L7). */
+  motivoCodigo?: string;
+  detalle?: string;
   metadatos?: Record<string, unknown>;
 }
 
@@ -42,6 +45,7 @@ const CLAVE_SENSIBLE = /pass|secret|token|credential|api[_-]?key|authorization|c
 const MAX_METADATOS = 20;
 const MAX_TEXTO = 200;
 const MAX_ACTOR = 128;
+const MAX_DETALLE = 300;
 
 /** Solo valores simples, sin claves que parezcan credenciales y con los textos saneados. Lo demás no se guarda. */
 export const metadatosSeguros = (entrada: Record<string, unknown> | undefined): Record<string, string | number | boolean> => {
@@ -79,6 +83,8 @@ export const registroDeAuditoria = (e: EntradaDeAuditoria, { en, entorno }: { en
   correlationId: sanitizeForLog(e.correlationId, MAX_TEXTO),
   ...(e.codigoDeError ? { codigoDeError: sanitizeForLog(e.codigoDeError, MAX_TEXTO) } : {}),
   ...(e.motivo ? { motivo: sanitizeForLog(e.motivo, MAX_TEXTO) } : {}),
+  ...(e.motivoCodigo ? { motivoCodigo: sanitizeForLog(e.motivoCodigo, 64) } : {}),
+  ...(e.detalle ? { detalle: sanitizeForLog(e.detalle, MAX_DETALLE) } : {}),
   metadatos: metadatosSeguros(e.metadatos),
 });
 

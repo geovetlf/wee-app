@@ -120,6 +120,30 @@ const autorizar = async (d: DepsDeOperacion, auth: SesionDeAuth | undefined, p: 
 export const autorizarAdministracion = (d: DepsDeOperacion, auth: SesionDeAuth | undefined, p: Pick<PeticionDeOperacion, 'permiso' | 'accion' | 'recurso' | 'metadatos'>, correlationId: string): Promise<SesionDeAuth> =>
   autorizar(d, auth, { permiso: p.permiso }, { accion: p.accion, recurso: p.recurso, metadatos: p.metadatos ?? {}, correlationId });
 
+/**
+ * UNA ACCIÓN SENSIBLE (revelar el vínculo entre caras, retirar contenido, suspender): además del permiso, la sesión
+ * tiene que ser RECIENTE (`auth_time` de hace ≤ 10 min) y haber pasado el SEGUNDO FACTOR
+ * (`token.firebase.sign_in_second_factor`). Rechazo: `failed-precondition` con `details.motivo` = `reautenticar` o
+ * `segundo-factor`, para que la consola pida volver a entrar.
+ *
+ * El segundo factor solo se puede no exigir en un proyecto `demo-*`: en el emulador (`FUNCTIONS_EMULATOR === 'true'`) o
+ * con `WEE_ADMIN_2FA=desactivado`. En un proyecto real es obligatorio y ninguna variable lo apaga.
+ */
+export const VENTANA_DE_REAUTENTICACION_MS = 10 * 60_000;
+export const exigirAccionSensible = (sesion: SesionDeAuth, ahora: number = Date.now(), env: Record<string, string | undefined> = process.env): void => {
+  const autenticada = Number(sesion.token?.auth_time) * 1000;
+  if (!Number.isFinite(autenticada) || autenticada > ahora + 60_000 || ahora - autenticada > VENTANA_DE_REAUTENTICACION_MS) {
+    throw new HttpsError('failed-precondition', 'reautenticar', { motivo: 'reautenticar' });
+  }
+  const proyecto = env.GCLOUD_PROJECT || env.GCP_PROJECT || '';
+  const demo = proyecto.startsWith('demo-');
+  const sinSegundoFactor = demo && (env.FUNCTIONS_EMULATOR === 'true' || env.WEE_ADMIN_2FA === 'desactivado');
+  const firebase = sesion.token?.firebase as { sign_in_second_factor?: unknown } | undefined;
+  if (!sinSegundoFactor && !(typeof firebase?.sign_in_second_factor === 'string' && firebase.sign_in_second_factor)) {
+    throw new HttpsError('failed-precondition', 'segundo-factor', { motivo: 'segundo-factor' });
+  }
+};
+
 /** ¿Sigue siendo administración AHORA? Sin ningún permiso concreto: para que la consola sepa qué enseñar. */
 export const sesionAdministrativa = async (auth: SesionDeAuth | undefined, d: Pick<DepsDeOperacion, 'vigente'> = {}): Promise<SesionDeAuth> => {
   const sesion = await (d.vigente ?? sesionVigente)(filtroPrevio(auth));

@@ -1,13 +1,14 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
-import { transicionarReporte, idDeEntrada, type Report, type ReportStatus } from '../../core/moderation';
+import { transicionarReporte, idDeEntrada, FORMA_DE_ID_DE_REPORTE, type Report, type ReportStatus } from '../../core/moderation';
 import { COLECCION_DE_AUDITORIA, registroDeAuditoria, entornoActual } from '../auditoria';
 import { rolDe, tienePermiso, type SesionDeAuth } from '../permisos';
-import { argumento, diaUtc, DIA_MS, ms, num, reg, seudonimo, txt, ultimosDias } from './comun';
+import { exigirAccionSensible } from '../autorizacion';
+import { argumento, contar, diaUtc, DIA_MS, ms, num, reg, seudonimo, txt, ultimosDias } from './comun';
 import { idVisibleDeCara } from './cuentas';
 import {
   CADUCIDAD_DE_FALTA_MS, DECISIONES, DURACION_DE_SUSPENSION_MS, GRAVEDADES, ORDEN_DE_GRAVEDAD, PLAZOS, UMBRAL_DE_SUSPENSION,
-  estadoDePlazo, fichaDe, gravedadDeCaso, gravedadDe, motivoPrincipal, type Decision, type Gravedad,
+  estadoDePlazo, fichaDe, gravedadDeCaso, gravedadDe, motivoPrincipal, motivosDe, type Decision, type Gravedad,
 } from './catalogoDeModeracion';
 
 /**
@@ -36,7 +37,8 @@ export const HISTORIAL = 'history';
 export const FALTAS = 'moderationStrikes';
 export const EJECUCION = 'moderationEnforcement';
 const ABIERTOS: readonly ReportStatus[] = ['RECEIVED', 'REVIEWING', 'ESCALATED'];
-const TECHO_COLA = 500;
+/** Reportes que cierra una decisión en una transacción (M7); con más, se repite la decisión. */
+export const LOTE_DE_DECISION = 150;
 const TECHO_METRICAS = 3000;
 const FORMA_DE_CASO = /^([A-Z_]+)\.([A-Za-z0-9_-]{1,128})$/;
 /** Lo que veda una suspensión, según la tabla PROPUESTA del Core (`VEDADAS_POR_DEFECTO.SUSPENDED`): WeeTalk no. */
@@ -127,17 +129,48 @@ export const crearModeracionDeConsola = ({ db, ahora = Date.now, ia = IA_SIN_CON
   const faltasVigentes = async (cuenta: string | null, t: number) => {
     if (!cuenta) return [];
     const snap = await db.collection(FALTAS).doc(cuenta).collection('faltas').where('caducaEn', '>', t).get();
-    return snap.docs.map((d) => { const f = d.data(); return { id: d.id, motivo: txt(f.motivo), gravedad: txt(f.gravedad), decision: txt(f.decision), decididaEn: ms(f.decididaEn), caducaEn: ms(f.caducaEn) }; });
+    return snap.docs.map((d) => { const f = d.data(); return { id: d.id, motivo: txt(f.motivo), gravedad: txt(f.gravedad), decision: txt(f.decision), decididaEn: ms(f.decididaEn), caducaEn: ms(f.caducaEn), entidad: txt(f.entidad) }; });
+  };
+
+  /**
+   * La cara que publicó lo denunciado, como CLAVE INTERNA de la falta (nunca sale a la pantalla): su `entityId` o, en una
+   * cara heredada sin entidad, el id de su documento. Sirve para contar las faltas de esa cara sin mezclar la otra.
+   */
+  const claveDeCara = async (tipo: string, id: string, leer: (ref: FirebaseFirestore.DocumentReference) => Promise<FirebaseFirestore.DocumentSnapshot> = (r) => r.get()): Promise<string | null> => {
+    if (tipo === 'ENTITY') return id;
+    const coleccion = COLECCION_DEL_OBJETIVO[tipo];
+    if (!coleccion) return null;
+    const autor = txt((await leer(db.collection(coleccion).doc(id))).data()?.userId);
+    if (!autor) return null;
+    return txt((await leer(db.collection('users').doc(autor))).data()?.entityId) ?? autor;
   };
 
   return {
-    /** La cola: casos abiertos, lo más grave arriba y, a igual gravedad, lo que vence antes. */
+    /**
+     * LA COLA, ORDENADA EN LA CONSULTA (auditoría A6): una consulta por gravedad —`status in ABIERTOS`, `reason in` los
+     * motivos de esa gravedad, por antigüedad— con el índice `reports(status, reason, createdAt)`. Sin campo nuevo: vale
+     * para los reportes ya guardados. Así una denuncia crítica de hoy sale arriba aunque haya miles de bajas antiguas.
+     * Paginación POR GRAVEDAD: `gravedad` + `cursor` (el último `reportId` visto) y `siguiente` con el cursor de cada una.
+     * Un caso que tenga más reportes que los traídos se agrupa con los que hay en la página (los cuenta `caso`).
+     * El resumen cuenta REPORTES abiertos (`count()`), no casos.
+     */
     async cola(d: Record<string, unknown>) {
       const t = ahora();
-      const limit = d.limit === undefined ? 50 : (typeof d.limit === 'number' && Number.isInteger(d.limit) && d.limit >= 1 && d.limit <= 100 ? d.limit : (() => { throw argumento('limit inválido'); })());
-      const snaps = await Promise.all(ABIERTOS.map((s) => db.collection(REPORTES).where('status', '==', s).orderBy('createdAt', 'asc').limit(TECHO_COLA).get()));
+      const limit = d.limit === undefined ? 25 : (typeof d.limit === 'number' && Number.isInteger(d.limit) && d.limit >= 1 && d.limit <= 100 ? d.limit : (() => { throw argumento('limit inválido'); })());
+      const pedida = d.gravedad === undefined || d.gravedad === '' ? null : ((GRAVEDADES as readonly string[]).includes(d.gravedad as string) ? d.gravedad as Gravedad : (() => { throw argumento('gravedad inválida'); })());
+      const cursor = d.cursor === undefined || d.cursor === '' ? null : (typeof d.cursor === 'string' && FORMA_DE_ID_DE_REPORTE.test(d.cursor) ? d.cursor : (() => { throw argumento('cursor inválido'); })());
+      if (cursor && !pedida) throw argumento('cursor sin gravedad');
+      const base = (g: Gravedad) => db.collection(REPORTES).where('status', 'in', [...ABIERTOS]).where('reason', 'in', motivosDe(g));
+      const desde = cursor ? await db.collection(REPORTES).doc(cursor).get() : null;
+      if (cursor && !desde?.exists) throw new HttpsError('failed-precondition', 'El punto de continuación ya no existe');
+      const gravedades: Gravedad[] = pedida ? [pedida] : [...GRAVEDADES];
+      const paginas = await Promise.all(gravedades.map(async (g) => {
+        let q = base(g).orderBy('createdAt', 'asc');
+        if (desde) q = q.startAfter(desde);
+        return { g, snap: await q.limit(limit).get() };
+      }));
       const casos = new Map<string, Record<string, unknown>[]>();
-      for (const snap of snaps) for (const doc of snap.docs) {
+      for (const { snap } of paginas) for (const doc of snap.docs) {
         const r = doc.data();
         const id = casoIdDe(r);
         if (!id) continue;
@@ -168,21 +201,39 @@ export const crearModeracionDeConsola = ({ db, ahora = Date.now, ia = IA_SIN_CON
           autoOculto: false,
         };
       }).sort((a, b) => (ORDEN_DE_GRAVEDAD[a.gravedad] - ORDEN_DE_GRAVEDAD[b.gravedad]) || a.venceEn - b.venceEn);
-      const porGravedad = Object.fromEntries(GRAVEDADES.map((g) => [g, filas.filter((f) => f.gravedad === g).length])) as Record<Gravedad, number>;
-      const examinados = snaps.reduce((n, s) => n + s.size, 0);
+      const siguiente = Object.fromEntries(GRAVEDADES.map((g) => {
+        const pg = paginas.find((x) => x.g === g);
+        return [g, pg && pg.snap.size === limit ? pg.snap.docs[pg.snap.size - 1].id : null];
+      })) as Record<Gravedad, string | null>;
+      /* El resumen, por recuentos (una lectura por cada mil entradas del índice), de los reportes abiertos. */
+      const cuentas = await Promise.all(GRAVEDADES.map(async (g) => {
+        const max = PLAZOS[g].maximoMs;
+        const [abiertos, vencidos, casiVencidos] = await Promise.all([
+          contar(base(g)),
+          contar(base(g).where('createdAt', '<=', t - max)),
+          contar(base(g).where('createdAt', '<=', t - max * 0.75)),
+        ]);
+        return { g, abiertos, vencidos, porVencer: casiVencidos - vencidos };
+      }));
+      const porGravedad = Object.fromEntries(cuentas.map((c) => [c.g, c.abiertos])) as Record<Gravedad, number>;
       return {
-        casos: filas.slice(0, limit),
-        resumen: { abiertos: filas.length, criticos: porGravedad.critica, vencidos: filas.filter((f) => f.estado === 'vencido').length, porVencer: filas.filter((f) => f.estado === 'por-vencer').length, porGravedad },
-        examinados,
-        parcial: snaps.some((s) => s.size === TECHO_COLA),
-        truncado: filas.length > limit,
+        casos: filas,
+        siguiente,
+        resumen: {
+          unidad: 'reportes' as const,
+          abiertos: cuentas.reduce((a, c) => a + c.abiertos, 0), criticos: porGravedad.critica,
+          vencidos: cuentas.reduce((a, c) => a + c.vencidos, 0), porVencer: cuentas.reduce((a, c) => a + c.porVencer, 0), porGravedad,
+        },
+        examinados: paginas.reduce((n, x) => n + x.snap.size, 0),
+        parcial: Object.values(siguiente).some((x) => x !== null),
+        truncado: Object.values(siguiente).some((x) => x !== null),
         ia: await leerEstadoDeIa(),
         fuente: 'reports',
       };
     },
 
     /** Un caso entero: sus denuncias (con seudónimos), lo denunciado, las faltas del autor y el estado de la IA. */
-    async caso(d: Record<string, unknown>) {
+    async caso(d: Record<string, unknown>, { verCuenta = false }: { verCuenta?: boolean } = {}) {
       const t = ahora();
       const { casoId, tipo, id } = leerCasoId(d.casoId);
       const snap = await db.collection(REPORTES).where('targetType', '==', tipo).where('targetId', '==', id).limit(100).get();
@@ -194,14 +245,16 @@ export const crearModeracionDeConsola = ({ db, ahora = Date.now, ia = IA_SIN_CON
       const primeroEn = Math.min(...(abiertos.length ? abiertos : rs).map((r) => num(r.createdAt)));
       const venceEn = primeroEn + PLAZOS[gravedad].maximoMs;
       const cuenta = cuentaDelAutor(rs);
-      const [contenido, faltas, ejecucion, estadoIa, sugerencia] = await Promise.all([
+      const [contenido, faltas, ejecucion, estadoIa, sugerencia, clave] = await Promise.all([
         leerContenido(tipo, id),
         faltasVigentes(cuenta, t),
         cuenta ? db.collection(EJECUCION).doc(cuenta).get() : Promise.resolve(null),
         leerEstadoDeIa(),
         db.collection('moderationAiSuggestions').doc(casoId).get(),
+        claveDeCara(tipo, id),
       ]);
       const sancion = reg(reg(ejecucion?.data()).sancion);
+      const deEstaCara = faltas.filter((f) => clave !== null && f.entidad === clave);
       const s = reg(sugerencia.data());
       return {
         casoId,
@@ -225,13 +278,22 @@ export const crearModeracionDeConsola = ({ db, ahora = Date.now, ia = IA_SIN_CON
           decision: r.decision ? { resultado: txt(reg(r.decision).outcome), en: numOrNull(reg(r.decision).at), nota: txt(reg(r.decision).reason) } : null,
         })),
         contenido,
+        /*
+         * M6: las faltas se guardan por CUENTA (las dos caras). Quien no puede revelar el vínculo ve solo las de ESTA
+         * cara —cuántas y de qué gravedad—, sin ids, fechas, caducidades ni el estado de la cuenta: comparar dos casos
+         * ya no une la cara Real y la Weë. El dueño (`moderation.identity.read`) ve además lo de la cuenta.
+         */
         autor: {
-          faltasVigentes: faltas.length,
+          faltasDeEstaCara: deEstaCara.length,
+          gravedades: deEstaCara.map((f) => f.gravedad).filter(Boolean),
           umbral: UMBRAL_DE_SUSPENSION,
-          faltas,
-          suspendida: sancion.level === 'SUSPENDED' || sancion.level === 'BLOCKED' ? (num(sancion.until) === 0 || num(sancion.until) > t) : false,
-          suspendidaHasta: numOrNull(sancion.until),
           conocido: cuenta !== null,
+          ...(verCuenta ? {
+            faltasDeLaCuenta: faltas.length,
+            faltas: faltas.map(({ entidad: _e, ...f }) => ({ ...f, deEstaCara: clave !== null && _e === clave })),
+            suspendida: sancion.level === 'SUSPENDED' || sancion.level === 'BLOCKED' ? (num(sancion.until) === 0 || num(sancion.until) > t) : false,
+            suspendidaHasta: numOrNull(sancion.until),
+          } : {}),
         },
         reglas: { cuentaFalta: fichaDe(motivoPrincipal(motivos)).cuentaFalta, iaSoloTexto: motivos.some((m) => fichaDe(m).iaSoloTexto) },
         ia: { ...estadoIa, sugerencia: sugerencia.exists ? { decision: txt(s.decision), gravedad: txt(s.gravedad), confianza: numOrNull(s.confianza), motivo: txt(s.motivo), en: numOrNull(s.en) } : null },
@@ -240,32 +302,46 @@ export const crearModeracionDeConsola = ({ db, ahora = Date.now, ia = IA_SIN_CON
     },
 
     /**
-     * DECIDIR. Una transacción: los reportes abiertos pasan a ACTIONED/DISMISSED con su historial, el contenido queda
-     * marcado, la falta (si cuenta) se apunta, la 3.ª falta suspende (solo con `moderation.account.suspend`) y la
-     * constancia se escribe en `adminAudit` dentro de la misma transacción.
+     * DECIDIR. Una transacción: hasta `LOTE_DE_DECISION` reportes abiertos del objetivo pasan a ACTIONED/DISMISSED con
+     * su historial (M7: si quedan más, `quedanAbiertos` y se repite la misma decisión; la falta no se cuenta dos veces
+     * por el mismo caso), el contenido queda marcado, la falta se apunta con la cara que la generó, la 3.ª falta de la
+     * cuenta suspende (solo el dueño) y la constancia va en `adminAudit` dentro de la misma transacción. Retirar o
+     * suspender es una acción sensible: sesión reciente y segundo factor (`exigirAccionSensible`).
      */
     async decidir(sesion: SesionDeAuth, p: PeticionDeDecision, correlationId: string) {
       const t = ahora();
       const { casoId, tipo, id } = leerCasoId(p.casoId);
       const coleccion = COLECCION_DEL_OBJETIVO[tipo];
+      const verCuenta = tienePermiso(sesion, 'moderation.identity.read');
       return db.runTransaction(async (tx: Transaction) => {
-        const rsSnap = await tx.get(db.collection(REPORTES).where('targetType', '==', tipo).where('targetId', '==', id).limit(100));
-        const todos = rsSnap.docs.map((x) => ({ ref: x.ref, r: x.data() as Report }));
-        const abiertos = todos.filter((x) => ABIERTOS.includes(x.r.status));
-        if (p.decision !== 'restaurar' && abiertos.length === 0) throw new HttpsError('failed-precondition', 'sin-reportes-abiertos');
-        if (todos.length === 0) throw new HttpsError('not-found', 'No hay denuncias de ese objetivo');
+        const rsSnap = await tx.get(db.collection(REPORTES).where('targetType', '==', tipo).where('targetId', '==', id).where('status', 'in', [...ABIERTOS]).limit(LOTE_DE_DECISION));
+        const abiertos = rsSnap.docs.map((x) => ({ ref: x.ref, r: x.data() as Report }));
+        let referencia: Report[] = abiertos.map((x) => x.r);
+        if (abiertos.length === 0) {
+          if (p.decision !== 'restaurar') throw new HttpsError('failed-precondition', 'sin-reportes-abiertos', { motivo: 'sin-reportes-abiertos' });
+          const alguno = await tx.get(db.collection(REPORTES).where('targetType', '==', tipo).where('targetId', '==', id).limit(1));
+          if (alguno.empty) throw new HttpsError('not-found', 'No hay denuncias de ese objetivo');
+          referencia = alguno.docs.map((x) => x.data() as Report);
+        }
         const contenidoRef = coleccion ? db.collection(coleccion).doc(id) : null;
         const contenido = contenidoRef ? await tx.get(contenidoRef) : null;
-        const cuenta = cuentaDelAutor(todos.map((x) => x.r as unknown as Record<string, unknown>));
-        const motivo = motivoPrincipal((abiertos.length ? abiertos : todos).map((x) => String(x.r.reason)));
+        const cuenta = cuentaDelAutor(referencia as unknown as Record<string, unknown>[]);
+        const motivo = motivoPrincipal(referencia.map((r) => String(r.reason)));
         const ficha = fichaDe(motivo);
+        const clave = await claveDeCara(tipo, id, (ref) => tx.get(ref));
         const vigentesSnap = cuenta ? await tx.get(db.collection(FALTAS).doc(cuenta).collection('faltas').where('caducaEn', '>', t)) : null;
         const vigentes = vigentesSnap?.size ?? 0;
+        const yaContada = !!vigentesSnap?.docs.some((x) => x.data().casoId === casoId);
 
         const pidioFalta = p.contarFalta ?? p.decision === 'retirar';
-        const contarFalta = (p.decision === 'ocultar' || p.decision === 'retirar') && pidioFalta && ficha.cuentaFalta && cuenta !== null;
+        const contarFalta = (p.decision === 'ocultar' || p.decision === 'retirar') && pidioFalta && ficha.cuentaFalta && cuenta !== null && !yaContada;
         const suspende = contarFalta && vigentes + 1 >= UMBRAL_DE_SUSPENSION;
-        if (suspende && !tienePermiso(sesion, 'moderation.account.suspend')) throw new HttpsError('failed-precondition', 'necesita-permiso-de-suspension');
+        /*
+         * Fuga residual, documentada: al moderador que provocaría la 3.ª falta se le dice «necesita al dueño», y de eso
+         * deduce que esa CUENTA ya tiene dos. No sabe cuáles ni de qué cara, y la decisión no se hace.
+         */
+        if (suspende && !tienePermiso(sesion, 'moderation.account.suspend')) throw new HttpsError('failed-precondition', 'necesita-al-dueno', { motivo: 'necesita-al-dueno' });
+        if (p.decision === 'retirar' || suspende) exigirAccionSensible(sesion, t);
 
         /* Reportes: RECEIVED → REVIEWING → final, por el único camino que existe. */
         const final: ReportStatus | null = p.decision === 'mantener' ? 'DISMISSED' : p.decision === 'restaurar' ? null : 'ACTIONED';
@@ -300,7 +376,7 @@ export const crearModeracionDeConsola = ({ db, ahora = Date.now, ia = IA_SIN_CON
         if (contarFalta && cuenta) {
           const ref = db.collection(FALTAS).doc(cuenta).collection('faltas').doc();
           faltaId = ref.id;
-          tx.create(ref, { motivo, gravedad: ficha.gravedad, decision: p.decision, casoId, decididaEn: t, decididaPor: sesion.uid, caducaEn: t + CADUCIDAD_DE_FALTA_MS[ficha.gravedad] });
+          tx.create(ref, { motivo, gravedad: ficha.gravedad, decision: p.decision, casoId, ...(clave ? { entidad: clave } : {}), decididaEn: t, decididaPor: sesion.uid, caducaEn: t + CADUCIDAD_DE_FALTA_MS[ficha.gravedad] });
           tx.set(db.collection(FALTAS).doc(cuenta), { cuenta, vigentesAlDecidir: vigentes + 1, actualizadoEn: t }, { merge: true });
         }
         const hasta = suspende ? t + DURACION_DE_SUSPENSION_MS : null;
@@ -322,8 +398,9 @@ export const crearModeracionDeConsola = ({ db, ahora = Date.now, ia = IA_SIN_CON
 
         return {
           casoId, decision: p.decision, reportesCerrados: cerrados, estadoDelContenido: estado,
-          falta: { contada: contarFalta, vigentes: vigentes + (contarFalta ? 1 : 0), umbral: UMBRAL_DE_SUSPENSION, motivoSinFalta: !ficha.cuentaFalta ? 'motivo-sin-falta' : null },
-          suspension: { aplicada: suspende, hasta },
+          quedanAbiertos: abiertos.length === LOTE_DE_DECISION,
+          falta: { contada: contarFalta, umbral: UMBRAL_DE_SUSPENSION, motivoSinFalta: !ficha.cuentaFalta ? 'motivo-sin-falta' : yaContada ? 'ya-contada-en-este-caso' : null, ...(verCuenta ? { vigentesDeLaCuenta: vigentes + (contarFalta ? 1 : 0) } : {}) },
+          suspension: { aplicada: suspende, hasta: verCuenta ? hasta : null },
           correlationId,
         };
       });

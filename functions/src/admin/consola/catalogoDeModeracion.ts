@@ -61,6 +61,9 @@ export const UMBRAL_DE_SUSPENSION = 3;
 /** Duración propuesta de la suspensión por 3.ª falta (30 días la primera vez). */
 export const DURACION_DE_SUSPENSION_MS = 30 * DIA;
 
+/** Los motivos de una gravedad (para consultar la cola por gravedad con `reason in`). */
+export const motivosDe = (g: Gravedad): MotivoDeLaConsola[] => MOTIVOS_DE_LA_CONSOLA.filter((m) => FICHAS[m].gravedad === g);
+
 export const fichaDe = (motivo: unknown): FichaDeMotivo => (esMotivoDeLaConsola(motivo) ? FICHAS[motivo] : FICHAS.OTHER);
 export const gravedadDe = (motivo: unknown): Gravedad => fichaDe(motivo).gravedad;
 

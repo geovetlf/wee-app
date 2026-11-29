@@ -12,6 +12,9 @@ import { crearCuentas, leerPerfilId } from './consola/cuentas';
 import { crearDinero } from './consola/dinero';
 import { crearIa } from './consola/ia';
 import { crearModeracionDeConsola } from './consola/moderacion';
+import { crearLimiteDeRevelaciones } from './consola/limites';
+import { calcularDia, calcularTotales } from './consola/estadisticas';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { permisosDe, rolDe, tienePermiso, type Permiso, type SesionDeAuth } from './permisos';
 
 /**
@@ -129,6 +132,7 @@ const depsDeConsola = (): DepsDeConsola => {
   const db = dependencias.db();
   return {
     auditoria: crearAuditoria({ db }),
+    limiteDeRevelaciones: crearLimiteDeRevelaciones({ db }),
     dinero: crearDinero({ db }),
     ia: crearIa({ db }),
     comunidad: crearComunidad({ db }),
@@ -139,4 +143,19 @@ const depsDeConsola = (): DepsDeConsola => {
 };
 /** La consola v2 (`consola/index.ts`). No se despliega: `ops/despliegue/grupos.json` → `no_se_despliegan`. */
 export const consolaAdmin = onCall(OPTS, async (request) => atenderConsola(depsDeConsola(), request.auth as Sesion, entrada(request)));
+
+/**
+ * Las estadísticas de comunidad precalculadas (auditoría A5, `consola/estadisticas.ts`): cada hora, hoy y ayer, y los
+ * totales. Una pasada a la vez. No se despliega: `ops/despliegue/grupos.json` → `no_se_despliegan`.
+ */
+export const estadisticasDeComunidad = onSchedule(
+  { schedule: 'every 60 minutes', region: 'us-central1', timeoutSeconds: 540, memory: '512MiB', maxInstances: 1, concurrency: 1 },
+  async () => {
+    const db = dependencias.db();
+    const t = Date.now();
+    await calcularDia(db, new Date(t).toISOString().slice(0, 10), t);
+    await calcularDia(db, new Date(t - 86_400_000).toISOString().slice(0, 10), t);
+    await calcularTotales(db, t);
+  },
+);
 export const accountsAdmin = onCall(OPTS, async (request) => atenderCuentas(deps(), request.auth as Sesion, entrada(request)));

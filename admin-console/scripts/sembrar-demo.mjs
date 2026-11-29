@@ -84,18 +84,20 @@ export const sembrar = async ({ proyecto, ahora = Date.now() } = {}) => {
       creditsBalance: Math.floor(r() * 12) * 100, followers: Math.floor(r() * 300), following: Math.floor(r() * 200), posts: 0, createdAt: ts(creado), updatedAt: ts(creado),
     });
   }
-  const caras = cuentas.map((c) => ({ id: c.id, cuenta: c.id, tipo: 'real' }));
+  /* `clave`: cómo nombra la falta a la cara que la generó (su entityId, o el id del documento si es heredada y no lo tiene). */
+  const caras = cuentas.map((c) => ({ id: c.id, cuenta: c.id, tipo: 'real', clave: `ent_${c.id.toLowerCase()}r` }));
   for (const c of cuentas.filter((x) => x.tieneWee)) {
     const id = `hidi_${c.id}`;
     const apodo = `${elegir(APODOS)} ${Math.floor(r() * 90 + 10)}`;
     /* Su entidad (secuencia 2) existe siempre; la mitad de las caras heredadas aún no tiene `entityId` en `users`. */
     const entWee = `ent_${Math.floor(r() * 1e12).toString(36)}`;
+    const conEntidad = r() < 0.5;
     poner(db.collection('entities').doc(entWee), { entityId: entWee, ownerAccountId: c.id, entityType: 'WEE_PROFILE', entitySequence: 2, profileRef: { coleccion: 'users', uid: id }, status: 'ACTIVE', createdAt: Math.round(c.creado + H), updatedAt: Math.round(c.creado + H) });
     poner(db.collection('users').doc(id), {
       uid: id, profileType: 'hidi', linkedAccountId: c.id, displayName: apodo, username: apodo.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''),
-      ...(r() < 0.5 ? { entityId: entWee } : {}), ...(c.idioma ? { language: c.idioma } : {}), bio: '', createdAt: ts(c.creado + H), updatedAt: ts(c.creado + H),
+      ...(conEntidad ? { entityId: entWee } : {}), ...(c.idioma ? { language: c.idioma } : {}), bio: '', createdAt: ts(c.creado + H), updatedAt: ts(c.creado + H),
     });
-    caras.push({ id, cuenta: c.id, tipo: 'wee' });
+    caras.push({ id, cuenta: c.id, tipo: 'wee', clave: conEntidad ? entWee : id });
   }
 
   /* ── Páginas (secuencias 3 y 4): `pages/{id}` público sin la cuenta, la propiedad aparte y el índice de la cuenta (social/pages.ts). ── */
@@ -150,8 +152,8 @@ export const sembrar = async ({ proyecto, ahora = Date.now() } = {}) => {
   const reincidente = cuentas.find((c, i) => c.tieneWee && i > 5);
   const caraReincidente = caras.find((c) => c.cuenta === reincidente.id && c.tipo === 'wee') ?? caras.find((c) => c.cuenta === reincidente.id);
   poner(db.collection('posts').doc('demo_reincidente'), { userId: caraReincidente.id, content: 'Duplica tu dinero en 24 h, escríbeme por privado', imageUrls: ['https://picsum.photos/seed/estafa/640/480'], createdAt: ts(ahora - 20 * H), updatedAt: ts(ahora - 20 * H) });
-  poner(db.collection('moderationStrikes').doc(reincidente.id).collection('faltas').doc('demo_f1'), { motivo: 'SPAM', gravedad: 'baja', decision: 'retirar', casoId: 'POST.demo_p001', decididaEn: ahora - 40 * D, caducaEn: ahora + 50 * D, decididaPor: 'demo' });
-  poner(db.collection('moderationStrikes').doc(reincidente.id).collection('faltas').doc('demo_f2'), { motivo: 'SCAM', gravedad: 'alta', decision: 'retirar', casoId: 'POST.demo_p002', decididaEn: ahora - 10 * D, caducaEn: ahora + 170 * D, decididaPor: 'demo' });
+  poner(db.collection('moderationStrikes').doc(reincidente.id).collection('faltas').doc('demo_f1'), { motivo: 'SPAM', gravedad: 'baja', decision: 'retirar', casoId: 'POST.demo_p001', entidad: caraReincidente.clave, decididaEn: ahora - 40 * D, caducaEn: ahora + 50 * D, decididaPor: 'demo' });
+  poner(db.collection('moderationStrikes').doc(reincidente.id).collection('faltas').doc('demo_f2'), { motivo: 'SCAM', gravedad: 'alta', decision: 'retirar', casoId: 'POST.demo_p002', entidad: caras.find((x) => x.cuenta === reincidente.id && x.tipo === 'real').clave, decididaEn: ahora - 10 * D, caducaEn: ahora + 170 * D, decididaPor: 'demo' });
   const DENUNCIAS = [
     ['MINOR_SAFETY', 15 * H], ['MINOR_SAFETY', 40 * 60_000], ['SELF_HARM', 2 * H], ['VIOLENCE', 13 * H], ['ILLEGAL_CONTENT', 5 * H],
     ['SEXUAL_CONTENT', 30 * H], ['HATE', 20 * H], ['HARASSMENT', 3 * H], ['SCAM', 26 * H], ['SCAM', 6 * H],
@@ -227,7 +229,13 @@ export const sembrar = async ({ proyecto, ahora = Date.now() } = {}) => {
 
   lotes.push(lote);
   for (const b of lotes) await b.commit();
-  return { cuentas: cuentas.length, caras: caras.length, paginas: pag, antiguas: 3, publicaciones: posts.length + titulares.length + 1, denuncias: k, ejemplo12: cuentas[0].numero, ejemplo9: cuentas[2].numero };
+  /*
+   * Las estadísticas de comunidad (auditoría A5): la consola ya no lee colecciones, lee `communityStats`. Se calculan con
+   * el MISMO código del servidor (functions/lib, compilado), 60 días, como haría `comunidad.recalcular`.
+   */
+  const { recalcular } = require(path.resolve(aqui, '../../functions/lib/admin/consola/estadisticas.js'));
+  const estadisticas = await recalcular(db, 60, ahora);
+  return { estadisticas, cuentas: cuentas.length, caras: caras.length, paginas: pag, antiguas: 3, publicaciones: posts.length + titulares.length + 1, denuncias: k, ejemplo12: cuentas[0].numero, ejemplo9: cuentas[2].numero };
 };
 
 const principal = async () => {
@@ -236,7 +244,7 @@ const principal = async () => {
   const motivos = motivosParaNoSembrar({ proyecto, host, env: process.env });
   if (motivos.length) { console.error('✘ No se siembra nada:'); for (const m of motivos) console.error(`  · ${m}`); process.exit(1); }
   const r = await sembrar({ proyecto });
-  console.log(`✔ Semilla de demostración en ${proyecto} (${host}): ${r.cuentas} cuentas (${r.antiguas} con número de 9), ${r.caras} caras, ${r.paginas} Páginas, ${r.publicaciones} publicaciones, ${r.denuncias} denuncias. Ejemplos: ${r.ejemplo12} · ${r.ejemplo9}`);
+  console.log(`✔ Semilla de demostración en ${proyecto} (${host}): ${r.cuentas} cuentas (${r.antiguas} con número de 9), ${r.caras} caras, ${r.paginas} Páginas, ${r.publicaciones} publicaciones, ${r.denuncias} denuncias. Ejemplos: ${r.ejemplo12} · ${r.ejemplo9}. Estadísticas de comunidad: ${r.estadisticas.desde} → ${r.estadisticas.hasta}${r.estadisticas.parcial ? ' (parciales)' : ''}.`);
   process.exit(0);
 };
 

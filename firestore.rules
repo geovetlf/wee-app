@@ -1122,6 +1122,13 @@ service cloud.firestore {
     match /moderationAiSuggestions/{casoId} {
       allow read, write: if false;
     }
+    // Consola v2, auditoría correctiva: el límite diario de revelaciones y las estadísticas de comunidad. Solo el servidor.
+    match /adminRateLimits/{clave} {
+      allow read, write: if false;
+    }
+    match /communityStats/{id} {
+      allow read, write: if false;
+    }
 
     match /aiGenerations/{generationId} {
       allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;

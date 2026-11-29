@@ -310,7 +310,7 @@ const FUNCTIONS = {
    * (`admin-lecturas.test.mjs`). No están desplegadas (ops/despliegue/grupos.json → no_se_despliegan).
    */
   /* + `consolaAdmin` (consola v2, 2026-11-28): dinero, gasto de IA, comunidad, puertas y moderación; tampoco desplegada. */
-  './admin': ['opsAdmin', 'accountsAdmin', 'consolaAdmin'],
+  './admin': ['opsAdmin', 'accountsAdmin', 'consolaAdmin', 'estadisticasDeComunidad'],
   './content': ['deleteAsset'],
   './social/polls': ['votePoll'],
   './social/weetalk': ['burnViewOnce'],
@@ -402,7 +402,7 @@ console.log('\n── B · Las Functions que producción expone ──');
   const declaradas = Object.values(FUNCTIONS).flat();
   const reales = Object.values(porModulo).flat();
   check('4) son exactamente las declaradas en el mapa: ninguna Function nace sin clasificar', igual(declaradas, reales), diferencia(declaradas, reales));
-  check('5) y son cuarenta: las treinta y cinco de antes (hasta Productions, F1-B), evalRun (F2-C1, de administración, sin desplegar), generateWorld (misión mundo3d, sin desplegar), opsAdmin y accountsAdmin (lecturas de administración, sin desplegar) y consolaAdmin (consola v2, sin desplegar)', reales.length === 40, `${reales.length}`);
+  check('5) y son cuarenta y una: las treinta y cinco de antes (hasta Productions, F1-B), evalRun (F2-C1, de administración, sin desplegar), generateWorld (misión mundo3d, sin desplegar), opsAdmin y accountsAdmin (lecturas de administración, sin desplegar), consolaAdmin (consola v2, sin desplegar) y estadisticasDeComunidad (su programado, sin desplegar)', reales.length === 41, `${reales.length}`);
   /*
    * ── LA PRUEBA DE QUE ESTA GUARDA SIGUE MORDIENDO (S5) ────────────────────
    *
@@ -415,7 +415,7 @@ console.log('\n── B · Las Functions que producción expone ──');
   const inventada = [...reales, 'functionQueNadieDeclaro'];
   check('5b) y la guarda SIGUE PROTEGIENDO: una Function sin clasificar se detecta',
     inventada.filter((f) => !declaradas.includes(f)).join(',') === 'functionQueNadieDeclaro'
-    && inventada.length !== 40);
+    && inventada.length !== 41);
 
   const malUbicadas = Object.entries(FUNCTIONS).filter(([mod, fns]) => !igual(fns, porModulo[mod] || []));
   check('6) cada una sale del módulo que el mapa dice', malUbicadas.length === 0, malUbicadas.map(([m]) => m).join(', '));
