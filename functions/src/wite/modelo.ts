@@ -293,7 +293,7 @@ export const validarPeticion = (crudo: unknown): Validada => {
 };
 
 /** El original tiene que estar en SU carpeta de originales de WITE, en la cuenta de quien pide. */
-/** La duración que vale es la que mide FFmpeg; si no se pudo medir, la declarada (ya acotada). */
+/** La duración que vale es la que mide FFmpeg; si no se pudo medir, WITE no sigue (ronda 1, M2: nunca la declarada). */
 export const duracionValida = (segundos: number): MotivoDeRechazo | null =>
   segundos < DURACION_MINIMA_SEC ? 'too_short' : segundos > DURACION_MAXIMA_SEC + 0.5 ? 'too_long' : null;
 

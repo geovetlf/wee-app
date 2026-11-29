@@ -10,6 +10,14 @@
  *         mide el servidor y lo que pasa del tope sale de Weëls.
  *   M4  · WITE no lanza FFmpeg sin comprobar antes tamaño/tipo y el cupo diario de sondas de la cuenta.
  *   M12 · existe el índice posts(userId ASC, createdAt ASC) que necesita `publicadasHoy`.
+ *
+ * Ronda 2 (wee-trabajo/_auditoria-correctiva-2026-11-29/ronda-2/INFORME.md), re-anclada el 2026-11-29:
+ *   A-1 · el vídeo de un Weël tiene que estar en el CUBO de Weë (get-wee, wee-dev-geovet o demo-*), y http solo con demo-*
+ *         (W1 cambia de forma: antes bastaba el host).
+ *   M-1 · las vistas: ranuras `<uid>_<0-9>` (A6/A10 cambian), borrar con precondición ANTES de sumar, particiones en
+ *         paralelo cada minuto (A21 cambia: «every 1 minutes») e índices de la cola exentos.
+ *   L3/L5/L6/M2 de la ronda 1 · la carpeta de vídeos no se lista y el vídeo se borra con su publicación; WITE no toca el
+ *         trabajo de otra cuenta, no sigue sin medir con FFmpeg y no cobra un resultado sin URL.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -60,7 +68,7 @@ const lotes = bloque('match /postViewBatches/{loteId}', 'match /likes/');
 check('A6 · las vistas por lotes: de quien las manda, hora del servidor, sin repetidos, ≤50, y nadie las lee',
   /request\.resource\.data\.uid == request\.auth\.uid/.test(lotes) && /createdAt == request\.time/.test(lotes)
   && /postIds\.toSet\(\)\.size\(\) == request\.resource\.data\.postIds\.size\(\)/.test(lotes) && /postIds\.size\(\) <= 50/.test(lotes)
-  && /allow read, update, delete: if false;/.test(lotes));
+  && /allow read, update, delete: if false;/.test(lotes) && /&& ranuraDeVistas\(loteId\)/.test(lotes));
 
 /* ── A2 · App ── */
 console.log('\n── A2 · contadores: la app ──');
@@ -70,7 +78,9 @@ check('A7 · la app ya no escribe `views` en el documento del post: apunta la vi
 check('A8 · ni el contador `reposts` del original al repostear o borrar el repost', !/reposts:\s*\(originalPost/.test(fsvc) && !/reposts:\s*Math\.max/.test(fsvc));
 check('A9 · ni `comments` al comentar', !/comments:\s*\(post\?\.comments/.test(sinComentarios(leer('hooks/useComentarios.ts'))));
 const vistas = sinComentarios(leer('services/vistasService.ts'));
-check('A10 · las vistas salen en UN documento por lote a postViewBatches, con la hora del servidor', /addDoc\(collection\(db, 'postViewBatches'\), \{ uid, postIds: lote, createdAt: serverTimestamp\(\) \}\)/.test(vistas));
+check('A10 · las vistas salen en UN documento por lote a postViewBatches/<uid>_<ranura>, con la hora del servidor (ronda 2: ya no addDoc)',
+  /setDoc\(doc\(db, 'postViewBatches', id\), \{ uid, postIds: lote, createdAt: serverTimestamp\(\) \}\)/.test(vistas) && !/addDoc\(/.test(vistas)
+  && /const id = idDelLoteDeVistas\(uid, ranura\);/.test(vistas));
 const votoSvc = sinComentarios(leer('services/voteService.ts'));
 check('A11 · el voto y su contador siguen yendo en el mismo lote (writeBatch), como exige la regla',
   /batch\.set\(voteRef[\s\S]{0,200}batch\.update\(postRef, \{ \[CONTADOR_DE_VOTO\[type\]\]: increment\(1\) \}\)/.test(votoSvc) && /batch\.delete\(voteRef\)/.test(votoSvc));
@@ -113,7 +123,7 @@ const K = lib('social/contadores.js');
     && ['alCrearComentario', 'alBorrarComentario', 'alCrearPublicacion', 'alBorrarPublicacion', 'agregarVistas'].every((f) => leer('ops/despliegue/grupos.json').includes(`"funcion": "${f}"`)));
   const src = sinComentarios(leer('functions/src/social/contadores.ts'));
   check('A21 · los disparadores no reintentan (un increment repetido contaría dos veces) y la agregación va en una sola instancia',
-    (src.match(/retry: false/g) || []).length === 4 && /schedule: 'every 5 minutes'[^}]*maxInstances: 1/.test(src));
+    (src.match(/retry: false/g) || []).length === 4 && /schedule: 'every 1 minutes'[^}]*maxInstances: 1/.test(src));
 }
 
 /* ── M1 · Motores ── */
@@ -149,7 +159,8 @@ console.log('\n── M5 · el vídeo de una publicación ──');
 {
   check('W1 · al crear una publicación, el vídeo tiene que ser del Storage de Weë e isWeel solo con vídeo',
     /allow create:[^;]*videoBienFormado\(\)/.test(posts) && /function videoBienFormado\(\)[\s\S]{0,300}d\.isWeel is bool && \(d\.isWeel == false \|\| 'videoUrl' in d\)/.test(reglas)
-    && /videos%2Fposts%2F'\s*\+ cara \+ '\|users%2F' \+ request\.auth\.uid \+ '\)%2F/.test(reglas) && /\^\(https:\/\/firebasestorage\[\.\]googleapis\[\.\]com\|/.test(reglas));
+    && /videos%2Fposts%2F'\s*\+ cara \+ '\|users%2F' \+ request\.auth\.uid \+ '\)%2F/.test(reglas)
+    && reglas.includes("'^(https://firebasestorage[.]googleapis[.]com/v0/b/(get-wee|wee-dev-geovet|demo-[a-z0-9-]+)[.](firebasestorage[.]app|appspot[.]com)|http://"));
   check('W2 · y al cambiar videoUrl o isWeel; videoFueraDeTope es marca del servidor',
     /hasAny\(\['videoUrl', 'isWeel'\]\) \|\| videoBienFormado\(\)/.test(posts) && /!\('videoFueraDeTope' in request\.resource\.data\)/.test(reglas)
     && /'pageId', 'videoFueraDeTope'\]\)/.test(reglas));
@@ -188,6 +199,109 @@ console.log('\n── M4 · WITE cotizar ──');
   check('M9 · el cupo vive en el documento del día de los límites del motor, en una transacción, sin el Credit Engine',
     /collection\('aiRateLimits'\)\.doc\(`\$\{accountId\}_\$\{dia\}`\)/.test(src) && /witeSondas: usadas \+ 1/.test(src)
     && !/creditEngine\.[a-z]+\([^)]*witeSondas/.test(src));
+}
+
+/* ── Ronda 2 · A-1 · el cubo del vídeo ── */
+console.log('\n── Ronda 2 · A-1 · el vídeo es del cubo de Weë ──');
+{
+  const funcion = reglas.slice(reglas.indexOf('function videoDelStorageDeWee(url, cara)'), reglas.indexOf('function videoBienFormado()'));
+  const expr = (funcion.match(/url\.matches\('([^']+)'/) || [])[1];
+  const re = expr ? new RegExp(`${expr}ana|users%2Fana)%2F[^/?#]+([?][^#]*)?$`) : null;
+  const pasa = (u) => !!re && re.test(u);
+  check('R2-1 · un cubo ajeno de firebasestorage.googleapis.com ya no pasa (el servidor no lo mediría)',
+    !pasa('https://firebasestorage.googleapis.com/v0/b/atacante.appspot.com/o/videos%2Fposts%2Fana%2F1.mp4?alt=media'));
+  check('R2-2 · http (LAN o localhost) solo con un cubo demo-*, que no existe en producción',
+    !pasa('http://192.168.1.1/v0/b/get-wee.appspot.com/o/videos%2Fposts%2Fana%2F1.mp4') && !pasa('http://localhost:9199/v0/b/get-wee.firebasestorage.app/o/videos%2Fposts%2Fana%2F1.mp4')
+    && pasa('http://127.0.0.1:9199/v0/b/demo-wee.appspot.com/o/videos%2Fposts%2Fana%2F1.mp4'));
+  check('R2-3 · CONTROL: producción, dev y demo con su dominio de cubo; un cubo que solo EMPIEZA igual, no',
+    pasa('https://firebasestorage.googleapis.com/v0/b/get-wee.firebasestorage.app/o/videos%2Fposts%2Fana%2F1.mp4?alt=media&token=t')
+    && pasa('https://firebasestorage.googleapis.com/v0/b/wee-dev-geovet.firebasestorage.app/o/users%2Fana%2F1.mp4')
+    && pasa('https://firebasestorage.googleapis.com/v0/b/demo-wee.appspot.com/o/videos%2Fposts%2Fana%2F1.mp4')
+    && !pasa('https://firebasestorage.googleapis.com/v0/b/get-wee.firebasestorage.app.atacante.tld/o/videos%2Fposts%2Fana%2F1.mp4'));
+}
+
+/* ── Ronda 2 · M-1 · vistas ── */
+console.log('\n── Ronda 2 · M-1 · vistas: idempotentes y a escala ──');
+{
+  const src = sinComentarios(leer('functions/src/social/contadores.ts'));
+  const ag = src.slice(src.indexOf('export const agregarLotesDeVistas'), src.indexOf('export const agregarVistas'));
+  const iBorrar = ag.indexOf('borrador.delete(d.ref, { lastUpdateTime: d.updateTime })');
+  const iContar = ag.indexOf('snap.docs.filter((d) => borrados.has(d.id))');
+  const iSumar = ag.indexOf('FieldValue.increment(n)');
+  check('R2-4 · se borra con la precondición de cuando se leyó, y solo se cuenta lo que se borró de verdad',
+    iBorrar > 0 && iContar > iBorrar && /\.then\(\(\) => \{ borrados\.add\(d\.id\); \}\)/.test(ag) && /await borrador\.close\(\);/.test(ag), `${iBorrar} · ${iContar}`);
+  check('R2-5 · y se suma DESPUÉS, juntado por publicación (una escritura por post cada pocos segundos), sin reintentar una precondición fallida',
+    iSumar > 0 && /pendiente\.set\(postId, \(pendiente\.get\(postId\) \?\? 0\) \+ n\)/.test(ag) && /e\.code !== PRECONDICION_FALLIDA/.test(src) && /CADA_CUANTO_SE_SUMA_MS = 5_000/.test(src));
+  check('R2-6 · por particiones de id en paralelo, ordenadas por id (no por createdAt) y con presupuesto de tiempo',
+    /Promise\.all\(rangos\.map\(/.test(ag) && /orderBy\(FieldPath\.documentId\(\)\)/.test(ag) && !/orderBy\('createdAt'\)/.test(src) && /while \(Date\.now\(\) < fin\)/.test(ag));
+  const rangos = K.rangosDeParticion(16);
+  const cubre = (id) => rangos.filter((r) => (r.desde === null || id >= r.desde) && (r.hasta === null || id < r.hasta)).length === 1;
+  check('R2-7 · las 16 particiones cubren cualquier id exactamente una vez (uids, ids heredados al azar y raros)',
+    rangos.length === 16 && rangos[0].desde === null && rangos[15].hasta === null
+    && ['0abc_1', 'Zed_9', 'zzzz_0', 'A', 'a', '9', '_raro', '~', 'mXyZ_3', ''].every(cubre)
+    && rangos.every((r, i) => i === 0 || r.desde === rangos[i - 1].hasta));
+  const m = K.memoriaNueva();
+  K.contarVistas([{ uid: 'a', postIds: ['p1'] }, { uid: 'b', postIds: ['p1'] }], 20, m);
+  const podada = K.podarMemoria(m, 'b');
+  check('R2-8 · la memoria se poda a la última cuenta de la página (no crece con la pasada) y sigue sin repetir su vista',
+    podada.vistas.size === 1 && podada.lotesDe.get('b') === 1 && !podada.lotesDe.has('a') && K.contarVistas([{ uid: 'b', postIds: ['p1'] }], 20, podada).size === 0);
+  const ix = JSON.parse(leer('firestore.indexes.json'));
+  check('R2-9 · la cola no indexa createdAt (punto caliente monótono), ni uid, ni postIds',
+    ['createdAt', 'uid', 'postIds'].every((f) => ix.fieldOverrides.some((o) => o.collectionGroup === 'postViewBatches' && o.fieldPath === f && Array.isArray(o.indexes) && o.indexes.length === 0)));
+  const svc = moduloDeLaApp('services/vistasService.ts', { 'react-native': { AppState: { addEventListener() {} } }, '../config/firebase': {}, 'firebase/firestore': {}, '../utils/colaDeVistas': { crearColaDeVistas: () => ({}) } });
+  check('R2-10 · la app usa sus diez ranuras, las mismas que deja la regla',
+    svc.RANURAS_DE_VISTAS === 10 && K.RANURAS_POR_CUENTA === 10 && svc.idDelLoteDeVistas('u1', 0) === 'u1_0' && svc.idDelLoteDeVistas('u1', 13) === 'u1_3' && svc.idDelLoteDeVistas('u1', -1) === 'u1_9'
+    && (bloque('function ranuraDeVistas(loteId)', 'match /postViewBatches/').match(/request\.auth\.uid \+ '_[0-9]'/g) || []).length === 10);
+}
+
+/* ── Ronda 1 · L3 · el vídeo de una publicación ── */
+console.log('\n── L3 · la carpeta de vídeos no se lista y el vídeo se va con su publicación ──');
+{
+  const st = sinComentarios(leer('storage.rules'));
+  const vids = st.slice(st.indexOf('match /videos/posts/{userId}/{fileName}'), st.indexOf('match /images/communities/'));
+  check('L3-1 · get público, list cerrado', /allow get: if true;/.test(vids) && /allow list: if false;/.test(vids) && !/allow read: if true;/.test(vids));
+  const antes = process.env.STORAGE_BUCKET;
+  process.env.STORAGE_BUCKET = 'demo-wee.appspot.com';
+  const WEE = 'https://firebasestorage.googleapis.com/v0/b/demo-wee.appspot.com/o/';
+  check('L3-2 · solo se borra el vídeo de esa publicación: cubo de Weë, videos/posts/<autor>/<archivo>; nunca un host ni un cubo ajeno',
+    K.videoQueBorrar(`${WEE}videos%2Fposts%2Fana%2F1-a.mp4?alt=media&token=t`, 'ana') === 'videos/posts/ana/1-a.mp4'
+    && K.videoQueBorrar(`${WEE}videos%2Fposts%2Fbea%2F1-a.mp4`, 'ana') === null
+    && K.videoQueBorrar(`${WEE}users%2Fana%2Fai-generations%2F1.mp4`, 'ana') === null
+    && K.videoQueBorrar(`${WEE}videos%2Fposts%2Fana%2F..%2F1.mp4`, 'ana') === null
+    && K.videoQueBorrar('https://atacante.tld/v0/b/x/o/videos%2Fposts%2Fana%2F1.mp4', 'ana') === null
+    && K.videoQueBorrar('https://firebasestorage.googleapis.com/v0/b/otro.appspot.com/o/videos%2Fposts%2Fana%2F1.mp4', 'ana') === null
+    && K.videoQueBorrar(12, 'ana') === null && K.videoQueBorrar('x', 12) === null);
+  if (antes === undefined) delete process.env.STORAGE_BUCKET; else process.env.STORAGE_BUCKET = antes;
+  const src = sinComentarios(leer('functions/src/social/contadores.ts'));
+  const al = src.slice(src.indexOf('export const videoQueBorrar'));
+  check('L3-3 · solo videos/posts/<autor de la publicación>/<archivo> (nunca users/ ni la carpeta de otra cara)',
+    /partes\[0\] !== 'videos' \|\| partes\[1\] !== 'posts' \|\| partes\[2\] !== autor/.test(al) && /partes\.length !== 4/.test(al));
+  check('L3-4 · y solo si ninguna otra publicación usa esa dirección; borrar es idempotente',
+    /where\('videoUrl', '==', datos\.videoUrl\)\.limit\(1\)/.test(al) && /\.delete\(\{ ignoreNotFound: true \}\)/.test(al) && al.indexOf("where('videoUrl'") < al.indexOf('.delete({'));
+}
+
+/* ── Ronda 1 · L5, M2 y L6 · WITE ── */
+console.log('\n── L5 · M2 · L6 · WITE ──');
+{
+  const src = sinComentarios(leer('functions/src/wite/index.ts'));
+  const W = lib('wite/index.js');
+  check('L5-1 · el trabajo que ya existía con ese id solo vale si es de la MISMA cuenta (en los tres caminos)',
+    (src.match(/if \(!esDeLaCuenta\(creado, accountId\)\) return rechazo\('bad_request'\);/g) || []).length === 3
+    && W.esDeLaCuenta({ accountId: 'a' }, 'a') && !W.esDeLaCuenta({ accountId: 'b' }, 'a') && !W.esDeLaCuenta({}, 'a') && !W.esDeLaCuenta(null, 'a'));
+  const iAjena = src.indexOf("if (!esDeLaCuenta(creado, accountId)) return rechazo('bad_request');");
+  check('L5-2 · y se comprueba ANTES de poder cerrar el trabajo como abandonado', iAjena > 0 && iAjena < src.indexOf("await fallar(jobId, 'TIMEOUT', 'abandoned')"));
+  const prep = src.slice(src.indexOf('const preparar = async'), src.indexOf('export const SERVICIO_POR_MODO'));
+  check('M2-1 · sin medida de FFmpeg no se cotiza ni se cobra: nunca la duración declarada',
+    /if \(!sonda \|\| typeof sonda\.duracionSec !== 'number' \|\| !Number\.isFinite\(sonda\.duracionSec\)\) return \{ ok: false, r: rechazo\('needs_video', \{ code: 'NOT_MEASURED' \}\) \};/.test(prep)
+    && !/peticion\.sourceDurationSec/.test(prep));
+  check('L6-1 · un resultado sin URL no se cobra: imagen, animación y WaveSpeed lanzan antes de cobrar, y el catch devuelve',
+    (src.match(/if \(!url\) throw new EngineError\('GENERATION_FAILED'\);/g) || []).length === 2 && /if \(!result\.output\.url\) throw new EngineError\('GENERATION_FAILED'\);/.test(src)
+    && src.indexOf("if (!result.output.url) throw new EngineError('GENERATION_FAILED');") < src.indexOf('const cobrado = Math.min(spend.amount'));
+  /*
+   * PENDIENTE (no se toca aquí): el vídeo de Seedance de WITE va por la puerta del vídeo (`creator/video.ts`,
+   * `generateVideo`), que completa el cobro antes de devolver y no mira la URL. Esa rama está fijada byte a byte por
+   * video-asincrono (H1) y puente-pre-f1d, que hoy edita el agente del Credit Engine: se cierra con él.
+   */
 }
 
 console.log(failures ? `\n✘ ${failures} fallos` : '\n✔ todo bien');

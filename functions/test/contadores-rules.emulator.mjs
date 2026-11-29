@@ -169,18 +169,25 @@ await espera('una publicación no nace con vistas', 'DENIEGA', suelta(A, crearEn
 await espera('ni con reacciones', 'DENIEGA', suelta(A, crearEn('/posts/n2', { userId: A, content: 'hola', isPrivate: false, fireCount: 5 })));
 await espera('CONTROL: nace con todo a cero, como el compositor', 'PERMITE', suelta(A, crearEn('/posts/n3', { userId: A, content: 'hola', isPrivate: false, views: 0, likes: 0, comments: 0, shares: 0, reposts: 0 })));
 
-const loteDeVistas = (uid, ids, extra = {}) => ({
-  update: { name: nombre(`/postViewBatches/l${n}`), ...doc({ uid, postIds: ids, ...extra }) },
+/* Ronda 2 (M-1): el lote va a `<uid>_<ranura>` (diez ranuras, 0-9) y solo se crea. Cada intento usa una ranura libre. */
+let ranuraLibre = 0;
+const loteDeVistas = (uid, ids, extra = {}, id = `${uid}_${ranuraLibre++ % 10}`, existe = false) => ({
+  update: { name: nombre(`/postViewBatches/${id}`), ...doc({ uid, postIds: ids, ...extra }) },
   updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
-  currentDocument: { exists: false },
+  ...(existe ? {} : { currentDocument: { exists: false } }),
 });
-await espera('CONTROL: la app manda un lote de vistas suyo, con la hora del servidor', 'PERMITE', suelta(A, loteDeVistas(A, ['p1', 'p2'])));
-await espera('pero no a nombre de otra cuenta', 'DENIEGA', suelta(A, loteDeVistas(B, ['p1'])));
-await espera('ni con ids repetidos (inflar con el mismo post)', 'DENIEGA', suelta(A, loteDeVistas(A, ['p1', 'p1'])));
-await espera('ni vacío', 'DENIEGA', suelta(A, loteDeVistas(A, [])));
-await espera('ni con más de 50', 'DENIEGA', suelta(A, loteDeVistas(A, Array.from({ length: 51 }, (_, i) => `p${i}`))));
-await espera('ni con campos de más', 'DENIEGA', suelta(A, loteDeVistas(A, ['p1'], { veces: 100 })));
-await espera('ni con una fecha que no es la del servidor', 'DENIEGA', suelta(A, crearEn(`/postViewBatches/lfecha`, { uid: A, postIds: ['p1'], createdAt: ahora })));
+await espera('CONTROL: la app manda un lote de vistas suyo, con la hora del servidor', 'PERMITE', suelta(A, loteDeVistas(A, ['p1', 'p2'], {}, `${A}_0`)));
+await espera('pero no a nombre de otra cuenta', 'DENIEGA', suelta(A, loteDeVistas(B, ['p1'], {}, `${A}_1`)));
+await espera('ni con ids repetidos (inflar con el mismo post)', 'DENIEGA', suelta(A, loteDeVistas(A, ['p1', 'p1'], {}, `${A}_1`)));
+await espera('ni vacío', 'DENIEGA', suelta(A, loteDeVistas(A, [], {}, `${A}_1`)));
+await espera('ni con más de 50', 'DENIEGA', suelta(A, loteDeVistas(A, Array.from({ length: 51 }, (_, i) => `p${i}`), {}, `${A}_1`)));
+await espera('ni con campos de más', 'DENIEGA', suelta(A, loteDeVistas(A, ['p1'], { veces: 100 }, `${A}_1`)));
+await espera('ni con una fecha que no es la del servidor', 'DENIEGA', suelta(A, crearEn(`/postViewBatches/${A}_1`, { uid: A, postIds: ['p1'], createdAt: ahora })));
+await espera('ronda 2: ni con un id al azar (así una cuenta llenaba la cola)', 'DENIEGA', suelta(A, loteDeVistas(A, ['p1'], {}, 'lAzar123')));
+await espera('ni en una ranura que no existe (solo hay diez)', 'DENIEGA', suelta(A, loteDeVistas(A, ['p1'], {}, `${A}_10`)));
+await espera('ni en la ranura de otra cuenta', 'DENIEGA', suelta(A, loteDeVistas(A, ['p1'], {}, `${B}_1`)));
+await espera('ni reescribiendo una ranura que aún no se ha vaciado', 'DENIEGA', suelta(A, loteDeVistas(A, ['p9'], {}, `${A}_0`, true)));
+await espera('CONTROL: otra ranura libre sí', 'PERMITE', suelta(A, loteDeVistas(A, ['p3'], {}, `${A}_9`)));
 await espera('sin sesión, no', 'DENIEGA', sinSesion([loteDeVistas(A, ['p1'])]));
 await espera('y nadie lee los lotes (llevan el uid)', 'DENIEGA', pedir('GET', '/postViewBatches', A));
 
@@ -197,6 +204,8 @@ await espera('un Weël sin vídeo no se publica', 'DENIEGA', suelta(A, crearEn('
 await espera('ni con isWeel que no es booleano', 'DENIEGA', suelta(A, crearEn('/posts/w6', pub({ isWeel: 'true', videoUrl: `${PROD}/videos%2Fposts%2F${A}%2F1.mp4` }))));
 await espera('ni con un vídeo de fuera (píxel de rastreo)', 'DENIEGA', suelta(A, crearEn('/posts/w7', pub({ isWeel: true, videoUrl: 'https://atacante.tld/v.mp4' }))));
 await espera('ni con la forma del Storage en otro host', 'DENIEGA', suelta(A, crearEn('/posts/w8', pub({ isWeel: true, videoUrl: `https://atacante.tld/v0/b/demo-wee.firebasestorage.app/o/videos%2Fposts%2F${A}%2F1.mp4` }))));
+await espera('ni con su carpeta en el cubo de OTRO proyecto (el servidor no lo mediría)', 'DENIEGA', suelta(A, crearEn('/posts/w8b', pub({ isWeel: true, videoUrl: `https://firebasestorage.googleapis.com/v0/b/atacante.appspot.com/o/videos%2Fposts%2F${A}%2F1.mp4?alt=media` }))));
+await espera('ni el emulador (http) con un cubo que no es demo-*', 'DENIEGA', suelta(A, crearEn('/posts/w8c', pub({ isWeel: true, videoUrl: `http://192.168.1.1/v0/b/get-wee.appspot.com/o/videos%2Fposts%2F${A}%2F1.mp4` }))));
 await espera('ni con el vídeo de la carpeta de OTRA persona', 'DENIEGA', suelta(A, crearEn('/posts/w9', pub({ isWeel: true, videoUrl: `${PROD}/videos%2Fposts%2F${B}%2F1.mp4` }))));
 await espera('ni con el material de OTRA cuenta', 'DENIEGA', suelta(A, crearEn('/posts/w10', pub({ videoUrl: `${PROD}/users%2F${B}%2Fai-generations%2F1.mp4` }))));
 await espera('ni un vídeo «normal» (sin isWeel) de fuera: la sección Weëls enseña cualquier vídeo', 'DENIEGA', suelta(A, crearEn('/posts/w11', pub({ videoUrl: 'https://cdn.otro.tld/v.mp4' }))));

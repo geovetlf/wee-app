@@ -297,7 +297,9 @@ console.log('\n── E · Reglas (análisis estático) ──');
    */
   const PUBLICAS = new Set(['/images/posts/{userId}/{fileName}', '/images/profile/{userId}/{fileName}', '/users/{userId}/ai-avatar/{fileName}',
     '/videos/posts/{userId}/{fileName}', '/images/communities/{userId}/{fileName}', '/images/comments/{userId}/{fileName}']);
-  const lecturaLibre = bloques.filter((b) => /allow read: if true/.test(b.cuerpo)).map((b) => b.ruta);
+  /* Re-anclado (auditoría correctiva, ronda 2, L3): `videos/posts` pasa a `allow get: if true` + `allow list: if false`
+     (se abre por su dirección, la carpeta no se lista). Sigue siendo lectura libre de UN objeto, así que cuenta aquí. */
+  const lecturaLibre = bloques.filter((b) => /allow (read|get): if true/.test(b.cuerpo)).map((b) => b.ruta);
   check('E2) solo son de lectura libre las seis rutas públicas por diseño', lecturaLibre.length === PUBLICAS.size && lecturaLibre.every((r) => PUBLICAS.has(r)), lecturaLibre.join(' · '));
   const deUsuario = bloques.filter((b) => b.ruta.startsWith('/users/{userId}/'));
   const escrituraMala = deUsuario.filter((b) => /allow write: if (?!false)/.test(b.cuerpo) && !/request\.auth\.uid == userId/.test(b.cuerpo));
@@ -378,9 +380,12 @@ console.log('\n── F · Limpieza: nada programado borra activos ──');
    *   · personajes/materialServidor.ts — borra el original del material del personaje tras indexarlo (AUTONOMIA § 1b);
    *   · personajes/borrado.ts y cuenta/almacenFirestore.ts — «Eliminar la cuenta» y el borrado al vencer (CLAUDE.md
    *     regla 11), solo bajo prefijos de la propia cuenta.
+   *   · social/contadores.ts — `alBorrarPublicacion` (auditoría correctiva, ronda 2, L3 de la ronda 1): borra el vídeo
+   *     de una publicación borrada, SOLO `videos/posts/<autor>/<archivo>` del cubo de Weë y solo si ninguna otra
+   *     publicación lo usa; nunca `users/` (el material de la cuenta) ni `assets`.
    */
   const borradoresFisicos = ts.filter((f) => { const t = sinComentarios(fs.readFileSync(f, 'utf8')); return /\.file\([^)]*\)\.delete\(|\.deleteFiles\(/.test(t) || (/\.getFiles\(/.test(t) && /\.delete\(\{/.test(t)); }).map((f) => path.relative(SRC, f).replace(/\\/g, '/')).sort();
-  const BORRADORES_REVISADOS = ['content/index.ts', 'social/weetalk.ts', 'creator/documentos/index.ts', 'personajes/materialServidor.ts', 'personajes/borrado.ts', 'cuenta/almacenFirestore.ts'];
+  const BORRADORES_REVISADOS = ['content/index.ts', 'social/weetalk.ts', 'creator/documentos/index.ts', 'personajes/materialServidor.ts', 'personajes/borrado.ts', 'cuenta/almacenFirestore.ts', 'social/contadores.ts'];
   check('F3) quién puede borrar un objeto del Storage: retirar (content), la vista única (WeeTalk), el barrido de Media Cloud (que pide permiso al Core) y, por nombre, los originales leídos y la eliminación de la cuenta',
     borradoresFisicos.every((f) => BORRADORES_REVISADOS.includes(f) || f.startsWith('media/')), borradoresFisicos.join(','));
 }

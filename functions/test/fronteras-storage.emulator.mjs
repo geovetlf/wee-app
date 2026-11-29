@@ -169,6 +169,11 @@ console.log('\n── C · La foto con tu avatar (avatar-replacement) es tuya, c
   await esperar('D5) ni un .html con tipo de vídeo', 'DENIEGA', subir('uAna', 'videos/posts/uAna/1-e.html', 'video/mp4'));
   await esperar('D6) ni un webm', 'DENIEGA', subir('uAna', 'videos/posts/uAna/1-f.webm', 'video/webm'));
   await esperar('D7) ni en la carpeta de otra persona', 'DENIEGA', subir('uBea', 'videos/posts/uAna/1-g.mp4', 'video/mp4'));
+  /* Ronda 2 de la auditoría correctiva (L3 de la ronda 1): el vídeo se abre por su dirección, pero la carpeta no se lista. */
+  await esperar('D8) CONTROL: el vídeo publicado lo abre cualquiera por su dirección', 'PERMITE', leerObjeto(null, 'videos/posts/uAna/1-a.mp4'));
+  await esperar('D9) pero nadie lista los vídeos de una cara', 'DENIEGA', listarCarpeta('uBea', 'videos/posts/uAna/'));
+  await esperar('D10) ni sin sesión', 'DENIEGA', listarCarpeta(null, 'videos/posts/uAna/'));
+  await esperar('D11) ni su dueña (no hace falta: la app sabe qué subió)', 'DENIEGA', listarCarpeta('uAna', 'videos/posts/uAna/'));
 }
 
 console.log(failures ? `\n${failures} comprobación(es) fallaron` : '\nStorage: lo generado es de su dueño y la foto única solo la ven los participantes');

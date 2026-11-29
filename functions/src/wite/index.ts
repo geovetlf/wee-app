@@ -58,6 +58,14 @@ const rechazo = (reason: string, extra: Respuesta = {}): Respuesta => ({ status:
 
 const trabajos = () => getFirestore().collection(COLECCION_WITE);
 
+/**
+ * ¿ES DE ESTA CUENTA el trabajo que ya existía con ese id? (auditoría correctiva, ronda 1, L5). El id del trabajo sale
+ * del requestId (`idDelTrabajo`), que lo elige el cliente: sin esta comprobación, quien repitiera el requestId de otra
+ * persona caía en SU trabajo y, si llevaba rato sin desenlace, lo cerraba como abandonado. Ahora es una petición mala.
+ */
+export const esDeLaCuenta = (trabajo: Respuesta | null | undefined, accountId: string): boolean =>
+  !!trabajo && typeof trabajo.accountId === 'string' && trabajo.accountId === accountId;
+
 /** ¿Tiene el modelo tarifa oficial de lista con vídeo de entrada? Sin ella, WITE no cotiza (falla cerrada). */
 export const tieneTarifaDeEdicion = (modelId: string): boolean =>
   Object.values(specOf(modelId).rates).some((r) => !!r && Number.isFinite(r.video) && r.video > 0);
@@ -121,9 +129,14 @@ const preparar = async (accountId: string, crudo: unknown, medios: MediosDeWite)
   if (defectoDelOriginal) return { ok: false, r: rechazo(defectoDelOriginal) };
   if (!(await reservarSonda(accountId))) return { ok: false, r: rechazo('rate_limited', { code: 'RATE_LIMITED' }) };
 
-  /* El original, medido de verdad. Si FFmpeg no está o no puede leerlo, vale lo declarado (ya acotado) y queda anotado. */
+  /*
+   * El original, medido de verdad. SIN MEDIDA NO SE SIGUE (auditoría correctiva, ronda 1, M2): antes valía la duración
+   * que declaraba la app, y el precio (WaveSpeed cobra por segundo) salía de un número que escribía el cliente. Si
+   * FFmpeg no está o no puede leer el archivo, se rechaza antes de cotizar nada; no se cobra lo declarado.
+   */
   const sonda = await medios.sondear(peticion.sourceUrl).catch(() => null);
-  const duracionSec = sonda?.duracionSec !== undefined ? Math.round(sonda.duracionSec * 10) / 10 : peticion.sourceDurationSec;
+  if (!sonda || typeof sonda.duracionSec !== 'number' || !Number.isFinite(sonda.duracionSec)) return { ok: false, r: rechazo('needs_video', { code: 'NOT_MEASURED' }) };
+  const duracionSec = Math.round(sonda.duracionSec * 10) / 10;
   const fuera = duracionValida(duracionSec);
   if (fuera) return { ok: false, r: rechazo(fuera) };
   const rasgos: RasgosDelVideo = {
@@ -237,9 +250,11 @@ const transformarPorWaveSpeed = async (accountId: string, p: Preparada, jobId: s
       await devolver('Reembolso por generación fallida');
       return { status: 'COMPLETED', url: result.output.url ?? null, assetId: null, durationSec: result.output.durationSec ?? null, credits: 0, demo: true, generationId: result.generationId };
     }
+    /* Sin URL no hay entrega: no se cobra (ronda 2, L6). El catch de abajo devuelve la reserva entera. */
+    if (!result.output.url) throw new EngineError('GENERATION_FAILED');
     /* El resultado, como material de la cuenta (lo retira WITE si consigue la versión con el audio original). */
     const material = await crearMaterialDesdeUrl({
-      ownerAccountId: accountId, url: result.output.url ?? '', kind: 'video',
+      ownerAccountId: accountId, url: result.output.url, kind: 'video',
       ...(result.output.durationSec ? { durationSec: result.output.durationSec } : {}),
       provenance: { createdAt: Date.now(), generationId: result.generationId, requestId, jobId, provider: result.provider, model: result.modelId, capability: 'video.reference', sourceAssetIds: [sourceAssetId] },
       metadata: { experiencia: 'weels', wite: 'intermedio' },
@@ -382,6 +397,8 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
   });
 
   if (creado) {
+    /* Un requestId que ya usó OTRA cuenta no toca ese trabajo (ni lo cierra, ni dice cómo va): ronda 1, L5. */
+    if (!esDeLaCuenta(creado, accountId)) return rechazo('bad_request');
     /* La misma petición otra vez: nunca un segundo trabajo. Si se quedó sin desenlace más allá de la vida de la puerta, se cierra. */
     const estado = creado.status as EstadoDeWite;
     if (!esTerminal(estado) && Date.now() - Number(creado.updatedAt ?? 0) > ctx.plazoMs) {
@@ -670,6 +687,7 @@ const ejecutarImagen = async (accountId: string, plan: PlanDeImagen, cotizados: 
     return null;
   });
   if (creado) {
+    if (!esDeLaCuenta(creado, accountId)) return rechazo('bad_request');
     const estado = creado.status as EstadoDeWite;
     return { status: esTerminal(estado) ? estado : 'IN_PROGRESS', jobId, duplicate: true };
   }
@@ -717,6 +735,8 @@ const ejecutarImagen = async (accountId: string, plan: PlanDeImagen, cotizados: 
         await devolverDinero(accountId, requestId, 'Reembolso por generación fallida');
         salida = { url, assetId: null, demo: true, cobrado: 0, reservado: spend.amount, generationId: result.generationId };
       } else {
+        /* Ronda 2 (L6): sin URL no hay entrega, así que no se cobra: el catch de abajo devuelve la reserva entera. */
+        if (!url) throw new EngineError('GENERATION_FAILED');
         const final = url ? await crearMaterialDesdeUrl({
           ownerAccountId: accountId, assetId: idDelResultado(req), url, kind: 'image',
           provenance: { createdAt: Date.now(), jobId, requestId, generationId: result.generationId, provider: result.provider, model: result.modelId, capability: 'image.edit', sourceAssetIds: [original.assetId] },
@@ -825,6 +845,7 @@ const ejecutarAnimacion = async (accountId: string, plan: PlanDeAnimacion, cotiz
     return null;
   });
   if (creado) {
+    if (!esDeLaCuenta(creado, accountId)) return rechazo('bad_request');
     const estado = creado.status as EstadoDeWite;
     return { status: esTerminal(estado) ? estado : 'IN_PROGRESS', jobId, duplicate: true };
   }
@@ -859,6 +880,8 @@ const ejecutarAnimacion = async (accountId: string, plan: PlanDeAnimacion, cotiz
         await devolverDinero(accountId, requestId, 'Reembolso por generación fallida');
         salida = { url, assetId: null, demo: true, cobrado: 0, reservado: spend.amount, generationId: result.generationId, durationSec: result.output.durationSec ?? null };
       } else {
+        /* Ronda 2 (L6): sin URL no hay entrega, así que no se cobra: el catch de abajo devuelve la reserva entera. */
+        if (!url) throw new EngineError('GENERATION_FAILED');
         const final = url ? await crearMaterialDesdeUrl({
           ownerAccountId: accountId, assetId: idDelResultado(req), url, kind: 'video', durationSec: result.output.durationSec ?? SEGUNDOS_DE_ANIMACION,
           provenance: { createdAt: Date.now(), jobId, requestId, generationId: result.generationId, provider: result.provider, model: result.modelId, capability: 'video.image_to_video', ...(fuente.outputAssetId ? { sourceAssetIds: [fuente.outputAssetId as string] } : {}) },

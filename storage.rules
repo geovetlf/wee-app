@@ -64,8 +64,12 @@ service firebase.storage {
     // Auditoría correctiva 2026-11-29 (M5): no vacío, y la extensión dice lo mismo que el tipo (un .mp4 es mp4 y un
     // .mov es quicktime). La DURACIÓN no la ve una regla del Storage: la mide el servidor al publicar
     // (`alCrearPublicacion`, functions/src/social/contadores.ts) y la regla de `posts` exige que el vídeo sea de aquí.
+    // Auditoría correctiva, ronda 1 (L3): se LEE un vídeo por su dirección, pero nadie LISTA la carpeta de una cara
+    // (antes `read` incluía `list`: cualquiera enumeraba todos los vídeos de una persona, también los de publicaciones
+    // borradas). Al borrar la publicación, el servidor borra su vídeo (`alBorrarPublicacion`, social/contadores.ts).
     match /videos/posts/{userId}/{fileName} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow create: if request.auth != null
                     && esCaraDeLaSesion(userId)
                     && request.resource.size > 0
