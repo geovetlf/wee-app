@@ -72,13 +72,21 @@ export const correrMotores = async (
       if ((hoy.get(fuente.seccion.id) ?? 0) >= cfg.maxPorSeccionYDia) break;
       const motivo = revisarEntrada(entrada, fuente, cfg, ahora);
       if (motivo) { resumen.descartadas[motivo] = (resumen.descartadas[motivo] ?? 0) + 1; continue; }
+      /*
+       * ¿YA ESTÁ PUBLICADA? Se mira ANTES de descargar la página: cada corrida vuelve a ver casi todo el feed, y sin esto
+       * cada titular repetido costaba una descarga de hasta 2 MB y 8 s, en serie, hasta agotar los 300 s de la corrida y
+       * dejar sin leer las últimas fuentes. Una lectura (1 doc) es mucho más barata. El `create` de abajo sigue siendo
+       * el que decide si dos corridas coinciden.
+       */
+      const ref = db.collection('posts').doc(idDePublicacion(entrada.url));
+      if ((await ref.get()).exists) { resumen.repetidas++; continue; }
       /* Sin imagen en el feed: la de la vista previa de la noticia (og:image). Si falla, se publica sin imagen. */
       if (!entrada.imagen) {
         try { entrada.imagen = imagenDeLaPagina(await pagina(entrada.url)); } catch { entrada.imagen = null; }
       }
       const { creadoEn, ...datos } = publicacionDeEntrada(entrada, fuente, ahora);
       try {
-        await db.collection('posts').doc(idDePublicacion(entrada.url)).create({ ...datos, createdAt: Timestamp.fromMillis(creadoEn), updatedAt: Timestamp.fromMillis(creadoEn) });
+        await ref.create({ ...datos, createdAt: Timestamp.fromMillis(creadoEn), updatedAt: Timestamp.fromMillis(creadoEn) });
         resumen.publicadas++;
         deEstaFuente++;
         hoy.set(fuente.seccion.id, (hoy.get(fuente.seccion.id) ?? 0) + 1);

@@ -79,6 +79,14 @@ export const planDeMigracion = ({ cuentas, indices, entidades }) => {
   const yaEnDoce = [];
   const invalidas = [];
   const conflictos = [];
+  /* Las entidades agrupadas por cuenta UNA vez: filtrarlas por cada cuenta era O(cuentas × entidades). */
+  const entidadesPorCuenta = new Map();
+  for (const e of entidades) {
+    const dueno = e.datos?.ownerAccountId;
+    if (!dueno) continue;
+    if (!entidadesPorCuenta.has(dueno)) entidadesPorCuenta.set(dueno, []);
+    entidadesPorCuenta.get(dueno).push(e.datos);
+  }
   for (const { id, datos } of cuentas) {
     const n = datos?.accountNumber;
     if (C.esNumeroDeCuentaCanonico(n)) { yaEnDoce.push(id); continue; }
@@ -86,7 +94,7 @@ export const planDeMigracion = ({ cuentas, indices, entidades }) => {
     const nuevo = C.numeroDeDoceDesdeElDeNueve(n);
     const ocupado = indicePorNumero.get(nuevo);
     if (ocupado && ocupado.accountId !== id) { conflictos.push({ accountId: id, viejo: n, nuevo, motivo: 'el número de doce ya es de otra cuenta' }); continue; }
-    const suyas = entidades.filter((e) => e.datos?.ownerAccountId === id).map((e) => e.datos)
+    const suyas = [...(entidadesPorCuenta.get(id) ?? [])]
       .sort((a, b) => a.entitySequence - b.entitySequence);
     const avisos = [];
     if (!indicePorNumero.has(n)) avisos.push('la cuenta no tiene su índice de nueve: se crea el de doce igualmente');

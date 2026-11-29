@@ -19,7 +19,7 @@ import { EngineError } from '../engine/errors';
 import { loadConfig } from '../engine/config';
 import { normalizeVideoRequest, videoApagado, hayVideoReal, VideoRequest, NormalizedVideo } from '../engine/video';
 import { referenciaDesdeUrlDeWee, crearMaterialDesdeUrl, anotarOrigenDelDerivado, retirarMaterial } from '../content';
-import { saveGeneratedFile, storageBucket } from '../engine/http';
+import { direccionDeLaCuenta, saveGeneratedFile, storageBucket } from '../engine/http';
 import { SEEDANCE_MODEL_IDS, specOf } from '../engine/providers/seedance';
 import { creditosDeUnCoste, priceImage, priceVideoRequest } from '../credits/aiPricing';
 import { CreditService } from '../credits/creditCosts';
@@ -100,7 +100,10 @@ const preparar = async (accountId: string, crudo: unknown, medios: MediosDeWite)
   if (!puertaAbiertaPara(puerta, accountId)) return { ok: false, r: rechazo('not_available') };
   const v = validarPeticion(crudo);
   if (!v.ok) return { ok: false, r: rechazo(v.motivo) };
-  const peticion = v.peticion;
+  /* La URL que llega del cliente solo se acepta del Storage de Weë y de SU carpeta, y aguas abajo viaja REESCRITA. */
+  const dir = direccionDeLaCuenta(v.peticion.sourceUrl, accountId);
+  if (!dir.ok) return { ok: false, r: rechazo('needs_video') };
+  const peticion = { ...v.peticion, sourceUrl: dir.url };
 
   const ref = referenciaDesdeUrlDeWee(peticion.sourceUrl);
   if (!ref || !esRutaDeOriginal(ref.objectKey, accountId)) return { ok: false, r: rechazo('needs_video') };
@@ -526,8 +529,10 @@ const prepararFoto = async (accountId: string, crudo: unknown): Promise<{ ok: tr
   if (!puertaAbiertaPara(puerta, accountId)) return { ok: false, r: rechazo('not_available') };
   const v = validarPeticion(crudo);
   if (!v.ok) return { ok: false, r: rechazo(v.motivo) };
-  const peticion = v.peticion;
-  if (peticion.tipo !== 'foto') return { ok: false, r: rechazo('bad_request') };
+  if (v.peticion.tipo !== 'foto') return { ok: false, r: rechazo('bad_request') };
+  const dir = direccionDeLaCuenta(v.peticion.sourceUrl, accountId);
+  if (!dir.ok) return { ok: false, r: rechazo('needs_photo') };
+  const peticion = { ...v.peticion, sourceUrl: dir.url };
   const ref = referenciaDesdeUrlDeWee(peticion.sourceUrl);
   if (!ref || !esRutaDeOriginal(ref.objectKey, accountId)) return { ok: false, r: rechazo('needs_photo') };
   const personaje = await resolverPersonaje(getFirestore(), accountId, peticion.characterId);
@@ -556,7 +561,9 @@ const prepararEscena = async (accountId: string, crudo: unknown): Promise<{ ok: 
   if (!puertaAbiertaPara(puerta, accountId)) return { ok: false, r: rechazo('not_available') };
   const v = validarEscena(crudo, (id) => !!escenaPorId(id), (id) => !!figuraPorId(id));
   if (!v.ok) return { ok: false, r: rechazo(v.motivo) };
-  const peticion = v.peticion;
+  const dir = direccionDeLaCuenta(v.peticion.sourceUrl, accountId);
+  if (!dir.ok) return { ok: false, r: rechazo('needs_photo') };
+  const peticion = { ...v.peticion, sourceUrl: dir.url };
   const ref = referenciaDesdeUrlDeWee(peticion.sourceUrl);
   if (!ref || !esRutaDeOriginal(ref.objectKey, accountId)) return { ok: false, r: rechazo('needs_photo') };
   const escena = escenaPorId(peticion.escenaId) as NonNullable<ReturnType<typeof escenaPorId>>;

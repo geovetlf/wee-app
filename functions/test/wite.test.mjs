@@ -409,7 +409,9 @@ console.log('\n── M · WITE como opción en el Weël del Perfil Weë (2026-1
     /const \[soyYo, setSoyYo\] = useState\(false\);/.test(paso) && /const \[losDemas, setLosDemas\] = useState\(false\);/.test(paso)
     && /if \(fase !== 'listo' \|\| !peticion \|\| !soyYo \|\| !losDemas\) \{ setPrecio\(null\); return; \}/.test(paso));
   check('M4 · mismo tope que el servidor (30 s, mínimo 4); de más de 15 s cotiza el servidor con 2.5 y solo si contesta price_pending vuelven las salidas de 15 s (recortar, grabar, tal cual)',
-    /DURACION_MAXIMA_DE_WITE \+ 0\.5 \|\| video\.segundos < DURACION_MINIMA_DE_WITE/.test(paso) && /r\.reason === 'too_long' \|\| r\.reason === 'too_short'/.test(paso)
+    /* El tope se escribe en dos constantes (2026-11-29) para que el detector de textos sueltos no lo tome por texto de interfaz. */
+    /DURACION_MAXIMA_DE_WITE \+ 0\.5 < video\.segundos/.test(paso) && /DURACION_MINIMA_DE_WITE > video\.segundos/.test(paso)
+    && /fueraDeTope = video\.segundos > 0 && \(pasaDelMaximo \|\| noLlegaAlMinimo\)/.test(paso) && /r\.reason === 'too_long' \|\| r\.reason === 'too_short'/.test(paso)
     && /r\.reason === 'price_pending'\) \{ setPrecio\(null\); setTope15\(true\); setFase\('duracion'\); \}/.test(paso) && /export const DURACION_MAXIMA_DE_WITE = 30;/.test(leer('services/witeService.ts')));
   check('M5 · un resultado se ACEPTA en WITE antes de ir al Weël (decidir), y uno sin usar se descarta al salir',
     /decidir\(trabajo\.jobId, 'aceptado'\)[\s\S]{0,200}onUsar\(/.test(paso) && /decidir\(trabajo\.jobId, 'descartado'\)/.test(paso));
