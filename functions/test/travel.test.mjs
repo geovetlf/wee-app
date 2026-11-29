@@ -1012,7 +1012,9 @@ console.log('\n── U · El compositor social, el mismo para todo Weë ──'
   check('110) el botón se enciende cuando ya lleva algo puesto', /activa=\{!!place \|\| !!ubicacion\}/.test(crear) && /activa=\{attachedMedia\.length > 0\}/.test(crear));
 
   // Publicar exige contenido: ni texto vacío ni una publicación en blanco.
-  check('111) no se publica sin contenido', /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid;/.test(crear));
+  // Desde «un Weël es un vídeo» (decisión del dueño, 2026-11-28) canPublish puede llevar condiciones de MÁS
+  // —siempre unidas con && (el vídeo del Weël, el paso previo del Perfil Weë)—, nunca de menos: el núcleo se fija igual.
+  check('111) no se publica sin contenido', /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid(?: && (?:\([^()]*\)|!{0,2}[\w.]+))*;/.test(crear));
   check('111) y el botón lo refleja', /disabled=\{!canPublish\}/.test(crear));
 
   // El contexto viaja con la publicación, pero no crea un muro aparte.

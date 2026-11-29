@@ -47,6 +47,7 @@ Lo que cambia es el trato: es un valor opaco. Nadie deduce de él un número, y 
 - **Inmutable:** una cuenta no cambia de número —salvo la migración única de 9 a 12, que conserva la base— y un número no se reutiliza jamás.
 - **Búsqueda:** `accountNumbers/{numero}` lleva a su cuenta en una sola lectura (solo el de doce; `buscarCuentaPorNumero` no resuelve números de nueve ni de entidad).
 - **El de nueve, mientras exista:** las cuentas nacidas antes se siguen **leyendo** (`esNumeroDeCuentaHeredado` / `esNumeroDeCuentaGuardable` en `cuentaWeeValida`), pero el nacimiento **solo escribe** números de doce, y una cuenta de nueve no tiene números de entidad hasta migrar.
+- **El Financial Core no se entera:** `functions/src/core/financial/account.ts` es contrato cerrado (lo vigila `job-queue` 63, idéntico al commit desplegado) y su comentario sigue hablando de «nueve dígitos» a propósito: el Core solo importa el TIPO `NumeroDeCuenta` de `core/account-identity.ts`, no genera, ni valida, ni guarda el número, así que pasar de 9 a 12 no le cambia ni una línea. La fuente de verdad del ancho es este § 3 y `core/account-identity.ts`.
 
 ### 3.1 El número de cada entidad, y quién lo ve
 

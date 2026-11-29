@@ -790,8 +790,6 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
     /* Alter egos F1–F5 (2026-11-23) y «un solo Perfil Weë» (2026-11-27, PERFILES_WEE_POR_CUENTA = 1): las caras de la cuenta. */
     'functions/src/core/account-identity.ts', 'functions/src/core/identity.ts', 'functions/src/identity/alterEgos.ts', 'functions/src/identity/compatibilidad.ts',
     'functions/src/identity/cuentas.ts', 'functions/src/social/econtact.ts',
-    /* Número de cuenta de doce dígitos (2026-11-28, decisión del dueño): el comentario del Financial Core que decía «nueve dígitos» (1/1). */
-    'functions/src/core/financial/account.ts',
     /* Porte de filmmaker/core (2026-11-18; Filmmaker ARCHIVADO el 2026-11-23, sus puertas cerradas): contrato D1 y el taller. */
     /* Moderación (2026-11-28): los 14 motivos de reporte del contrato. */
     'functions/src/core/moderation.ts',
@@ -871,8 +869,7 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
   /* + WITE (2026-11-26, «liquidar el consumo real»): aiPricing.ts +8 (69/20 → 77/20), `creditosDeUnCoste` = la MISMA `creditsOf`
      con nombre público; no hay un segundo cálculo de precios. */
   const CREDITS_DE_LA_CORRECCION_P0 = '77\t20\tfunctions/src/credits/aiPricing.ts';
-  /* + número de cuenta de doce dígitos (2026-11-28, decisión del dueño): core/financial/account.ts 1/1, solo el comentario que decía «nueve dígitos». Ni saldo, ni movimientos, ni validación. */
-  const CREDITS_DEL_NUMERO_DE_DOCE = '1\t1\tfunctions/src/core/financial/account.ts';
+  /* El número de cuenta de doce dígitos (2026-11-28) NO toca core/financial/account.ts: su comentario se revirtió al del commit desplegado (job-queue 63) y la explicación vive en docs/IDENTITY.md § 3. */
   /*
    * + Consolidación W0 (2026-11-06, candidato/desplegable): la compra por importe (creditCosts 18/26 con la misión fal;
    *   credits/index 25/6 con el Harness) + F-06 y Gran Motor C+D (creditEngine 57/9 → 252/59) + el Guest AI Gate
@@ -885,7 +882,7 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
   const ordenadas = (x) => x.split('\n').sort().join('\n');
   check('F2) el Credit Engine, el Financial Core, el Router y creditCosts: sin tocar; credits/index, solo el cierre de spendCredits del Harness (b878068), la compra por importe y el Guest AI Gate; creditEngine, solo F-06 y Gran Motor; el Router y creditCosts, solo la misión fal y la compra por importe; aiPricing, solo la corrección P0 de Seedance; del tamaño exacto',
     ordenadas(git(`diff --numstat ${CREDITS} -- functions/src/credits functions/src/core/financial functions/src/core/router.ts`).trim().replace(/\r/g, ''))
-      === ordenadas(`${CREDITS_CON_LA_COMPRA_POR_IMPORTE}\n${CREDITS_DE_LA_CORRECCION_P0}\n${CREDITS_DEL_NUMERO_DE_DOCE}`));
+      === ordenadas(`${CREDITS_CON_LA_COMPRA_POR_IMPORTE}\n${CREDITS_DE_LA_CORRECCION_P0}`));
   /* Del contenido, solo la adopción del objeto sin ficha (F1-D, ficha 5), y de su tamaño. Del Core, solo la misión fal (video-asincrono H3). */
   /* + misión mundo3d (2026-10-05): mundo3d (nuevo), contracts +6, index +1 y escena3d +1 (ver video-asincrono H3). */
   /* + misión mundo3d FASE 5: capability.ts +2 (`world: '3d'`) y mundo3d.ts +15 (364 → 379, los derechos visibles). */
@@ -921,8 +918,8 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
     '3\t2\tobjective', '7\t5\toptimization-engine', '7\t7\tparallelization-engine', '2\t2\tscoring', '2\t1\tstrategy', '2\t0\tvalue', '40\t8\tverification-engine',
     '17\t3\tverification'].map((l) => l.replace(/\t([\w-]+)$/, '\tfunctions/src/core/algorithm/$1.ts')).join('\n');
   /* + moderación (2026-11-28, decisión del dueño): 14 motivos de reporte en el contrato, 12/2. */
-  /* + número de cuenta de doce dígitos (2026-11-28, decisión del dueño): account-identity.ts 503/45, identity.ts 37/9 y financial/account.ts 1/1; detalle en video-asincrono H3. */
-  const CORE_DEL_PR50 = `503\t45\tfunctions/src/core/account-identity.ts\n37\t9\tfunctions/src/core/identity.ts\n1\t1\tfunctions/src/core/financial/account.ts\n364\t0\tfunctions/src/core/model-capability.ts\n12\t2\tfunctions/src/core/moderation.ts\n${CORE_DEL_ALGORITMO}`;
+  /* + número de cuenta de doce dígitos (2026-11-28, decisión del dueño): account-identity.ts 503/45, identity.ts 37/9 (financial/account.ts, intacto: comentario revertido, job-queue 63); detalle en video-asincrono H3. */
+  const CORE_DEL_PR50 = `503\t45\tfunctions/src/core/account-identity.ts\n37\t9\tfunctions/src/core/identity.ts\n364\t0\tfunctions/src/core/model-capability.ts\n12\t2\tfunctions/src/core/moderation.ts\n${CORE_DEL_ALGORITMO}`;
   const CORE_DE_LA_MISION_FAL_Y_DEL_ALGORITMO = CORE_DE_LA_MISION_FAL
     .replace('12\t0\tfunctions/src/core/contracts.ts', '66\t1\tfunctions/src/core/contracts.ts').replace('2\t0\tfunctions/src/core/index.ts', '12\t8\tfunctions/src/core/index.ts');
   const FILMMAKER_DEL_PORTE = ['filmmaker/modelo', 'filmmaker/operaciones', 'filmmaker/requisitos', 'filmmaker/validacion', 'productions/index',

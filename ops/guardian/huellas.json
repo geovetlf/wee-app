@@ -7412,6 +7412,7 @@
         "2194d5be9078",
         "2493eb000bf6",
         "251ab14f3f63",
+        "2e092bce6d50",
         "3623d1d4f311",
         "37d854b7b2dd",
         "37f23684591d",
@@ -7428,7 +7429,6 @@
         "61a8fbdcb7c2",
         "63c97903745f",
         "697d25c7a15e",
-        "6a77b4a60ad5",
         "6bc692427c7d",
         "713b9e985ba1",
         "75466ee773e8",
@@ -7601,6 +7601,12 @@
       "motivo": "Dueño 2026-11-28: moderación (titulares denunciables, ocultar sección, diseño monocromo) y Weël con grabación de vídeo; numeración de cuenta de 12 dígitos",
       "quitado": [
         "moderation: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): bb4736537b36"
+      ]
+    },
+    {
+      "motivo": "PR #50: core/financial/account.ts vuelve al commit desplegado (contrato financiero intacto, job-queue 63); video-asincrono A13 deja de contar su 1/1; explicación del número de 12 dígitos en docs/IDENTITY.md § 3",
+      "quitado": [
+        "video-asincrono: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 6a77b4a60ad5"
       ]
     }
   ]

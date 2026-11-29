@@ -723,7 +723,8 @@ check('158) y no monta ninguna encuesta', !/presetKind === 'question'[\s\S]{0,80
 
 // La encuesta es contenido por sí sola.
 check('159) una encuesta sin texto libre se puede publicar', /const hasContent = postText\.trim\(\)\.length > 0 \|\| attachedMedia\.length > 0 \|\| poll !== null;/.test(crear));
-check('160) y una encuesta a medias, no', /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid;/.test(crear));
+// Condiciones de MÁS con && (el vídeo del Weël: decisión del dueño, 2026-11-28) solo endurecen; isPollValid sigue mandando.
+check('160) y una encuesta a medias, no', /const canPublish = hasContent && !isTextOverLimit && !isPublishing && isPollValid(?: && (?:\([^()]*\)|!{0,2}[\w.]+))*;/.test(crear));
 check('161) quien decide si está a medias es el validador ejecutable', /const validacionPoll = poll \? validarEncuesta\(poll\) : /.test(crear));
 check('162) la pantalla no reimplementa ninguna regla de encuesta', !/options\.length >= minPollOptions &&/.test(crear));
 check('163) y dice por qué no se puede publicar todavía',
