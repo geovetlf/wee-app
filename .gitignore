@@ -108,3 +108,6 @@ ops/harness/.cache/
 
 # La copia de `_emuladores --aislado`: existe solo mientras corre.
 firebase.aislado.temporal.json
+
+# La configuración de la demo de la consola v2 (admin-console/scripts/demo-local.mjs): existe solo mientras corre.
+firebase.consola-demo.temporal.json
