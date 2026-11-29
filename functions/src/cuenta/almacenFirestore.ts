@@ -223,13 +223,25 @@ async function borrarPaginasDeLaCuenta(cuentaId: string): Promise<number> {
 
 /* ── Storage y Auth ──────────────────────────────────────────────────────── */
 
+/** Las carpetas que se pueden borrar: `<raíz>/<id>/` (o una subcarpeta) de las raíces de una cara, y `pages/<id>/`. */
+export const PREFIJO_DE_STORAGE_BORRABLE = /^(users|images\/posts|images\/profile|videos\/posts|pages)\/[A-Za-z0-9_-]{3,128}\/([A-Za-z0-9_-]+\/)?$/;
+/** Cuántos objetos se listan por página (auditoría correctiva, ronda 2: antes se listaba la carpeta entera de una vez). */
+export const ARCHIVOS_POR_PAGINA = 500;
+
 async function borrarCarpeta(prefijo: string): Promise<number> {
-  if (!/^(users|images\/posts|images\/profile|pages)\/[A-Za-z0-9_-]{3,128}\/([A-Za-z0-9_-]+\/)?$/.test(prefijo)) throw new Error('prefijo de Storage no válido');
-  const [archivos] = await storageBucket().getFiles({ prefix: prefijo });
-  for (let i = 0; i < archivos.length; i += 20) {
-    await Promise.all(archivos.slice(i, i + 20).map((f) => f.delete({ ignoreNotFound: true })));
-  }
-  return archivos.length;
+  if (!PREFIJO_DE_STORAGE_BORRABLE.test(prefijo)) throw new Error('prefijo de Storage no válido');
+  /* Siempre el cubo de Weë (storageBucket), por páginas; borrar lo que ya no está no falla, así que se puede repetir. */
+  let total = 0;
+  let pageToken: string | undefined;
+  do {
+    const [archivos, siguiente] = await storageBucket().getFiles({ prefix: prefijo, maxResults: ARCHIVOS_POR_PAGINA, autoPaginate: false, ...(pageToken ? { pageToken } : {}) });
+    for (let i = 0; i < archivos.length; i += 20) {
+      await Promise.all(archivos.slice(i, i + 20).map((f) => f.delete({ ignoreNotFound: true })));
+    }
+    total += archivos.length;
+    pageToken = (siguiente as { pageToken?: string } | null | undefined)?.pageToken || undefined;
+  } while (pageToken);
+  return total;
 }
 
 async function borrarUsuarioDeAuth(uid: string): Promise<number> {

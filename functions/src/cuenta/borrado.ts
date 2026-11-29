@@ -65,8 +65,11 @@ import { cuentaDeIdentidad, PerfilDeIdentidad, PREFIJO_PERFIL_WEE, tipoDeIdentid
  *      Weë Business (`businesses` con `ownerId`, retirado).
  *  10. El núcleo de identidad: `entities` de la cuenta, `accountNumbers` y
  *      `accounts/{uid}` con sus miembros y operaciones.
- *  11. Storage: `users/<id>/`, `images/posts/<id>/`, `images/profile/<id>/` de
- *      cada cara (fotos de WeeTalk, subidas de Weë AI, Brain, avatar…).
+ *  11. Storage: `users/<id>/`, `images/posts/<id>/`, `images/profile/<id>/` y
+ *      `videos/posts/<id>/` de cada cara (fotos de WeeTalk, subidas de Weë AI,
+ *      Brain, avatar, vídeos de sus publicaciones —auditoría correctiva, ronda 2—).
+ *      Y los lotes de vistas que aún no se hayan contado: `postViewBatches/<cuenta>_<0-9>`
+ *      (las diez ranuras exactas de la regla; nunca un prefijo, que podría ser de otra cuenta).
  *  12. Los documentos `users` de las dos caras, con TODAS sus subcolecciones
  *      (`private`, `bookmarks`, `writerDocuments`, `character*`…).
  *  13. El usuario de Firebase Auth.
@@ -98,6 +101,10 @@ import { cuentaDeIdentidad, PerfilDeIdentidad, PREFIJO_PERFIL_WEE, tipoDeIdentid
 export const CONFIRMACION_DE_BORRADO = 'ELIMINAR_MI_CUENTA';
 export const VENTANA_DE_INICIO_RECIENTE_S = 10 * 60;
 export const COLECCION_DE_AUDITORIA = 'accountDeletions';
+/** Las carpetas del Storage de Weë que son de UNA cara (`<raíz>/<id>/`). Las borra la cuenta y el alter ego. */
+export const RAICES_DE_STORAGE_DE_UNA_CARA: readonly string[] = Object.freeze(['users', 'images/posts', 'images/profile', 'videos/posts']);
+/** Las ranuras de lotes de vistas de una cuenta (firestore.rules `ranuraDeVistas`, social/contadores.ts). */
+export const RANURAS_DE_VISTAS_DE_LA_CUENTA = 10;
 
 /** Registros contables y de moderación: este flujo NUNCA los borra ni los reescribe. */
 export const COLECCIONES_QUE_NO_SE_TOCAN: readonly string[] = Object.freeze([
@@ -298,8 +305,10 @@ export function planDeBorrado(ids: IdentidadesDeLaCuenta): Paso[] {
   plan.push({ tipo: 'documento', ruta: `accounts/${cuentaId}` });
 
   for (const id of identidades) {
-    for (const raiz of ['users', 'images/posts', 'images/profile']) plan.push({ tipo: 'storage', prefijo: `${raiz}/${id}/` });
+    for (const raiz of RAICES_DE_STORAGE_DE_UNA_CARA) plan.push({ tipo: 'storage', prefijo: `${raiz}/${id}/` });
   }
+  /* Lotes de vistas sin contar: son de la sesión (la cuenta), no de una cara. Documentos exactos: idempotente. */
+  for (let r = 0; r < RANURAS_DE_VISTAS_DE_LA_CUENTA; r++) plan.push({ tipo: 'documento', ruta: `postViewBatches/${cuentaId}_${r}` });
 
   const rutas = [...new Set([...ids.documentosReales, ...perfilesWee])].map((id) => `users/${id}`);
   if (rutas.length) plan.push({ tipo: 'perfiles', rutas });
@@ -335,7 +344,7 @@ export function planDeBorradoDeUnAlterEgo(identidad: string, comunidades: readon
   plan.push({ tipo: 'consulta', coleccion: 'characterMemories', campo: 'conQuien', op: '==', valor: identidad });
   plan.push({ tipo: 'comunidades', identidad, comunidades: [...comunidades] });
   plan.push({ tipo: 'weetalk', identidad, identidades: [identidad] });
-  for (const raiz of ['users', 'images/posts', 'images/profile']) plan.push({ tipo: 'storage', prefijo: `${raiz}/${identidad}/` });
+  for (const raiz of RAICES_DE_STORAGE_DE_UNA_CARA) plan.push({ tipo: 'storage', prefijo: `${raiz}/${identidad}/` });
   plan.push({ tipo: 'perfiles', rutas: [`users/${identidad}`] });
   return plan;
 }

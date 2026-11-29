@@ -434,5 +434,38 @@ console.log('\n── H · una cuenta con Real, heredada, dos alter egos y una W
   check('102) y busca los alter egos en identidadesWee y en las entidades de la cuenta', /identidadesWee/.test(almacen) && /collection\('entities'\)\.where\('ownerAccountId'/.test(almacen));
 }
 
+/*
+ * Auditoría correctiva, ronda 2: eliminar la cuenta borra también los VÍDEOS de las publicaciones de cada cara
+ * (`videos/posts/<cara>/`, que la regla deja abrir por su dirección) y los lotes de vistas aún sin contar
+ * (`postViewBatches/<cuenta>_<0-9>`, las diez ranuras exactas: nunca un prefijo, que podría alcanzar otra cuenta).
+ */
+console.log('\n── R2 · vídeos de las publicaciones y lotes de vistas ──');
+{
+  const ids = { cuentaId: 'cuenta9', identidades: ['cuenta9', 'hidi_cuenta9', 'ent_alterEgoNueve'], perfilesWee: ['hidi_cuenta9', 'ent_alterEgoNueve'], documentosReales: ['cuenta9'], perfilWee: 'hidi_cuenta9', comunidades: [] };
+  const plan = B.planDeBorrado(ids);
+  check('R2-1) videos/posts/<cara>/ de CADA cara de la cuenta, y de ninguna otra',
+    ids.identidades.every((id) => plan.some((p) => p.tipo === 'storage' && p.prefijo === `videos/posts/${id}/`))
+    && plan.filter((p) => p.tipo === 'storage' && p.prefijo.startsWith('videos/posts/')).length === ids.identidades.length);
+  const lotes = plan.filter((p) => p.tipo === 'documento' && p.ruta.startsWith('postViewBatches/')).map((p) => p.ruta);
+  check('R2-2) los diez lotes de vistas de la cuenta, por id exacto (sin prefijo ni consulta)',
+    lotes.length === 10 && lotes.every((r, i) => r === `postViewBatches/cuenta9_${i}`)
+    && !plan.some((p) => (p.tipo === 'prefijoDeId' || p.tipo === 'consulta') && p.coleccion === 'postViewBatches'));
+  check('R2-3) antes de los perfiles y de Auth (un reintento vuelve a encontrarlo todo)',
+    plan.findIndex((p) => p.ruta === 'postViewBatches/cuenta9_9') < plan.findIndex((p) => p.tipo === 'perfiles')
+    && plan.findIndex((p) => p.prefijo === 'videos/posts/ent_alterEgoNueve/') < plan.findIndex((p) => p.tipo === 'auth'));
+  const alter = B.planDeBorradoDeUnAlterEgo('ent_alterEgoNueve', []);
+  check('R2-4) borrar UN alter ego borra sus vídeos, y no toca los lotes de la cuenta',
+    alter.some((p) => p.tipo === 'storage' && p.prefijo === 'videos/posts/ent_alterEgoNueve/') && !alter.some((p) => String(p.ruta ?? '').startsWith('postViewBatches/')));
+  const A = lib('cuenta/almacenFirestore.js');
+  check('R2-5) el almacén acepta videos/posts/<id>/ y sigue rechazando lo que no es la carpeta de una cara',
+    A.PREFIJO_DE_STORAGE_BORRABLE.test('videos/posts/ent_alterEgoNueve/') && !A.PREFIJO_DE_STORAGE_BORRABLE.test('videos/posts/')
+    && !A.PREFIJO_DE_STORAGE_BORRABLE.test('videos/') && !A.PREFIJO_DE_STORAGE_BORRABLE.test('videos/posts/../') && !A.PREFIJO_DE_STORAGE_BORRABLE.test('videos/otra/abc/'));
+  const almacen = sinComentarios(leer('functions/src/cuenta/almacenFirestore.ts'));
+  const carpeta = almacen.slice(almacen.indexOf('async function borrarCarpeta'), almacen.indexOf('async function borrarUsuarioDeAuth'));
+  check('R2-6) y lo borra por PÁGINAS, en el cubo de Weë, idempotente (borrar lo que no está no falla)',
+    /storageBucket\(\)\.getFiles\(\{ prefix: prefijo, maxResults: ARCHIVOS_POR_PAGINA, autoPaginate: false/.test(carpeta) && /while \(pageToken\)/.test(carpeta)
+    && /f\.delete\(\{ ignoreNotFound: true \}\)/.test(carpeta) && A.ARCHIVOS_POR_PAGINA === 500);
+}
+
 console.log(`\n${failures === 0 ? 'TODO VERDE' : `${failures} FALLOS`}`);
 process.exit(failures === 0 ? 0 : 1);
