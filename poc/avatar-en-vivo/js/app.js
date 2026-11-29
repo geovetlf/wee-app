@@ -7,9 +7,9 @@ import { Pintor, Pintor2D } from './render.js';
 import { crearAvatarDeMuestra, crearCaraDePrueba } from './caras.js';
 import {
   N_CARA, RIGIDOS, OVALO, BOCA_INT, CONTORNO_DER, CONTORNO_IZQ,
-  construirMalla, deformar, ajustar, escalarAlrededor, cierreDeOjo,
+  construirMalla, deformar, ajustar, escalarAlrededor, cierreDeOjo, estimarPose, tiraDeFilas, LABIO_INT_SUP, limiteSuave, LIMITE_GUINADA, LIMITE_CABECEO,
 } from './malla.js';
-import { muestrearPiel, muestrearPestana, texturaParpado, texturaBoca, uvBoca, uvParpado, abanico } from './capas.js';
+import { muestrearPiel, muestrearPestana, texturaSombraParpado, texturaBoca, uvBoca, uvParpado, abanico } from './capas.js';
 
 const VERSION_MEDIAPIPE = '1.2.3';
 const WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION_MEDIAPIPE}/wasm`;
@@ -36,12 +36,13 @@ const UV_BOCA = uvBoca(11, 10);
 const IDX_BOCA = abanico(BOCA_INT.length);
 const UV_PARPADO = uvParpado(9, 7);
 const IDX_PARPADO = abanico(CONTORNO_DER.length);
+const IDX_DIENTES = tiraDeFilas(LABIO_INT_SUP.length);
 
 const st = {
   entrada: null, modo: 'avatar', avatarClave: 'ana',
   detector: null, detectorImagen: null, delegado: '—',
   avatar: null, // { tipo: 'malla'|'simple', tex, malla?, texParpado?, bocaY? }
-  U: null, Nu: null, acumulado: null, nCal: 0, T0: null,
+  U: null, Nu: null, NuZ: null, acumulado: null, acumZ: null, nCal: 0, T0: null, pose: null,
   bs: {}, guinada: 0, cabeceo: 0, alabeo: 0, sinCara: 99,
   espejo: true, audio: [], pararEntrada: null, caraPrueba: null,
   ultimoTiempo: -1, grabando: null,
@@ -115,15 +116,16 @@ async function prepararAvatar(fuente, { bocaY = 0.7 } = {}) {
   if (r.faceLandmarks && r.faceLandmarks.length) {
     const L = r.faceLandmarks[0];
     const A = new Float32Array(2 * N_CARA);
-    for (let k = 0; k < N_CARA; k++) { A[2 * k] = L[k].x * W; A[2 * k + 1] = L[k].y * H; }
+    const Z = new Float32Array(N_CARA);
+    for (let k = 0; k < N_CARA; k++) { A[2 * k] = L[k].x * W; A[2 * k + 1] = L[k].y * H; Z[k] = L[k].z * W; }
     log('malla…');
-    const malla = construirMalla(A, W, H, FaceLandmarker.FACE_LANDMARKS_TESSELATION);
+    const malla = construirMalla(A, W, H, FaceLandmarker.FACE_LANDMARKS_TESSELATION, Z);
     const piel = muestrearPiel(lz, A, [27, 257, 223, 443, 50, 280, 101, 330]);
     const pestana = muestrearPestana(lz, A, [159, 160, 158, 386, 385, 387]);
     log('capas listas');
     return {
       tipo: 'malla', W, H, lienzo: lz, malla, msDet, transparente,
-      tex: pintor.textura(lz), texParpado: pintor.textura(texturaParpado(piel, pestana)),
+      tex: pintor.textura(lz), texParpado: pintor.textura(texturaSombraParpado(piel, pestana)),
       piel: piel.map((v) => v | 0), pestana: pestana.map((v) => v | 0),
     };
   }
@@ -145,6 +147,7 @@ function cargarImagen(src) {
 async function elegirAvatar(clave, archivo) {
   let fuente, opciones = {};
   if (clave === 'ana' || clave === 'leo') fuente = crearAvatarDeMuestra(clave);
+  else if (clave === 'foto' || clave === 'dueno') fuente = await cargarImagen(`avatares/${clave === 'foto' ? 'foto.jpg' : 'dueno.png'}`); // locales, en .gitignore
   else if (clave === 'robot') { fuente = await cargarImagen('avatares/robot.svg'); opciones = { bocaY: 0.716 }; }
   else if (archivo) {
     const url = URL.createObjectURL(archivo);
@@ -175,7 +178,7 @@ async function pararEntrada() {
 }
 
 function reiniciarSeguimiento() {
-  st.U = null; st.Nu = null; st.acumulado = null; st.nCal = 0; st.T0 = null; st.sinCara = 99; st.ultimoTiempo = -1;
+  st.U = null; st.Nu = null; st.NuZ = null; st.acumulado = null; st.acumZ = null; st.nCal = 0; st.T0 = null; st.pose = null; st.sinCara = 99; st.ultimoTiempo = -1;
 }
 
 async function usarCamara() {
@@ -270,7 +273,8 @@ function detectar(W, H) {
   st.sinCara = 0;
   const L = r.faceLandmarks[0];
   const raw = new Float32Array(2 * N_CARA);
-  for (let k = 0; k < N_CARA; k++) { raw[2 * k] = L[k].x * W; raw[2 * k + 1] = L[k].y * H; }
+  const rawZ = new Float32Array(N_CARA);
+  for (let k = 0; k < N_CARA; k++) { raw[2 * k] = L[k].x * W; raw[2 * k + 1] = L[k].y * H; rawZ[k] = L[k].z * W; }
   // Suavizado adaptativo: poco movimiento → mucho suavizado (sin temblor);
   // mucho movimiento → poco (sin retraso).
   if (!st.U) st.U = raw;
@@ -297,12 +301,18 @@ function detectar(W, H) {
   }
   // Calibración de la postura neutra (primeros fotogramas).
   if (!st.Nu) {
-    if (!st.acumulado) st.acumulado = new Float32Array(2 * N_CARA);
+    if (!st.acumulado) { st.acumulado = new Float32Array(2 * N_CARA); st.acumZ = new Float32Array(N_CARA); }
     for (let i = 0; i < raw.length; i++) st.acumulado[i] += raw[i];
+    for (let k = 0; k < N_CARA; k++) st.acumZ[k] += rawZ[k];
     st.nCal++;
     if (st.nCal >= FOTOGRAMAS_CALIBRACION) {
       st.Nu = st.acumulado.map((v) => v / st.nCal);
+      st.NuZ = st.acumZ.map((v) => v / st.nCal);
     }
+  } else {
+    // Pose pseudo-3D respecto a la neutra (solo con los puntos), suavizada a medias con la anterior.
+    const p = estimarPose(st.Nu, st.NuZ, st.U, st.pose);
+    st.pose = st.pose ? { guinada: st.pose.guinada * 0.4 + p.guinada * 0.6, cabeceo: st.pose.cabeceo * 0.4 + p.cabeceo * 0.6 } : p;
   }
 }
 
@@ -318,19 +328,29 @@ function pintarAvatar() {
     const gestos = {
       cierreDer: cierreDeOjo(st.bs.eyeBlinkRight || 0),
       cierreIzq: cierreDeOjo(st.bs.eyeBlinkLeft || 0),
-      guinada: st.guinada,
     };
-    const o = deformar(a.malla, st.U, st.Nu, T0, gestos, Number($('intensidad').value), st.salida);
+    const pose = st.pose || { guinada: 0, cabeceo: 0 };
+    // window.__poseForzada (solo pruebas automáticas): gira el AVATAR (con el límite suave) aunque la cara de prueba no gire.
+    const pf = window.__poseForzada;
+    const giroAvatar = pf ? { guinada: limiteSuave(pf.guinada, LIMITE_GUINADA), cabeceo: limiteSuave(pf.cabeceo, LIMITE_CABECEO) } : null;
+    const o = deformar(a.malla, st.U, st.Nu, st.NuZ, T0, gestos, Number($('intensidad').value), pose, st.salida, giroAvatar);
     // 1) interior de la boca, debajo
-    const pb = new Float32Array(2 * BOCA_INT.length + 2);
-    let mx = 0, my = 0;
-    BOCA_INT.forEach((k, i) => { pb[2 * i] = o.P[2 * k]; pb[2 * i + 1] = o.P[2 * k + 1]; mx += o.P[2 * k]; my += o.P[2 * k + 1]; });
-    pb[2 * BOCA_INT.length] = mx / BOCA_INT.length; pb[2 * BOCA_INT.length + 1] = my / BOCA_INT.length;
-    pintor.malla(texBoca, pb, UV_BOCA, null, IDX_BOCA);
-    // 2) el avatar deformado
+    pintor.malla(texBoca, o.boca, UV_BOCA, null, IDX_BOCA);       // abanico desde el centro (caso normal)
+    pintor.malla(texBoca, o.boca, UV_BOCA, null, a.malla.triBoca); // + triángulos del hueco (si el contorno se dobla)
+    // 1b) dientes de la propia foto, cada mitad pegada a su labio (solo se ven por el hueco de la boca)
+    pintor.malla(a.tex, o.dientesSup, a.malla.uvDientesSup, null, IDX_DIENTES);
+    pintor.malla(a.tex, o.dientesInf, a.malla.uvDientesInf, null, IDX_DIENTES);
+    // 2) el avatar deformado, en pseudo-3D (profundidad + descarte del lado que se da la vuelta)
     const cara = st.modo === 'cara';
-    pintor.malla(a.tex, o.P, a.malla.uv, cara ? a.malla.alfaCara : a.malla.alfaCabeza, cara ? a.malla.triCara : a.malla.triCabeza);
-    // 3) párpados cerrados, encima
+    const tris = cara ? a.malla.triCara : a.malla.triCabeza;
+    const alfa = cara ? a.malla.alfaCara : a.malla.alfaCabeza;
+    const nC = a.malla.nTriCara;
+    pintor.tresD(true, false);                       // pelo y cuello: profundidad, sin descarte
+    pintor.malla(a.tex, o.P, a.malla.uv, alfa, tris.subarray(nC), 1, o.Zn);
+    pintor.tresD(true, window.__descartar === true); // cara: profundidad (el descarte queda como opción de prueba)
+    pintor.malla(a.tex, o.P, a.malla.uv, alfa, tris.subarray(0, nC), 1, o.Zn);
+    pintor.tresD(false);
+    // 3) párpados cerrados, encima: piel de la foto + sombra del pliegue y pestañas
     for (const p of o.parpados) {
       if (p.alfa < 0.01) continue;
       const n = p.pts.length / 2;
@@ -339,6 +359,8 @@ function pintarAvatar() {
       let x = 0, y = 0;
       for (let i = 0; i < n; i++) { x += p.pts[2 * i]; y += p.pts[2 * i + 1]; }
       pos[2 * n] = x / n; pos[2 * n + 1] = y / n;
+      const uvPiel = p === o.parpados[0] ? a.malla.uvParpadoDer : a.malla.uvParpadoIzq;
+      pintor.malla(a.tex, pos, uvPiel, null, IDX_PARPADO, p.alfa);
       pintor.malla(a.texParpado, pos, UV_PARPADO, null, IDX_PARPADO, p.alfa);
     }
   } else {
@@ -448,7 +470,7 @@ function medir(W, H) {
     `pintor ${pintor.tipo} · entrada ${W}×${H} · espejo ${st.espejo ? 'sí' : 'no'} · MediaPipe tasks-vision ${VERSION_MEDIAPIPE} · delegado ${st.delegado}`,
     `pintado ${st.med.fps.toFixed(1)} fps · detección ${st.med.fpsDet.toFixed(1)} fps · ${st.med.msDet.toFixed(1)} ms/fotograma`,
     `avatar: ${a ? `${a.tipo} ${a.W}×${a.H}${a.malla ? ` · ${a.malla.V} vértices · ${a.malla.triCabeza.length / 3} triángulos` : ''} · detección del avatar ${a.msDet.toFixed(0)} ms${a.piel ? ` · piel rgb(${a.piel}) · pestaña rgb(${a.pestana})` : ''}` : '—'}`,
-    `postura: guiñada ${st.guinada.toFixed(0)}° · cabeceo ${st.cabeceo.toFixed(0)}° · alabeo ${st.alabeo.toFixed(0)}° · neutra ${st.Nu ? 'sí' : `${st.nCal}/${FOTOGRAMAS_CALIBRACION}`}`,
+    `pose 3D: guiñada ${st.pose ? (st.pose.guinada * 180 / Math.PI).toFixed(0) : '—'}° cabeceo ${st.pose ? (st.pose.cabeceo * 180 / Math.PI).toFixed(0) : '—'}° · matriz: guiñada ${st.guinada.toFixed(0)}° · cabeceo ${st.cabeceo.toFixed(0)}° · alabeo ${st.alabeo.toFixed(0)}° · neutra ${st.Nu ? 'sí' : `${st.nCal}/${FOTOGRAMAS_CALIBRACION}`}`,
     `gestos: parpadeo D ${f(bs.eyeBlinkRight)} I ${f(bs.eyeBlinkLeft)} · mandíbula ${f(bs.jawOpen)} · cejas ${f(bs.browInnerUp)} · sonrisa ${f(((bs.mouthSmileLeft || 0) + (bs.mouthSmileRight || 0)) / 2)} · morro ${f(bs.mouthPucker)}`,
     `grabación: ${tipoGrabacion() || 'no disponible'}`,
   ].join('\n');
@@ -583,7 +605,7 @@ $('archivoVideo').addEventListener('change', async (e) => {
   e.target.value = '';
 });
 $('grabar').addEventListener('click', grabar);
-$('recalibrar').addEventListener('click', () => { st.Nu = null; st.acumulado = null; st.nCal = 0; st.T0 = null; });
+$('recalibrar').addEventListener('click', () => { st.Nu = null; st.NuZ = null; st.acumulado = null; st.acumZ = null; st.nCal = 0; st.T0 = null; st.pose = null; });
 $('espejo').addEventListener('change', (e) => { if (st.entrada === 'camara') st.espejo = e.target.checked; });
 
 // Para pruebas automáticas: ?entrada=prueba&avatar=leo&modo=cara

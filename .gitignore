@@ -109,3 +109,7 @@ ops/harness/.cache/
 # Módulo nativo local del avatar en vivo: su android/ e ios/ SÍ se versionan
 !modules/avatar-en-vivo/android/
 !modules/avatar-en-vivo/ios/
+
+# Avatares de prueba locales (fotos de personas): nunca se versionan
+poc/avatar-en-vivo/avatares/foto.jpg
+poc/avatar-en-vivo/avatares/dueno.png
