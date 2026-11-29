@@ -584,7 +584,7 @@ class MotorGL : MotorDeAvatar {
         }
       }
       if (sRec != EGL14.EGL_NO_SURFACE && hacerActual(sRec)) {
-        dibujarEscena(ANCHO_SALIDA, ALTO_SALIDA, recEspejar)
+        dibujarEscena(ANCHO_SALIDA, ALTO_SALIDA, recEspejar, grabando = true)
         val pts = System.nanoTime()
         EGLExt.eglPresentationTimeANDROID(dpy, sRec, pts)
         if (EGL14.eglSwapBuffers(dpy, sRec)) alPintar?.invoke(pts) else soltarSiMuerta(false)
@@ -782,7 +782,7 @@ class MotorGL : MotorDeAvatar {
   // ---------------------------------------------------------------- dibujo
 
   /** Pinta la escena (fondo + avatar) en la superficie actual de tamaño vw×vh con center-crop del cuadro lógico. */
-  private fun dibujarEscena(vw: Int, vh: Int, espejo: Boolean) {
+  private fun dibujarEscena(vw: Int, vh: Int, espejo: Boolean, grabando: Boolean = false) {
     val oes = pOes ?: return
     val mal = pMalla ?: return
     val esc = max(vw.toFloat() / lw, vh.toFloat() / lh)
@@ -795,6 +795,13 @@ class MotorGL : MotorDeAvatar {
     GLES20.glDisable(GLES20.GL_DEPTH_TEST)
     GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
     val signo = if (espejo) -1f else 1f
+
+    // PRIVACIDAD (auditoría correctiva, ronda 2): si no hay avatar que pintar —antes de la primera detección, cara
+    // perdida más de 8 fotogramas, avatar sin cargar o inválido— la GRABACIÓN no lleva la cámara cruda: el fotograma
+    // queda en negro. Si no, el MP4 de un Weël del Perfil Weë enseñaría la cara real de la persona en cuanto girara la
+    // cabeza o tapara la cara. La vista previa sí sigue viendo la cámara (la persona se ve a sí misma); lo que sale
+    // del teléfono, no. Única excepción: «Sin filtro» elegido a mano (ver soloNegroEnGrabacion).
+    if (grabando && soloNegroEnGrabacion(plan != PLAN_NADA, modo)) return
 
     // 1) fondo: cámara
     GLES20.glUseProgram(oes.id)
@@ -892,12 +899,19 @@ class MotorGL : MotorDeAvatar {
     enGL { iniciarEgl() }
   }
 
-  private companion object {
-    const val TAG = "AvatarGL"
-    const val EGL_RECORDABLE_ANDROID = 0x3142
-    const val ESPERA_MS = 1500L
-    const val PLAN_NADA = 0
-    const val PLAN_MALLA = 1
-    const val PLAN_SIMPLE = 2
+  companion object {
+    /**
+     * ¿El fotograma GRABADO debe ir en negro? Sí, siempre que no se pinte avatar, salvo que la persona haya elegido
+     * «Sin filtro» a mano. Pura y probada en MotorGLPrivacidadTest.
+     */
+    fun soloNegroEnGrabacion(hayAvatarPintado: Boolean, modo: ModoAvatar): Boolean =
+      !hayAvatarPintado && modo != ModoAvatar.OFF
+
+    private const val TAG = "AvatarGL"
+    private const val EGL_RECORDABLE_ANDROID = 0x3142
+    private const val ESPERA_MS = 1500L
+    private const val PLAN_NADA = 0
+    private const val PLAN_MALLA = 1
+    private const val PLAN_SIMPLE = 2
   }
 }

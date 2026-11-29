@@ -306,7 +306,8 @@ final class MotorGLES: NSObject, MotorDeAvatar {
                                CVOpenGLESTextureGetName(texG), 0)
         if glCheckFramebufferStatus(GLenum(GL_FRAMEBUFFER)) == GLenum(GL_FRAMEBUFFER_COMPLETE) {
           let v = cubrir(W, H, rw, rh)
-          dibujarEscena(W, H, espejo: fr && espejarGrab, vx: v.x, vy: v.y, vw: v.w, vh: v.h, fondo: nombreFondo)
+          dibujarEscena(W, H, espejo: fr && espejarGrab, vx: v.x, vy: v.y, vw: v.w, vh: v.h, fondo: nombreFondo,
+                        grabando: true, modoActual: mod)
           glFlush() // VERIFICAR: glFlush basta antes de que el codificador lea el IOSurface (si no, glFinish)
           g.añadirVideo(rpb, pts: pts)
         }
@@ -406,7 +407,14 @@ final class MotorGLES: NSObject, MotorDeAvatar {
 
   // ---------------------------------------------------------------- dibujo
 
-  private func dibujarEscena(_ W: Int, _ H: Int, espejo: Bool, vx: GLint, vy: GLint, vw: GLsizei, vh: GLsizei, fondo: GLuint) {
+  /// PRIVACIDAD (auditoría correctiva, ronda 2; igual que MotorGL.soloNegroEnGrabacion en Android): sin avatar
+  /// pintado, el fotograma GRABADO va en negro —nunca la cámara cruda—, salvo «Sin filtro» elegido a mano.
+  static func soloNegroEnGrabacion(hayAvatarPintado: Bool, modo: ModoAvatar) -> Bool {
+    return !hayAvatarPintado && modo != .off
+  }
+
+  private func dibujarEscena(_ W: Int, _ H: Int, espejo: Bool, vx: GLint, vy: GLint, vw: GLsizei, vh: GLsizei, fondo: GLuint,
+                             grabando: Bool = false, modoActual: ModoAvatar = .avatar) {
     glViewport(vx, vy, vw, vh)
     glUseProgram(programa)
     glUniform1i(locTex, 0)
@@ -419,6 +427,10 @@ final class MotorGLES: NSObject, MotorDeAvatar {
     tresD(false)
     glEnable(GLenum(GL_BLEND))
     glBlendFunc(GLenum(GL_ONE), GLenum(GL_ONE_MINUS_SRC_ALPHA))
+
+    var hayAvatar = true
+    if case .nada = dibujo { hayAvatar = false }
+    if grabando && MotorGLES.soloNegroEnGrabacion(hayAvatarPintado: hayAvatar, modo: modoActual) { return }
 
     // fondo
     malla(tex: fondo, pos: quadFondo, uv: quadUv, alfa: nil, idx: quadIdx)

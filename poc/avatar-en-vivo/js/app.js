@@ -317,10 +317,12 @@ function detectar(W, H) {
 }
 
 function pintarAvatar() {
+  st.avatarPintado = false;
   const a = st.avatar;
   if (!a || !st.U || st.sinCara > 8 || st.modo === 'off') return;
   if (a.tipo === 'malla') {
     if (!st.Nu) return;
+    st.avatarPintado = true;
     if (!st.T0) st.T0 = ajustar(a.malla.A, st.Nu, RIGIDOS);
     let cx = 0, cy = 0;
     for (const k of RIGIDOS) { cx += st.Nu[2 * k]; cy += st.Nu[2 * k + 1]; }
@@ -366,6 +368,7 @@ function pintarAvatar() {
       pintor.malla(a.texParpado, pos, UV_PARPADO, null, IDX_PARPADO, p.alfa);
     }
   } else {
+    st.avatarPintado = true;
     pintarSimple(a);
   }
 }
@@ -440,6 +443,10 @@ function cuadro() {
   pintor.fondo(texVideo);
   if (nCuadro < 4) log('pintar avatar…');
   pintarAvatar();
+  // PRIVACIDAD (auditoría ronda 2, igual que MotorGL.soloNegroEnGrabacion): mientras se GRABA, un fotograma sin
+  // avatar no lleva la cámara cruda (salvo «Sin filtro» elegido a mano). En la PoC el lienzo es a la vez vista previa y
+  // grabación, así que aquí también la vista se queda en negro; en el teléfono la vista previa sí sigue viendo la cámara.
+  if (st.grabando && !st.avatarPintado && st.modo !== 'off') pintor.empezar(W, H, st.espejo);
   if (nCuadro < 4) log('pintado');
   pintarDepuracion(W, H);
   if (st.grabando && st.grabando.pistaLienzo.requestFrame) st.grabando.pistaLienzo.requestFrame();

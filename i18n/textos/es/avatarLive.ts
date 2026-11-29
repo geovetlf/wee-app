@@ -39,4 +39,7 @@ export const avatarLive = {
   saved: 'Guardado en la galería',
   saveFailed: 'No se pudo guardar el vídeo',
   share: 'Compartir',
+  noPhotoTitle: 'Pon la foto de tu Perfil Weë',
+  noPhotoBody: 'Para grabar con tu avatar necesitas una foto en tu Perfil Weë. Añádela y vuelve; ahora se abrirá la cámara normal.',
+  withAvatar: 'Con avatar',
 };

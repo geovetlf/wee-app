@@ -36,4 +36,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   saved: 'Galeriye kaydedildi',
   saveFailed: 'Video kaydedilemedi',
   share: 'Paylaş',
+  noPhotoTitle: 'Weë Profilinin fotoğrafını ekle',
+  noPhotoBody: 'Avatarınla kayıt yapmak için Weë Profilinde bir fotoğraf olması gerekir. Bir tane ekle ve geri dön; şimdi normal kamera açılacak.',
+  withAvatar: 'Avatarlı',
 };

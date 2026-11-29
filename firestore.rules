@@ -386,7 +386,9 @@ service cloud.firestore {
       // Solo usuarios autenticados pueden crear posts.
       // Se publica con la identidad real o con la Weë (hidi), y SIEMPRE tienen
       // que ser identidades de esta misma cuenta.
+      // `conAvatar` (Weël grabado con el avatar en vivo) solo puede ser un bool.
       allow create: if isAuthenticated() && visibilidadDeclarada() &&
+        (!('conAvatar' in request.resource.data) || request.resource.data.conAvatar is bool) &&
         (request.resource.data.userId == request.auth.uid ||
          request.resource.data.userId == ("hidi_" + request.auth.uid));
 
@@ -407,7 +409,7 @@ service cloud.firestore {
       // editando igual: esto no mira con qué cara se firmó, solo que no cambie.
       allow update: if isAuthenticated() && !touchesPoll() && visibilidadDeclarada() && (
         (ownsPost() && !request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(['userId', 'isRepost', 'originalPostId', 'createdAt'])) ||
+          .hasAny(['userId', 'isRepost', 'originalPostId', 'createdAt', 'conAvatar'])) ||
         // Permitir actualizar solo contadores (views, agreementCount, etc.),
         // y solo de uno en uno: ver `contadorSano`.
         (request.resource.data.diff(resource.data).affectedKeys()
@@ -1087,7 +1089,9 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /aiSettings/{settingId} {
-      allow read, write: if false;
+      allow write: if false;
+      // Único documento legible por los clientes: los países donde se ve la etiqueta «Con avatar». Solo lectura.
+      allow read: if settingId == 'etiquetaAvatar';
     }
     match /aiUsage/{day} {
       allow read, write: if false;

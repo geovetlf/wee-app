@@ -36,4 +36,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   saved: 'Gemt i galleriet',
   saveFailed: 'Videoen kunne ikke gemmes',
   share: 'Del',
+  noPhotoTitle: 'Tilføj billedet til din Weë-profil',
+  noPhotoBody: 'For at optage med din avatar skal du have et billede på din Weë-profil. Tilføj et og kom tilbage; nu åbnes det almindelige kamera.',
+  withAvatar: 'Med avatar',
 };

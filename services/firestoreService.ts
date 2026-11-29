@@ -94,6 +94,7 @@ export interface Post {
   assetIds?: (string | null)[];
   videoAssetId?: string;
   isWeel?: boolean; // Weël: video corto (máx. 15 s) creado desde el botón +
+  conAvatar?: boolean; // Weël grabado con el avatar en vivo del Perfil Weë; solo lo pone el flujo de publicación
   poll?: PostPoll; // Encuesta opcional
 
   // === Cómo lo hice (creaciones con IA) ===

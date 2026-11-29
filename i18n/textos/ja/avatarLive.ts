@@ -36,4 +36,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   saved: 'ギャラリーに保存しました',
   saveFailed: '動画を保存できませんでした',
   share: '共有',
+  noPhotoTitle: 'Weëプロフィールの写真を追加',
+  noPhotoBody: 'アバターで撮影するには、Weëプロフィールに写真が必要です。写真を追加してから戻ってください。今は通常のカメラが開きます。',
+  withAvatar: 'アバター使用',
 };

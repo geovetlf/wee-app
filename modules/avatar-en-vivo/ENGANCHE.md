@@ -87,3 +87,17 @@ Diferencias con el PR #50: allí el grabador es un modal propio (`GrabadorDeWeel
 `topeDelGrabador` para WITE; aquí la «Cámara» del compositor solo hacía fotos con `launchCameraAsync`, así que el grabador con
 avatar es el primer camino de vídeo con cámara y la salida «cámara normal» abre esa cámara de fotos. Al integrar con el
 PR #50, la prop `onCamaraNormal` debe abrir `GrabadorDeWeel` y WITE debe seguir con su tope aparte.
+
+## Decisión del dueño (2026-11-29): el avatar es SOLO el del propio Perfil Weë
+
+- La fuente la decide `fuenteDelAvatar` (`utils/avatarEnVivoFuente.ts`, función pura con pruebas en
+  `__tests__/fuente-avatar.test.mjs`): solo hay avatar en un Weël, con el Perfil Weë activo, con el módulo disponible y
+  con imagen de ESE perfil (`aiAvatarPortraitUrl`, si no `photoURL`). Nada de galería ni del Perfil Real.
+- Perfil Weë sin imagen: al tocar Cámara en un Weël, aviso (`avatarLive.noPhotoTitle/noPhotoBody`) y cámara normal.
+  En cualquier otro caso, cámara normal como siempre.
+- «Elegir foto de la galería» vive solo en `PruebaAvatarEnVivoScreen` (existe únicamente con PRUEBA_AVATAR);
+  `GrabadorConAvatar` no ofrece galería. Una prueba estática lo vigila.
+- Marca: el Weël grabado con el avatar se publica con `conAvatar: true` (campo opcional de `Post`, puesto solo por
+  `handlePublish` cuando el vídeo vino del grabador con avatar). `PostCard` muestra el chip discreto `avatarLive.withAvatar`.
+- `firestore.rules` (posts): en create, `conAvatar` debe ser bool si viene; en update, el autor no puede tocarlo
+  (se añadió a las claves vetadas) y los demás solo actualizan contadores. NO desplegadas: pendientes de desplegar.

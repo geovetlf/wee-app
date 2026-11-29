@@ -29,6 +29,7 @@ import { getExperienceById } from '../constants/weeExperiences';
 import { uploadVideoToCloudinary } from '../services/cloudinaryService';
 import { performAvatarReplacement, uploadImageForSwap, saveFaceSwapResult } from '../services/avatarGenerationService';
 import * as ImagePicker from 'expo-image-picker';
+import { fuenteDelAvatar } from '../utils/avatarEnVivoFuente';
 import GrabadorConAvatar, { puedeGrabarConAvatar } from '../components/crear/GrabadorConAvatar';
 import { useAvatarPreparado } from '../hooks/useAvatarPreparado';
 import { Image } from 'expo-image';
@@ -323,10 +324,17 @@ const CreateScreen: React.FC = () => {
    * se queda la cámara de siempre. `useAvatarPreparado` es un hook: va aquí, nunca dentro de un condicional.
    */
   const [grabadorAbierto, setGrabadorAbierto] = useState(false);
-  const imagenAvatarWee = presetKind === 'weel' && activeProfileType === 'hidi'
-    ? (userProfile?.aiAvatarPortraitUrl ?? userProfile?.photoURL ?? null)
-    : null;
-  const conAvatarEnVivo = !!imagenAvatarWee && puedeGrabarConAvatar();
+  /* La fuente es SIEMPRE la foto del propio Perfil Weë (decisión del dueño, 2026-11-29): utils/avatarEnVivoFuente.ts. */
+  const fuenteAvatar = fuenteDelAvatar({
+    esWeel: presetKind === 'weel',
+    perfilActivo: activeProfileType === 'hidi',
+    perfil: userProfile,
+    disponible: puedeGrabarConAvatar(),
+  });
+  const imagenAvatarWee = fuenteAvatar.tipo === 'avatar' ? fuenteAvatar.imagen : null;
+  const conAvatarEnVivo = fuenteAvatar.tipo === 'avatar';
+  /* Dirección del vídeo que vino del grabador con avatar: de ahí sale `conAvatar` al publicar. */
+  const [videoConAvatarUri, setVideoConAvatarUri] = useState<string | null>(null);
   const { avatar: avatarWee } = useAvatarPreparado(conAvatarEnVivo ? imagenAvatarWee : null);
 
   const takePhotoWithFaceSwap = async (fromCamera: boolean) => {
@@ -429,10 +437,15 @@ const CreateScreen: React.FC = () => {
       return;
     }
     setAttachedMedia([{ id: `video_${Date.now()}_0`, type: 'video' as const, uri }]);
+    setVideoConAvatarUri(uri);
   };
   const abrirCamara = () => {
-    if (conAvatarEnVivo) setGrabadorAbierto(true);
-    else takePhoto();
+    if (fuenteAvatar.tipo === 'avatar') setGrabadorAbierto(true);
+    else if (fuenteAvatar.tipo === 'sin-foto') {
+      /* Perfil Weë sin foto: se le invita a ponerla y, mientras, la cámara normal. */
+      notify(t('avatarLive.noPhotoTitle'), t('avatarLive.noPhotoBody'));
+      takePhoto();
+    } else takePhoto();
   };
   const maxPollOptions = MAX_OPCIONES;
   const minPollOptions = MIN_OPCIONES;
@@ -810,6 +823,8 @@ const CreateScreen: React.FC = () => {
         ...(imageUrls.length > 0 ? { imageAspectRatios } : {}),
         ...(videoUrl ? { videoUrl } : {}),
         ...(videoUrl && isWeel ? { isWeel: true } : {}),
+        /* Marca de los Weëls grabados con el avatar en vivo: solo la pone este flujo, nunca otra cosa. */
+        ...(videoUrl && isWeel && videoConAvatarUri && attachedMedia[0]?.uri === videoConAvatarUri ? { conAvatar: true } : {}),
         /*
          * De qué material salió cada archivo, cuando ya es material de la
          * cuenta. Por él se llega al trabajo, al paso y a la generación: la

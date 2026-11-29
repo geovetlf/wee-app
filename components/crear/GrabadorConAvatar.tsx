@@ -7,6 +7,10 @@
  * (modules/avatar-en-vivo): todo ocurre en el teléfono, gratis, y la cara no sale de él. Aquí solo hay interfaz:
  * permisos, selector de modo, contador, avisos y errores traducidos.
  *
+ * DECISIÓN DEL DUEÑO (2026-11-29): el avatar es SOLO la foto del propio Perfil Weë de quien graba. Este grabador no
+ * ofrece galería ni otra imagen: recibe `imagenAvatar` ya decidida por `fuenteDelAvatar` (utils/avatarEnVivoFuente.ts).
+ * «Elegir foto de la galería» existe únicamente en PruebaAvatarEnVivoScreen (solo con PRUEBA_AVATAR).
+ *
  * Cómo se engancha en el grabador del compositor: modules/avatar-en-vivo/ENGANCHE.md.
  */
 import React, { useEffect, useRef, useState } from 'react';

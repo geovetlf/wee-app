@@ -30,6 +30,8 @@ import * as Sharing from 'expo-sharing';
 import { compartirFueraDeWee } from '../utils/compartirFuera';
 import { confirmAction, notify } from '../utils/notify';
 import { useIdioma } from '../contexts/IdiomaContext';
+import { useEtiquetaAvatar } from '../hooks/useEtiquetaAvatar';
+import { mostrarEtiquetaAvatar, paisEfectivo } from '../utils/etiquetaAvatar';
 import ShareablePostCard from './ShareablePostCard';
 import { cloudinaryThumb, cloudinaryFeed } from '../services/cloudinaryService';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
@@ -183,6 +185,7 @@ const PostCard: React.FC<PostCardProps> = ({
   const { theme } = useTheme();
   const { user } = useAuth();
   const { userProfile: activeProfile, realProfile, weeProfile } = useUserProfile();
+  const paisesEtiquetaAvatar = useEtiquetaAvatar();
   const navigation = useNavigation<PostCardNavigationProp>();
   const isFocused = useIsFocused();
 
@@ -1420,6 +1423,11 @@ const PostCard: React.FC<PostCardProps> = ({
                   </Text>
                 </View>
               ))}
+            </View>
+          )}
+          {mostrarEtiquetaAvatar({ conAvatar: displayPost.conAvatar, paisEspectador: paisEfectivo((realProfile ?? activeProfile)?.country), paises: paisesEtiquetaAvatar }) && (
+            <View style={{ alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, backgroundColor: theme.colors.accent + '15' }}>
+              <Text style={{ fontSize: 11, color: theme.colors.accent }}>{t('avatarLive.withAvatar')}</Text>
             </View>
           )}
           <HowIMadeIt post={displayPost} />

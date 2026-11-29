@@ -36,4 +36,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   saved: '갤러리에 저장했어요',
   saveFailed: '영상을 저장하지 못했어요',
   share: '공유',
+  noPhotoTitle: 'Weë 프로필 사진을 추가하세요',
+  noPhotoBody: '아바타로 촬영하려면 Weë 프로필에 사진이 필요해요. 사진을 추가한 뒤 다시 오세요. 지금은 일반 카메라가 열립니다.',
+  withAvatar: '아바타 사용',
 };

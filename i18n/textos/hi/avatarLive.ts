@@ -36,4 +36,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   saved: 'गैलरी में सहेजा गया',
   saveFailed: 'वीडियो सहेजा नहीं जा सका',
   share: 'शेयर करें',
+  noPhotoTitle: 'अपनी Weë प्रोफ़ाइल की फ़ोटो जोड़ें',
+  noPhotoBody: 'अपने अवतार के साथ रिकॉर्ड करने के लिए आपकी Weë प्रोफ़ाइल में एक फ़ोटो होनी चाहिए। फ़ोटो जोड़कर वापस आएँ; अभी सामान्य कैमरा खुलेगा।',
+  withAvatar: 'अवतार के साथ',
 };

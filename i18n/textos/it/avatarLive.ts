@@ -36,4 +36,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   saved: 'Salvato nella galleria',
   saveFailed: 'Impossibile salvare il video',
   share: 'Condividi',
+  noPhotoTitle: 'Aggiungi la foto del tuo Profilo Weë',
+  noPhotoBody: 'Per registrare con il tuo avatar serve una foto nel tuo Profilo Weë. Aggiungila e torna; ora si aprirà la fotocamera normale.',
+  withAvatar: 'Con avatar',
 };

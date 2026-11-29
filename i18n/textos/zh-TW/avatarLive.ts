@@ -36,4 +36,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   saved: '已儲存到相簿',
   saveFailed: '無法儲存影片',
   share: '分享',
+  noPhotoTitle: '新增你的 Weë 個人檔案照片',
+  noPhotoBody: '要用你的頭像錄製，需要先在 Weë 個人檔案中新增一張照片。新增後再回來；現在將開啟一般相機。',
+  withAvatar: '使用頭像',
 };

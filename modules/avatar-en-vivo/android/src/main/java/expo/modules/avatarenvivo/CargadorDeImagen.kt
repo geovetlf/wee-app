@@ -28,7 +28,9 @@ object CargadorDeImagen {
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, limites)
     if (limites.outWidth <= 0 || limites.outHeight <= 0) throw ErrorAvatar(CodigoError.AVATAR_INVALIDO, "image not decodable")
     var muestra = 1
-    while (maxOf(limites.outWidth, limites.outHeight) / (muestra * 2) >= LADO_MAX) muestra *= 2
+    // Auditoría ronda 2: el bucle anterior paraba con el lado mayor entre 1536 y 3071 px (una foto de 12 MP quedaba en
+    // ~3000 px, ~27 MB en ARGB, el doble al enderezarla). Ahora sube hasta que el lado mayor cabe en LADO_MAX.
+    while (maxOf(limites.outWidth, limites.outHeight) / muestra > LADO_MAX) muestra *= 2
     val opciones = BitmapFactory.Options().apply {
       inSampleSize = muestra
       inPreferredConfig = Bitmap.Config.ARGB_8888
