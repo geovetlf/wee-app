@@ -33,7 +33,9 @@ const tipoMp4 = (): string | null => {
 export const puedeGrabarWeel = (): boolean =>
   typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && tipoMp4() !== null;
 
-const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onListo, onFallo }) => {
+const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onListo, onFallo, maxSegundos = MAX_WEEL_SEC }) => {
+  /* El tope de esta toma: MAX_WEEL_SEC, o 15 s si el Weël se va a transformar con WITE (Perfil Weë, dueño 2026-11-28). */
+  const tope = maxSegundos;
   const { t, locale } = useIdioma();
   const video = useRef<HTMLVideoElement | null>(null);
   const flujo = useRef<MediaStream | null>(null);
@@ -72,7 +74,7 @@ const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onLi
 
   useEffect(() => {
     if (estado !== 'grabando') return;
-    const id = setInterval(() => setSegundos(Math.min(MAX_WEEL_SEC, (Date.now() - inicio.current) / 1000)), 200);
+    const id = setInterval(() => setSegundos(Math.min(tope, (Date.now() - inicio.current) / 1000)), 200);
     return () => clearInterval(id);
   }, [estado]);
 
@@ -81,7 +83,7 @@ const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onLi
   if (!visible) return null;
 
   const segs = (v: number) => formatearNumero(v, locale, { style: 'unit', unit: 'second', unitDisplay: 'narrow', maximumFractionDigits: 0 });
-  const contador = t('composer.weelRecordCounter', { transcurrido: segs(segundos), maximo: segs(MAX_WEEL_SEC) });
+  const contador = t('composer.weelRecordCounter', { transcurrido: segs(segundos), maximo: segs(tope) });
 
   const empezar = () => {
     const tipo = tipoMp4();
@@ -91,7 +93,7 @@ const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onLi
       trozos.current = [];
       r.ondataavailable = (e) => { if (e.data && e.data.size > 0) trozos.current.push(e.data); };
       r.onstop = () => {
-        const dura = Math.min(MAX_WEEL_SEC, (Date.now() - inicio.current) / 1000);
+        const dura = Math.min(tope, (Date.now() - inicio.current) / 1000);
         const blob = new Blob(trozos.current, { type: 'video/mp4' });
         trozos.current = [];
         soltar();
@@ -103,7 +105,7 @@ const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onLi
       r.start(250);
       setEstado('grabando');
       /* El tope corta solo, como `maxDuration` en el teléfono. */
-      corte.current = setTimeout(() => { if (r.state !== 'inactive') r.stop(); }, MAX_WEEL_SEC * 1000);
+      corte.current = setTimeout(() => { if (r.state !== 'inactive') r.stop(); }, tope * 1000);
     } catch {
       onFallo();
     }
@@ -164,7 +166,7 @@ const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onLi
           </View>
 
           <View style={s.abajo}>
-            <View style={s.barra}><View style={[s.barraLlena, { width: `${(segundos / MAX_WEEL_SEC) * 100}%` }]} /></View>
+            <View style={s.barra}><View style={[s.barraLlena, { width: `${(segundos / tope) * 100}%` }]} /></View>
             <TouchableOpacity
               onPress={grabando ? parar : empezar}
               disabled={estado === 'pidiendo'}

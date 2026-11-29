@@ -141,6 +141,7 @@ console.log('\n── B · Ningún "Cancelar" hace de Back ──');
     'components/crear/GrabadorDeWeel.web.tsx': 1, // lo mismo en la web: cierra la cámara del navegador sin grabar
     'components/MenuDeSeguridad.tsx': 2, // UN botón (texto y etiqueta accesible): cierra el menú de denunciar/bloquear sin hacer nada; es el "no", como ReportSheet
     'screens/TransformarIdentidadScreen.tsx': 1, // cancela el trabajo de WITE en curso (witeService.cancelar): detiene una tarea, no sale de la pantalla
+    'components/crear/PonerteComoPerfilWee.tsx': 1, // lo mismo en el paso «Ponerte como…» del Weël del Perfil Weë (dueño, 2026-11-28): detiene la transformación, no vuelve atrás
     'components/filmmaker/ImagenesDelUniverso.tsx': 2, // cancela la creación de imágenes en curso y descarta la propuesta antes de confirmar: el "no" de un gasto
     'components/filmmaker/produccion/ProduccionDeFilmmaker.tsx': 1, // cancela el render de vídeo en proceso (videoService): detiene una tarea, no vuelve atrás
   };

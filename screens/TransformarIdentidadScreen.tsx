@@ -19,6 +19,7 @@ import {
   witeService, ModoDeWite, PersonajeDeWite, PeticionDeWite, SujetoDeWite, TrabajoDeWite, EstadoDeWite, TipoDeWite,
   BYTES_MAXIMOS_DE_WITE, BYTES_MAXIMOS_DE_FOTO_WITE, DURACION_MAXIMA_DE_WITE, DURACION_MINIMA_DE_WITE,
 } from '../services/witeService';
+import { ETAPAS_DE_WITE, ORDEN_DE_WITE, claveDelMotivoDeWite } from '../utils/witeTextos';
 
 /**
  * WEËLS · TRANSFORM YOUR IDENTITY (WITE, 2026-11-26; docs/WITE.md). Diseño final, listo para activarse.
@@ -50,15 +51,9 @@ const TITULO_DEL_PASO: Record<Paso, string> = {
   confirmar: 'weels.witeStepConfirm',
 };
 
-/** Las etapas que el trabajo recorre de verdad hoy, en orden (functions/src/wite/modelo.ts · CAMINO_ACTUAL). */
-const ETAPAS: readonly { estado: EstadoDeWite; clave: string }[] = [
-  { estado: 'QUEUED', clave: 'weels.witeStatusQueued' },
-  { estado: 'ANALYZING', clave: 'weels.witeStatusAnalyzing' },
-  { estado: 'TRANSFORMING', clave: 'weels.witeStatusTransforming' },
-  { estado: 'QUALITY_CHECK', clave: 'weels.witeStatusQuality' },
-];
-/* Estados del contrato que hoy hace el modelo DENTRO de la transformación: cuentan como «transformando». */
-const ORDEN: Partial<Record<EstadoDeWite, number>> = { QUEUED: 0, ANALYZING: 1, TRACKING: 2, TRANSFORMING: 2, AUDIO_PROCESSING: 2, COMPOSITING: 2, RENDERING: 2, QUALITY_CHECK: 3, COMPLETED: 4 };
+/* Etapas, orden y motivos: los mismos que el paso «Ponerte como…» del compositor (utils/witeTextos.ts). */
+const ETAPAS = ETAPAS_DE_WITE;
+const ORDEN = ORDEN_DE_WITE;
 
 /** Las tres zonas del cuadro que se pueden tocar, y las dos opciones que no son un lugar. */
 const ZONAS: readonly { id: SujetoDeWite; clave: string }[] = [
@@ -72,24 +67,7 @@ const SIN_LUGAR: readonly { id: SujetoDeWite; clave: string }[] = [
 ];
 const CLAVE_DEL_SUJETO: Record<SujetoDeWite, string> = Object.fromEntries([...ZONAS, ...SIN_LUGAR].map((s) => [s.id, s.clave])) as Record<SujetoDeWite, string>;
 
-/** Del motivo que contesta el servidor al texto que se enseña. Lo desconocido, el genérico. */
-const claveDelMotivo = (motivo?: string, code?: string, esFoto = false): string => {
-  if (motivo === 'needs_photo' || (esFoto && (motivo === 'too_big' || motivo === 'bad_format'))) return 'weels.witePhotoFormat';
-  if (motivo === 'not_available' || motivo === 'video_disabled') return 'weels.witeErrNotAvailable';
-  if (motivo === 'price_changed') return 'weels.witeErrPriceChanged';
-  if (motivo === 'character_not_allowed' || motivo === 'character_without_reference') return 'weels.witeErrCharacter';
-  if (motivo === 'needs_consent') return 'weels.witeErrConsent';
-  if (motivo === 'too_short' || motivo === 'too_long') return 'weels.witeVideoLength';
-  if (motivo === 'too_big' || motivo === 'bad_format' || motivo === 'needs_video') return 'weels.witeVideoFormat';
-  if (motivo === 'demo_not_publishable') return 'weels.witeDemoNotice';
-  if (motivo === 'mode_unavailable') return 'weels.witeErrMode';
-  if (motivo === 'face_not_accepted') return 'weels.witeErrFaceNotAccepted';
-  if (motivo === 'face_not_verified') return 'weels.witeVerifyTitle';
-  if (/real|face|portrait|rostro/i.test(`${motivo ?? ''}`)) return 'weels.witeErrRealFace';
-  if (code === 'RATE_LIMITED') return 'weels.witeErrLimit';
-  if (code === 'INSUFFICIENT_CREDITS' || motivo === 'insufficient_credits') return 'weels.witeNoBalance';
-  return 'weels.witeErrGeneric';
-};
+const claveDelMotivo = claveDelMotivoDeWite;
 
 const segundosDelSelector = (duracion: unknown): number => {
   const ms = typeof duracion === 'number' ? duracion : 0;

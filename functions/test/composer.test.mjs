@@ -495,8 +495,8 @@ console.log('\n── 127 · El workspace "Nueva publicación", rediseñado ─�
   const elegir = codigo.slice(codigo.indexOf('const renderElegirVideo'), codigo.indexOf('const renderVideoDelWeel'));
   const galeriaWeel = codigo.slice(codigo.indexOf('const elegirVideoDelWeel'), codigo.indexOf('const grabarVideoDelWeel'));
   check('W1) entrar a crear un Weël abre PRIMERO la elección del vídeo; sin vídeo no hay texto ni Publicar',
-    /const eligiendoVideo = isWeel && !videoDelWeel;/.test(codigo) && /\{eligiendoVideo \? renderElegirVideo\(\) : \(/.test(codigo)
-    && /\{!eligiendoVideo && renderPublicar\(\)\}/.test(codigo));
+    /const eligiendoVideo = isWeel && !videoDelWeel;/.test(codigo) && /\{eligiendoVideo \? renderElegirVideo\(\) : mostrarPonerte && videoDelWeel && userProfile \? \(/.test(codigo)
+    && /\{!eligiendoVideo && !mostrarPonerte && renderPublicar\(\)\}/.test(codigo));
   check('W2) un Weël sin vídeo no se publica (y una Publicación sigue sin pedirlo)',
     /&& \(!isWeel \|\| !!videoDelWeel\);/.test(codigo) && /const videoDelWeel = isWeel \? attachedMedia\.find\(\(m\) => m\.type === 'video'\) : undefined;/.test(codigo));
   check('W3) dos caminos y nada más: Grabar y Subir de la galería, con la regla del formato fuera del campo',
@@ -508,15 +508,18 @@ console.log('\n── 127 · El workspace "Nueva publicación", rediseñado ─�
     && /videoMaxDuration: maxVideoDurationSeconds/.test(galeriaWeel) && /input\.accept = 'video\/mp4,video\/quicktime'/.test(galeriaWeel));
   check('W5) el tope se comprueba en un solo sitio y avisa con la duración real (no se publica un Weël de más de 30 s)',
     /const ponerVideoDelWeel = \(uri: string, segundos: number\) => \{\s*if \(segundos > maxVideoDurationSeconds \+ 0\.5\) \{\s*notifyVideoTooLong\(segundos\);/.test(codigo)
-    && (codigo.match(/ponerVideoDelWeel\(/g) || []).length === 3);
-  check('W6) «Grabar» en el teléfono: cámara en modo vídeo, frontal, que corta sola en MAX_WEEL_SEC y enseña el contador',
-    /<CameraView[^>]*mode="video"/.test(grab) && /useState<'front' \| 'back'>\('front'\)/.test(grab)
-    && /recordAsync\(\{ maxDuration: MAX_WEEL_SEC \}\)/.test(grab) && /t\('composer\.weelRecordCounter', \{ transcurrido: segs\(segundos\), maximo: segs\(MAX_WEEL_SEC\) \}\)/.test(grab)
+    /* Tres entradas (galería, grabar, galería web) y el recortador de WITE en iOS (2026-11-28): todas por el mismo sitio. */
+    && (codigo.match(/ponerVideoDelWeel\(/g) || []).length === 4);
+  /* El tope es MAX_WEEL_SEC por defecto; el Perfil Weë lo baja a los 15 s de WITE (maxSegundos, dueño 2026-11-28). */
+  const topeDelGrabador = (g) => /maxSegundos = MAX_WEEL_SEC \}\) => \{\s*const tope = maxSegundos;/.test(g) && !/MAX_WEEL_SEC/.test(g.slice(g.indexOf('const tope = maxSegundos;')));
+  check('W6) «Grabar» en el teléfono: cámara en modo vídeo, frontal, que corta sola en el tope (MAX_WEEL_SEC por defecto) y enseña el contador',
+    /<CameraView[^>]*mode="video"/.test(grab) && /useState<'front' \| 'back'>\('front'\)/.test(grab) && topeDelGrabador(grab)
+    && /recordAsync\(\{ maxDuration: tope \}\)/.test(grab) && /t\('composer\.weelRecordCounter', \{ transcurrido: segs\(segundos\), maximo: segs\(tope\) \}\)/.test(grab)
     && /useMicrophonePermissions/.test(grab));
   check('W7) «Grabar» en la web: getUserMedia + MediaRecorder solo en MP4 (lo que acepta el Storage), corte a los MAX_WEEL_SEC y el mismo contador',
     /navigator\.mediaDevices\.getUserMedia\(/.test(grabWeb) && /new MediaRecorder\(flujo\.current, \{ mimeType: tipo \}\)/.test(grabWeb)
     && /export const puedeGrabarWeel = \(\): boolean =>[\s\S]{0,120}tipoMp4\(\) !== null/.test(grabWeb)
-    && /setTimeout\([\s\S]{0,80}MAX_WEEL_SEC \* 1000\)/.test(grabWeb) && /t\('composer\.weelRecordCounter'/.test(grabWeb)
+    && topeDelGrabador(grabWeb) && /setTimeout\([\s\S]{0,80}tope \* 1000\)/.test(grabWeb) && /t\('composer\.weelRecordCounter'/.test(grabWeb)
     && /getTracks\(\)\.forEach\(\(p\) => p\.stop\(\)\)/.test(grabWeb));
   check('W8) donde el navegador no graba, «Grabar» se apaga y dice por qué (subir sigue)',
     /apagada=\{!sePuedeGrabar\}/.test(elegir) && /'composer\.weelRecordUnavailable'/.test(elegir));
@@ -539,6 +542,45 @@ console.log('\n── 127 · El workspace "Nueva publicación", rediseñado ─�
   check('W12) los textos del paso del vídeo existen en los ' + idiomas.length + ' diccionarios, y «Weël» no se traduce',
     idiomas.length === 42 && huecos.length === 0
     && idiomas.every((l) => /weelPickTitle: '[^']*Weël/.test(leerCrudo('i18n/textos/' + l + '/composer.ts'))), huecos.slice(0, 6).join(' '));
+
+  /*
+   * ─── «PONERTE COMO <TU PERFIL WEË>» (decisión del dueño, 2026-11-28) ───────────────────────────────────────────
+   * «Cuando alguien publica un Weël desde su Perfil Weë, al grabar o subir el vídeo, por defecto se aplica WITE: su
+   * cara (o cuerpo) se sustituye por la de su Perfil Weë, conservando escena, movimiento y voz, y la vista previa ya lo
+   * muestra transformado ANTES de publicar. Con el Perfil Real activo no cambia nada.»
+   */
+  const ponerte = soloCodigo(leerCrudo('components/crear/PonerteComoPerfilWee.tsx'));
+  check('W13) solo con el Perfil Weë activo y en un Weël: con el Perfil Real el vídeo va tal cual (no se monta el paso)',
+    /const caraWee = isWeel && activeProfileType === 'hidi' && !!userProfile\?\.uid;/.test(codigo)
+    && /const mostrarPonerte = caraWee && !!videoDelWeel && !videoDelWeel\.assetId && pasoWite === 'pendiente';/.test(codigo));
+  check('W14) POR DEFECTO: tras elegir el vídeo el paso aparece solo (estado inicial «pendiente»), y mientras está no hay Publicar',
+    /useState<'pendiente' \| 'hecho' \| 'sinTransformar'>\('pendiente'\)/.test(codigo) && /!mostrarPonerte && renderPublicar\(\)/.test(codigo)
+    && /useEffect\(\(\) => \{ if \(!videoDelWeel\) setPasoWite\('pendiente'\); \}, \[videoDelWeel\]\);/.test(codigo));
+  check('W15) «Publicar sin transformar» a un toque, en todas las fases, y dice que se verá la cara real',
+    /onSinTransformar=\{\(\) => setPasoWite\('sinTransformar'\)\}/.test(codigo) && /t\('weels\.ponerteWithout'\)/.test(ponerte) && /t\('weels\.ponerteWithoutNote'\)/.test(ponerte)
+    && (ponerte.match(/\{salida\}/g) || []).length === 3 && /principal\(t\('weels\.ponerteWithout'\), sinTransformar\)/.test(ponerte));
+  check('W16) WITE tal cual: personajes → subirOriginal → cotizar → ejecutar → seguir → decidir; ni otro motor ni Credits calculados aquí',
+    ['personajes()', 'subirOriginal(', 'cotizar(', 'ejecutar(', 'seguir(', "decidir(trabajo.jobId, 'aceptado')", 'cancelar('].every((x) => ponerte.includes('witeService.' + x))
+    && !/httpsCallable|fetch\(|creditsFor|priceVideo|spendCredits/.test(ponerte));
+  check('W17) el precio llega del servidor ANTES de gastar, y no se puede transformar sin precio, sin consentimiento o sin saldo',
+    /const puedeTransformar = !!peticion && soyYo && losDemas && precio !== null && !cotizando && !sinSaldo && !subiendo;/.test(ponerte)
+    && /if \(!peticion \|\| precio === null\) return;/.test(ponerte) && /witeService\.ejecutar\(peticion, precio\)/.test(ponerte));
+  check('W18) sin saldo lo dice y ofrece comprar (o publicar sin transformar)',
+    /sinSaldo \? avisoCaja\(t\('weels\.witeNoBalance'\)\)/.test(ponerte) && /navigation\.navigate\('CreditStore'\)/.test(ponerte));
+  check('W19) más de 15 s: recortar (iOS) o grabar uno de 15 s, o publicar sin transformar; la cámara del Perfil Weë para a los 15 s',
+    /video\.segundos > DURACION_MAXIMA_DE_WITE \+ 0\.5/.test(ponerte) && /t\('weels\.ponerteTooLong'/.test(ponerte) && /t\('weels\.ponerteTrim'/.test(ponerte) && /t\('weels\.ponerteRecordShort'/.test(ponerte)
+    && /maxSegundos=\{caraWee \? DURACION_MAXIMA_DE_WITE : undefined\}/.test(codigo) && /const recortarParaWite = Platform\.OS === 'ios'/.test(codigo) && /videoMaxDuration: DURACION_MAXIMA_DE_WITE/.test(codigo));
+  check('W20) si falla: el reembolso lo hace el motor y aquí solo se dice si hubo reserva; se puede reintentar o publicar sin transformar',
+    /setReembolsado\(tr\.status === 'FAILED' && \(tr\.reservedCredits \?\? 0\) > 0\)/.test(ponerte) && /'weels\.witeRetry'/.test(ponerte));
+  check('W21) sin WITE en el entorno (puerta cerrada, sin claves o sin servidor) el paso dice que no está disponible y deja publicar tal cual',
+    /if \(r\.status !== 'OK'\) \{ setFase\('noDisponible'\); return; \}/.test(ponerte) && /\.catch\(\(\) => \{ if \(vivo\) setFase\('noDisponible'\); \}\)/.test(ponerte) && /'weels\.ponerteUnavailable'/.test(ponerte));
+  check('W22) vista previa transformada ANTES de publicar: «Usar este video» acepta en WITE y pone el resultado (con su ficha) en el Weël; una muestra no se usa',
+    /principal\(t\('weels\.witeUse'\), usar, trabajo\.demo \|\| !trabajo\.outputUrl, ocupado\)/.test(ponerte) && /onUsar\(trabajo\.outputUrl, trabajo\.outputAssetId\)/.test(ponerte)
+    && /\.\.\.\(assetId \? \{ assetId \} : \{\}\) \}\]\);\s*setPasoWite\('hecho'\);/.test(codigo));
+  const clavesPonerte = ['ponerteTitle', 'ponerteIntro', 'ponerteWithout', 'ponerteWithoutNote', 'ponerteTooLong', 'ponerteTrim', 'ponerteRecordShort', 'ponerteUnavailable', 'ponerteRefunded', 'ponerteDone'];
+  const huecosPonerte = idiomas.flatMap((l) => { const t = leerCrudo('i18n/textos/' + l + '/weels.ts'); return clavesPonerte.filter((k) => !new RegExp('\\b' + k + ':').test(t)).map((k) => l + ':' + k); });
+  check('W23) los textos del paso «Ponerte como…» en los ' + idiomas.length + ' diccionarios, con «Credits» sin traducir', idiomas.length === 42 && huecosPonerte.length === 0
+    && idiomas.every((l) => /ponerteRefunded: '[^']*Credits/.test(leerCrudo('i18n/textos/' + l + '/weels.ts'))), huecosPonerte.slice(0, 6).join(' '));
 }
 
 console.log(failures ? `\n${failures} comprobación(es) fallaron` : '\nCompositor global: un compositor, diez fotos, quince segundos y los destinos que elija quien publica');

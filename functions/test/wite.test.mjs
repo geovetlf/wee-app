@@ -391,5 +391,31 @@ check('F10 · en el proveedor no se finge una cancelación', r10.status === 'NOT
     && /r\.reason === 'face_not_verified'/.test(leer('screens/TransformarIdentidadScreen.tsx')));
 }
 
+/*
+ * M · «PONERTE COMO <TU PERFIL WEË>» (decisión del dueño, 2026-11-28): un Weël publicado desde el Perfil Weë se
+ * transforma POR DEFECTO con WITE y se ve transformado antes de publicar. Es OTRA PUERTA del mismo WITE, no otro motor.
+ */
+console.log('\n── M · WITE por defecto en el Weël del Perfil Weë (2026-11-28) ──');
+{
+  const paso = sinComentarios(leer('components/crear/PonerteComoPerfilWee.tsx'));
+  const crear = leer('screens/CreateScreen.tsx');
+  check('M1 · el paso habla SOLO con witeService (la puerta del vídeo): sin proveedores, sin callables propias, sin Credits calculados',
+    /from '\.\.\/\.\.\/services\/witeService'/.test(paso) && !/bytepluses|seedance|wavespeed|elevenlabs|ARK_|httpsCallable|fetch\(|creditsFor|priceVideo|spendCredits/i.test(paso));
+  check('M2 · el personaje es el Perfil Weë ACTIVO (su id), y el servidor tiene que reconocerlo como personaje usable de la cuenta',
+    /characterId: perfil\.uid/.test(paso) && /p\.characterId === perfil\.uid/.test(paso) && /permisos\.visual !== 'permitido'/.test(paso)
+    && /uid: userProfile\.uid/.test(crear) && /activeProfileType === 'hidi'/.test(crear));
+  check('M3 · el consentimiento sigue siendo de la persona: las dos casillas nacen vacías y sin ellas no se cotiza ni se transforma',
+    /const \[soyYo, setSoyYo\] = useState\(false\);/.test(paso) && /const \[losDemas, setLosDemas\] = useState\(false\);/.test(paso)
+    && /if \(fase !== 'listo' \|\| !peticion \|\| !soyYo \|\| !losDemas\) \{ setPrecio\(null\); return; \}/.test(paso));
+  check('M4 · mismo tope que el servidor (15 s, mínimo 4): fuera de él se ofrece recortar o grabar, nunca se manda a gastar',
+    /DURACION_MAXIMA_DE_WITE \+ 0\.5 \|\| video\.segundos < DURACION_MINIMA_DE_WITE/.test(paso) && /r\.reason === 'too_long' \|\| r\.reason === 'too_short'/.test(paso));
+  check('M5 · un resultado se ACEPTA en WITE antes de ir al Weël (decidir), y uno sin usar se descarta al salir',
+    /decidir\(trabajo\.jobId, 'aceptado'\)[\s\S]{0,200}onUsar\(/.test(paso) && /decidir\(trabajo\.jobId, 'descartado'\)/.test(paso));
+  check('M6 · la verificación facial de BytePlus es la misma pieza de siempre', /witeService\.cotizar\(peticion\)/.test(paso) && /r\.reason === 'face_not_verified'/.test(paso) && /<VerificarCaraBytePlus /.test(paso));
+  check('M7 · etapas y motivos compartidos con la pantalla de WITE (utils/witeTextos.ts), sin copia',
+    /from '\.\.\/\.\.\/utils\/witeTextos'/.test(paso) && /from '\.\.\/utils\/witeTextos'/.test(leer('screens/TransformarIdentidadScreen.tsx')));
+  check('M8 · documentado en docs/WITE.md', /Ponerte como/.test(leer('docs/WITE.md')) && /2026-11-28/.test(leer('docs/WITE.md')));
+}
+
 console.log(failures ? `\n✘ ${failures} fallo(s)` : '\n✔ WITE: todo en orden');
 process.exit(failures ? 1 : 0);

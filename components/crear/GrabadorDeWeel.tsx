@@ -25,7 +25,9 @@ export type { GrabadorDeWeelProps } from './GrabadorDeWeel.tipos';
 /** En el teléfono la cámara del sistema siempre puede grabar vídeo. */
 export const puedeGrabarWeel = (): boolean => true;
 
-const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onListo, onFallo }) => {
+const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onListo, onFallo, maxSegundos = MAX_WEEL_SEC }) => {
+  /* El tope de esta toma: MAX_WEEL_SEC, o 15 s si el Weël se va a transformar con WITE (Perfil Weë, dueño 2026-11-28). */
+  const tope = maxSegundos;
   const { t, locale } = useIdioma();
   const camara = useRef<CameraView>(null);
   const [permisoCamara, pedirCamara] = useCameraPermissions();
@@ -37,10 +39,10 @@ const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onLi
   /* Cerrar mientras graba descarta la toma: parar la cámara resuelve recordAsync y no debe ponerse como el vídeo del Weël. */
   const descartada = useRef(false);
 
-  /* El contador corre mientras se graba; el corte a los MAX_WEEL_SEC lo hace la cámara (`maxDuration`). */
+  /* El contador corre mientras se graba; el corte al tope lo hace la cámara (`maxDuration`). */
   useEffect(() => {
     if (!grabando) return;
-    const id = setInterval(() => setSegundos(Math.min(MAX_WEEL_SEC, (Date.now() - inicio.current) / 1000)), 200);
+    const id = setInterval(() => setSegundos(Math.min(tope, (Date.now() - inicio.current) / 1000)), 200);
     return () => clearInterval(id);
   }, [grabando]);
 
@@ -57,8 +59,8 @@ const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onLi
     setSegundos(0);
     setGrabando(true);
     try {
-      const video = await camara.current.recordAsync({ maxDuration: MAX_WEEL_SEC });
-      const dura = Math.min(MAX_WEEL_SEC, (Date.now() - inicio.current) / 1000);
+      const video = await camara.current.recordAsync({ maxDuration: tope });
+      const dura = Math.min(tope, (Date.now() - inicio.current) / 1000);
       setGrabando(false);
       if (video?.uri && !descartada.current) onListo(video.uri, dura);
     } catch {
@@ -105,9 +107,9 @@ const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onLi
             </TouchableOpacity>
             {/* El contador SIEMPRE a la vista: cuánto llevas de cuánto cabe. */}
             <View style={s.contador} accessible accessibilityRole="timer" accessibilityLiveRegion="polite"
-              accessibilityLabel={t('composer.weelRecordCounter', { transcurrido: segs(segundos), maximo: segs(MAX_WEEL_SEC) })}>
+              accessibilityLabel={t('composer.weelRecordCounter', { transcurrido: segs(segundos), maximo: segs(tope) })}>
               {grabando ? <View style={s.punto} /> : null}
-              <Text style={s.contadorTexto}>{t('composer.weelRecordCounter', { transcurrido: segs(segundos), maximo: segs(MAX_WEEL_SEC) })}</Text>
+              <Text style={s.contadorTexto}>{t('composer.weelRecordCounter', { transcurrido: segs(segundos), maximo: segs(tope) })}</Text>
             </View>
             <TouchableOpacity
               onPress={() => setFrente((f) => (f === 'front' ? 'back' : 'front'))}
@@ -122,7 +124,7 @@ const GrabadorDeWeel: React.FC<GrabadorDeWeelProps> = ({ visible, onCerrar, onLi
           </View>
 
           <View style={s.abajo}>
-            <View style={s.barra}><View style={[s.barraLlena, { width: `${(segundos / MAX_WEEL_SEC) * 100}%` }]} /></View>
+            <View style={s.barra}><View style={[s.barraLlena, { width: `${(segundos / tope) * 100}%` }]} /></View>
             <TouchableOpacity
               onPress={grabando ? parar : empezar}
               style={s.disparador}
