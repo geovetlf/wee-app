@@ -529,26 +529,266 @@
       },
       "build": "1c602dab-a706-4b83-a333-dbe02c625695",
       "runtime": "nodejs24"
+    },
+    {
+      "funcion": "crearAlterEgo",
+      "revision": "crearalterego-00006-qum",
+      "desde": "2026-12-13T22:00Z",
+      "commit": "b39fa8c99d751242d75cdd480ae11f716f335ed7",
+      "tag": "prod/functions/crearAlterEgo/2026-12-13T2200Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49167826900, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md).",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/crearAlterEgo/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "createCommunity",
+      "revision": "createcommunity-00001-lup",
+      "desde": "2026-12-13T21:36Z",
+      "commit": "78169b06be61d4b2656ff7ec7e347e6d3089c601",
+      "tag": "prod/functions/6fn/2026-12-13T2136Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49165325959, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md). Corre el código de 78169b06, sin invoker 'public' en los OPTS (lo trae b39fa8c9); el invocador público ya lo tiene.",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/createCommunity/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "joinCommunity",
+      "revision": "joincommunity-00001-ley",
+      "desde": "2026-12-13T21:36Z",
+      "commit": "78169b06be61d4b2656ff7ec7e347e6d3089c601",
+      "tag": "prod/functions/6fn/2026-12-13T2136Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49165325959, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md). Corre el código de 78169b06, sin invoker 'public' en los OPTS (lo trae b39fa8c9); el invocador público ya lo tiene.",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/joinCommunity/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "leaveCommunity",
+      "revision": "leavecommunity-00001-tuj",
+      "desde": "2026-12-13T21:36Z",
+      "commit": "78169b06be61d4b2656ff7ec7e347e6d3089c601",
+      "tag": "prod/functions/6fn/2026-12-13T2136Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49165325959, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md). Corre el código de 78169b06, sin invoker 'public' en los OPTS (lo trae b39fa8c9); el invocador público ya lo tiene.",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/leaveCommunity/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "listMyCommunities",
+      "revision": "listmycommunities-00001-jaf",
+      "desde": "2026-12-13T21:36Z",
+      "commit": "78169b06be61d4b2656ff7ec7e347e6d3089c601",
+      "tag": "prod/functions/6fn/2026-12-13T2136Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49165325959, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md). Corre el código de 78169b06, sin invoker 'public' en los OPTS (lo trae b39fa8c9); el invocador público ya lo tiene.",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/listMyCommunities/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "updateCommunity",
+      "revision": "updatecommunity-00001-jot",
+      "desde": "2026-12-13T21:36Z",
+      "commit": "78169b06be61d4b2656ff7ec7e347e6d3089c601",
+      "tag": "prod/functions/6fn/2026-12-13T2136Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49165325959, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md). Corre el código de 78169b06, sin invoker 'public' en los OPTS (lo trae b39fa8c9); el invocador público ya lo tiene.",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/updateCommunity/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "claimLegacyCommunity",
+      "revision": "claimlegacycommunity-00001-nom",
+      "desde": "2026-12-13T21:36Z",
+      "commit": "78169b06be61d4b2656ff7ec7e347e6d3089c601",
+      "tag": "prod/functions/6fn/2026-12-13T2136Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49165325959, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md). Corre el código de 78169b06, sin invoker 'public' en los OPTS (lo trae b39fa8c9); el invocador público ya lo tiene.",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/claimLegacyCommunity/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "setCommunityRole",
+      "revision": "setcommunityrole-00001-tih",
+      "desde": "2026-12-13T23:07Z",
+      "commit": "b39fa8c99d751242d75cdd480ae11f716f335ed7",
+      "tag": "prod/functions/3fn/2026-12-13T2307Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49169668875, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md).",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/setCommunityRole/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "removeCommunityMember",
+      "revision": "removecommunitymember-00001-sok",
+      "desde": "2026-12-13T23:07Z",
+      "commit": "b39fa8c99d751242d75cdd480ae11f716f335ed7",
+      "tag": "prod/functions/3fn/2026-12-13T2307Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49169668875, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md).",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/removeCommunityMember/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "transferCommunityOwnership",
+      "revision": "transfercommunityownership-00001-fax",
+      "desde": "2026-12-13T23:07Z",
+      "commit": "b39fa8c99d751242d75cdd480ae11f716f335ed7",
+      "tag": "prod/functions/3fn/2026-12-13T2307Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49169668875, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md).",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/transferCommunityOwnership/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "alCrearComentario",
+      "revision": "alcrearcomentario-00001-zez",
+      "desde": "2026-12-13T23:32Z",
+      "commit": "b39fa8c99d751242d75cdd480ae11f716f335ed7",
+      "tag": "prod/functions/5fn/2026-12-13T2332Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49177220606, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md).",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/alCrearComentario/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "alBorrarComentario",
+      "revision": "alborrarcomentario-00001-coh",
+      "desde": "2026-12-13T23:32Z",
+      "commit": "b39fa8c99d751242d75cdd480ae11f716f335ed7",
+      "tag": "prod/functions/5fn/2026-12-13T2332Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49177220606, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md).",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/alBorrarComentario/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "alCrearPublicacion",
+      "revision": "alcrearpublicacion-00001-def",
+      "desde": "2026-12-13T23:32Z",
+      "commit": "b39fa8c99d751242d75cdd480ae11f716f335ed7",
+      "tag": "prod/functions/5fn/2026-12-13T2332Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49177220606, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md).",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/alCrearPublicacion/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "alBorrarPublicacion",
+      "revision": "alborrarpublicacion-00001-jes",
+      "desde": "2026-12-13T23:32Z",
+      "commit": "b39fa8c99d751242d75cdd480ae11f716f335ed7",
+      "tag": "prod/functions/5fn/2026-12-13T2332Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49177220606, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md).",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/alBorrarPublicacion/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
+    },
+    {
+      "funcion": "agregarVistas",
+      "revision": "agregarvistas-00001-fup",
+      "desde": "2026-12-13T23:32Z",
+      "commit": "b39fa8c99d751242d75cdd480ae11f716f335ed7",
+      "tag": "prod/functions/5fn/2026-12-13T2332Z",
+      "enMain": true,
+      "aviso": "Primer despliegue gobernado (run 49177220606, opción C, 2026-12-13): humo, cerca del invocador, observación de 10 min sin 5xx y tag con el digest. 'desde' es la hora del tag (aprox.). fuente/build PENDIENTES de una lectura de solo lectura del dueño (_despliegue-2026-12-13/PENDIENTE-MAPA.md).",
+      "fuente": {
+        "zip": "gs://gcf-v2-sources-546769059837-us-central1/agregarVistas/function-source.zip",
+        "generacion": "PENDIENTE",
+        "md5": "PENDIENTE"
+      },
+      "build": "PENDIENTE",
+      "runtime": "nodejs24"
     }
   ],
   "otros": [
     {
       "desplegable": "firestore",
-      "vivo": "reglas: ruleset 26c4d361-4a8f-4056-886f-75bda49b0cb9 (release cloud.firestore, 2026-09-20T03:25:21Z); índices: 29 compuestos READY",
-      "commit": "c3515b3b3fcc3afb02974229b6cac6e0368ab1c0",
-      "tag": "prod/firestore/2026-09-20T0325Z",
+      "vivo": "reglas: publicadas por el workflow (run 49179479740, 2026-12-13T23:41Z); índices: publicados por el workflow (run 49095786088, 2026-12-13T10:41Z)",
+      "commit": "b39fa8c99d751242d75cdd480ae11f716f335ed7",
+      "tag": "prod/firestore-rules/2026-12-13T2341Z",
       "exacto": true,
       "enMain": true,
-      "evidencia": "Reglas = blob f171bf2 de c3515b3 (byte a byte, CRLF normalizado). Índices 29/29 = firestore.indexes.json de c3515b3."
+      "evidencia": "Reglas = firestore.rules de b39fa8c9 (tag prod/firestore-rules/2026-12-13T2341Z). Índices = firestore.indexes.json de 5a8e6b8c (tag prod/firestore-indexes/2026-12-13T1041Z; sin cambios en ese archivo hasta b39fa8c9). Entre el 2026-10-31 y hoy las reglas vivas eran las de 5efbc0a7 (prod/firestore-rules/2026-10-31T2319Z), que este mapa no recogía."
     },
     {
       "desplegable": "storage-rules",
-      "vivo": "ruleset e01e740c-9701-421f-a7be-2f4ea82a2399 (2026-09-19T17:26:54Z)",
-      "commit": "ced05858e2142f79b8b19fd15a9e54d9723dbf80",
-      "tag": "prod/storage-rules/2026-09-19T1726Z",
-      "exacto": false,
+      "vivo": "publicadas por el workflow (run 49180316714, 2026-12-13T23:44Z)",
+      "commit": "b39fa8c99d751242d75cdd480ae11f716f335ed7",
+      "tag": "prod/storage/2026-12-13T2344Z",
+      "exacto": true,
       "enMain": true,
-      "evidencia": "Contenido exacto (blob f313154, sin cambios desde 01ae0e7 hasta main); el commit se eligió por la hora del despliegue."
+      "evidencia": "storage.rules de b39fa8c9 (tag prod/storage/2026-12-13T2344Z). Antes: 5efbc0a7 (prod/storage/2026-10-31T2346Z), que este mapa no recogía."
     },
     {
       "desplegable": "hosting:get-wee",
