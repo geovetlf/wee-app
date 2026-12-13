@@ -300,8 +300,11 @@ export const en: Paridad<typeof es> = {
       sinCierre: 'Not closed',
       sinCierreAyuda: 'It was attempted and there is no record of how it ended: it has to be reconciled.',
       filtroTexto: 'Search by who, action, resource or correlation',
-      filtroNota_one: 'Filters only act on the loaded entry: the server does not filter this log.',
-      filtroNota_other: 'Filters only act on the {{contador}} loaded entries: the server does not filter this log.',
+      filtroNota_one: 'Text search only acts on the loaded entry; result, action and who are filtered by the server across the whole log.',
+      filtroNota_other: 'Text search only acts on the {{contador}} loaded entries; result, action and who are filtered by the server across the whole log.',
+      filtroAccion: 'Exact action',
+      filtroQuien: 'Who (exact uid)',
+      aplicarFiltros: 'Filter',
       sinCoincidencias: 'None of the loaded entries match the filters.',
     },
     resumen: {

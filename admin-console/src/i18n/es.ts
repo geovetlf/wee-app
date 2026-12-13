@@ -300,8 +300,11 @@ export const es = {
       sinCierre: 'Sin cierre',
       sinCierreAyuda: 'Se intentó y no consta cómo acabó: hay que conciliarlo.',
       filtroTexto: 'Buscar por quién, acción, recurso o correlación',
-      filtroNota_one: 'Los filtros actúan solo sobre la entrada cargada: el servidor no filtra este registro.',
-      filtroNota_other: 'Los filtros actúan solo sobre las {{contador}} entradas cargadas: el servidor no filtra este registro.',
+      filtroNota_one: 'La búsqueda de texto actúa solo sobre la entrada cargada; el resultado, la acción y quién los filtra el servidor en todo el registro.',
+      filtroNota_other: 'La búsqueda de texto actúa solo sobre las {{contador}} entradas cargadas; el resultado, la acción y quién los filtra el servidor en todo el registro.',
+      filtroAccion: 'Acción exacta',
+      filtroQuien: 'Quién (uid exacto)',
+      aplicarFiltros: 'Filtrar',
       sinCoincidencias: 'Ninguna de las entradas cargadas coincide con los filtros.',
     },
     resumen: {

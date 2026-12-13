@@ -107,6 +107,21 @@ const validar = (nombre: string, valor: unknown): unknown => {
       if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) throw argumentoInvalido('dia');
       return valor;
     }
+    /* Los filtros de la auditoría (L9): los mismos que acepta el servidor (`leerConsultaDeAuditoria`). */
+    case 'resultado': {
+      if (typeof valor !== 'string' || !['ok', 'intento', 'denegado', 'error'].includes(valor)) throw argumentoInvalido('resultado');
+      return valor;
+    }
+    case 'accion': {
+      if (typeof valor !== 'string' || !/^[A-Za-z][A-Za-z0-9]{0,40}(\.[A-Za-z][A-Za-z0-9]{0,40}){1,3}$/.test(valor.trim())) throw argumentoInvalido('accion');
+      return valor.trim();
+    }
+    case 'actorUid': {
+      if (typeof valor !== 'string') throw argumentoInvalido('actorUid');
+      const limpio = valor.trim();
+      if (!limpio || limpio.length > 128 || /[/\s]/.test(limpio)) throw argumentoInvalido('actorUid');
+      return limpio;
+    }
     case 'cursor': {
       if (typeof valor !== 'string' || !/^[A-Za-z0-9_.:-]{1,400}$/.test(valor)) throw argumentoInvalido('cursor');
       return valor;

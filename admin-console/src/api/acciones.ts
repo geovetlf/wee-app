@@ -29,7 +29,7 @@ export const ACCIONES = {
   'opsAdmin.generaciones': { callable: 'opsAdmin', accion: 'generaciones', parametros: ['experiencia', 'limit', 'cursor'] },
   'opsAdmin.usoIa': { callable: 'opsAdmin', accion: 'usoIa', parametros: ['dia'] },
   'opsAdmin.reservas': { callable: 'opsAdmin', accion: 'reservas', parametros: ['minutos', 'limit', 'cursor'] },
-  'opsAdmin.auditoria': { callable: 'opsAdmin', accion: 'auditoria', parametros: ['limit'] },
+  'opsAdmin.auditoria': { callable: 'opsAdmin', accion: 'auditoria', parametros: ['limit', 'resultado', 'accion', 'actorUid', 'cursor'] },
   'accountsAdmin.buscar': { callable: 'accountsAdmin', accion: 'buscar', parametros: ['uid', 'numeroDeCuenta'] },
   'accountsAdmin.perfil': { callable: 'accountsAdmin', accion: 'perfil', parametros: ['perfilId', 'usuario'] },
   /* Consola v2 (functions/src/admin/consola): agregados, moderación con decisión y la revelación del dueño. */
@@ -75,7 +75,7 @@ export interface ParametrosPorAccion {
   'opsAdmin.generaciones': { experiencia?: string; limit?: number; cursor?: string };
   'opsAdmin.usoIa': { dia?: string };
   'opsAdmin.reservas': { minutos?: number; limit?: number; cursor?: string };
-  'opsAdmin.auditoria': { limit?: number };
+  'opsAdmin.auditoria': { limit?: number; resultado?: string; accion?: string; actorUid?: string; cursor?: string };
   'accountsAdmin.buscar': { uid?: string; numeroDeCuenta?: string };
   'accountsAdmin.perfil': { perfilId?: string; usuario?: string };
   'consolaAdmin.dinero.resumen': undefined;

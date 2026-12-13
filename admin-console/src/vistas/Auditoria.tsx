@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
 import { leerAuditoria, type EntradaDeAuditoriaVista } from '../api/operaciones';
 import { Cargable } from '../componentes/Cargable';
-import { AvisoDeLista } from '../componentes/Lista';
+import { AvisoDeLista, useListaPaginada } from '../componentes/Lista';
 import { Dato, Datos, Etiqueta, Filtros, Seccion, Selector, Tabla, useOrden, type Tono } from '../componentes/Piezas';
 import { Procedencia } from '../componentes/Procedencia';
 import { Vista } from '../componentes/Vista';
-import { useAccion } from '../hooks';
 import { useIdioma } from '../i18n/i18n';
 
 const LIMITE = 50;
@@ -53,8 +52,18 @@ const TablaDeEntradas = ({ filtradas, abierta, nombreDe, sinCierre, alAbrir }: {
 /** El registro de auditoría de administración: solo se lee. Nadie puede editarlo ni borrarlo desde la consola. */
 const Entradas = () => {
   const { t, fecha } = useIdioma();
-  const { estado, recargar } = useAccion('opsAdmin.auditoria', { limit: LIMITE }, leerAuditoria, (p) => p.items.length === 0);
   const [resultado, setResultado] = useState('');
+  /* L9: resultado, acción y quién los filtra el SERVIDOR (con cursor para seguir); el texto libre, solo lo cargado. */
+  const [accion, setAccion] = useState('');
+  const [actor, setActor] = useState('');
+  const [aplicados, setAplicados] = useState({ accion: '', actorUid: '' });
+  const lista = useListaPaginada('opsAdmin.auditoria', {
+    limit: LIMITE,
+    ...(resultado ? { resultado } : {}),
+    ...(aplicados.accion ? { accion: aplicados.accion } : {}),
+    ...(aplicados.actorUid ? { actorUid: aplicados.actorUid } : {}),
+  }, leerAuditoria);
+  const { estado, recargar } = lista;
   const [texto, setTexto] = useState('');
   const [abierta, setAbierta] = useState<string | null>(null);
   const origen = useRef<HTMLButtonElement | null>(null);
@@ -64,7 +73,19 @@ const Entradas = () => {
 
   return (
     <Seccion titulo={t('admin.auditoria.entradas')} pie={<Procedencia fuente="opsAdmin.auditoria (adminAudit)" estado={estado} />}>
-      <Cargable estado={estado} recargar={recargar} vacio={t('admin.auditoria.sinEntradas')} hijos={(p) => {
+      <form className="filtros" onSubmit={(e) => { e.preventDefault(); setAplicados({ accion: accion.trim(), actorUid: actor.trim() }); }}>
+        <Selector etiqueta={t('admin.auditoria.resultado')} valor={resultado} alCambiar={setResultado} todas={t('admin.ops.todos')} opciones={RESULTADOS.map((r) => ({ valor: r, texto: nombreDe(r) }))} />
+        <label className="filtro">
+          <span>{t('admin.auditoria.filtroAccion')}</span>
+          <input className="campo" value={accion} onChange={(e) => setAccion(e.target.value)} autoComplete="off" spellCheck={false} />
+        </label>
+        <label className="filtro">
+          <span>{t('admin.auditoria.filtroQuien')}</span>
+          <input className="campo" value={actor} onChange={(e) => setActor(e.target.value)} autoComplete="off" spellCheck={false} />
+        </label>
+        <button type="submit" className="boton">{t('admin.auditoria.aplicarFiltros')}</button>
+      </form>
+      <Cargable estado={estado} recargar={recargar} vacio={lista.enContinuacion ? t('admin.lista.noHayMas') : t('admin.auditoria.sinEntradas')} hijos={(p) => {
         const cerradas = correlacionesCerradas(p.items);
         const sinCierre = (e: EntradaDeAuditoriaVista) => e.resultado === 'intento' && (!e.correlacion || !cerradas.has(e.correlacion));
         const buscado = texto.trim().toLowerCase();
@@ -73,7 +94,6 @@ const Entradas = () => {
         return (
           <>
             <Filtros>
-              <Selector etiqueta={t('admin.auditoria.resultado')} valor={resultado} alCambiar={setResultado} todas={t('admin.ops.todos')} opciones={RESULTADOS.map((r) => ({ valor: r, texto: nombreDe(r) }))} />
               <label className="filtro crece">
                 <span>{t('admin.auditoria.filtroTexto')}</span>
                 <input className="campo" value={texto} onChange={(e) => setTexto(e.target.value)} autoComplete="off" spellCheck={false} />
@@ -88,6 +108,7 @@ const Entradas = () => {
               }} />
             )}
             <AvisoDeLista truncado={p.truncado} />
+            {p.cursor && <div className="paginacion"><button type="button" className="boton" onClick={() => lista.seguir(p.cursor)}>{t('admin.lista.siguientes')}</button></div>}
             {elegida && (
               <div className="panel-detalle">
                 <div className="panel-detalle-cabeza">
@@ -113,6 +134,7 @@ const Entradas = () => {
           </>
         );
       }} />
+      {lista.enContinuacion && <div className="paginacion"><button type="button" className="boton discreto" onClick={lista.alPrincipio}>{t('admin.lista.alPrincipio')}</button></div>}
     </Seccion>
   );
 };

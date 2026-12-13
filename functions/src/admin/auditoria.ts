@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { sanitizeForLog } from '../engine/sanitize';
+import { HttpsError } from 'firebase-functions/v2/https';
 import type { RolDePlataforma } from './permisos';
 
 /**
@@ -40,6 +41,10 @@ export interface EntradaDeAuditoria {
 }
 
 export type RegistroDeAuditoria = EntradaDeAuditoria & { v: number; en: number; entorno: string };
+
+export const RESULTADOS_DE_AUDITORIA: readonly ResultadoDeAuditoria[] = ['intento', 'ok', 'denegado', 'error'];
+/** Los filtros que admite la lectura del registro (L9): todos de igualdad. */
+export interface FiltrosDeAuditoria { resultado?: ResultadoDeAuditoria; accion?: string; actorUid?: string }
 
 const CLAVE_SENSIBLE = /pass|secret|token|credential|api[_-]?key|authorization|cookie|private/i;
 const MAX_METADATOS = 20;
@@ -102,10 +107,29 @@ export const crearAuditoria = ({ db, ahora = Date.now, entorno = entornoActual()
       await coleccion().doc().create(registro);
       return registro;
     },
-    /** Las últimas entradas, de más a menos reciente (índice automático de un campo). */
-    async leer({ limit }: { limit: number }): Promise<RegistroDeAuditoria[]> {
-      const snap = await coleccion().orderBy('en', 'desc').limit(limit).get();
-      return snap.docs.map((d) => d.data() as RegistroDeAuditoria);
+    /**
+     * Las entradas, de más a menos reciente, con FILTROS en el servidor y CURSOR (auditoría L9). Antes solo había «las
+     * últimas N», y filtrar era buscar en lo cargado: lo que pasó hace mil entradas no se podía encontrar.
+     *   · Filtros (igualdad, combinables): `resultado`, `accion`, `actorUid`. Índices `(campo, en DESC)` en
+     *     `firestore.indexes.json`; varios filtros a la vez los combina Firestore (fusión de índices).
+     *   · Cursor: el id de la última entrada devuelta. Se sigue DESPUÉS de ese documento (`startAfter(doc)`), así que dos
+     *     entradas con el mismo `en` no se repiten ni se pierden. Si el documento ya no existe, se dice.
+     * Devuelve `cursor` solo si la página vino llena (puede haber más).
+     */
+    async leer({ limit, cursor, filtros = {} }: { limit: number; cursor?: string; filtros?: FiltrosDeAuditoria }): Promise<{ items: RegistroDeAuditoria[]; cursor?: string }> {
+      let q: FirebaseFirestore.Query = coleccion();
+      if (filtros.resultado) q = q.where('resultado', '==', filtros.resultado);
+      if (filtros.accion) q = q.where('accion', '==', filtros.accion);
+      if (filtros.actorUid) q = q.where('actorUid', '==', filtros.actorUid);
+      q = q.orderBy('en', 'desc');
+      if (cursor) {
+        const ultimo = await coleccion().doc(cursor).get();
+        if (!ultimo.exists) throw new HttpsError('failed-precondition', 'El punto de continuación ya no existe');
+        q = q.startAfter(ultimo);
+      }
+      const snap = await q.limit(limit).get();
+      const items = snap.docs.map((d) => d.data() as RegistroDeAuditoria);
+      return { items, ...(snap.docs.length === limit ? { cursor: snap.docs[snap.docs.length - 1].id } : {}) };
     },
   };
 };

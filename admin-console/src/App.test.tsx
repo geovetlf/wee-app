@@ -543,7 +543,7 @@ describe('secciones por permiso (lo confirma el servidor con quienSoy)', () => {
 
   it('Auditoría: un intento sin cierre se distingue, y uno cerrado no; denegadas y fallidas tienen su etiqueta', async () => {
     window.location.hash = '#/auditoria';
-    montar({ respuestas: { ...base, 'opsAdmin.quienSoy': OWNER, 'opsAdmin.auditoria': { items: [
+    const { invocar } = montar({ respuestas: { ...base, 'opsAdmin.quienSoy': OWNER, 'opsAdmin.auditoria': { items: [
       { en: 9, accion: 'a.denegada', resultado: 'denegado', correlationId: 'adm_d' },
       { en: 8, accion: 'a.cierre', resultado: 'ok', correlationId: 'adm_c' },
       { en: 7, accion: 'a.abierto', resultado: 'intento', correlationId: 'adm_a' },
@@ -557,10 +557,12 @@ describe('secciones por permiso (lo confirma el servidor con quienSoy)', () => {
     expect(within(await filaDe('a.fallida')).getByText('Failed')).toBeInTheDocument();
     expect(screen.getByText('There may be more than what is shown here.', { exact: false })).toBeInTheDocument();
     /* Los filtros son sobre lo cargado, y lo dicen. */
-    expect(screen.getByText(/Filters only act on the 5 loaded entries/)).toBeInTheDocument();
+    expect(screen.getByText(/Text search only acts on the 5 loaded entries/)).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Result'), 'denegado');
+    /* L9: el resultado lo filtra el SERVIDOR (vuelve a pedir con el filtro) y, además, lo cargado. */
+    await waitFor(() => expect(invocar).toHaveBeenCalledWith('opsAdmin', { limit: 50, resultado: 'denegado', action: 'auditoria' }));
+    expect(await screen.findByText('a.denegada')).toBeInTheDocument();
     expect(screen.queryByText('a.fallida')).not.toBeInTheDocument();
-    expect(screen.getByText('a.denegada')).toBeInTheDocument();
   });
 });
 

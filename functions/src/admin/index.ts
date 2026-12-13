@@ -1,7 +1,7 @@
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { assertUserId } from '../credits/creditValidation';
 import { leerNumeroDeCuenta } from './consola/numeros';
-import { crearAuditoria } from './auditoria';
+import { crearAuditoria, RESULTADOS_DE_AUDITORIA, type FiltrosDeAuditoria, type ResultadoDeAuditoria } from './auditoria';
 import { crearRegistroDeAccesos, dependencias, lecturaAuditada, lecturaSinAuditar, puertaDeConsola, sesionAdministrativa, type DepsDeOperacion, type RegistroDeAccesos } from './autorizacion';
 import { capacidades, crearLecturas, leerLimite, type Visibilidad } from './lecturas';
 import { soloFichas } from './operaciones';
@@ -55,6 +55,35 @@ const visibilidad = (auth: SesionDeAuth): Visibilidad => ({ cuentas: tienePermis
 const filtros = (data: Record<string, unknown>, claves: string[]): Record<string, unknown> =>
   soloFichas(Object.fromEntries(claves.filter((k) => data[k] !== undefined).map((k) => [k, data[k]])));
 
+/**
+ * La consulta del registro de auditoría (L9), validada: `resultado` de la lista cerrada, `accion` con forma de
+ * `callable.accion`, `actorUid` con forma de uid y `cursor` con forma de id de documento. Lo demás se rechaza.
+ */
+export const leerConsultaDeAuditoria = (data: Record<string, unknown>): { cursor?: string; filtros: FiltrosDeAuditoria } => {
+  const vacio = (v: unknown) => v === undefined || v === null || v === '';
+  const mal = (campo: string) => new HttpsError('invalid-argument', `${campo} inválido`);
+  const filtros: FiltrosDeAuditoria = {};
+  if (!vacio(data.resultado)) {
+    if (typeof data.resultado !== 'string' || !(RESULTADOS_DE_AUDITORIA as readonly string[]).includes(data.resultado)) throw mal('resultado');
+    filtros.resultado = data.resultado as ResultadoDeAuditoria;
+  }
+  if (!vacio(data.accion)) {
+    if (typeof data.accion !== 'string' || !/^[A-Za-z][A-Za-z0-9]{0,40}(\.[A-Za-z][A-Za-z0-9]{0,40}){1,3}$/.test(data.accion)) throw mal('accion');
+    filtros.accion = data.accion;
+  }
+  if (!vacio(data.actorUid)) {
+    const uid = uidValido(data.actorUid);
+    if (!uid) throw mal('actorUid');
+    filtros.actorUid = uid;
+  }
+  let cursor: string | undefined;
+  if (!vacio(data.cursor)) {
+    if (typeof data.cursor !== 'string' || !/^[A-Za-z0-9]{1,64}$/.test(data.cursor)) throw mal('cursor');
+    cursor = data.cursor;
+  }
+  return { filtros, ...(cursor ? { cursor } : {}) };
+};
+
 /** Nunca `String(x)` sobre lo que llega sin autenticar: `{ toString: 1 }` lanzaría antes de comprobar la sesión. */
 const accionDe = (data: Record<string, unknown>): string => (typeof data.action === 'string' ? data.action : '');
 
@@ -100,11 +129,13 @@ export const atenderOps = async (d0: DepsDeAdministracion, auth: Sesion, data: R
     case 'reservas':
       return leer('finance.read', 'creditTransactions', ['minutos', 'limit'], (ver) => d.lecturas.reservas(data, ver));
     case 'auditoria':
-      return leer('audit.read', 'adminAudit', ['limit'], async () => {
+      /* L9: filtros en el servidor (resultado, acción, quién) y cursor. Los filtros se validan antes de leer. */
+      return leer('audit.read', 'adminAudit', ['limit', 'resultado', 'accion'], async () => {
         const limit = leerLimite(data.limit);
-        const items = await d.auditoria.leer({ limit });
-        return { items, fuente: 'adminAudit', truncado: items.length === limit };
-      });
+        const consulta = leerConsultaDeAuditoria(data);
+        const { items, cursor } = await d.auditoria.leer({ limit, ...consulta });
+        return { items, fuente: 'adminAudit', truncado: cursor !== undefined, ...(cursor ? { cursor } : {}) };
+      }, uidValido(data.actorUid));
     default:
       return lecturaSinAuditar({ accion: 'opsAdmin.desconocida', permiso: 'ops.read', recurso: { tipo: 'opsAdmin' } }, auth, () => {
         throw new HttpsError('invalid-argument', 'Acción desconocida');
