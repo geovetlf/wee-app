@@ -280,6 +280,9 @@ export {
   estadisticasDeCredits,
 } from './credits';
 
+// El cupo de Storage por cuenta (auditoría correctiva L4): apunta lo que sube cada persona y borra lo que se pasa.
+export { apuntarEnElCupo, restarDelCupo } from './storage/cupo';
+
 // Verificar si es un token válido de Expo
 function isExpoPushToken(token: string): boolean {
   return typeof token === 'string' &&
