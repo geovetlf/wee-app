@@ -39,13 +39,13 @@ const correr = (...extra) => execFileSync(process.execPath, [path.join(RAIZ, 'sc
   { cwd: RAIZ, env: process.env, encoding: 'utf8' });
 
 const seco = correr();
-check('el dry-run cuenta 3 copias que sincronizar (la igual en otro orden NO cuenta; la huérfana SÍ), 1 sin uid y 1 huérfana', /4 perfiles · 3 copias que escribir · 1 sin uid \(se omiten\) · 1 huérfanas/.test(seco), seco);
+check('el dry-run cuenta 3 copias que sincronizar (la igual en otro orden NO cuenta; la huérfana SÍ), 1 sin uid y 1 huérfana', /4 perfiles · 3 copias que escribir · 1 sin uid \(se omiten\) · 0 de cuentas desactivadas \(sin cara pública\) · 1 huérfanas/.test(seco), seco);
 check('el dry-run no escribe', (await db.collection('publicProfiles').doc('falta').get()).exists === false
   && (await db.collection('publicProfiles').doc('vieja').get()).data().displayName === 'Nombre Viejo'
   && (await db.collection('publicProfiles').doc('huerfana').get()).exists);
 
 const hecho = correr('--ejecutar', '--confirmo-autorizacion');
-check('la ejecución sincroniza 3 (2 escritas, 1 huérfana borrada) y verifica: 3 perfiles con uid, 3 copias, 0 desfasadas, 0 huérfanas', /Sincronizadas 3: 2 escritas · 0 ya al día \(el espejo llegó antes\) · 1 borradas · 0 fallidas/.test(hecho) && /VERIFICACIÓN: 3 perfiles con uid · 3 copias públicas · 0 desfasadas · 0 huérfanas → OK/.test(hecho), hecho);
+check('la ejecución sincroniza 3 (2 escritas, 1 huérfana borrada) y verifica: 3 perfiles con uid, 3 copias, 0 desfasadas, 0 huérfanas', /Sincronizadas 3: 2 escritas · 0 ya al día \(el espejo llegó antes\) · 1 borradas · 0 fallidas/.test(hecho) && /VERIFICACIÓN: 3 perfiles con uid y cara pública · 3 copias públicas · 0 desfasadas · 0 huérfanas → OK/.test(hecho), hecho);
 check('la huérfana se borró (solo la copia) y ningún users se tocó', !(await db.collection('publicProfiles').doc('huerfana').get()).exists && (await db.collection('users').get()).size === 4);
 const vieja = (await db.collection('publicProfiles').doc('vieja').get()).data();
 const falta = (await db.collection('publicProfiles').doc('falta').get()).data();
@@ -67,7 +67,7 @@ for (const d of (await db.collection('users').get()).docs) await d.ref.delete();
 let vacio = ''; let estado = 0;
 try { vacio = correr('--ejecutar', '--confirmo-autorizacion'); } catch (e) { vacio = String(e.stdout || ''); estado = e.status; }
 check('users vacío → el relleno borra las copias huérfanas y la verificación dice FAILED (exit 1), nunca OK',
-  estado === 1 && /0 perfiles con uid · 0 copias públicas · 0 desfasadas · 0 huérfanas → FAILED/.test(vacio) && /no hay perfiles con uid/.test(vacio)
+  estado === 1 && /0 perfiles con uid y cara pública · 0 copias públicas · 0 desfasadas · 0 huérfanas → FAILED/.test(vacio) && /no hay perfiles con uid/.test(vacio)
   && (await db.collection('publicProfiles').get()).size === 0, vacio);
 
 console.log(fallos ? `\n✘ ${fallos} fallos` : `\n✔ ${n}/${n}`);
