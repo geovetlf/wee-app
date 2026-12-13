@@ -7,16 +7,16 @@
  * cuenta y publicación en cada pasada y la suma de una vez.
  *
  *   · cada publicación cuenta UNA vez por sesión de la app (volver a pasar por ella no suma);
- *   · un lote lleva 50 ids como mucho, sin repetidos (lo mismo que exige la regla);
+ *   · un lote lleva 100 ids como mucho, sin repetidos (lo mismo que exige la regla);
  *   · solo ids con forma de id de Firestore: lo demás (una vista previa, un id raro) no viaja.
  */
-export const MAXIMO_POR_LOTE = 50;
+export const MAXIMO_POR_LOTE = 100;
 const FORMA_DE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 export interface ColaDeVistas {
   /** Apunta una vista; contesta si el lote ya está lleno y conviene mandarlo. */
   apuntar(postId: string): boolean;
-  /** Saca el siguiente lote (hasta 50 ids) para mandarlo; vacío si no hay nada. */
+  /** Saca el siguiente lote (hasta 100 ids) para mandarlo; vacío si no hay nada. */
   sacarLote(): string[];
   /** Devuelve un lote que no se pudo mandar (se reintenta en el siguiente envío, sin duplicar). */
   devolver(lote: readonly string[]): void;

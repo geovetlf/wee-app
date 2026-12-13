@@ -15,6 +15,8 @@ import {
   onSnapshot,
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
+import { invalidarContadores, leerFragmentos } from './contadoresService';
+import { sumarFragmentos, totalDe } from '../utils/contadoresFragmentados';
 
 // Tipos para votación
 /*
@@ -57,52 +59,25 @@ export const voteService = {
     return `${userId}_${postId}`;
   },
 
-  // Votar en un post
+  /*
+   * VOTAR ES ESCRIBIR SOLO EL VOTO (ronda 2 de la auditoría correctiva, A-5). Antes el voto iba en un lote con un
+   * `increment` sobre `posts/{id}`: un post viral recibía una escritura por voto sobre UN documento (contención,
+   * `ABORTED`, «no se pudo votar»). Ahora el contador lo mueve el servidor al ver el voto (`alEscribirVoto`, a un
+   * fragmento de `posts/{id}/contadores`) y la app enseña el número al momento de forma optimista (`useVote`).
+   */
   vote: async (postId: string, userId: string, type: VoteType): Promise<void> => {
     try {
-      const voteId = voteService.getVoteId(postId, userId);
-      const voteRef = doc(db, 'votes', voteId);
-      const postRef = doc(db, 'posts', postId);
-
-      // Verificar si ya existe un voto
+      const voteRef = doc(db, 'votes', voteService.getVoteId(postId, userId));
       const existingVote = await getDoc(voteRef);
-      const batch = writeBatch(db);
 
       if (existingVote.exists()) {
-        const oldType = existingVote.data().type as VoteType;
-
-        if (oldType === type) {
-          // Mismo voto, no hacer nada
-          return;
-        }
-
-        // Cambio de voto: actualizar contadores
-        // Un voto de un tipo desconocido (no debería existir) no toca ningún contador.
-        const campoViejo = CONTADOR_DE_VOTO[oldType];
-        batch.update(postRef, {
-          ...(campoViejo ? { [campoViejo]: increment(-1) } : {}),
-          [CONTADOR_DE_VOTO[type]]: increment(1),
-        });
-
-        // Actualizar el voto
-        batch.update(voteRef, {
-          type,
-          createdAt: Timestamp.now(),
-        });
+        // Mismo voto, no hacer nada; si es otro, se cambia el tipo (el servidor mueve los dos contadores).
+        if ((existingVote.data().type as VoteType) === type) return;
+        await updateDoc(voteRef, { type, createdAt: Timestamp.now() });
       } else {
-        // Nuevo voto
-        batch.set(voteRef, {
-          postId,
-          userId,
-          type,
-          createdAt: Timestamp.now(),
-        });
-
-        // Incrementar contador correspondiente
-        batch.update(postRef, { [CONTADOR_DE_VOTO[type]]: increment(1) });
+        await setDoc(voteRef, { postId, userId, type, createdAt: Timestamp.now() });
       }
-
-      await batch.commit();
+      invalidarContadores(postId);
     } catch (error) {
       console.error('Error voting:', error);
       throw error;
@@ -119,31 +94,14 @@ export const voteService = {
     return voteService.vote(postId, userId, 'disagree');
   },
 
-  // Eliminar voto
+  // Eliminar voto (el servidor resta su contador al ver que se quitó)
   removeVote: async (postId: string, userId: string): Promise<void> => {
     try {
-      const voteId = voteService.getVoteId(postId, userId);
-      const voteRef = doc(db, 'votes', voteId);
-      const postRef = doc(db, 'posts', postId);
-
-      // Obtener el voto existente
+      const voteRef = doc(db, 'votes', voteService.getVoteId(postId, userId));
       const existingVote = await getDoc(voteRef);
-
-      if (!existingVote.exists()) {
-        return; // No hay voto que eliminar
-      }
-
-      const voteType = existingVote.data().type as VoteType;
-      const batch = writeBatch(db);
-
-      // Decrementar el contador correspondiente
-      const campo = CONTADOR_DE_VOTO[voteType];
-      if (campo) batch.update(postRef, { [campo]: increment(-1) });
-
-      // Eliminar el voto
-      batch.delete(voteRef);
-
-      await batch.commit();
+      if (!existingVote.exists()) return; // No hay voto que eliminar
+      await deleteDoc(voteRef);
+      invalidarContadores(postId);
     } catch (error) {
       console.error('Error removing vote:', error);
       throw error;
@@ -201,11 +159,13 @@ export const voteService = {
         };
       }
 
+      // Lo del post (lo acumulado antes de los fragmentos) más sus fragmentos (A-5).
       const postData = postSnap.data();
-      const agreementCount = postData.agreementCount || 0;
-      const disagreementCount = postData.disagreementCount || 0;
-      const fireCount = postData.fireCount || 0;
-      const laughCount = postData.laughCount || 0;
+      const suma = await leerFragmentos(postId);
+      const agreementCount = totalDe(postData, 'agreementCount', suma);
+      const disagreementCount = totalDe(postData, 'disagreementCount', suma);
+      const fireCount = totalDe(postData, 'fireCount', suma);
+      const laughCount = totalDe(postData, 'laughCount', suma);
       const totalVotes = agreementCount + disagreementCount;
       const agreementPercentage = voteService.getAgreementPercentage(agreementCount, disagreementCount);
 
@@ -235,49 +195,49 @@ export const voteService = {
     }
   },
 
-  // Suscribirse a cambios en los votos de un post (tiempo real)
+  // Suscribirse a cambios en los votos de un post (tiempo real): el post (lo de antes) y sus fragmentos (A-5).
   subscribeToVoteStats: (
     postId: string,
     userId: string | undefined,
     callback: (stats: VoteStats) => void
   ): (() => void) => {
-    const postRef = doc(db, 'posts', postId);
+    let postData: Record<string, unknown> | null = null;
+    let suma: ReturnType<typeof sumarFragmentos> | null = null;
+    let vivo = true;
 
-    return onSnapshot(postRef, async (snapshot) => {
-      if (!snapshot.exists()) {
-        callback({
-          agreementCount: 0,
-          disagreementCount: 0,
-          totalVotes: 0,
-          agreementPercentage: 0,
-          userVote: null,
-        });
+    const emitir = async () => {
+      if (!postData) {
+        callback({ agreementCount: 0, disagreementCount: 0, totalVotes: 0, agreementPercentage: 0, userVote: null });
         return;
       }
-
-      const postData = snapshot.data();
-      const agreementCount = postData.agreementCount || 0;
-      const disagreementCount = postData.disagreementCount || 0;
-      const fireCount = postData.fireCount || 0;
-      const laughCount = postData.laughCount || 0;
-      const totalVotes = agreementCount + disagreementCount;
-      const agreementPercentage = voteService.getAgreementPercentage(agreementCount, disagreementCount);
-
-      let userVote: VoteType | null = null;
-      if (userId) {
-        userVote = await voteService.getUserVote(postId, userId);
-      }
-
+      const agreementCount = totalDe(postData, 'agreementCount', suma);
+      const disagreementCount = totalDe(postData, 'disagreementCount', suma);
+      const userVote = userId ? await voteService.getUserVote(postId, userId) : null;
+      if (!vivo) return;
       callback({
         agreementCount,
         disagreementCount,
-        fireCount,
-        laughCount,
-        totalVotes,
-        agreementPercentage,
+        fireCount: totalDe(postData, 'fireCount', suma),
+        laughCount: totalDe(postData, 'laughCount', suma),
+        totalVotes: agreementCount + disagreementCount,
+        agreementPercentage: voteService.getAgreementPercentage(agreementCount, disagreementCount),
         userVote,
       });
+    };
+
+    const dejarPost = onSnapshot(doc(db, 'posts', postId), (snapshot) => {
+      postData = snapshot.exists() ? (snapshot.data() as Record<string, unknown>) : null;
+      void emitir();
     });
+    const dejarFragmentos = onSnapshot(collection(db, 'posts', postId, 'contadores'), (snap) => {
+      suma = sumarFragmentos(snap.docs.map((d) => d.data()));
+      void emitir();
+    });
+    return () => {
+      vivo = false;
+      dejarPost();
+      dejarFragmentos();
+    };
   },
 
   /**

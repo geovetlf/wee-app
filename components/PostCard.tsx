@@ -44,6 +44,8 @@ import { useUserProfile } from '../contexts/UserProfileContext';
 import { useUserById } from '../hooks/useUserById';
 import { referenciaPublicaDe } from '../utils/identidadPublica';
 import { useVote } from '../hooks/useVote';
+import { useContadorDePost } from '../hooks/useContadoresDePost';
+import { yaSumados } from '../utils/contadoresFragmentados';
 import { useReposts } from '../hooks/useReposts';
 import { useBookmarks } from '../hooks/useBookmarks';
 import { useCommunityById } from '../hooks/useCommunityById';
@@ -249,12 +251,16 @@ const PostCard: React.FC<PostCardProps> = ({
       fireCount: post.fireCount || 0,
       laughCount: post.laughCount || 0,
     },
+    contadoresSumados: yaSumados(post),
   });
 
   // Hook de reposts con estado optimista (del post original si es repost)
   const targetPostId = isRepost && originalPost ? originalPost.id! : post.id!;
   const targetRepostsCount = isRepost && originalPost ? (originalPost.reposts || 0) : (post.reposts || 0);
-  const { hasReposted, repostsCount, toggleRepost, loading: isReposting } = useReposts(targetPostId, targetRepostsCount);
+  const targetPost = isRepost && originalPost ? originalPost : post;
+  const { hasReposted, repostsCount, toggleRepost, loading: isReposting } = useReposts(targetPostId, targetRepostsCount, yaSumados(targetPost));
+  // Los comentarios: lo del post más sus fragmentos (A-5).
+  const totalComentarios = useContadorDePost(post, 'comments');
   const { isSaved, toggle: toggleBookmark } = useBookmarks();
   const isBookmarked = isSaved(targetPostId);
 
@@ -1684,7 +1690,7 @@ const PostCard: React.FC<PostCardProps> = ({
             color={theme.colors.textSecondary}
           />
           <Text style={[styles.actionText, { color: theme.colors.textSecondary }]}>
-            {formatNumber(post.comments, locale)}
+            {formatNumber(totalComentarios, locale)}
           </Text>
         </TouchableOpacity>
 

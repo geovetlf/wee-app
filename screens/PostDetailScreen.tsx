@@ -33,6 +33,8 @@ import { useUserProfile } from '../contexts/UserProfileContext';
 import { useUserById } from '../hooks/useUserById';
 import { referenciaPublicaDe } from '../utils/identidadPublica';
 import { useVote } from '../hooks/useVote';
+import { useContadorDePost } from '../hooks/useContadoresDePost';
+import { yaSumados } from '../utils/contadoresFragmentados';
 import { useComentarios } from '../hooks/useComentarios';
 import { useReposts } from '../hooks/useReposts';
 import { Post } from '../services/firestoreService';
@@ -123,12 +125,15 @@ const PostDetailContent: React.FC = () => {
       agreementCount: post.agreementCount || 0,
       disagreementCount: post.disagreementCount || 0,
     },
+    contadoresSumados: yaSumados(post),
   });
+  const totalComentarios = useContadorDePost(post, 'comments');
 
   // Hook de reposts
   const { hasReposted, repostsCount, toggleRepost, loading: isReposting } = useReposts(
     post.id!,
-    post.reposts || 0
+    post.reposts || 0,
+    yaSumados(post)
   );
 
   const videoRef = useRef<Video>(null);
@@ -527,7 +532,7 @@ const PostDetailContent: React.FC = () => {
             <IconoDeTrazo name="chatbubble-outline" size={ICON_SIZE.sm} color={theme.colors.textSecondary} />
             <Text style={[styles.statText, { color: theme.colors.textSecondary }]}>
               <Text style={{ fontWeight: FONT_WEIGHT.semibold, color: theme.colors.text }}>
-                {formatNumber(post.comments, locale)}
+                {formatNumber(totalComentarios, locale)}
               </Text> {t('wall.statComments')}
             </Text>
           </View>
@@ -559,7 +564,7 @@ const PostDetailContent: React.FC = () => {
               color={theme.colors.textSecondary}
             />
             <Text style={[styles.actionText, { color: theme.colors.textSecondary }]}>
-              {formatNumber(post.comments, locale)}
+              {formatNumber(totalComentarios, locale)}
             </Text>
           </TouchableOpacity>
 
