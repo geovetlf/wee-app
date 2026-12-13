@@ -5596,7 +5596,6 @@
         "4ded430032a2",
         "4ea5509ebd75",
         "510ac81772ba",
-        "51d6569528e9",
         "540d1d2b0815",
         "5760151885d2",
         "57dfbfd1d10c",
@@ -5666,6 +5665,7 @@
         "b704b240cb8b",
         "bb981106efd2",
         "bc9fab9f1a1e",
+        "bd91f1460f4d",
         "bdd658a9af02",
         "bdfaaa9c7555",
         "bfeed7478696",
@@ -7675,6 +7675,12 @@
         "pricing-mode: 2 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 3925b876e27a, f0b684dba3e1",
         "video-asincrono: 1 comprobación(es) con título guardado ya no están (borradas o con otro título): 59878d377c",
         "video-asincrono: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 5a08d6b23c9e"
+      ]
+    },
+    {
+      "motivo": "Dueño 2026-11-29: cabezal A con ËContacts/ẄContacts",
+      "quitado": [
+        "moderation: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 51d6569528e9"
       ]
     }
   ]
