@@ -1,0 +1,10 @@
+{
+  "nota": "Las Functions que NUNCA pueden quedar públicas (riesgo H0 #24). Después de cada despliegue, el humo del workflow lee la política IAM de cada función desplegada (rol propio weeDespliegueInvocador, ops/iam/wif.mjs): si una de esta lista —o una programada o de eventos— tiene allUsers o allAuthenticatedUsers como invocador, se lo quita en el acto y el despliegue FALLA. Y una callable que NO está aquí y queda sin invocador público también falla: la app recibiría 403. Lo prueba functions/test/invocadores.test.mjs. Añadir una función aquí es cerrar; quitarla es abrirla, y eso lo decide el dueño.",
+  "privadas": [
+    { "funcion": "spendCredits", "porque": "H0 #24: gastar Credits desde el cliente; solo administración (assertAdmin). Invocador público quitado a mano el 2026-09-30; 403 por IAM." },
+    { "funcion": "grantCredits", "porque": "Otorgar Credits: solo administración. 403 por IAM." },
+    { "funcion": "refundCredits", "porque": "Reembolsar: solo administración; los flujos de IA reembolsan solos en el servidor. 403 por IAM." },
+    { "funcion": "creditsAdmin", "porque": "Panel de Credits: solo administración. 403 por IAM." },
+    { "funcion": "restorePurchase", "porque": "Restaurar compras: ningún cliente la llama hoy y está cerrada por IAM (403) desde que se desplegó; abrirla es decisión del dueño junto con los pagos nativos." }
+  ]
+}

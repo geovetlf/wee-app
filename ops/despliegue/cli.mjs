@@ -26,7 +26,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   OBSERVACION, archivosAComparar, comandosDeVueltaAlMapa, compararHashes, digestDeImagen, juzgarHumo, juzgarHumoSinCredenciales,
-  juzgarObservacion, leerObjetivo, mensajeDelRegistro, motivosContraElCommit, planDeMarchaAtras, revisionesSinArreglo, servicioDe,
+  juzgarInvocador, juzgarObservacion, leerObjetivo, politicaSinPublico, privadasDe, mensajeDelRegistro, motivosContraElCommit, planDeMarchaAtras, revisionesSinArreglo, servicioDe,
   tagDeDespliegue, tipoDeFuncion, urlDeFuncion,
 } from './plan.mjs';
 import { crearNube } from './nube.mjs';
@@ -142,6 +142,25 @@ const humo = async () => {
     if (!juicio.ok) fallos.push(f);
   }
   if (sinComprobar.length) console.log(`· sin credenciales no se comprueban: ${sinComprobar.join(', ')} (mira su revisión en la consola de Cloud Run)`);
+  /* La cerca del invocador (H0 #24): la política IAM de cada función, contra ops/despliegue/invocadores.json. */
+  if (!sinCredenciales) {
+    const privadas = privadasDe(JSON.parse(fs.readFileSync(path.join(RAIZ, 'ops/despliegue/invocadores.json'), 'utf8')));
+    for (const f of lista('--funciones')) {
+      const tipo = tipoDeFuncion(compilado[f] && compilado[f].__endpoint);
+      let politica = null;
+      try { politica = await n.politica(servicioDe(f)); } catch (e) { console.log(`✘ ${f}: ${e.message}`); }
+      const juicio = juzgarInvocador({ funcion: f, tipo, privadas, politica });
+      console.log(`${juicio.ok ? '✔' : '✘'} ${f} (invocador): ${juicio.motivo}`);
+      if (juicio.quitar) {
+        try {
+          await n.ponerPolitica(servicioDe(f), politicaSinPublico(politica));
+          const despues = juzgarInvocador({ funcion: f, tipo, privadas, politica: await n.politica(servicioDe(f)) });
+          console.log(`${despues.ok ? '✔' : '✘'} ${f}: público quitado; ahora ${despues.motivo}`);
+        } catch (e) { console.log(`✘ ${f}: NO se pudo quitar el público (${e.message}); quítalo a mano YA: gcloud run services remove-iam-policy-binding ${servicioDe(f)} --region=${REGION} --project=${PROYECTO} --member=allUsers --role=roles/run.invoker`); }
+      }
+      if (!juicio.ok) fallos.push(`${f} (invocador)`);
+    }
+  }
   if (fallos.length) fallar([`humo fallido en: ${fallos.join(', ')}`]);
 };
 

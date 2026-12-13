@@ -329,3 +329,43 @@ export const mensajeDelRegistro = ({ commit, objetivo, run, quien, workflow, fun
   ...funciones.map((f) => `función ${f.funcion}: revisión ${f.revision || '¿?'} · imagen ${f.digest || 'sin digest'}`),
   ...sitios.map((s) => `hosting ${s.sitio}: versión ${s.version || '¿?'} · ${s.comparados} archivos con el mismo sha256 que el commit`),
 ].join('\n');
+
+/**
+ * LA CERCA DEL INVOCADOR (H0 #24, dueño 2026-12-13). Con el rol propio `weeDespliegueInvocador`
+ * (ops/iam/wif.mjs) firebase-tools ya puede poner el invocador público a una callable nueva, y por eso
+ * mismo un despliegue podría dejar abierta una que tiene que estar cerrada. Tras desplegar, el humo lee la
+ * política IAM de cada función y la juzga:
+ *  · PRIVADA (en ops/despliegue/invocadores.json, o programada, o de eventos: a esas solo las llama Google
+ *    con su cuenta) con allUsers/allAuthenticatedUsers → fallo, y se le QUITA el público en el acto;
+ *  · callable o HTTP que NO es privada y queda sin invocador público → fallo (la app recibiría 403), sin
+ *    tocar nada: abrir no es cosa de una corrección automática;
+ *  · lo demás, conforme.
+ */
+export const PUBLICOS = Object.freeze(['allUsers', 'allAuthenticatedUsers']);
+const INVOCADOR = 'roles/run.invoker';
+export const esPublica = (politica) => ((politica && politica.bindings) || [])
+  .some((b) => b.role === INVOCADOR && (b.members || []).some((m) => PUBLICOS.includes(m)));
+
+export const privadasDe = (declaracion) => new Set(((declaracion && declaracion.privadas) || []).map((p) => p.funcion));
+
+export const juzgarInvocador = ({ funcion, tipo, privadas, politica }) => {
+  if (!politica || typeof politica !== 'object') return { ok: false, quitar: false, motivo: 'no se pudo leer su política IAM' };
+  const publica = esPublica(politica);
+  const debeSerPrivada = (privadas && privadas.has(funcion)) || tipo === 'programada' || tipo === 'evento';
+  if (debeSerPrivada && publica) return { ok: false, quitar: true, motivo: 'tiene que ser PRIVADA y quedó con invocador público: se le quita' };
+  if (debeSerPrivada) return { ok: true, quitar: false, motivo: 'privada, como debe' };
+  if (tipo === 'callable' || tipo === 'http') {
+    return publica ? { ok: true, quitar: false, motivo: 'pública, como debe' }
+      : { ok: false, quitar: false, motivo: 'sin invocador público: la app recibiría 403 (no se abre sola; mira el rol weeDespliegueInvocador)' };
+  }
+  return { ok: false, quitar: false, motivo: `tipo ${tipo}: no se sabe qué invocador debe tener` };
+};
+
+/** La misma política sin allUsers ni allAuthenticatedUsers en run.invoker (con su etag, para no pisar otra escritura). */
+export const politicaSinPublico = (politica) => {
+  const copia = JSON.parse(JSON.stringify(politica || {}));
+  copia.bindings = (copia.bindings || [])
+    .map((b) => (b.role === INVOCADOR ? { ...b, members: (b.members || []).filter((m) => !PUBLICOS.includes(m)) } : b))
+    .filter((b) => (b.members || []).length);
+  return copia;
+};
