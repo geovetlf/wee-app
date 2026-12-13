@@ -160,6 +160,14 @@
       "porque": "Estadísticas del Credit Engine en fragmentos (auditoría correctiva ronda 2, C-1, 2026-11-29; functions/src/credits/estadisticas.ts): disparador onDocumentCreated de creditTransactions que suma el statsDelta de cada movimiento a un fragmento al azar de creditStats/global/shards y del día, FUERA de la transacción del saldo e idempotente (statsAplicadas). Quita el techo de ~1 operación por segundo de todo Weë. No cobra ni devuelve nada. Está en el código y NO en producción: se despliega JUNTO con las Functions de Credits que ya no escriben creditStats en su transacción (si no, las estadísticas no avanzan), solo con decisión del dueño."
     },
     {
+      "funcion": "apuntarEnElCupo",
+      "porque": "Cupo de Storage por cuenta (auditoría correctiva L4, 2026-12-13; functions/src/storage/cupo.ts): disparadores onObjectFinalized/onObjectDeleted que apuntan en storageUsage/{cuenta} los bytes y archivos subidos a videos/posts, images/posts, identity-sources y creator-inputs, en una transacción idempotente, y BORRAN lo que pasa del cupo (WEE_STORAGE_CUPO_MB, WEE_STORAGE_CUPO_ARCHIVOS). Sin IA ni Credits. Está en el código y NO en producción: se despliega solo con decisión del dueño; lo subido antes del despliegue no está apuntado (el cupo empieza en cero)."
+    },
+    {
+      "funcion": "restarDelCupo",
+      "porque": "Cupo de Storage por cuenta (auditoría correctiva L4, 2026-12-13; functions/src/storage/cupo.ts): disparadores onObjectFinalized/onObjectDeleted que apuntan en storageUsage/{cuenta} los bytes y archivos subidos a videos/posts, images/posts, identity-sources y creator-inputs, en una transacción idempotente, y BORRAN lo que pasa del cupo (WEE_STORAGE_CUPO_MB, WEE_STORAGE_CUPO_ARCHIVOS). Sin IA ni Credits. Está en el código y NO en producción: se despliega solo con decisión del dueño; lo subido antes del despliegue no está apuntado (el cupo empieza en cero)."
+    },
+    {
       "funcion": "crearAlterEgo",
       "porque": "Alter egos (F4, 2026-11-23; identity/alterEgos.ts): crear o retirar un Perfil Weë de la cuenta por el núcleo de identidad (core/account-identity.ts), en una transacción e idempotente. Gratis: sin IA ni Credits; retirar apaga antes el pase de autonomía y es inmediato. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño."
     },
