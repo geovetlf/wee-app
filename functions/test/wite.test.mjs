@@ -82,7 +82,8 @@ check('A15 · menos de 4 s, rechazado (mínimo de la edición)', M.validarPetici
 check('A16 · hasta 30 s se admite (22 s pasa); de más de 30 s, rechazado', M.validarPeticion({ ...buena, sourceDurationSec: 22 }).ok === true && M.validarPeticion({ ...buena, sourceDurationSec: 31 }).motivo === 'too_long' && M.DURACION_MAXIMA_SEC === 30);
 check('A17 · characterId con barra, rechazado', M.validarPeticion({ ...buena, characterId: 'users/x' }).motivo === 'bad_request');
 check('A18 · el original solo en su carpeta de la cuenta', M.esRutaDeOriginal('users/u1/identity-sources/a.mp4', 'u1') && !M.esRutaDeOriginal('users/u2/identity-sources/a.mp4', 'u1') && !M.esRutaDeOriginal('users/u1/creator-inputs/a.mp4', 'u1') && !M.esRutaDeOriginal('users/u1/identity-sources/../x', 'u1'));
-check('A19 · ids deterministas (idempotencia)', M.idDelTrabajo('r1') === M.idDelTrabajo('r1') && M.requestIdDelVideo('r1') !== 'r1');
+/* Re-anclado (L5, 2026-12-13): los ids llevan ahora la huella de la cuenta (antes solo el requestId que elige el cliente). */
+check('A19 · ids deterministas (idempotencia) y ligados a la cuenta', M.idDelTrabajo('acct1', 'r1') === M.idDelTrabajo('acct1', 'r1') && M.requestIdDelVideo('r1') !== 'r1');
 
 const bloqueadas = M.ETAPAS_DE_WITE.filter((e) => e.estado === 'bloqueada').map((e) => e.id);
 check('A20 · 16 etapas declaradas', M.ETAPAS_DE_WITE.length === 16);
@@ -142,7 +143,7 @@ check('G16 · el Credit Engine no se toca: se usa su finalAmount', videoSrcG.inc
 check('G17 · la puerta elige el modelo de edición, por defecto el más barato', M.leerPuertaDeWite({ abierto: true }).modelo === 'SEEDANCE_2_0_MINI' && M.leerPuertaDeWite({ abierto: true, modelo: 'SEEDANCE_2_5' }).modelo === 'SEEDANCE_2_5' && M.leerPuertaDeWite({ abierto: true, modelo: 'kling' }).modelo === 'SEEDANCE_2_0_MINI');
 check('G18 · otra resolución solo 360p o 480p', M.validarPeticion({ ...buena, resolucion: '720p' }).motivo === 'resolution_unavailable' && M.validarPeticion({ ...buena, resolucion: '480p' }).ok);
 const idx = sinComentarios(leer('functions/src/wite/index.ts'));
-check('G19 · el resultado final es un material aparte, con el original como fuente', idx.includes('assetId: idDelResultado(peticion.requestId)') && idx.includes('sourceAssetIds: [original.assetId]'));
+check('G19 · el resultado final es un material aparte, con el original como fuente', idx.includes('assetId: idDelResultado(accountId, peticion.requestId)') && idx.includes('sourceAssetIds: [original.assetId]'));
 check('G20 · el intermedio mudo se retira (un solo resultado en Mis creaciones)', idx.includes('retirarMaterial(accountId, resultado.assetId)'));
 
 console.log('\n── H · activos de persona real autorizados en BytePlus ──');
@@ -198,7 +199,8 @@ console.log('\n── I · los dos modos y WaveSpeed (decisión del dueño, 2026
   check('I13 · con topes de llamadas y gasto diario', DEFAULT_PROVIDERS.wavespeed?.limits?.maxCallsPerDay > 0 && DEFAULT_PROVIDERS.wavespeed?.limits?.maxUsdPerDay > 0);
   check('I14 · dos servicios propios en el catálogo de Credits, con el mínimo de WaveSpeed como suelo', CC.CREDIT_COSTS.ai_identity_face === 4 && CC.CREDIT_COSTS.ai_identity_full === 16 && !!CC.SERVICE_LABEL.ai_identity_face && !!CC.SERVICE_LABEL.ai_identity_full);
   const src = sinComentarios(leer('functions/src/wite/index.ts'));
-  check('I15 · el cobro: reserva → motor → consumo real nunca mayor que lo reservado → o reembolso', /creditEngine\.spendCredits\(/.test(src) && /Math\.min\(spend\.amount, creditosDeUnCoste\(/.test(src)
+  /* Re-anclado (M-3, 2026-12-13): el cobro pasa por cobroDeLaReserva(spend.amount, …) = min(reservado, 2× lo real), con alerta si no cabe. */ 
+  check('I15 · el cobro: reserva → motor → consumo real nunca mayor que lo reservado → o reembolso', /creditEngine\.spendCredits\(/.test(src) && /cobroDeLaReserva\(spend\.amount, creditosDeUnCoste\(/.test(src)
     && /catch \(error\) \{\s*await devolver\(/.test(src) && /if \(result\.demo\) \{\s*\/\*[^]*?\*\/\s*await devolver\(/.test(leer('functions/src/wite/index.ts')));
   check('I16 · el adaptador solo lee del Storage de Weë y no repite el POST de la tarea', /objetoDelStorageDeWee\(url\)/.test(leer('functions/src/engine/providers/wavespeed.ts')) && /new ProviderError\(error\.message, 'wavespeed', error\.status, false\)/.test(leer('functions/src/engine/providers/wavespeed.ts')));
 }
@@ -233,7 +235,8 @@ console.log('\n── J · «Transforma tu foto» (decisión del dueño, 2026-11
   check('J7 · la foto va por el motor con image.edit, reserva antes y cobra lo real (nunca más) o devuelve',
     /capability: 'image\.edit'/.test(src) && /imageUrl: plan\.sourceUrl, \.\.\.\(plan\.referencias\.length \? \{ imageUrls: plan\.referencias \} : \{\}\)/.test(src) && /referencias: \[personaje\.referenciaVisual\]/.test(src)
     && /priceImage\(\{ capability: 'image\.edit', modelId, references: referencias, count: 1 \}/.test(src) && /precioDeImagen\(puerta\.modeloDeFoto, 2\)/.test(src)
-    && /Math\.min\(spend\.amount, creditosDeUnCoste\(/.test(src) && (src.match(/await cerrarDinero\(/g) || []).length === 2);
+    /* Re-anclado (M-3, 2026-12-13): el cobro pasa por cobroDeLaReserva(spend.amount, …) = min(reservado, 2× lo real), con alerta si no cabe. */ 
+    && /cobroDeLaReserva\(spend\.amount, reales\)/.test(src) && (src.match(/await cerrarDinero\(/g) || []).length === 2);
   check('J8 · cotizar y ejecutar distinguen la foto y la escena del vídeo', /if \(d\.tipo === 'foto' \|\| d\.tipo === 'escena'\) \{/.test(src) && /if \(d\.tipo !== 'foto' && d\.tipo !== 'escena'\) return ejecutar\(accountId, d, ctx\);/.test(src) && /ejecutarImagen\(accountId, pf\.p, d\.creditosCotizados\)/.test(src));
   const app = sinComentarios(leer('screens/TransformarIdentidadScreen.tsx'));
   check('J9 · la pantalla es la misma con `tipo`, y la foto va al compositor como publicación con foto', /route\.params\?\.tipo === 'foto'/.test(app) && /kind: esFoto \? 'post' : 'weel'/.test(app) && /type: esFoto \? 'image' : 'video'/.test(app));
