@@ -76,11 +76,12 @@ check('E1 · «mundo» y todas las secciones pedidas, ids únicos, política mar
 
 /* ── F. Cableado ── */
 const idx = leer('functions/src/motores/index.ts');
+/* Re-anclado (L2, 2026-12-13): descargar y pagina pasan ahora los hosts a los que se permite redirigir. */ 
 check('F1 · puerta cerrada = no descarga nada; sin duplicados con create; una fuente caída no tumba a las demás; topes por fuente y por día',
-  /if \(!cfg\.abierto\) return resumen;/.test(idx) && idx.indexOf('if (!cfg.abierto) return resumen;') < idx.indexOf('descargar(fuente.rss)')
+  /if \(!cfg\.abierto\) return resumen;/.test(idx) && idx.indexOf('if (!cfg.abierto) return resumen;') < idx.indexOf('descargar(fuente.rss, ')
   && /\.create\(/.test(idx) && /code === 6/.test(idx) && /resumen\.fallidas\+\+/.test(idx) && /maxPorFuenteYCorrida/.test(idx) && /maxPorSeccionYDia/.test(idx));
 check('F2 · sin IA ni APIs de pago: el motor no importa el motor de IA ni el Credit Engine; descarga solo por fetchText (https, tope de tamaño)',
-  !/from '\.\.\/(engine|credits)\/(index|router|creditEngine)'/.test(idx) && /fetchText\(url, \{ provider: 'motores' \}\)/.test(idx) && /solo https/.test(leer('functions/src/engine/http.ts')));
+  !/from '\.\.\/(engine|credits)\/(index|router|creditEngine)'/.test(idx) && /fetchText\(url, \{ provider: 'motores', hostsPermitidos: hosts \}\)/.test(idx) && /solo https/.test(leer('functions/src/engine/http.ts')));
 check('F3 · nadie puede hacerse pasar por Weë: motor, enlace y pageId son marcas que solo escribe el servidor',
   /!\('motor' in request\.resource\.data\) && !\('enlace' in request\.resource\.data\) && !\('pageId' in request\.resource\.data\)/.test(leer('firestore.rules'))
   /* + auditoría correctiva 2026-11-29 (M5): la lista gana `videoFueraDeTope`, otra marca del servidor. */
@@ -249,7 +250,7 @@ check('F4 · exportada, en el mapa de funciones y SIN desplegar', /export \{ mot
   check('M8 · la tarjeta enseña la imagen encima del titular, abre la fuente al tocarla y sin hueco si no carga',
     /enlace\?\.imagen/.test(tarjeta) && /onError=\{\(\) => setImagenRota\(true\)\}/.test(tarjeta) && tarjeta.indexOf('styles.imagen') < tarjeta.indexOf('styles.titular, {'));
   check('M9 · el servidor busca la og:image solo si el feed no trae imagen, y si falla publica sin ella',
-    /if \(!entrada\.imagen\) \{\s*try \{ entrada\.imagen = imagenDeLaPagina\(await pagina\(entrada\.url\)\); \} catch \{ entrada\.imagen = null; \}/.test(leer('functions/src/motores/index.ts')));
+    /if \(!entrada\.imagen\) \{\s*try \{ entrada\.imagen = imagenDeLaPagina\(await pagina\(entrada\.url, fuente\.dominios\)\); \} catch \{ entrada\.imagen = null; \}/.test(leer('functions/src/motores/index.ts')));
 }
 
 /* ── N. Zonas de lanzamiento en el SERVIDOR (2026-12-14): se publica solo lo que alguien va a ver ── */
