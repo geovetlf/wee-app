@@ -151,6 +151,9 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
 
   /* Lo que se escribe igual en sueco que en español o en inglés, con su porqué. */
   const IGUALES = new Map([
+    ['weelCamera.filterOriginal', 'nombre del filtro de la cámara del Weël; «Original» es también la palabra en este idioma'],
+    ['weelCamera.filterLima', '«Lima», nombre de la ciudad: no se traduce'],
+    ['weelCamera.filterVintage', 'nombre del filtro de la cámara del Weël; «Vintage» es también la palabra en este idioma'],
     ['filmmaker.presetTiktok', 'TikTok es el nombre de la plataforma'],
     ['filmmaker.presetYoutube', 'YouTube es el nombre de la plataforma'],
     ['filmmaker.presetShorts', 'YouTube Shorts es el nombre del producto de la plataforma'],
@@ -407,6 +410,24 @@ console.log('\n── J · Traducciones defectuosas ──');
 
   /* La misma frase española se dice igual en toda la app, salvo cuando el contexto pide otra cosa. */
   const DISTINTAS_A_PROPOSITO = new Set([
+    /* Cámara del Weël (2026-12): los filtros de color son NOMBRES propios de filtro (LISTA-PARA-DISENAR § 1), y «Efectos», «Ninguno», «Apagado»… son de la cámara (efectos visuales), no la palabra suelta de otras pantallas (efectos de sonido, luz natural, la hora del día). */
+    'weelCamera.filterOriginal',
+    'weelCamera.filterNatural',
+    'weelCamera.filterNight',
+    'weelCamera.filterBlackWhite',
+    'weelCamera.filterCinema',
+    'weelCamera.filterVintage',
+    'weelCamera.filterVivid',
+    'weelCamera.filterPastel',
+    'weelCamera.filterSummer',
+    'weelCamera.filterLima',
+    'weelCamera.tabFilters',
+    'weelCamera.tabRetouch',
+    'weelCamera.tabEffects',
+    'weelCamera.effectsLabel',
+    'weelCamera.effectsNone',
+    'weelCamera.retouchOff',
+    'weelCamera.filtersLabel',
     /* Weë Filmmaker, revisado por un segundo traductor (2026-10-01): la misma frase española, otro sentido. */
     /* «Subir»/«Bajar» reordenan escenas y planos (Flytta upp/ner); en Studio son la grúa de la cámara (Kran upp/ner). */
     'filmmaker.moveUp', 'filmmaker.moveDown',

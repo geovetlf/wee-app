@@ -7,7 +7,7 @@ export const weelCamera: typeof import('../es/weelCamera').weelCamera = {
   filtersLabel: 'カラーフィルター',
   filterOriginal: 'オリジナル',
   filterNatural: 'ナチュラル',
-  filterGolden: 'Weë ゴールド',
+  filterGolden: 'Weëゴールド',
   filterLima: 'リマ',
   filterNight: 'ナイト',
   filterBlackWhite: 'モノクロ',

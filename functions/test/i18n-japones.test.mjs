@@ -529,6 +529,24 @@ console.log('\n── J · Traducciones defectuosas ──');
    * en `DISTINTAS_A_PROPOSITO` con su porqué; si no, es una inconsistencia.
    */
   const DISTINTAS_A_PROPOSITO = new Set([
+    /* Cámara del Weël (2026-12): los filtros de color son NOMBRES propios de filtro (LISTA-PARA-DISENAR § 1), y «Efectos», «Ninguno», «Apagado»… son de la cámara (efectos visuales), no la palabra suelta de otras pantallas (efectos de sonido, luz natural, la hora del día). */
+    'weelCamera.filterOriginal',
+    'weelCamera.filterNatural',
+    'weelCamera.filterNight',
+    'weelCamera.filterBlackWhite',
+    'weelCamera.filterCinema',
+    'weelCamera.filterVintage',
+    'weelCamera.filterVivid',
+    'weelCamera.filterPastel',
+    'weelCamera.filterSummer',
+    'weelCamera.filterLima',
+    'weelCamera.tabFilters',
+    'weelCamera.tabRetouch',
+    'weelCamera.tabEffects',
+    'weelCamera.effectsLabel',
+    'weelCamera.effectsNone',
+    'weelCamera.retouchOff',
+    'weelCamera.filtersLabel',
     /* «Personas» como estilo de avatar es «人物»; la del Chef cuenta comensales («人数»). */
     'avatar.stylePeople',
     /* «Nuevo producto» de muestra en el calendario de un restaurante es un plato nuevo («新メニュー»); el título del formulario de Weë Biz es «商品の追加». */

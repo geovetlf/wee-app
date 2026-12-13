@@ -154,6 +154,9 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
 
   /* Lo que se escribe igual en turco que en español o en inglés, con su porqué. */
   const IGUALES = new Map([
+    ['weelCamera.filterLima', '«Lima», nombre de la ciudad: no se traduce'],
+    ['weelCamera.filterVintage', 'nombre del filtro de la cámara del Weël; «Vintage» es también la palabra en este idioma'],
+    ['weelCamera.filterPastel', 'nombre del filtro de la cámara del Weël; «Pastel» es también la palabra en este idioma'],
     ['filmmaker.presetShorts', '«YouTube Shorts» es el nombre de la plataforma, que no se traduce, y ya dice que es vídeo (con «videosu» se corta en su casilla)'],
     ['composer.kindVideo', '«Video» es la palabra turca (glosario § 10.1)'],
     ['engine.modalityVideo', '«video» es la palabra turca (glosario § 10.1)'],
@@ -440,6 +443,24 @@ console.log('\n── J · Traducciones defectuosas ──');
    * en `DISTINTAS_A_PROPOSITO` con su porqué; si no, es una inconsistencia.
    */
   const DISTINTAS_A_PROPOSITO = new Set([
+    /* Cámara del Weël (2026-12): los filtros de color son NOMBRES propios de filtro (LISTA-PARA-DISENAR § 1), y «Efectos», «Ninguno», «Apagado»… son de la cámara (efectos visuales), no la palabra suelta de otras pantallas (efectos de sonido, luz natural, la hora del día). */
+    'weelCamera.filterOriginal',
+    'weelCamera.filterNatural',
+    'weelCamera.filterNight',
+    'weelCamera.filterBlackWhite',
+    'weelCamera.filterCinema',
+    'weelCamera.filterVintage',
+    'weelCamera.filterVivid',
+    'weelCamera.filterPastel',
+    'weelCamera.filterSummer',
+    'weelCamera.filterLima',
+    'weelCamera.tabFilters',
+    'weelCamera.tabRetouch',
+    'weelCamera.tabEffects',
+    'weelCamera.effectsLabel',
+    'weelCamera.effectsNone',
+    'weelCamera.retouchOff',
+    'weelCamera.filtersLabel',
     /* «Personas» como estilo de avatar son personas; en el Chef, «Personas» es cuántos comen. */
     'avatar.stylePeople',
     /* «Subir»/«Bajar» en Filmmaker reordenan escenas y planos (Yukarı/Aşağı taşı); en Studio son la grúa de la cámara (Yükselme/Alçalma). */
