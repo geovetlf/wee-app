@@ -58,7 +58,7 @@
         "4. Verificar users == publicProfiles > 0 (el propio relleno los cuenta) y escribirlo en ops/produccion.json → cierreDeUsers.relleno { verificado, fecha, users, publicProfiles }.",
         "5. Publicar los clientes que leen publicProfiles: hosting:wee-app y la versión nativa mínima; anotarlos en cierreDeUsers.cliente { web: commit completo, nativoMinimo: x.y.z }.",
         "6. Comprobar las tres condiciones por código: ops/despliegue/cierre-users.mjs (motivosContraElCierreDeUsers), que ops/permitido.mjs aplica en despliegue.yml y el Guardian con las reglas del candidato.",
-        "7. Solo entonces publicar el cierre: ops/despliegue/reglas/users-cierre.fase2.rules compuesto sobre firestore.rules (componerFase2) y desplegado como firestore:rules."
+        "7. Solo entonces publicar el cierre: firestore.rules ya lleva ops/despliegue/reglas/users-cierre.fase2.rules en su bloque <lectura-de-users> (cierre/users-privado, 2026-12-12); se despliega como firestore:rules. Vuelta atrás: users-lectura.fase1.rules compuesto con componerFase1."
       ]
     },
     {

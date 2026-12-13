@@ -67,7 +67,8 @@ check('A7) la escritura sigue siendo UN voto por cuenta (no se reabre el doble v
   && /voteId == 'comment_' \+ request\.auth\.uid \+ '_' \+ request\.resource\.data\.commentId/.test(bloque('commentVotes')));
 check('A8) el diario de la migración (correspondencia y respaldo) no lo lee ni escribe ningún cliente',
   /match \/identityMigrations\/\{cuenta\} \{\s*allow read, write: if false;\s*match \/\{documento=\*\*\} \{\s*allow read, write: if false;/.test(R));
-check('A9) el cierre de `users` sigue en su fase vigilada (no se adelanta aquí)', crudas.includes(MARCA_INICIO) && crudas.includes(MARCA_FIN));
+/* Re-anclado el 2026-12-12 (cierre/users-privado): el cierre de `users` ya está en firestore.rules; su publicación la vigila users-fases. */
+check('A9) el cierre de `users` sigue en su bloque vigilado (marcas presentes; publicarlo exige las tres condiciones de cierreDeUsers)', crudas.includes(MARCA_INICIO) && crudas.includes(MARCA_FIN));
 
 /* ── B · Cliente ────────────────────────────────────────────────────────── */
 const PERFIL_AJENO = sinComentarios(leer('screens/UserProfileScreen.tsx'));

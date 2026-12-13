@@ -284,13 +284,14 @@ service cloud.firestore {
     // === USUARIOS ===
     //
     // ⚠ DEUDA CONOCIDA: ESTE DOCUMENTO MEZCLA LA CUENTA Y EL PERFIL.
-    // (2026-10-07: la copia pública ya existe —ver PERFILES PÚBLICOS, arriba—; el
-    // cierre de la lectura es la FASE 2, retenida hasta espejo + relleno + cliente;
-    // los campos de cuenta siguen aquí hasta la limpieza, que va con autorización.)
+    // (2026-10-07: la copia pública ya existe —ver PERFILES PÚBLICOS, arriba—.
+    // 2026-12-12: la lectura ya está CERRADA en este archivo —FASE 2, solo su
+    // dueño—, y su publicación espera espejo + relleno + cliente; los campos de
+    // cuenta siguen aquí hasta la limpieza, que va con autorización.)
     //
-    // `allow read: if true` es correcto para un perfil público —nombre, foto,
-    // bio— y es lo que el muro necesita para pintar a quien publicó, incluso
-    // sin sesión. El problema es lo que comparte documento con eso: `email`,
+    // La antigua `allow read: if true` servía para pintar a quien publicó, incluso
+    // sin sesión; eso lo hace ahora `publicProfiles`. El problema era lo que
+    // comparte documento con el perfil público: `email`,
     // `realName`, `birthDate`, `gender`, `creditsBalance` y `linkedAccountId`
     // están en el MISMO documento, y Firestore no sabe ocultar campos: quien
     // puede leer un documento lo lee entero.
@@ -321,20 +322,34 @@ service cloud.firestore {
     // cablea Identity a producción, que es justo donde el modelo canónico
     // (Account ≠ Perfil) deja de ser contrato y pasa a ser esquema.
     match /users/{userId} {
-      // LECTURA DE `users` — FASE 1: COMO EN PRODUCCIÓN (seguridad de `users`, 2026-10-07).
+      // LECTURA DE `users` — FASE 2: SOLO SU DUEÑO (cierre de users, hallazgo C1
+      // de la auditoría correctiva; en código desde el 2026-12-12).
       //
-      // El cierre de `users` (solo su dueño lo lee; los demás, `publicProfiles`)
-      // NO va en este archivo: vive en `ops/despliegue/reglas/users-cierre.fase2.rules`
-      // y sustituye EXACTAMENTE el bloque marcado de abajo. Cerrarlo antes de que
-      // el espejo esté desplegado, el relleno verificado y el cliente nuevo
+      // El bloque marcado es EXACTAMENTE `ops/despliegue/reglas/users-cierre.fase2.rules`
+      // (lo vigila functions/test/users-fases.test.mjs). La vuelta atrás —la
+      // lectura abierta de antes— es `ops/despliegue/reglas/users-lectura.fase1.rules`,
+      // compuesta con `componerFase1`. Publicar este cierre antes de que el
+      // espejo esté desplegado, el relleno verificado y el cliente nuevo
       // publicado dejaría vacíos el muro, los perfiles ajenos y el buscador; por
-      // eso `ops/permitido.mjs` (`cierreDeUsers`) no deja publicar unas reglas
-      // que cierren `users` sin esas tres condiciones escritas en
-      // `ops/produccion.json` → `cierreDeUsers`. Mientras tanto la exposición es
-      // la de hoy en producción (ruleset de c3515b3): ni mejor ni peor.
-      // <fase-1:lectura-de-users>
-      allow read: if true;
-      // </fase-1:lectura-de-users>
+      // eso `ops/permitido.mjs` (`cierreDeUsers`) no deja desplegar estas reglas
+      // sin esas tres condiciones escritas en `ops/produccion.json` → `cierreDeUsers`.
+      // <lectura-de-users>
+      // SOLO SU DUEÑO LO LEE (seguridad de `users`, FASE 2). Lo que ven los
+      // demás —con sesión o sin ella— es `publicProfiles/{id}`, la copia con
+      // lista blanca que mantiene el servidor. Aquí siguen el saldo, el país,
+      // el idioma, `linkedAccountId` y lo heredado: nada de eso es de nadie más.
+      // El dueño es la CUENTA de cualquiera de sus dos caras (el campo `uid`);
+      // un documento que aún no existe solo lo «lee» la cuenta cuyo id lleva,
+      // que es lo que hace la creación idempotente dentro de su transacción.
+      // El listado solo vale para consultas que se restringen a sus propias caras
+      // (`where('uid', '==', <la suya>)`). El servidor lee con Admin, por encima.
+      // Solo se publica cuando `ops/produccion.json` → `cierreDeUsers` cumple
+      // las tres condiciones (ops/despliegue/cierre-users.mjs).
+      allow get: if isAuthenticated() &&
+        ((resource == null && (userId == request.auth.uid || userId == ('hidi_' + request.auth.uid))) ||
+         (resource != null && esCaraDeLaCuenta(resource.data)));
+      allow list: if isAuthenticated() && esCaraDeLaCuenta(resource.data);
+      // </lectura-de-users>
 
       // Solo el dueño puede crear/actualizar su perfil
       // Permite crear perfil real (uid == auth.uid) o Perfil Weë (uid == "hidi_" + auth.uid).
