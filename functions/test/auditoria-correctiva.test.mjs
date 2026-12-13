@@ -118,9 +118,14 @@ const K = lib('social/contadores.js');
   check('A18 · la memoria de la pasada vale entre páginas: la misma cuenta no vuelve a sumar', K.contarVistas([{ uid: 'a', postIds: ['p1'] }], 20, memoria).size === 0);
   check('A19 · restar no baja de cero (los contadores heredados pueden venir descuadrados)', K.restarUno(0) === 0 && K.restarUno(5) === 4 && K.restarUno(undefined) === 0 && K.restarUno('3') === 2);
   const idx = leer('functions/src/index.ts');
-  check('A20 · las cinco funciones exportadas y en el mapa de despliegue (sin desplegar)',
+  /* Re-anclada el 2026-12-13 (opción C del dueño): las cinco salen de `no_se_despliegan` y pasan a su primer despliegue
+     declarado, `c2-contadores`, que va SOLO y antes de las reglas de main. Sigue exigiendo que estén decididas en el mapa. */
+  const gruposA20 = JSON.parse(leer('ops/despliegue/grupos.json'));
+  const c2 = (gruposA20.primeros_despliegues || []).find((g) => g.id === 'c2-contadores');
+  check('A20 · las cinco funciones exportadas y en el mapa de despliegue (primer despliegue declarado c2-contadores)',
     /export \{ alCrearComentario, alBorrarComentario, alCrearPublicacion, alBorrarPublicacion, agregarVistas \} from '\.\/social\/contadores';/.test(idx)
-    && ['alCrearComentario', 'alBorrarComentario', 'alCrearPublicacion', 'alBorrarPublicacion', 'agregarVistas'].every((f) => leer('ops/despliegue/grupos.json').includes(`"funcion": "${f}"`)));
+    && !!c2 && ['alCrearComentario', 'alBorrarComentario', 'alCrearPublicacion', 'alBorrarPublicacion', 'agregarVistas'].every((f) => c2.funciones.includes(f)
+      && !gruposA20.no_se_despliegan.some((n) => n.funcion === f)));
   const src = sinComentarios(leer('functions/src/social/contadores.ts'));
   check('A21 · los disparadores no reintentan (un increment repetido contaría dos veces) y la agregación va en una sola instancia',
     (src.match(/retry: false/g) || []).length === 4 && /schedule: 'every 1 minutes'[^}]*maxInstances: 1/.test(src));
