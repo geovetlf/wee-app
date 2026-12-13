@@ -143,7 +143,7 @@ check('32) reacciones del Wall: sin 👎 en la publicación; Fuego y Risa ACTIVA
   !/thumbs-down/.test(leer('components/PostCard.tsx')) && leer('constants/reacciones.ts').includes("EXPO_PUBLIC_REACCIONES_NUEVAS !== '0'") && /fuego:/.test(leer('components/icons/trazosDeWee.ts')) && /risa:/.test(leer('components/icons/trazosDeWee.ts'))
   && leer('components/PostCard.tsx').includes('REACCIONES_NUEVAS_EN_LA_UI ? <ReaccionesNuevas ') && leer('components/PostCard.tsx').includes('onVotar={handleVoteNueva}')
   && leer('services/voteService.ts').includes("VoteType = 'agree' | 'disagree' | 'fire' | 'laugh'") && leer('services/voteService.ts').includes("CommentVoteType = 'agree' | 'disagree'")
-  && leer('firestore.rules').includes("['agree', 'disagree', 'fire', 'laugh']") && leer('firestore.rules').includes("contadorSano('fireCount')") && leer('firestore.rules').includes("tipoDeVotoDeComentarioValido()"));
+  && leer('firestore.rules').includes("['agree', 'disagree', 'fire', 'laugh']") && /* ronda 2, A-5: Fuego y Risa ya no se escriben en el post (`contadorSano`): los suma el servidor a sus fragmentos */ leer('functions/src/social/fragmentos.ts').includes("fire: 'fireCount'") && leer('firestore.rules').includes("tipoDeVotoDeComentarioValido()"));
 
 check('33) compositor de publicación: monocromo (IconoWee, sin Ionicons de color ni chips de experiencias), UN solo Publicar (abajo), una entrada «Crear con IA» a WeeCreator',
   (() => {

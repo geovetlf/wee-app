@@ -825,6 +825,9 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
        fragmentos, fuera de la transacción del saldo; M3, el barrido de las reservas de WITE que aplica C-05 (retener y reconciliar,
        nunca devolver por temporizador). Ni cobra ni devuelve nada por su cuenta. */
     'functions/src/credits/estadisticas.ts', 'functions/src/wite/barrido.ts',
+    /* Ronda 2 de la auditoría correctiva (A-5, M-5, B-2): módulo NUEVO; los contadores del post en fragmentos, la marca del evento
+       y los reposts únicos. Sin IA ni Credits. */
+    'functions/src/social/fragmentos.ts',
   ];
   check('F1) en el código solo se tocan la puerta, el ejecutor, la composición del runtime y la identidad del material — y los archivos nominales de F1-D, del Harness, de la integración i18n da-DK, de los evals (F2-C1), de la misión fal, de la misión mundo3d, del ciclo de vida 3D, de la gobernanza del mundo 3D, de la revisión de las direcciones del Storage y del coste de lo aceptado',
     JSON.stringify(tocados) === JSON.stringify([...DEL_HARNESS, ...DE_I18N_DA, ...DE_LA_REVISION, ...DEL_CIERRE, ...DE_LOS_EVALS, ...DE_LA_MISION_FAL, ...DE_LA_MISION_MUNDO3D,

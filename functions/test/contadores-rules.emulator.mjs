@@ -1,9 +1,9 @@
 /*
  * LOS CONTADORES Y EL VÍDEO DE UNA PUBLICACIÓN, EJECUTADOS CONTRA LAS REGLAS (auditoría correctiva 2026-11-29, A2 y M5).
  *
- *   A · Nadie mueve un contador sin el voto que lo justifica: las reacciones van en la MISMA escritura (lote) que el
- *       voto de esa cuenta y exactamente lo que ese voto cambia; un voto tampoco se crea, cambia ni borra sin su
- *       contador. Un voto por cuenta. Lo mismo en los comentarios.
+ *   A · (Ronda 2, A-5.) La app escribe SOLO el voto y nunca un contador del post: el servidor suma el voto a los
+ *       fragmentos `posts/{id}/contadores`, públicos y que nadie escribe desde la app. Un voto por cuenta, y no se abre
+ *       uno nuevo si ya está el heredado de la cara Weë (B-1). En los comentarios sigue el cuadre voto + contador.
  *   B · `views`, `likes`, `comments`, `shares` y `reposts` ya no los escribe la app (son del servidor); nacen a cero; el
  *       autor no los toca. Las vistas van por lotes a `postViewBatches`.
  *   C · El vídeo de una publicación (Weël incluido) es del Storage de Weë; `isWeel` solo con vídeo; `videoFueraDeTope`
@@ -107,46 +107,61 @@ await sembrar('/posts/p1', POST());
 await sembrar('/posts/p2', POST());
 
 // ═══════════════════════════════════════════════════════════════════════════
-console.log('── A · Las reacciones van con el voto de la cuenta, y solo con él ──');
+console.log('── A · El voto es lo único que escribe la app; el contador lo mueve el servidor (ronda 2, A-5) ──');
 // ═══════════════════════════════════════════════════════════════════════════
-await espera('EL AGUJERO: sin voto, Ana ya no suma un Fuego a la publicación de Beto', 'DENIEGA', suelta(A, sumarEn('/posts/p1', { fireCount: 1 })));
+await espera('EL AGUJERO: sin voto, Ana no suma un Fuego a la publicación de Beto', 'DENIEGA', suelta(A, sumarEn('/posts/p1', { fireCount: 1 })));
 await espera('ni resta un acuerdo (hundir a un rival)', 'DENIEGA', suelta(A, sumarEn('/posts/p1', { agreementCount: -1 })));
-await espera('el voto sin su contador tampoco entra (crear sin sumar y borrar restando hundía el contador)', 'DENIEGA', suelta(A, crearEn(`/votes/${A}_p1`, voto(A, 'p1', 'fire'))));
-await espera('CONTROL: el voto y su Fuego en el mismo lote, como voteService.vote', 'PERMITE',
-  lote(A, [crearEn(`/votes/${A}_p1`, voto(A, 'p1', 'fire')), sumarEn('/posts/p1', { fireCount: 1 })]));
-check('y la publicación cuenta exactamente 1', (await leerDoc('/posts/p1'))?.fireCount === 1);
-await espera('con el voto ya puesto, otro +1 suelto no entra', 'DENIEGA', suelta(A, sumarEn('/posts/p1', { fireCount: 1 })));
-await espera('ni un lote que «vuelve a crear» su voto (un voto por cuenta)', 'DENIEGA',
-  lote(A, [crearEn(`/votes/${A}_p1`, voto(A, 'p1', 'fire')), sumarEn('/posts/p1', { fireCount: 1 })]));
-await espera('ni que el lote sume a OTRO contador que el del voto', 'DENIEGA',
-  lote(B, [crearEn(`/votes/${B}_p1`, voto(B, 'p1', 'laugh')), sumarEn('/posts/p1', { fireCount: 1 })]));
-await espera('ni que sume dos', 'DENIEGA',
-  lote(B, [crearEn(`/votes/${B}_p1`, voto(B, 'p1', 'laugh')), sumarEn('/posts/p1', { laughCount: 2 })]));
-await espera('ni que use el voto de OTRA cuenta para justificar su suma (Beto con el voto de Ana)', 'DENIEGA', suelta(B, sumarEn('/posts/p1', { fireCount: 1 })));
-await espera('CONTROL: cambiar Fuego por Risa mueve los dos contadores con el voto', 'PERMITE',
-  lote(A, [cambiarEn(`/votes/${A}_p1`, { type: 'laugh' }), sumarEn('/posts/p1', { fireCount: -1, laughCount: 1 })]));
-await espera('cambiar el voto sin mover los contadores no entra', 'DENIEGA', suelta(A, cambiarEn(`/votes/${A}_p1`, { type: 'agree' })));
-await espera('ni moviendo solo uno', 'DENIEGA',
-  lote(A, [cambiarEn(`/votes/${A}_p1`, { type: 'agree' }), sumarEn('/posts/p1', { agreementCount: 1 })]));
-await espera('borrar el voto sin restar no entra', 'DENIEGA', pedir('DELETE', `/votes/${A}_p1`, A));
-await espera('CONTROL: borrarlo restando su Risa, como removeVote', 'PERMITE',
-  lote(A, [borrarEn(`/votes/${A}_p1`), sumarEn('/posts/p1', { laughCount: -1 })]));
-const tras = await leerDoc('/posts/p1');
-check('y los contadores vuelven a cero', tras?.fireCount === 0 && tras?.laughCount === 0 && tras?.agreementCount === 0, JSON.stringify(tras));
-await espera('CONTROL: el autor reacciona en su propia publicación (su voto y su contador, por el camino de las reacciones)', 'PERMITE',
+await espera('CONTROL: votar es escribir solo el voto, como voteService.vote', 'PERMITE', suelta(A, crearEn(`/votes/${A}_p1`, voto(A, 'p1', 'fire'))));
+check('y la publicación NO se toca (el contador va a sus fragmentos, por el servidor)', (await leerDoc('/posts/p1'))?.fireCount === 0);
+await espera('A-5: el lote viejo voto + increment sobre el post ya no entra (el post no recibe una escritura por voto)', 'DENIEGA',
   lote(B, [crearEn(`/votes/${B}_p1`, voto(B, 'p1', 'fire')), sumarEn('/posts/p1', { fireCount: 1 })]));
+await espera('ni con el voto ya puesto, otro +1 suelto', 'DENIEGA', suelta(A, sumarEn('/posts/p1', { fireCount: 1 })));
+await espera('un voto por cuenta: no se «vuelve a crear»', 'DENIEGA', suelta(A, crearEn(`/votes/${A}_p1`, voto(A, 'p1', 'fire'))));
+await espera('ni a nombre de otra cuenta', 'DENIEGA', suelta(A, crearEn(`/votes/${B}_p2`, voto(B, 'p2', 'fire'))));
+await espera('ni con otro id que el de la cuenta y la publicación', 'DENIEGA', suelta(A, crearEn(`/votes/${A}_p1_bis`, voto(A, 'p1', 'fire'))));
+await espera('ni con un tipo que no existe', 'DENIEGA', suelta(B, crearEn(`/votes/${B}_p2`, voto(B, 'p2', 'love'))));
+await espera('ni con campos de más (un voto lleva lo justo)', 'DENIEGA', suelta(B, crearEn(`/votes/${B}_p2`, { ...voto(B, 'p2', 'fire'), peso: 100 })));
+await espera('CONTROL: cambiar Fuego por Risa es cambiar solo el tipo', 'PERMITE', suelta(A, cambiarEn(`/votes/${A}_p1`, { type: 'laugh' })));
+await espera('pero no mudar el voto a otra publicación', 'DENIEGA', suelta(A, cambiarEn(`/votes/${A}_p1`, { postId: 'p2' })));
+await espera('ni cambiar el voto de otra cuenta', 'DENIEGA', suelta(B, cambiarEn(`/votes/${A}_p1`, { type: 'agree' })));
+await espera('ni borrarlo', 'DENIEGA', pedir('DELETE', `/votes/${A}_p1`, B));
+await espera('CONTROL: quitar su voto es borrarlo, como removeVote', 'PERMITE', pedir('DELETE', `/votes/${A}_p1`, A));
+const tras = await leerDoc('/posts/p1');
+check('y los contadores del post siguen como estaban', tras?.fireCount === 0 && tras?.laughCount === 0 && tras?.agreementCount === 0, JSON.stringify(tras));
+await espera('CONTROL: el autor reacciona en su propia publicación', 'PERMITE', suelta(B, crearEn(`/votes/${B}_p1`, voto(B, 'p1', 'fire'))));
 await sembrar(`/votes/${WA}_p2`, voto(WA, 'p2', 'agree'));
-await sembrar('/posts/p2', POST({ agreementCount: 1 }));
-await espera('un voto heredado de la cara Weë se retira restando su acuerdo', 'PERMITE',
-  lote(A, [borrarEn(`/votes/${WA}_p2`), sumarEn('/posts/p2', { agreementCount: -1 })]));
+await espera('B-1: con el voto heredado de la cara Weë, la cuenta NO abre un segundo voto (antes contaba dos veces)', 'DENIEGA', suelta(A, crearEn(`/votes/${A}_p2`, voto(A, 'p2', 'fire'))));
+await espera('CONTROL: el heredado se cambia', 'PERMITE', suelta(A, cambiarEn(`/votes/${WA}_p2`, { type: 'fire' })));
+await espera('CONTROL: y se retira', 'PERMITE', pedir('DELETE', `/votes/${WA}_p2`, A));
+await espera('CONTROL: retirado, ya vota con el id de la cuenta', 'PERMITE', suelta(A, crearEn(`/votes/${A}_p2`, voto(A, 'p2', 'fire'))));
 await sembrar(`/votes/${A}_px`, voto(A, 'noExiste', 'fire'));
-await espera('y el voto de una publicación que ya no existe se borra sin más (limpieza)', 'PERMITE', pedir('DELETE', `/votes/${A}_px`, A));
+await espera('el voto de una publicación que ya no existe se borra sin más (limpieza)', 'PERMITE', pedir('DELETE', `/votes/${A}_px`, A));
 await espera('un voto en una publicación que no existe no se crea', 'DENIEGA', suelta(A, crearEn(`/votes/${A}_nada`, voto(A, 'nada', 'fire'))));
+
+/* Los fragmentos: públicos y solo del servidor. Las marcas y el registro de reposts, solo del servidor. */
+await sembrar('/posts/p1/contadores/0', { fireCount: 3, comments: 2 });
+await espera('CONTROL: cualquiera lee los fragmentos de una publicación (son números, como el post)', 'PERMITE', pedir('GET', '/posts/p1/contadores', A));
+await espera('y sin sesión también (la página pública)', 'PERMITE', (async () => (await fetch(base + '/posts/p1/contadores/0', { headers: { 'Content-Type': 'application/json' } })).status)());
+await espera('pero nadie los escribe desde la app', 'DENIEGA', suelta(A, sumarEn('/posts/p1/contadores/0', { fireCount: 1 })));
+await espera('ni crea uno', 'DENIEGA', suelta(A, crearEn('/posts/p1/contadores/7', { fireCount: 1000 })));
+await espera('ni el autor de la publicación', 'DENIEGA', suelta(B, cambiarEn('/posts/p1/contadores/0', { fireCount: 1000 })));
+await sembrar('/contadoresAplicados/ev1', { postId: 'p1', origen: 'voto' });
+await sembrar(`/repostsUnicos/${A}_p1`, { originalPostId: 'p1', caras: { [A]: 'r1' } });
+await espera('las marcas de evento no se leen', 'DENIEGA', pedir('GET', '/contadoresAplicados/ev1', A));
+await espera('ni se escriben (así nadie impide que se cuente un evento)', 'DENIEGA', suelta(A, crearEn('/contadoresAplicados/ev2', { postId: 'p1' })));
+await espera('el registro de reposts no se lee (lleva la cuenta de cada cara)', 'DENIEGA', pedir('GET', `/repostsUnicos/${A}_p1`, A));
+await espera('ni se escribe', 'DENIEGA', suelta(A, cambiarEn(`/repostsUnicos/${A}_p1`, { caras: {} })));
 
 // Comentarios
 await sembrar('/comments/c1', { postId: 'p1', userId: B, content: 'hola', likes: 0, agreementCount: 0, disagreementCount: 0, createdAt: ahora });
 await espera('comentarios: sin voto no se suma un acuerdo', 'DENIEGA', suelta(A, sumarEn('/comments/c1', { agreementCount: 1 })));
 await espera('ni el voto entra sin su contador', 'DENIEGA', suelta(A, crearEn(`/commentVotes/comment_${A}_c1`, { userId: A, commentId: 'c1', type: 'agree', createdAt: ahora })));
+await sembrar(`/commentVotes/comment_${WA}_c1`, { userId: WA, commentId: 'c1', type: 'agree', createdAt: ahora });
+await sembrar('/comments/c1', { postId: 'p1', userId: B, content: 'hola', likes: 0, agreementCount: 1, disagreementCount: 0, createdAt: ahora });
+await espera('B-1: con el voto heredado del comentario, la cuenta no abre un segundo (aunque mueva su contador)', 'DENIEGA',
+  lote(A, [crearEn(`/commentVotes/comment_${A}_c1`, { userId: A, commentId: 'c1', type: 'agree', createdAt: ahora }), sumarEn('/comments/c1', { agreementCount: 1 })]));
+await espera('CONTROL: el heredado se retira restando su acuerdo', 'PERMITE',
+  lote(A, [borrarEn(`/commentVotes/comment_${WA}_c1`), sumarEn('/comments/c1', { agreementCount: -1 })]));
 await espera('CONTROL: el voto del comentario y su contador en el mismo lote, como voteOnComment', 'PERMITE',
   lote(A, [crearEn(`/commentVotes/comment_${A}_c1`, { userId: A, commentId: 'c1', type: 'agree', createdAt: ahora }), sumarEn('/comments/c1', { agreementCount: 1 })]));
 await espera('CONTROL: y cambiarlo moviendo los dos', 'PERMITE',
@@ -180,7 +195,8 @@ await espera('CONTROL: la app manda un lote de vistas suyo, con la hora del serv
 await espera('pero no a nombre de otra cuenta', 'DENIEGA', suelta(A, loteDeVistas(B, ['p1'], {}, `${A}_1`)));
 await espera('ni con ids repetidos (inflar con el mismo post)', 'DENIEGA', suelta(A, loteDeVistas(A, ['p1', 'p1'], {}, `${A}_1`)));
 await espera('ni vacío', 'DENIEGA', suelta(A, loteDeVistas(A, [], {}, `${A}_1`)));
-await espera('ni con más de 50', 'DENIEGA', suelta(A, loteDeVistas(A, Array.from({ length: 51 }, (_, i) => `p${i}`), {}, `${A}_1`)));
+await espera('ni con más de 100 (cierre de M-1: lotes más grandes, uno por minuto)', 'DENIEGA', suelta(A, loteDeVistas(A, Array.from({ length: 101 }, (_, i) => `p${i}`), {}, `${A}_1`)));
+await espera('CONTROL: con 100 sí', 'PERMITE', suelta(A, loteDeVistas(A, Array.from({ length: 100 }, (_, i) => `p${i}`), {}, `${A}_5`)));
 await espera('ni con campos de más', 'DENIEGA', suelta(A, loteDeVistas(A, ['p1'], { veces: 100 }, `${A}_1`)));
 await espera('ni con una fecha que no es la del servidor', 'DENIEGA', suelta(A, crearEn(`/postViewBatches/${A}_1`, { uid: A, postIds: ['p1'], createdAt: ahora })));
 await espera('ronda 2: ni con un id al azar (así una cuenta llenaba la cola)', 'DENIEGA', suelta(A, loteDeVistas(A, ['p1'], {}, 'lAzar123')));

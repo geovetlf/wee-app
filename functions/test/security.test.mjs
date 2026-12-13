@@ -218,9 +218,14 @@ console.log('\n── Fronteras de autorización ──');
     && /\) in \[1, -1\]/.test(reglas)
     /* Re-anclado (auditoría correctiva 2026-11-29, A2): de 14 usos a 8. `views`, `likes`, `comments`, `shares` y `reposts` ya no
        los mueve la app (los escribe el servidor), y las cuatro reacciones de un post y las dos de un comentario, además de ir de
-       uno en uno, tienen que cuadrar con el voto de esa cuenta en la misma escritura. */
-    && (reglas.match(/contadorSano\('/g) || []).length >= 8
-    && /reaccionesCuadranConMiVoto\(postId\)/.test(reglas) && /votosDeComentarioCuadran\(commentId\)/.test(reglas));
+       uno en uno, tienen que cuadrar con el voto de esa cuenta en la misma escritura.
+       Re-anclado otra vez (ronda 2 de la auditoría correctiva, A-5): de 8 a 4. Las cuatro reacciones de un post salen del
+       documento: la app ya no las escribe ni con su voto (el servidor suma el voto a `posts/{id}/contadores`, que nadie escribe
+       desde la app), así que su camino y su cuadre se retiran. Los dos de un comentario siguen de uno en uno y cuadrando. */
+    && (reglas.match(/contadorSano\('/g) || []).length >= 4
+    && !/reaccionesCuadranConMiVoto/.test(reglas)
+    && /match \/contadores\/\{fragmento\} \{\s*allow read: if true;\s*allow write: if false;/.test(reglas)
+    && /votosDeComentarioCuadran\(commentId\)/.test(reglas));
 
   check('el perfil de otra persona ya no admite que le muevan los seguidores',
     !/hasOnly\(\['followers', 'following'\]\)/.test(reglas),

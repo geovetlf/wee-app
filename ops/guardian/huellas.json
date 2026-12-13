@@ -7050,7 +7050,6 @@
         "77cd391a6c20",
         "785554f2afb0",
         "78b4d7c9daae",
-        "7d24e35fd867",
         "7e42e31d9b77",
         "8014934691bc",
         "81ec442d0933",
@@ -7083,6 +7082,7 @@
         "e359a1f9e94e",
         "e7d7cf79a2a7",
         "f4b10f5d2111",
+        "f5feba0539e9",
         "f79a769facab",
         "fe3772fda560"
       ]
@@ -7681,6 +7681,12 @@
       "motivo": "Dueño 2026-11-29: cabezal A con ËContacts/ẄContacts",
       "quitado": [
         "moderation: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 51d6569528e9"
+      ]
+    },
+    {
+      "motivo": "Ronda 2 de la auditoría correctiva (A-5), encargo del dueño de cerrar A-5/M-1/M-5/B-1/B-2/B-3: en security, «los contadores solo se mueven de uno en uno» pasa de >=8 usos de contadorSano a >=4 porque las cuatro reacciones del post salen del documento (la app ya no las escribe ni con su voto; el servidor las suma a posts/{id}/contadores) y se retira reaccionesCuadranConMiVoto; la comprobación exige ahora que los fragmentos sean de solo lectura para la app y que el cuadre de comentarios siga.",
+      "quitado": [
+        "security: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 7d24e35fd867"
       ]
     }
   ]

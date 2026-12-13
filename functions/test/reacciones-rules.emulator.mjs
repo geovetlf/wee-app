@@ -115,10 +115,10 @@ await sembrar('/posts/p7', { userId: B, content: 'hola', isPrivate: false, disag
 await sembrar('/comments/c1', { postId: 'p1', userId: B, content: 'hola', agreementCount: 0, disagreementCount: 0, createdAt: ahora });
 
 console.log('── Votos de publicaciones ──');
-await espera('1) Ana reacciona con Fuego en su documento {cuenta}_{publicación}', 'PERMITE', lote(A, [crearEn(`/votes/${A}_p1`, voto(A, 'p1', 'fire')), sumarEn('/posts/p1', { fireCount: 1 })]));
-await espera('2) y puede cambiarla por Risa', 'PERMITE', lote(A, [cambiarEn(`/votes/${A}_p1`, { type: 'laugh' }), sumarEn('/posts/p1', { fireCount: -1, laughCount: 1 })]));
-await espera('3) y por «de acuerdo» (agree sigue válido)', 'PERMITE', lote(A, [cambiarEn(`/votes/${A}_p1`, { type: 'agree' }), sumarEn('/posts/p1', { laughCount: -1, agreementCount: 1 })]));
-await espera('4) Beto reacciona con Risa en la publicación 2', 'PERMITE', lote(B, [crearEn(`/votes/${B}_p2`, voto(B, 'p2', 'laugh')), sumarEn('/posts/p2', { laughCount: 1 })]));
+await espera('1) Ana reacciona con Fuego en su documento {cuenta}_{publicación}', 'PERMITE', crear(`/votes/${A}_p1`, A, voto(A, 'p1', 'fire')));
+await espera('2) y puede cambiarla por Risa', 'PERMITE', lote(A, [cambiarEn(`/votes/${A}_p1`, { type: 'laugh' })]));
+await espera('3) y por «de acuerdo» (agree sigue válido)', 'PERMITE', lote(A, [cambiarEn(`/votes/${A}_p1`, { type: 'agree' })]));
+await espera('4) Beto reacciona con Risa en la publicación 2', 'PERMITE', crear(`/votes/${B}_p2`, B, voto(B, 'p2', 'laugh')));
 await espera('5) un tipo que no está en la lista cerrada se rechaza', 'DENIEGA', crear(`/votes/${A}_p3`, A, voto(A, 'p3', 'love')));
 await espera('6) también al cambiar un voto por un tipo inválido', 'DENIEGA', escribir(`/votes/${A}_p1`, A, { type: 'love' }));
 await espera('7) Beto no escribe en el voto de Ana', 'DENIEGA', escribir(`/votes/${A}_p1`, B, { type: 'fire' }));
@@ -127,14 +127,16 @@ await espera('9) ni borra el voto de Ana', 'DENIEGA', pedir('DELETE', `/votes/${
 await espera('10) doble voto: otro documento para la misma publicación se rechaza', 'DENIEGA', crear('/votes/otroVotoDeAna', A, voto(A, 'p1', 'fire')));
 await espera('11) un id que dice otra publicación se rechaza', 'DENIEGA', crear(`/votes/${A}_p5`, A, voto(A, 'p6', 'laugh')));
 await sembrar(`/votes/${WA}_p7`, voto(WA, 'p7', 'disagree'));
-await espera('12) un 👎 ya guardado (cara Weë, dato heredado) lo sigue cambiando su dueña', 'PERMITE', lote(A, [cambiarEn(`/votes/${WA}_p7`, { type: 'fire' }), sumarEn('/posts/p7', { disagreementCount: -1, fireCount: 1 })]));
+await espera('12) un 👎 ya guardado (cara Weë, dato heredado) lo sigue cambiando su dueña', 'PERMITE', lote(A, [cambiarEn(`/votes/${WA}_p7`, { type: 'fire' })]));
 await sembrar(`/votes/${B}_p8`, voto(B, 'p8', 'disagree'));
 await espera('13) y el 👎 guardado se puede borrar por su dueño', 'PERMITE', pedir('DELETE', `/votes/${B}_p8`, { uid: B }));
-await espera('14) agree antiguo sigue funcionando al crear', 'PERMITE', lote(B, [crearEn(`/votes/${B}_p9`, voto(B, 'p9', 'agree')), sumarEn('/posts/p9', { agreementCount: 1 })]));
-await espera('15) disagree antiguo sigue funcionando al crear', 'PERMITE', lote(B, [crearEn(`/votes/${B}_p10`, voto(B, 'p10', 'disagree')), sumarEn('/posts/p10', { disagreementCount: 1 })]));
+await espera('14) agree antiguo sigue funcionando al crear', 'PERMITE', crear(`/votes/${B}_p9`, B, voto(B, 'p9', 'agree')));
+await espera('15) disagree antiguo sigue funcionando al crear', 'PERMITE', crear(`/votes/${B}_p10`, B, voto(B, 'p10', 'disagree')));
 
 console.log('\n── Contadores de la publicación ──');
-/* Re-anclado (auditoría correctiva 2026-11-29, A2): un contador suelto, sin el voto que lo justifica, ya no entra; con su voto, en 1–4 y 12–15. */
+/* Re-anclado (auditoría correctiva 2026-11-29, A2): un contador suelto, sin el voto que lo justifica, ya no entra.
+   Re-anclado otra vez (ronda 2, A-5): ahora NINGÚN contador del post lo escribe la app, ni con su voto: votar es escribir solo el
+   voto (1–4 y 12–15) y el servidor lo suma a los fragmentos `posts/{id}/contadores`. */
 await espera('16) sin voto, Ana ya no suma un Fuego suelto al contador', 'DENIEGA', escribir('/posts/p1', A, { fireCount: 1 }));
 await espera('17) ni una Risa', 'DENIEGA', escribir('/posts/p1', A, { laughCount: 1 }));
 await espera('18) ni mueve dos contadores sin cambiar su voto', 'DENIEGA', escribir('/posts/p1', A, { agreementCount: 0, fireCount: 1 }));
@@ -142,6 +144,7 @@ await espera('19) un salto de varios a la vez se rechaza', 'DENIEGA', escribir('
 await espera('20) un contador negativo se rechaza', 'DENIEGA', escribir('/posts/p1', A, { laughCount: -1 }));
 await espera('21) un contador que no existe se rechaza', 'DENIEGA', escribir('/posts/p1', A, { heartCount: 1 }));
 await espera('22) no se mezcla con el contenido', 'DENIEGA', escribir('/posts/p1', A, { fireCount: 2, content: 'hackeado' }));
+await espera(num('A-5: ni con su voto en el mismo lote (el lote viejo de voteService ya no entra)'), 'DENIEGA', lote(B, [crearEn(`/votes/${B}_p1`, voto(B, 'p1', 'fire')), sumarEn('/posts/p1', { fireCount: 1 })]));
 
 console.log('\n── Votos de comentarios: no cambian ──');
 await espera('23) un voto de comentario «agree» sigue válido', 'PERMITE', lote(A, [crearEn(`/commentVotes/comment_${A}_c1`, { userId: A, commentId: 'c1', type: 'agree', createdAt: ahora }), sumarEn('/comments/c1', { agreementCount: 1 })]));
