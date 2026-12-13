@@ -40,6 +40,8 @@ const RAIZ = path.resolve(here, '../..');
 const require = createRequire(import.meta.url);
 const admin = require('firebase-admin');
 const { createCreditEngine, COLECCION_SALDO } = require('../lib/credits/creditEngine.js');
+/* Ronda 2, C-1 (2026-11-29): las estadísticas ya no van en la transacción; aquí no corre el disparador, así que se aplica su cuerpo a mano. */
+const EST = require('../lib/credits/estadisticas.js');
 admin.initializeApp({ projectId: PROY });
 const db = admin.firestore();
 const S = await import(pathToFileURL(path.join(RAIZ, 'scripts/saldo-privado.mjs')).href);
@@ -192,7 +194,10 @@ await vaciar();
   await S.migrar(db, admin, { ejecutar: true, tam: TAM });
   /* En contrato el motor deja de escribir el perfil: gasta y el perfil se queda atrás. */
   const contrato = motor('contrato');
-  await contrato.spendCredits({ userId: 'u05', service: 'ai_text', amount: 1, requestId: 'contrato_k1', source: 'test' });
+  const gastoEnContrato = await contrato.spendCredits({ userId: 'u05', service: 'ai_text', amount: 1, requestId: 'contrato_k1', source: 'test' });
+  /* Lo que haría el disparador `estadisticasDeCredits` con ese movimiento (el circulante baja 1, como antes dentro de la transacción). */
+  await EST.aplicarEstadisticaDelMovimiento(db, db.collection('creditTransactions').doc(gastoEnContrato.transactionId),
+    { increment: (n) => admin.firestore.FieldValue.increment(n), now: () => admin.firestore.Timestamp.now() });
   await db.doc(`${COLECCION_SALDO}/u07`).delete(); // una cuenta que llega a P6 sin documento privado
   const c0 = await S.contraer(db, admin, { tam: TAM });
   check('B12) contraer en simulación: no toca ningún perfil', c0.simulacion && (await leer('users/doc_u05')).creditsBalance === 51);

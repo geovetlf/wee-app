@@ -17,12 +17,23 @@
  * Es una PRUEBA (PASA/FALLA), no una medición de rendimiento: no hay percentiles ni umbrales de tiempo.
  * N = ESTADISTICAS_N (40 por defecto).
  */
-import { alta, creditEngine, db, decir, FieldValue, lib, medidor, nuevaCuenta, RUN } from '../../scripts/carga/_entorno.mjs';
+import { alta, db, decir, FieldValue, lib, medidor, nuevaCuenta, RUN, Timestamp } from '../../scripts/carga/_entorno.mjs';
 
 const EST = lib('credits/estadisticas.js');
+const { createCreditEngine, COLECCION_SALDO } = lib('credits/creditEngine.js');
+/*
+ * El motor en fase `contrato` y con el saldo privado (`creditAccounts/{cuenta}`) ya creado: la transacción del gasto lee y
+ * escribe SOLO documentos de esa cuenta. Así lo que se mide es lo que C-1 cambia —que no quede ningún documento compartido
+ * dentro de la transacción—. En las fases `sombra`/`espejo` el gasto consulta además `users where uid ==`, y el emulador
+ * bloquea esa consulta por rango (no por documento, como Firestore de verdad): las transacciones de cuentas distintas se
+ * abortarían entre sí por el emulador, no por Weë.
+ */
+const creditEngine = createCreditEngine({
+  db: () => db, increment: (n) => FieldValue.increment(n), now: () => Timestamp.now(), welcomeCredits: 0, loadCosts: async () => {}, faseSaldo: 'contrato',
+});
 const N = Number(process.env.ESTADISTICAS_N || 40);
 const resultados = [];
-const check = (id, nombre, ok, evid) => { resultados.push({ id, ok }); decir(`${ok ? 'PASA ' : 'FALLA'} [${id}] ${nombre}${evid !== undefined ? '  ← ' + JSON.stringify(evid) : ''}`); };
+const check = (id, nombre, ok, evid) => { resultados.push({ id, ok }); decir(`${ok ? '✔ PASA ' : '✘ FALLA'} [${id}] ${nombre}${evid !== undefined ? '  ← ' + JSON.stringify(evid) : ''}`); };
 
 decir(`Estadísticas de Credits en fragmentos · ejecución ${RUN} · N=${N}`);
 
@@ -31,7 +42,11 @@ await db.collection('creditStats').doc('global').set({ totalSpent: 1000, transac
 const antes = await EST.leerContador(db, 'global');
 
 const cuentas = [];
-for (let i = 0; i < N; i++) cuentas.push(await alta(nuevaCuenta(), 100));
+for (let i = 0; i < N; i++) {
+  const u = await alta(nuevaCuenta(), 100);
+  await db.collection(COLECCION_SALDO).doc(u).set({ uid: u, creditsBalance: 100, creditsLifetimeEarned: 100, creditsLifetimeSpent: 0 });
+  cuentas.push(u);
+}
 
 /* E1 */
 medidor.reiniciar();
