@@ -14,7 +14,8 @@
  * Qué NO hace: no toca `users`, no mueve campos. Idempotente: lo que ya coincide no se escribe; una segunda
  * pasada escribe 0. Errores pasajeros: reintento acotado; permanentes: sin bucle, y el resultado es FAILED. Al final
  * VERIFICA (`verificarRelleno`): users con uid > 0, recuentos iguales, cada perfil con su copia y cero huérfanas; si
- * no, FAILED y exit 1 (nunca OK por defecto). Es lo que se copia a `cierreDeUsers.relleno`.
+ * no, FAILED y exit 1 (nunca OK por defecto). Es lo que se copia a `cierreDeUsers.relleno`. Los perfiles de cuentas
+ * DESACTIVADAS no tienen cara pública (paso 1 del cierre de users): no cuentan en «users» ni tienen copia.
  *
  * Uso (desde la raíz, con credenciales de gcloud o GOOGLE_APPLICATION_CREDENTIALS):
  *   node scripts/rellenar-perfiles-publicos.mjs                          → DRY-RUN: cuenta, sin escribir
@@ -52,7 +53,7 @@ const leerTodo = async () => {
 const { usuarios, publicos } = await leerTodo();
 const plan = planDeRelleno(usuarios, publicos);
 /* Solo recuentos: ni ids ni valores salen por pantalla. */
-console.log(`${usuarios.length} perfiles · ${plan.ids.length} copias que escribir · ${plan.sinUid} sin uid (se omiten) · ${plan.huerfanos} huérfanas (copia sin perfil: se borran)`);
+console.log(`${usuarios.length} perfiles · ${plan.ids.length} copias que escribir · ${plan.sinUid} sin uid (se omiten) · ${plan.desactivadas} de cuentas desactivadas (sin cara pública) · ${plan.huerfanos} huérfanas (copia sin perfil: se borran)`);
 
 if (!EJECUTAR) {
   console.log('\nDRY-RUN: no se ha escrito nada. Para ejecutar: --ejecutar --confirmo-autorizacion (con autorización explícita).');
@@ -66,7 +67,7 @@ if (!EJECUTAR) {
   const despues = await leerTodo();
   const v = verificarRelleno(despues.usuarios, despues.publicos);
   const ok = v.ok && cuenta.fallida === 0;
-  console.log(`VERIFICACIÓN: ${v.conUid} perfiles con uid · ${v.publicos} copias públicas · ${v.desfasadas} desfasadas · ${v.huerfanos} huérfanas → ${ok ? 'OK' : 'FAILED'}`);
+  console.log(`VERIFICACIÓN: ${v.conUid} perfiles con uid y cara pública · ${v.publicos} copias públicas · ${v.desfasadas} desfasadas · ${v.huerfanos} huérfanas → ${ok ? 'OK' : 'FAILED'}`);
   if (!ok) {
     for (const m of v.motivos) console.log(`  ✘ ${m}`);
     if (cuenta.fallida) console.log(`  ✘ ${cuenta.fallida} sincronizaciones fallidas`);

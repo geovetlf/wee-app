@@ -40,7 +40,13 @@ check('3) un campo nuevo NO se publica por defecto (lista blanca)', !('campoNuev
 check('4) la lista blanca no contiene ningún campo privado', PRIVADOS.every((k) => !CAMPOS_PUBLICOS_DEL_PERFIL.includes(k)));
 check('5) sin uid o sin documento → sin copia', proyectarPerfilPublico({ displayName: 'x' }) === null && proyectarPerfilPublico(null) === null);
 check('6) la colección es publicProfiles', COLECCION_PERFILES_PUBLICOS === 'publicProfiles');
+/* Cierre de users, paso 1 (PLAN-CIERRE-USERS.md): una cuenta desactivada no tiene cara pública, así la copia no tiene
+   que publicar `cuentaEstado` y el buscador y el perfil ajeno dejan de enseñarla cuando ya no pueden caer a `users`. */
+check('6b) cuenta desactivada → sin copia pública (y `cuentaEstado` nunca entra en la lista blanca)',
+  proyectarPerfilPublico({ ...completo, cuentaEstado: 'desactivada', borrarEn: 1 }) === null && !CAMPOS_PUBLICOS_DEL_PERFIL.includes('cuentaEstado')
+  && proyectarPerfilPublico({ ...completo, cuentaEstado: 'activa' })?.uid === 'hidi_abc');
 
+/* Re-anclado el 2026-12-12 (cierre/users-privado, hallazgo C1): firestore.rules pasa a ser la fase 2 y la fase 1 es la vuelta atrás. */
 const reglasFase1 = leer('firestore.rules');
 const reglas = componerFase2(reglasFase1, leer(RUTA_FASE_2));
 const inicio1 = reglasFase1.indexOf('match /users/{userId} {');
@@ -165,6 +171,20 @@ const relleno = leer('scripts/rellenar-perfiles-publicos.mjs');
 check('26) el relleno usa la sincronización del espejo (con reintento acotado) y la comparación canónica (sin set() ciego ni JSON.stringify) y verifica al final',
   /sincronizarConReintento\(db, id\)/.test(relleno) && /planDeRelleno\(/.test(relleno) && !/lote\.set\(|\.batch\(|JSON\.stringify\(/.test(relleno)
   && /VERIFICACIÓN/.test(relleno) && /verificarRelleno\(/.test(relleno) && /'FAILED'/.test(relleno) && !/pendiente\.ids\.length === 0/.test(relleno));
+
+{
+  /* Paso 1 del cierre: al desactivarse, el espejo BORRA la copia; al volver, la recrea. */
+  const db = dbDeMentira({ 'users/abc': { uid: 'abc', displayName: 'Ana', cuentaEstado: 'desactivada' }, 'publicProfiles/abc': { uid: 'abc', displayName: 'Ana' } });
+  await PP.alEscribirPerfil(evento('abc', { uid: 'abc', displayName: 'Ana' }, { uid: 'abc', displayName: 'Ana', cuentaEstado: 'desactivada' }), db);
+  const borrada = !db.docs.has('publicProfiles/abc');
+  db.docs.set('users/abc', { uid: 'abc', displayName: 'Ana' });
+  await PP.alEscribirPerfil(evento('abc', { uid: 'abc', displayName: 'Ana', cuentaEstado: 'desactivada' }, { uid: 'abc', displayName: 'Ana' }), db);
+  check('26b) desactivar la cuenta borra su copia pública y volver la recrea', borrada && db.docs.get('publicProfiles/abc')?.displayName === 'Ana');
+  const plan = PP.planDeRelleno([['a', { uid: 'a' }], ['d', { uid: 'd', cuentaEstado: 'desactivada' }], ['s', { displayName: 'x' }]], [['a', { uid: 'a' }], ['d', { uid: 'd' }]]);
+  const v = PP.verificarRelleno([['a', { uid: 'a' }], ['d', { uid: 'd', cuentaEstado: 'desactivada' }]], [['a', { uid: 'a' }]]);
+  check('26c) el relleno cuenta las desactivadas aparte (ni en users con cara pública ni con copia: la que quede se borra) y verifica OK sin ellas',
+    plan.desactivadas === 1 && plan.sinUid === 1 && plan.conUid === 1 && plan.huerfanos === 1 && JSON.stringify(plan.ids) === '["d"]' && v.ok && v.conUid === 1, JSON.stringify(plan));
+}
 
 /* ── Nota LOW 3 (ronda 2): huérfanas, recuentos y verificación que nunca da OK por defecto ── */
 const pares = (db, col) => [...db.docs].filter(([k]) => k.startsWith(`${col}/`)).map(([k, v]) => [k.slice(col.length + 1), structuredClone(v)]);

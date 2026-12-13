@@ -40,6 +40,9 @@ export const CAMPOS_PUBLICOS_DEL_PERFIL = Object.freeze([
 export const proyectarPerfilPublico = (datos: Record<string, unknown> | null | undefined): Record<string, unknown> | null => {
   if (!datos || typeof datos !== 'object') return null;
   if (typeof datos.uid !== 'string' || !datos.uid) return null;
+  /* Cierre de users (PLAN-CIERRE-USERS.md, paso 1): una cuenta desactivada no tiene cara pública. Sin copia, el buscador y el
+     perfil ajeno dejan de enseñarla sin que la lista blanca tenga que publicar `cuentaEstado`. */
+  if (datos.cuentaEstado === 'desactivada') return null;
   const publico: Record<string, unknown> = {};
   for (const campo of CAMPOS_PUBLICOS_DEL_PERFIL) {
     if (datos[campo] !== undefined) publico[campo] = datos[campo];
@@ -75,14 +78,16 @@ export const mismoContenido = (a: Record<string, unknown> | null | undefined, b:
 export const planDeRelleno = (
   usuarios: ReadonlyArray<readonly [string, Record<string, unknown>]>,
   publicos: ReadonlyArray<readonly [string, Record<string, unknown>]>,
-): { ids: string[]; sinUid: number; conUid: number; huerfanos: number; publicos: number } => {
+): { ids: string[]; sinUid: number; desactivadas: number; conUid: number; huerfanos: number; publicos: number } => {
   const yaHay = new Map(publicos.map(([id, datos]) => [id, datos]));
   const conPerfil = new Set<string>();
   let sinUid = 0;
+  /* Perfiles de cuentas desactivadas: tienen uid pero NO cara pública (paso 1 del cierre de users). No cuentan en `conUid`. */
+  let desactivadas = 0;
   const ids: string[] = [];
   for (const [id, datos] of usuarios) {
     const p = proyectarPerfilPublico(datos);
-    if (!p) { sinUid++; continue; }
+    if (!p) { if (typeof datos?.uid === 'string' && datos.uid) desactivadas++; else sinUid++; continue; }
     conPerfil.add(id);
     if (mismoContenido(yaHay.get(id) ?? null, p)) continue;
     ids.push(id);
@@ -98,7 +103,7 @@ export const planDeRelleno = (
     huerfanos++;
     ids.push(id);
   }
-  return { ids, sinUid, conUid: conPerfil.size, huerfanos, publicos: publicos.length };
+  return { ids, sinUid, desactivadas, conUid: conPerfil.size, huerfanos, publicos: publicos.length };
 };
 
 /**
