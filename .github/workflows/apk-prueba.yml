@@ -64,6 +64,13 @@ jobs:
         run: node scripts/ci-sin-secretos.mjs
       - name: Dependencias
         run: npm ci --no-audit --no-fund
+      # La plantilla de prebuild deja -Xmx2048m -XX:MaxMetaspaceSize=512m y el daemon muere en lintVitalAnalyzeRelease
+      # con «OutOfMemoryError: Metaspace» (primer intento, run 49078239709). El runner tiene 16 GB: se sube la memoria
+      # del daemon en ~/.gradle/gradle.properties, que manda sobre el de android/ sin tocar lo que genera prebuild.
+      - name: Memoria del daemon de Gradle
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" >> ~/.gradle/gradle.properties
       - name: Prebuild de Android
         run: npx expo prebuild --platform android --no-install
       - name: assembleRelease (apk-prueba.mjs)
