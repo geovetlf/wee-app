@@ -98,3 +98,30 @@ Probado contra Auth emulado con tokens antiguos: `admin-seguridad.emulator` B1�
 | Emulador | `demo-wee` (`scripts/emulators.mjs`: secretos vacíos, se niega con credenciales reales) | permitido |
 | Desarrollo | `wee-dev-geovet` | no permitido (`proyecto-no-demo`) |
 | Producción | `get-wee` | no permitido; requiere roles + auditoría + hosting propio + decisión del dueño |
+
+## 7. Acciones sensibles, segundo factor y topes (auditoría correctiva, ronda 2)
+
+**Reautenticación (M-11, cerrado en `92892185`).** Toda escritura de administración exige una autenticación de hace ≤ 10 min (`exigirAccionSensible`, `auth_time`), no solo revelar, retirar y suspender: `grantCredits`, `refundCredits`, `spendCredits` por la vía de administración, `creditsAdmin.setCost`, todo `engineAdmin` de escritura (`seedDefaults`, `setProvider`, `setRouting`, `setSettings` —margen, `creditsPerUsd`, `maxUsdPerDay`, puertas—, `resetHealth`), `moderationAdmin.review`, `evalRun`, `mediaCanary.*` de escritura y `consolaAdmin.comunidad.recalcular`. Se aplica en UN sitio: `escrituraAuditada` (`autorizacion.ts`) para toda operación `antigua` de escritura (las callables de `functions/src/credits` y `functions/src/engine` entran por `operacionAdmin`) o marcada `sensible`. El rechazo es `failed-precondition` con `details.motivo = 'reautenticar'` y consta como `denegado`. La consola vuelve a pedir Google con `reauthenticateWithPopup(GoogleAuthProvider)`; la reautenticación con correo y contraseña solo existe en el emulador de un `demo-*`.
+
+**Coherencia con el PR #50 (`ui/rediseno-home-burger`).** En esa rama `grantCredits`, `refundCredits`, `creditsAdmin` y `engineAdmin` siguen con `assertAdmin` (sin `operacionAdmin`, sin reautenticación). Al integrar esta rama con la del PR #50, `functions/src/credits/index.ts` y `functions/src/engine/admin.ts` chocan: hay que conservar la entrada por `operacionAdmin` de esta rama y el cuerpo nuevo del PR #50 (estadísticas fragmentadas, margen mínimo 1). No se toca el PR #50 desde aquí.
+
+**Segundo factor (M-8): depende del dueño.** El MFA (TOTP) de Firebase exige activar **Identity Platform** en `get-wee`, que es una decisión y un cambio de facturación del dueño. Hasta entonces:
+
+| Pieza | Estado |
+|---|---|
+| Entrada a la consola | Solo con la cuenta de Google del dueño (`accesoDeConsola`: `sign_in_provider === 'google.com'`, rol y correo verificado). La verificación en dos pasos de esa cuenta de Google es la que protege hoy |
+| Segundo factor de Firebase | PREPARADO y opcional: `WEE_ADMIN_2FA=obligatorio` lo exige (`token.firebase.sign_in_second_factor`). Activarlo sin Identity Platform deja a la consola sin poder revelar, retirar ni suspender |
+| Vía urgente mientras tanto | «Ocultar» no es una acción sensible: sirve para `MINOR_SAFETY` y lo urgente aunque falle la reautenticación |
+
+Orden para cerrarlo (dueño): 1) activar Identity Platform en `get-wee`; 2) inscribir TOTP en la cuenta del dueño; 3) poner `WEE_ADMIN_2FA=obligatorio` en el entorno de las funciones de administración; 4) comprobar en el emulador y en real que revelar pide el segundo factor.
+
+**Topes de coste de la consola.**
+
+| Qué | Tope | Configuración |
+|---|---|---|
+| `comunidad.recalcular` (B-5) | Frecuencia: un recálculo manual cada 15 min. Coste: 120 días recalculados por día UTC, en total. Contador transaccional global `adminRateLimits/recalculo_{día}` | `WEE_CONSOLA_RECALCULO_INTERVALO_MIN` (1–1 440), `WEE_CONSOLA_RECALCULO_DIAS_DIA` (1–366) |
+| Estadísticas de comunidad (M-9) | Sin techo de documentos: todo son `count()`. Totales completos una vez cada 24 h; entre medias, base + lo nuevo | `WEE_CONSOLA_TOTALES_CADA_H` (1–168) |
+| Dinero (L10) | Compras del mes 2 000, reservas 1 000, «colgada» a las 2 h; la respuesta dice el techo aplicado | `WEE_CONSOLA_TECHO_COMPRAS` (100–20 000), `WEE_CONSOLA_TECHO_RESERVAS` (100–10 000), `WEE_CONSOLA_RESERVA_COLGADA_H` (1–168) |
+| Revelaciones (M9 de la ronda 1) | 20 al día por persona, nunca más de 50 | `WEE_ADMIN_REVELACIONES_DIA` |
+
+**Auditoría (L9).** `opsAdmin.auditoria` filtra en el servidor por `resultado`, `accion` (exacta) y `actorUid` (exacto), combinables, y pagina con `cursor` (el id de la última entrada; si ya no existe, `failed-precondition`). Índices `adminAudit(campo, en DESC)`. La búsqueda de texto de la consola sigue siendo sobre lo cargado, y lo dice.
