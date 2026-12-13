@@ -114,6 +114,54 @@ export interface EstadoAvatarEnVivo {
   grabando: boolean;
   /** Segundos grabados (0 si no graba). */
   segundos: number;
+  /**
+   * true si el teléfono está muy caliente (THERMAL_STATUS_SEVERE o peor): se pinta a 15 fps, la detección de la cara
+   * se suspende (el avatar se queda quieto) y el retoque se apaga hasta que se enfríe. Auditoría B-6.
+   */
+  calor?: boolean;
+}
+
+/**
+ * Filtros gratis de la cámara del Weël (todo en la GPU del teléfono, sin coste): se ven en la vista previa y se graban
+ * en el MP4. Los ids de color son los de `constants/filtrosWeel.ts` (y FiltrosDeColor.kt); un id desconocido = 'original'.
+ */
+export type TipoDePieza = 'cara' | 'sticker' | 'marco';
+
+/** Punto de la cara al que se ancla una pieza de tipo 'cara'. */
+export type AnclaDePieza =
+  | 'ojos'
+  | 'frente'
+  | 'coronilla'
+  | 'sobre-cabeza'
+  | 'nariz'
+  | 'labio'
+  | 'barbilla'
+  | 'mejillas'
+  | 'cabeza';
+
+/**
+ * Una pieza diseñada por el dueño (efecto en la cara, sticker o marco) lista para pintar. Formato de entrega:
+ * LISTA-PARA-DISENAR.md (PNG con transparencia; caras 1024×1024 de frente y centradas, stickers 512×512, marcos
+ * 1080×1920 con el centro transparente). Como mucho 8 piezas y un marco; lo que no vale se descarta sin parar la cámara.
+ */
+export interface PiezaColocada {
+  /** [a-z0-9-], estable. */
+  id: string;
+  tipo: TipoDePieza;
+  /** file://, content:// o https:// del Storage de Weë (cualquier otro host se rechaza). */
+  imagen: string;
+  /** Solo 'cara' (obligatoria): dónde se ancla. */
+  ancla?: AnclaDePieza;
+  /** Qué punto de la imagen (0..1) cae sobre el ancla: el «punto rojo» del diseño. Por defecto [0,5, 0,5]. */
+  centro?: [number, number];
+  /** 'cara': ancho en anchos de cara (por defecto 1). 'sticker': fracción del ancho del vídeo (por defecto 0,3). */
+  ancho?: number;
+  /** 'sticker': centro en el vídeo (0..1). Por defecto el centro. */
+  posicion?: [number, number];
+  /** 'sticker': grados. */
+  rotacion?: number;
+  /** 0..1, por defecto 1. */
+  opacidad?: number;
 }
 
 export interface OpcionesDeGrabacion {
@@ -143,7 +191,8 @@ export type CodigoDeError =
   | 'grabacion-fallida'
   | 'ya-grabando'
   | 'no-grabando'
-  | 'no-soportado';
+  | 'no-soportado'
+  | 'pieza-invalida';
 
 export interface ErrorAvatarEnVivo {
   codigo: CodigoDeError;
@@ -165,6 +214,12 @@ export interface AvatarEnVivoViewProps {
   intensidad?: number;
   /** Escala del avatar respecto a la cara, 0,8..1,5. Por defecto 1. */
   escala?: number;
+  /** Filtro de color (id de `constants/filtrosWeel.ts`). Por defecto 'original'. */
+  filtro?: string;
+  /** Retoque de piel 0..1 (0 = apagado). Solo sobre la cara de la cámara, con la máscara de MediaPipe. */
+  retoque?: number;
+  /** Efectos en la cara, stickers y marco. */
+  piezas?: PiezaColocada[];
   onEstado?: (e: { nativeEvent: EstadoAvatarEnVivo }) => void;
   onError?: (e: { nativeEvent: ErrorAvatarEnVivo }) => void;
 }

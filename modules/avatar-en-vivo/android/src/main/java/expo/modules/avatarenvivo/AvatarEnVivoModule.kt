@@ -62,6 +62,10 @@ class AvatarEnVivoModule : Module() {
       Prop("imagenAvatar") { v: AvatarEnVivoView, uri: String? -> v.fijarImagenAvatar(uri) }
       Prop("intensidad") { v: AvatarEnVivoView, x: Double? -> v.fijarIntensidad(x) }
       Prop("escala") { v: AvatarEnVivoView, x: Double? -> v.fijarEscala(x) }
+      // Filtros gratis del Weël (todo en la GPU; también en el MP4)
+      Prop("filtro") { v: AvatarEnVivoView, id: String? -> v.fijarFiltro(id) }
+      Prop("retoque") { v: AvatarEnVivoView, x: Double? -> v.fijarRetoque(x) }
+      Prop("piezas") { v: AvatarEnVivoView, piezas: List<Map<String, Any?>>? -> v.fijarPiezas(piezas) }
 
       AsyncFunction("grabar") { v: AvatarEnVivoView, opciones: Map<String, Any?>?, promesa: Promise -> v.grabar(opciones, promesa) }
       AsyncFunction("pararGrabacion") { v: AvatarEnVivoView -> v.pararGrabacion() }

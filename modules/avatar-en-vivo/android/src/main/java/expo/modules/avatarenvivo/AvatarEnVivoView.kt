@@ -13,8 +13,10 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.SurfaceTexture
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import android.view.Surface
 import android.view.TextureView
@@ -56,6 +58,15 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
   private var intensidad = 1.1f
   private var escala = 1f
   private var versionAvatar = 0
+  // Filtros gratis del Weël
+  private var filtro: String? = null
+  private var retoque = 0f
+  private var piezasJs: List<*>? = null
+  private var versionPiezas = 0
+  // B-6: calor
+  @Volatile private var deteccionSuspendida = false
+  @Volatile private var calor = false
+  private var escuchaTermica: Any? = null
 
   // Estado para JS
   @Volatile private var msDeteccion = 0f
@@ -128,6 +139,21 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
     motor?.fijarAjustes(intensidad, escala)
   }
 
+  fun fijarFiltro(v: String?) {
+    filtro = v
+    motor?.fijarFiltro(v)
+  }
+
+  fun fijarRetoque(v: Double?) {
+    retoque = (v ?: 0.0).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
+    motor?.fijarRetoque(retoque)
+  }
+
+  fun fijarPiezas(v: List<*>?) {
+    piezasJs = v
+    recargarPiezas()
+  }
+
   // ---------------------------------------------------------------- ciclo de vida
 
   private fun asegurarMotor(): MotorGL {
@@ -136,6 +162,8 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
     m.alFallar = { e -> emitirError(e) }
     m.fijarModo(modo)
     m.fijarAjustes(intensidad, escala)
+    m.fijarFiltro(filtro)
+    m.fijarRetoque(retoque)
     superficieVista?.let { m.fijarVistaPrevia(it, textura.width, textura.height) }
     motor = m
     return m
@@ -149,6 +177,8 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
     }
     val m = asegurarMotor()
     recargarAvatar()
+    recargarPiezas()
+    vigilarCalor()
     // El detector carga el modelo (decenas o cientos de ms): fuera del hilo principal.
     fondo.execute {
       val d = detector ?: try {
@@ -164,8 +194,10 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
       principal.post {
         if (!activa || destruida) return@post
         val c = camara ?: CamaraCameraX(context).also { camara = it }
-        // Sin detector se ve la cámara sin filtro (el analizador solo cierra las imágenes).
-        val analizador = d ?: AnalizadorDeFotogramas { it.close() }
+        // Sin detector se ve la cámara sin filtro (el analizador solo cierra las imágenes). Con calor (B-6) la
+        // detección se suspende: las imágenes se cierran sin analizar y el avatar se queda en su última postura.
+        val analizador = if (d == null) AnalizadorDeFotogramas { it.close() }
+        else AnalizadorDeFotogramas { img -> if (deteccionSuspendida) img.close() else d.analizar(img) }
         c.iniciar(frontal, m, analizador) { e -> emitirError(e) }
         programarEstado()
       }
@@ -174,6 +206,7 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
 
   private fun detener() {
     if (grabador != null) pararGrabacionInterna()
+    dejarDeVigilarCalor()
     camara?.parar()
     principal.removeCallbacks(tickEstado)
   }
@@ -241,6 +274,65 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
         emitirError(ErrorAvatar(CodigoError.AVATAR_INVALIDO, e.message, e))
         principal.post { if (version == versionAvatar) motor?.cargarAvatar(null, null) }
       }
+    }
+  }
+
+  // ---------------------------------------------------------------- piezas (efectos en la cara, stickers, marco)
+
+  /** Lee la lista, decodifica cada imagen fuera del hilo principal (mismo cargador que el avatar, B-7) y se la da al motor. */
+  private fun recargarPiezas() {
+    val m = motor ?: return
+    val piezas = LectorDePiezas.leer(piezasJs)
+    val version = ++versionPiezas
+    if (piezas.isEmpty()) { m.cargarPiezas(emptyList()); return }
+    fondo.execute {
+      val cargadas = ArrayList<Pair<PiezaNativa, android.graphics.Bitmap>>()
+      for (p in piezas) {
+        try {
+          cargadas.add(p to CargadorDeImagen.cargar(context, p.imagen, LADO_MAX_PIEZA))
+        } catch (e: Throwable) {
+          // Una pieza que no carga no tumba las demás ni la cámara: se avisa y se sigue.
+          Log.w(TAG, "piece not loaded (${p.id}): ${e.javaClass.simpleName}")
+          emitirError(ErrorAvatar(CodigoError.PIEZA_INVALIDA, p.id, e))
+        }
+      }
+      principal.post {
+        if (version == versionPiezas && !destruida) motor?.cargarPiezas(cargadas)
+        cargadas.forEach { it.second.recycle() }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- B-6: calor
+
+  private fun vigilarCalor() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || escuchaTermica != null) return
+    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+    val l = PowerManager.OnThermalStatusChangedListener { estado -> aplicarCalor(estado) }
+    try {
+      pm.addThermalStatusListener(ContextCompat.getMainExecutor(context), l)
+      escuchaTermica = l
+      aplicarCalor(pm.currentThermalStatus)
+    } catch (e: Throwable) {
+      Log.w(TAG, "thermal listener unavailable: ${e.javaClass.simpleName}")
+    }
+  }
+
+  private fun dejarDeVigilarCalor() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+    val l = escuchaTermica as? PowerManager.OnThermalStatusChangedListener ?: return
+    escuchaTermica = null
+    try { (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.removeThermalStatusListener(l) } catch (_: Throwable) {}
+  }
+
+  private fun aplicarCalor(estadoTermico: Int) {
+    val p = PoliticaTermica.de(estadoTermico)
+    deteccionSuspendida = !p.detectar
+    motor?.fijarPoliticaTermica(p)
+    if (p.caliente != calor) {
+      calor = p.caliente
+      Log.i(TAG, "thermal status $estadoTermico: hot=${p.caliente}")
+      emitirEstado()
     }
   }
 
@@ -348,6 +440,7 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
         "delegado" to (detector?.delegado ?: "CPU"),
         "grabando" to (grabador != null),
         "segundos" to (grabador?.segundos ?: 0f).toDouble(),
+        "calor" to calor,
       )
     )
   }
@@ -361,5 +454,7 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
 
   companion object {
     private const val TAG = "AvatarEnVivo"
+    /** Lado mayor de una pieza decodificada: el diseño es de 1024 px (2048 si lleva detalle), los marcos de 1920. */
+    private const val LADO_MAX_PIEZA = 2048
   }
 }
