@@ -54,24 +54,24 @@ export interface ProveedorDeSubida {
 }
 
 /* Un identificador de cara o de conversación nunca lleva separadores de ruta: si los trae, no se sube. */
-const segmentoSeguro = (valor: string | undefined, nombre: string): string => {
-  if (!valor || !/^[A-Za-z0-9_-]+$/.test(valor)) throw new Error(`subida-${nombre}-invalido`);
+const segmentoSeguro = (valor: string | undefined): string => {
+  if (!valor || !/^[A-Za-z0-9_-]+$/.test(valor)) throw new Error('subida-ruta-invalida');
   return valor;
 };
 
 const nombreUnico = (extension: string) =>
-  `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${segmentoSeguro(extension, 'extension')}`;
+  `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${segmentoSeguro(extension)}`;
 
 /** La carpeta física de cada destino en el Storage de Weë. Una por cara; la de WeeTalk, además, por conversación. */
 export const rutaEnElStorage = (intento: Pick<IntentoDeSubida, 'destino' | 'cara' | 'conversationId'>): string => {
-  const cara = segmentoSeguro(intento.cara, 'cara');
+  const cara = segmentoSeguro(intento.cara);
   switch (intento.destino) {
     case 'perfil': return `images/profile/${cara}`;
     case 'publicacion': return `images/posts/${cara}`;
     case 'video': return `videos/posts/${cara}`;
     case 'comunidad': return `images/communities/${cara}`;
     case 'comentario': return `images/comments/${cara}`;
-    case 'conversacion': return `users/${cara}/weetalk/${segmentoSeguro(intento.conversationId, 'conversacion')}`;
+    case 'conversacion': return `users/${cara}/weetalk/${segmentoSeguro(intento.conversationId)}`;
     default: throw new Error('subida-destino-desconocido');
   }
 };

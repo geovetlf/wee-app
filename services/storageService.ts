@@ -57,7 +57,7 @@ export class ArchivoRechazado extends Error {
 const TIPOS_DE_IMAGEN = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 
 const tipoDeImagen = (blob: Blob): string => {
-  const tipo = (blob.type || '').split(';')[0].toLowerCase();
+  const tipo = (blob.type || '').split(';')[0];
   if (!tipo.startsWith('image/')) return 'image/jpeg';
   if (!TIPOS_DE_IMAGEN.includes(tipo)) throw new ArchivoRechazado(`Ese tipo de archivo no vale para una imagen (${tipo}).`);
   return tipo;
