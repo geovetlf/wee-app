@@ -120,6 +120,12 @@ console.log('\n── E · El cálculo no lee la cuenta y pregunta con la identi
     /referenciaPublicaDe\(/.test(sv) && !/\.\.\.datos/.test(sv) && /if \(tipo === 'wee' && referenciaDelataLaCuenta\(ref\)\) return null;/.test(sv));
   check('21) las candidatas son del MISMO tipo que la cara puesta (`profileType` según la cara, sin mezclar)',
     /where\('profileType', '==', VALOR_DEL_TIPO\[tipo\]\)/.test(sv) && /real: 'real', wee: 'hidi'/.test(sv));
+  /* Cierre de users (PLAN-CIERRE-USERS.md, paso 5): `users` solo lo lee su dueño; las candidatas salen de la copia pública,
+     sin las comunidades de otra persona (`joinedCommunities` no es público). */
+  check('21b) las candidatas se leen de `publicProfiles`, nunca de `users`, y no cruzan las comunidades de otra persona',
+    /COLECCION_PERFILES_PUBLICOS = 'publicProfiles'/.test(sv) && /collection\(db, COLECCION_PERFILES_PUBLICOS\)/.test(sv)
+    && !/collection\(db, 'users'\)/.test(sv) && !/joinedCommunities', 'array-contains/.test(sv)
+    && /"collectionGroup": "publicProfiles",\s*"queryScope": "COLLECTION",\s*"fields": \[\s*\{\s*"fieldPath": "profileType",\s*"order": "ASCENDING"\s*\},\s*\{\s*"fieldPath": "createdAt",\s*"order": "DESCENDING"/.test(leer('firestore.indexes.json')));
 }
 
 console.log('\n── F · Reglas ──');

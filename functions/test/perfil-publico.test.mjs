@@ -63,6 +63,13 @@ const servicio = leer('services/firestoreService.ts');
 check('9) el buscador ya no lista users entero', !/collection\(db, 'users'\), limit\(100\)/.test(servicio));
 check('10) lo ajeno (por referencia pública y por tandas) sale de publicProfiles',
   /\{ field: 'entityId', operator: '==', value: referencia \};\s*const users = await perfilesPublicos\(\[filtro\], 1\)/.test(servicio) && /perfilesPublicos\(\[\{ field: 'uid', operator: 'in', value: tanda \}\], 30\)/.test(servicio));
+{
+  /* Cierre de users, paso 4: lo ajeno sale SOLO de publicProfiles; la caída a `users` se retiró. */
+  const a = servicio.indexOf('const perfilesPublicos = async');
+  const cuerpo = servicio.slice(a, servicio.indexOf('\n};\n', a));
+  check('10b) perfilesPublicos ya no cae a `users` (ni consulta `users` ni guarda un interruptor para hacerlo)',
+    a > 0 && /collection\(db, COLECCION_PERFILES_PUBLICOS\)/.test(cuerpo) && !/'users'/.test(cuerpo) && !/publicProfilesCerrada/.test(servicio));
+}
 
 const indice = leer('functions/src/index.ts');
 const gruposDespliegue = JSON.parse(leer('ops/despliegue/grupos.json'));
