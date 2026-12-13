@@ -2,6 +2,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { argumento, DIA_MS, inicioDelDiaUtc, ms, reg, ultimosDias } from './comun';
 import { COLECCION_DE_ESTADISTICAS, idDelDia, recalcular } from './estadisticas';
 import { CATALOGO_DE_LOCALES } from './idiomas';
+import { crearLimiteDeRecalculo } from './limites';
 
 /**
  * CUENTAS Y COMUNIDAD, SOLO AGREGADOS, Y SOLO DE LO PRECALCULADO (auditoría correctiva A5).
@@ -18,7 +19,7 @@ const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ?
 const nONulo = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const sumarMapa = (a: Mapa, b: unknown) => { for (const [k, v] of Object.entries(reg(b))) a[k] = (a[k] ?? 0) + n(v); };
 
-export const crearComunidad = ({ db, ahora = Date.now }: { db: Firestore; ahora?: () => number }) => ({
+export const crearComunidad = ({ db, ahora = Date.now, limite = crearLimiteDeRecalculo({ db }) }: { db: Firestore; ahora?: () => number; limite?: (dias: number, ahora: number) => Promise<unknown> }) => ({
   async resumen() {
     const t = ahora();
     const hoy0 = inicioDelDiaUtc(t);
@@ -91,10 +92,16 @@ export const crearComunidad = ({ db, ahora = Date.now }: { db: Firestore; ahora?
     };
   },
 
-  /** Recalcula a mano un rango corto (por defecto 30 días, máximo 60). Solo el dueño (`stats.recompute`). */
+  /**
+   * Recalcula a mano un rango corto (por defecto 30 días, máximo 60). Solo el dueño (`stats.recompute`), con autenticación
+   * reciente, y dentro del tope de frecuencia y de coste (`limites.ts`, B-5): primero se valida la entrada, después se
+   * gasta el cupo y solo entonces se cuenta.
+   */
   async recalcular(d: Record<string, unknown>) {
     const dias = d.dias === undefined ? 30 : (typeof d.dias === 'number' && Number.isInteger(d.dias) && d.dias >= 1 && d.dias <= 60 ? d.dias : null);
     if (dias === null) throw argumento('dias: entre 1 y 60');
-    return recalcular(db, dias, ahora());
+    const t = ahora();
+    await limite(dias, t);
+    return recalcular(db, dias, t);
   },
 });
