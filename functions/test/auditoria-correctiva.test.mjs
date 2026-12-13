@@ -296,12 +296,82 @@ console.log('\n── L5 · M2 · L6 · WITE ──');
     && !/peticion\.sourceDurationSec/.test(prep));
   check('L6-1 · un resultado sin URL no se cobra: imagen, animación y WaveSpeed lanzan antes de cobrar, y el catch devuelve',
     (src.match(/if \(!url\) throw new EngineError\('GENERATION_FAILED'\);/g) || []).length === 2 && /if \(!result\.output\.url\) throw new EngineError\('GENERATION_FAILED'\);/.test(src)
-    && src.indexOf("if (!result.output.url) throw new EngineError('GENERATION_FAILED');") < src.indexOf('const cobrado = Math.min(spend.amount'));
+    /* Re-anclado (M-3, 2026-12-13): el cobro de WaveSpeed ya no es `const cobrado = Math.min(spend.amount…` sino `cobroDeLaReserva(spend.amount…)` (2× lo real medido, nunca más de lo reservado). Lo que se vigila es lo mismo: que sin URL se lanza ANTES de cobrar. */
+    && src.indexOf("if (!result.output.url) throw new EngineError('GENERATION_FAILED');") > 0
+    && src.indexOf("if (!result.output.url) throw new EngineError('GENERATION_FAILED');") < src.indexOf('= cobroDeLaReserva(spend.amount'));
   /*
    * PENDIENTE (no se toca aquí): el vídeo de Seedance de WITE va por la puerta del vídeo (`creator/video.ts`,
    * `generateVideo`), que completa el cobro antes de devolver y no mira la URL. Esa rama está fijada byte a byte por
    * video-asincrono (H1) y puente-pre-f1d, que hoy edita el agente del Credit Engine: se cierra con él.
    */
+}
+
+/* ── Ronda 2 · endurecimiento antes de WITE: L1, L2, L4, L5 (id ligado a la cuenta) y M-3 ── */
+console.log('\n── Ronda 2 · L1 · L2 · L4 · L5 · M-3 ──');
+{
+  /* L1 · la imagen del feed, solo de hosts declarados por Weë para esa fuente. */
+  const MM = lib('motores/modelo.js');
+  const f = { dominios: ['elpais.com'], dominiosDeImagen: ['imagenes.example-cdn.com'] };
+  check('L1-1 · imagen del dominio del medio o de un subdominio suyo: se guarda', MM.imagenPermitida('https://static.elpais.com/a.jpg', f) === 'https://static.elpais.com/a.jpg');
+  check('L1-2 · imagen de un host de imagen declarado: se guarda', MM.imagenPermitida('https://imagenes.example-cdn.com/x.webp', f) === 'https://imagenes.example-cdn.com/x.webp');
+  check('L1-3 · imagen de cualquier otro host (píxel de rastreo): null', MM.imagenPermitida('https://rastreo.example.net/p.gif', f) === null && MM.imagenPermitida('https://elpais.com.rastreo.net/p.gif', f) === null);
+  check('L1-4 · http o vacía: null', MM.imagenPermitida('http://static.elpais.com/a.jpg', f) === null && MM.imagenPermitida(null, f) === null && MM.imagenPermitida('', f) === null);
+  check('L1-5 · leerFuente lee `dominiosDeImagen` (solo dominios con forma) y la publicación pasa por imagenPermitida',
+    /imagen: imagenPermitida\(e\.imagen, fuente\)/.test(leer('functions/src/motores/modelo.ts'))
+    && /dominiosDeImagen: Array\.isArray\(f\.dominiosDeImagen\)/.test(leer('scripts/motores-cargar-fuentes.mjs')));
+
+  /* L2 · fetchText ya no sigue redirecciones a ciegas. */
+  const H = lib('engine/http.js');
+  const ini = 'https://feeds.elpais.com/rss.xml';
+  check('L2-1 · redirección al mismo host: se sigue', H.destinoDeRedireccion(ini, '/otro.xml', ini) === 'https://feeds.elpais.com/otro.xml');
+  check('L2-2 · redirección a otro host sin permiso: no', H.destinoDeRedireccion(ini, 'https://169.254.169.254/latest', ini) === null && H.destinoDeRedireccion(ini, 'https://malo.example.com/x', ini) === null);
+  check('L2-3 · redirección a http (bajada de protocolo): no', H.destinoDeRedireccion(ini, 'http://feeds.elpais.com/rss.xml', ini) === null);
+  check('L2-4 · con hostsPermitidos, solo esos (y sus subdominios)', H.destinoDeRedireccion(ini, 'https://www.elpais.com/rss', ini, ['elpais.com']) === 'https://www.elpais.com/rss' && H.destinoDeRedireccion(ini, 'https://otro.com/rss', ini, ['elpais.com']) === null);
+  check('L2-5 · sin Location: no', H.destinoDeRedireccion(ini, null, ini) === null);
+  // Sin quitar comentarios: la cabecera Accept lleva «asterisco-barra-asterisco» y el recorte ingenuo se la comería.
+  const http = leer('functions/src/engine/http.ts');
+  const ft = http.slice(http.indexOf('export async function fetchText'));
+  check('L2-6 · fetchText pide redirect: manual, con tope de saltos, y no usa follow', /redirect: 'manual'/.test(ft) && !/redirect: 'follow'/.test(ft.slice(0, ft.indexOf('\nexport ') > 0 ? ft.indexOf('\nexport ') : undefined)) && /saltos < MAX_REDIRECCIONES/.test(ft) && H.MAX_REDIRECCIONES === 3);
+  const mi = leer('functions/src/motores/index.ts');
+  check('L2-7 · los motores pasan los hosts permitidos (feed: su host + dominios; página: dominios)',
+    /descargar\(fuente\.rss, \[new URL\(fuente\.rss\)\.hostname\.toLowerCase\(\), \.\.\.fuente\.dominios\]\)/.test(mi) && /pagina\(entrada\.url, fuente\.dominios\)/.test(mi));
+
+  /* L4 · cupo de Storage por cuenta. */
+  const C = lib('storage/cupoModelo.js');
+  check('L4-1 · cuentan las carpetas que la persona escribe y pesan; el resto no',
+    C.rutaConCupo('videos/posts/hidi_abc/v.mp4')?.carpeta === 'videos-publicaciones' && C.rutaConCupo('videos/posts/hidi_abc/v.mp4')?.esLaCuenta === false
+    && C.rutaConCupo('users/u1/identity-sources/a.mp4')?.propietario === 'u1' && C.rutaConCupo('users/u1/identity-sources/a.mp4')?.esLaCuenta === true
+    && C.rutaConCupo('users/u1/creator-inputs/f.jpg')?.carpeta === 'entradas-weeai' && C.rutaConCupo('images/posts/u1/f.jpg')?.carpeta === 'imagenes-publicaciones'
+    && C.rutaConCupo('users/u1/character-material/x.pdf') === null && C.rutaConCupo('videos/posts/a/b/c.mp4') === null && C.rutaConCupo(7) === null);
+  const cupo = C.cupoDeStorage({});
+  check('L4-2 · cupo por defecto 10 GB y 5 000 archivos; configurable y con límites', cupo.bytes === 10 * 1024 * C.MB && cupo.archivos === 5000
+    && C.cupoDeStorage({ WEE_STORAGE_CUPO_MB: '500', WEE_STORAGE_CUPO_ARCHIVOS: '20' }).bytes === 500 * C.MB && C.cupoDeStorage({ WEE_STORAGE_CUPO_MB: '1' }).bytes === cupo.bytes);
+  check('L4-3 · cabe / no cabe (por bytes y por número de archivos)', C.cabeEnElCupo({ bytes: 0, archivos: 0 }, 100, { bytes: 100, archivos: 1 })
+    && !C.cabeEnElCupo({ bytes: 1, archivos: 0 }, 100, { bytes: 100, archivos: 5 }) && !C.cabeEnElCupo({ bytes: 0, archivos: 1 }, 1, { bytes: 100, archivos: 1 }) && !C.cabeEnElCupo({ bytes: 0, archivos: 0 }, NaN, cupo));
+  const cs = sinComentarios(leer('functions/src/storage/cupo.ts'));
+  check('L4-4 · el disparador comprueba y suma en UNA transacción, es idempotente (apunte por objeto) y borra lo que no cabe',
+    /runTransaction/.test(cs) && /if \(a\.exists\) return true;/.test(cs) && /tx\.create\(apunte/.test(cs) && /if \(!cabeEnElCupo\(actual, bytes, cupo\)\) return false;/.test(cs) && /\.file\(ruta\)\.delete\(\{ ignoreNotFound: true \}\)/.test(cs));
+  check('L4-5 · la cara se resuelve LEYENDO (cuentaDeIdentidadLeida), nunca por el prefijo; al borrar se resta', /cuentaDeIdentidadLeida\(db\(\), r\.propietario\)/.test(cs) && /onObjectDeleted/.test(cs) && /increment\(-bytes\)/.test(cs));
+
+  /* L5 · el id del trabajo de WITE lleva la cuenta. */
+  const WM = lib('wite/modelo.js');
+  check('L5-3 · el mismo requestId en dos cuentas es OTRO trabajo (y otro original): no se puede nombrar un trabajo ajeno',
+    WM.idDelTrabajo('acct1', 'peticion_0001') !== WM.idDelTrabajo('acct2', 'peticion_0001') && WM.idDelOriginal('acct1', 'peticion_0001') !== WM.idDelOriginal('acct2', 'peticion_0001')
+    && WM.FORMA_DE_JOB_ID.test(WM.idDelTrabajo('acct1', 'peticion_0001')) && !WM.idDelTrabajo('acct1', 'peticion_0001').includes('acct1'));
+  check('L5-4 · la forma del jobId acepta el de ahora y el de antes (de quién es lo dice accountId), y nada más', WM.FORMA_DE_JOB_ID.test('wite_demo12345') && !WM.FORMA_DE_JOB_ID.test('wite_../x') && !WM.FORMA_DE_JOB_ID.test('otro_demo12345'));
+  const ws = sinComentarios(leer('functions/src/wite/index.ts'));
+  check('L5-5 · los tres caminos crean el trabajo con idDelTrabajo(accountId, …)', (ws.match(/idDelTrabajo\(accountId, /g) || []).length === 3 && !/idDelTrabajo\((peticion\.requestId|req)\)/.test(ws));
+
+  /* M-3 · WaveSpeed: lo real medido, nunca por debajo de 2× el coste real. */
+  const W = lib('wite/index.js');
+  check('M3-1 · se factura la mayor duración medida (original o resultado)', W.segundosFacturables(8, 9.4) === 9.4 && W.segundosFacturables(8, null) === 8 && W.segundosFacturables(8, 2) === 8 && W.segundosFacturables(8, NaN) === 8);
+  check('M3-2 · se cobra lo real (2× el coste) si cabe en lo reservado; si no cabe, lo reservado y se avisa', JSON.stringify(W.cobroDeLaReserva(10, 7)) === '{"cobrado":7,"insuficiente":false}' && JSON.stringify(W.cobroDeLaReserva(10, 12)) === '{"cobrado":10,"insuficiente":true}');
+  check('M3-3 · la reserva lleva holgura sobre lo medido para poder cobrar 2× lo real', W.HOLGURA_DE_MEDIDA_SEC >= 1 && /costeDeWaveSpeed\(modelId, duracionSec \+ HOLGURA_DE_MEDIDA_SEC,/.test(ws));
+  const tw = ws.slice(ws.indexOf('const transformarPorWaveSpeed'), ws.indexOf('export const SERVICIO_POR_MODO') > ws.indexOf('const transformarPorWaveSpeed') ? ws.indexOf('export const SERVICIO_POR_MODO') : undefined);
+  check('M3-4 · al terminar se MIDE el resultado y el coste real es el mayor entre el del adaptador y el de lo medido',
+    /medios\.sondear\(result\.output\.url\)/.test(tw) && /Math\.max\(Number\(result\.costUSD\) \|\| 0, costeDeWaveSpeed\(p\.modelId, facturables,/.test(tw) && /cobroDeLaReserva\(spend\.amount, creditosDeUnCoste\(p\.service as CreditService, costeReal, settings\)\)/.test(tw)
+    && /if \(insuficiente\) await alertarCoste\(/.test(tw));
+  check('M3-5 · sin medida del original no se cotiza (sigue M2-1) y el adaptador rechaza sin duración', /falta la duración medida del vídeo/.test(leer('functions/src/engine/providers/wavespeed.ts')));
 }
 
 console.log(failures ? `\n✘ ${failures} fallos` : '\n✔ todo bien');
