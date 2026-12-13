@@ -98,23 +98,55 @@ export async function fetchBytes(url: string, options: FetchOptions): Promise<{ 
   }
 }
 
+/** ¿Está `host` en la lista (el dominio o un subdominio suyo)? */
+export const hostDentroDe = (host: string, dominios: readonly string[]): boolean =>
+  dominios.some((d) => { const x = d.toLowerCase(); return host === x || host.endsWith(`.${x}`); });
+
+/**
+ * ¿Se puede seguir esta redirección? (auditoría L2). Solo https, y solo hacia un host permitido: los `hostsPermitidos`
+ * que diga quien llama o, si no dice ninguno, el MISMO host de la URL inicial. Devuelve la URL absoluta o null. Pura.
+ */
+export const destinoDeRedireccion = (actual: string, location: string | null, inicial: string, hostsPermitidos?: readonly string[]): string | null => {
+  if (!location) return null;
+  let destino: URL;
+  try { destino = new URL(location, actual); } catch { return null; }
+  if (destino.protocol !== 'https:') return null;
+  const host = destino.hostname.toLowerCase();
+  const permitidos = hostsPermitidos && hostsPermitidos.length ? hostsPermitidos : [new URL(inicial).hostname.toLowerCase()];
+  return hostDentroDe(host, permitidos) ? destino.toString() : null;
+};
+export const MAX_REDIRECCIONES = 3;
+
 /**
  * LEE UN TEXTO PÚBLICO (los feeds RSS/Atom de los motores de contenido, 2026-11-26). Solo GET, solo https, con tiempo
  * límite y TAMAÑO máximo: un feed enorme o malicioso se corta, nunca se lee entero en memoria. Sin cabeceras propias más
  * que un agente genérico (sin datos de nadie).
+ *
+ * REDIRECCIONES (auditoría L2): ya no se siguen a ciegas (`redirect: 'follow'` solo comprobaba la URL inicial). Se piden
+ * a mano (`redirect: 'manual'`) y se siguen como mucho `MAX_REDIRECCIONES`, cada una https y dentro de `hostsPermitidos`
+ * (o del mismo host si no se dan). Una redirección a otro host o a http es un error, no una descarga.
  */
-export async function fetchText(url: string, options: { provider: string; timeoutMs?: number; maxBytes?: number }): Promise<string> {
+export async function fetchText(url: string, options: { provider: string; timeoutMs?: number; maxBytes?: number; hostsPermitidos?: readonly string[] }): Promise<string> {
   if (!/^https:\/\//i.test(url)) throw new ProviderError(`${options.provider}: solo https`, options.provider, 400, false);
   const tope = options.maxBytes ?? 2 * 1024 * 1024;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 15_000);
   try {
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: { 'User-Agent': 'WeeContentEngine/1.0 (+https://wee.zone)', Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5' },
-      signal: controller.signal,
-      redirect: 'follow',
-    });
+    let actual = url;
+    let response: Response;
+    for (let saltos = 0; ; saltos++) {
+      response = await fetch(actual, {
+        method: 'GET',
+        headers: { 'User-Agent': 'WeeContentEngine/1.0 (+https://wee.zone)', Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5' },
+        signal: controller.signal,
+        redirect: 'manual',
+      });
+      if (response.status < 300 || response.status >= 400) break;
+      await response.body?.cancel().catch(() => undefined);
+      const siguiente = saltos < MAX_REDIRECCIONES ? destinoDeRedireccion(actual, response.headers.get('location'), url, options.hostsPermitidos) : null;
+      if (!siguiente) throw new ProviderError(`${options.provider}: redirección no permitida`, options.provider, response.status, false);
+      actual = siguiente;
+    }
     if (!response.ok) throw new ProviderError(`${options.provider} respondió ${response.status}`, options.provider, response.status, response.status >= 500);
     const declarado = Number(response.headers.get('content-length') || 0);
     if (declarado > tope) throw new ProviderError(`${options.provider}: demasiado grande`, options.provider, 413, false);
