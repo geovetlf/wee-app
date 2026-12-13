@@ -128,7 +128,7 @@ export { motoresDeContenido } from './motores';
  * Contadores del servidor (auditoría correctiva 2026-11-29, A2 y M5): `comments` y `reposts` por disparador, las vistas
  * agregadas por lotes (`postViewBatches`) y la duración del vídeo de una publicación medida al publicar.
  */
-export { alCrearComentario, alBorrarComentario, alCrearPublicacion, alBorrarPublicacion, agregarVistas } from './social/contadores';
+export { alEscribirVoto, alCrearComentario, alBorrarComentario, alCrearPublicacion, medirVideoPublicado, alBorrarPublicacion, agregarVistas } from './social/contadores';
 export { evalRun } from './evals';
 
 /*

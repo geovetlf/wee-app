@@ -145,7 +145,7 @@
     },
     {
       "funcion": "alCrearPublicacion",
-      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2 y M5): disparador de posts que suma `reposts` al original de un repost y mide con el FFmpeg de Weë la duración del vídeo publicado desde el Storage de Weë; si pasa de 30 s lo marca `videoFueraDeTope` y lo saca de Weëls. Sin IA ni Credits. Está en el código y NO en producción: va con las reglas y la app, solo con decisión del dueño."
+      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2; ronda 2, M-5 y B-3): disparador de posts que registra un repost UNA vez por (cuenta, original) en repostsUnicos (solo servidor) y suma `reposts` a un fragmento del original (posts/{id}/contadores); un segundo repost del mismo original desde la misma cara se retira. Idempotente, reintenta, techo propio (50 instancias, 40 eventos por instancia). La medición FFmpeg del Weël se separó a medirVideoPublicado. Sin IA ni Credits. Está en el código y NO en producción: va con las reglas y la app, solo con decisión del dueño."
     },
     {
       "funcion": "alBorrarPublicacion",
@@ -153,7 +153,15 @@
     },
     {
       "funcion": "agregarVistas",
-      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2): tarea programada cada minuto (ronda 2: antes cada 5), una instancia, que recorre `postViewBatches` por 16 particiones de id en paralelo, borra cada lote con precondición y solo entonces suma a `posts.views` (una vista por cuenta y publicación; idempotente); las vistas dejan de ser una escritura por vista sobre el post. Sin IA ni Credits. Está en el código y NO en producción: va con las reglas y la app, solo con decisión del dueño."
+      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2): tarea programada cada minuto (ronda 2: antes cada 5), una instancia de 1 vCPU y 1 GiB, que recorre `postViewBatches` por 32 particiones de id en paralelo (lotes de hasta 100 ids, uno por persona y minuto; avisa «Vistas: cola saturada» cuando no le llega el minuto), borra cada lote con precondición y solo entonces suma a `posts.views` (una vista por cuenta y publicación; idempotente); las vistas dejan de ser una escritura por vista sobre el post. Sin IA ni Credits. Está en el código y NO en producción: va con las reglas y la app, solo con decisión del dueño."
+    },
+    {
+      "funcion": "alEscribirVoto",
+      "porque": "Contadores fragmentados (ronda 2 de la auditoría correctiva, A-5 y B-2; functions/src/social/contadores.ts y fragmentos.ts): disparador onDocumentWritten de votes que suma la diferencia de cada voto (crear, cambiar, quitar) a un fragmento al azar de posts/{id}/contadores/{0..N-1}, con la marca del evento (contadoresAplicados/{event.id}, TTL 7 días) en el mismo lote: idempotente y con reintentos. La app deja de escribir el post al votar y las reglas de cuadre se retiran. Sin IA ni Credits. Está en el código y NO en producción: se despliega JUSTO DESPUÉS de las reglas que cierran el post al cliente y ANTES de la web que deja de escribirlo (orden en functions/src/social/fragmentos.ts, «Orden de despliegue»), solo con decisión del dueño."
+    },
+    {
+      "funcion": "medirVideoPublicado",
+      "porque": "Weël medido aparte (ronda 2 de la auditoría correctiva, B-3): disparador onDocumentCreated de posts que mide con el FFmpeg de Weë la duración del vídeo publicado desde el Storage de Weë y, si pasa de 30 s, lo marca videoFueraDeTope y le quita isWeel. Antes iba dentro de alCrearPublicacion compartiendo el techo de instancias con los contadores; ahora tiene el suyo (10 instancias, una petición cada una, 512 MiB) y una ráfaga de Weëls no retrasa votos ni comentarios. Sin IA ni Credits. Está en el código y NO en producción: va con alCrearPublicacion, solo con decisión del dueño."
     },
     {
       "funcion": "estadisticasDeCredits",

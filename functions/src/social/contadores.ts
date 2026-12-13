@@ -1,83 +1,158 @@
 /**
- * LOS CONTADORES DE LAS PUBLICACIONES LOS ESCRIBE EL SERVIDOR (auditoría correctiva 2026-11-29, A2 y M5).
+ * LOS CONTADORES DE LAS PUBLICACIONES LOS ESCRIBE EL SERVIDOR (auditoría correctiva 2026-11-29, A2 y M5; ronda 2, A-5,
+ * M-1, M-5, B-2 y B-3).
  *
- * Antes la app movía `views`, `comments`, `reposts`, `likes`… de cualquier publicación (firestore.rules solo pedía
- * «de uno en uno»): un bucle de `increment(1)` inflaba el ranking y uno de `-1` hundía a un rival, y cada vista era
- * una escritura sobre el MISMO documento del post (contención y `ABORTED` en lo viral). Ahora:
+ * Antes la app movía `views`, `comments`, `reposts`, `likes`… de cualquier publicación, y cada interacción era una
+ * escritura sobre el MISMO documento del post (contención y `ABORTED` en lo viral). Ahora el documento del post ya no
+ * recibe una escritura por cada interacción:
  *
- *   · reacciones (`agreementCount`, `fireCount`…): siguen en la app, pero la regla exige que vayan en la MISMA
- *     escritura que el voto de esa cuenta (`reaccionesCuadranConMiVoto`). No pasan por aquí;
- *   · `comments`: `alCrearComentario` / `alBorrarComentario`, disparadores de `comments`;
- *   · `reposts`: `alCrearPublicacion` / `alBorrarPublicacion`, cuando la publicación es un repost;
+ *   · reacciones (`agreementCount`, `fireCount`…): la app escribe SOLO el voto (`votes/{cuenta}_{post}`); `alEscribirVoto`
+ *     suma la diferencia a un fragmento de `posts/{id}/contadores/{0..N-1}` (social/fragmentos.ts);
+ *   · `comments`: `alCrearComentario` / `alBorrarComentario`, al mismo sitio;
+ *   · `reposts`: `alCrearPublicacion` / `alBorrarPublicacion`, únicos por (cuenta, original) (`repostsUnicos`);
  *   · `views`: la app manda LOTES a `postViewBatches/{uid}_{ranura}` (services/vistasService.ts) y `agregarVistas`,
  *     cada minuto y por particiones en paralelo, cuenta una vista por cuenta y publicación en cada pasada y la suma
  *     de UNA vez a `posts.views` (capacidad e idempotencia: «Vistas por lotes», más abajo);
  *   · `likes` y `shares`: nadie los escribe hoy (el «me gusta» heredado es de solo lectura); solo el servidor podría.
  *
- * Y el Weël (M5): `alCrearPublicacion` mide con el FFmpeg de Weë la duración de todo vídeo que se publica desde el
- * Storage de Weë; si pasa del tope (`MAX_WEEL_SEC`, 30 s, el mismo de la app) lo marca `videoFueraDeTope` (marca del
- * servidor: la app no puede ponerla ni quitarla) y le quita `isWeel`, y la sección Weëls deja de enseñarlo.
+ * Lo que se enseña es lo que el post ya tenía más la suma de sus fragmentos (`totalesDeLaPublicacion`; en la app,
+ * utils/contadoresFragmentados.ts): no hay migración, lo acumulado antes se queda donde está.
  *
- * Sin IA y sin Credits. Los disparadores no reintentan: un `increment` repetido contaría dos veces; perder una
- * cuenta por un fallo raro es preferible a inflarla. La resta no baja de cero (transacción: borrar es raro).
+ * IDEMPOTENCIA (B-2). Los disparadores de contadores son «al menos una vez» y ahora REINTENTAN (`retry: true`): cada
+ * suma lleva la marca de su evento (`contadoresAplicados/{event.id}`) en el mismo lote atómico, así que un duplicado o
+ * un reintento no cuenta dos veces, y un fallo pasajero ya no pierde la cuenta. Solo se relanza lo pasajero
+ * (`esPasajero`); un error permanente se registra y no se reintenta.
+ *
+ * INSTANCIAS (B-2 y B-3). Los disparadores sociales tienen su propio techo y atienden muchas peticiones por instancia
+ * (`OPCIONES_DE_CONTADOR`): ya no comparten el techo global de 20 de una en una. El Weël (M5) lo mide con FFmpeg una
+ * función APARTE, `medirVideoPublicado` (512 MiB, techo propio, una petición por instancia): una ráfaga de Weëls ya no
+ * retrasa los comentarios ni los votos. Si pasa del tope (`MAX_WEEL_SEC`, 30 s, el mismo de la app) lo marca
+ * `videoFueraDeTope` (marca del servidor: la app no puede ponerla ni quitarla), le quita `isWeel`, y la sección Weëls
+ * deja de enseñarlo.
+ *
+ * Sin IA y sin Credits.
  */
-import { onDocumentCreated, onDocumentDeleted } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentDeleted, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { FieldPath, FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { sanitizeForLog } from '../engine/sanitize';
 import { esDireccionDelStorageDeWee, objetoDelStorageDeWee, storageBucket } from '../engine/http';
 import { MAX_WEEL_SEC } from '../creator/templates';
 import { mediosDeWee } from '../wite/medios';
+import { cuentaDeIdentidadLeida } from '../identity/compatibilidad';
+import {
+  aplicarDelta, BaseDeContadores, deltaDeVoto, esPasajero, FORMA_DE_ID, Herramientas, registrarRepost, retirarRepost,
+  SUBCOLECCION_DE_CONTADORES,
+} from './fragmentos';
 
-/** La forma de un id de documento de Firestore que aceptamos de un dato escrito por la app. */
-export const FORMA_DE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+export { FORMA_DE_ID } from './fragmentos';
 /** Medio segundo de margen, como la app: una grabación cortada a los 30 s por la cámara puede medir 30,2. */
 export const MARGEN_DE_DURACION_SEC = 0.5;
 
 const NO_EXISTE = 5;
 const codigoDe = (e: unknown): unknown => (e as { code?: unknown })?.code;
 
-/* ── Sumar y restar sin bajar de cero ─────────────────────────────────────── */
+/**
+ * LAS OPCIONES DE LOS DISPARADORES DE CONTADORES (B-2): reintentan (son idempotentes por `event.id`), una vCPU que
+ * atiende hasta 40 eventos a la vez (son escrituras cortas que esperan a Firestore) y un techo propio de 50 instancias
+ * ≈ 2 000 eventos en vuelo, en vez de 20 de uno en uno compartidos con todo Weë.
+ */
+export const OPCIONES_DE_CONTADOR = {
+  region: 'us-central1',
+  retry: true,
+  memory: '256MiB',
+  cpu: 1,
+  concurrency: 40,
+  maxInstances: 50,
+  timeoutSeconds: 60,
+} as const;
 
-const sumar = async (postId: unknown, campo: 'comments' | 'reposts', cuanto: 1): Promise<void> => {
-  if (typeof postId !== 'string' || !FORMA_DE_ID.test(postId)) return;
-  try {
-    await getFirestore().collection('posts').doc(postId).update({ [campo]: FieldValue.increment(cuanto) });
-  } catch (e) {
-    /* La publicación ya no existe: no hay nada que contar. */
-    if (codigoDe(e) !== NO_EXISTE && codigoDe(e) !== 'not-found') console.error(`Contadores: no se pudo sumar ${campo}`, sanitizeForLog(e, 200));
-  }
+const herramientas = (): Herramientas => ({ increment: (n) => FieldValue.increment(n), fecha: (ms) => Timestamp.fromMillis(ms) });
+const base = (): BaseDeContadores => getFirestore() as unknown as BaseDeContadores;
+
+/** Relanza lo pasajero (el disparador reintenta) y registra lo demás (reintentarlo siete días no lo arreglaría). */
+const siPasajeroRelanzar = (que: string, e: unknown): void => {
+  if (esPasajero(e)) throw e;
+  console.error(`Contadores: ${que}`, sanitizeForLog(e, 200));
 };
 
-/** Lo que queda tras restar uno, sin bajar de cero (los contadores heredados pueden venir descuadrados). */
-export const restarUno = (actual: unknown): number => Math.max(0, (Number.isFinite(Number(actual)) ? Math.trunc(Number(actual)) : 0) - 1);
+/* ── Votos (reacciones) ───────────────────────────────────────────────────── */
 
-const restar = async (postId: unknown, campo: 'comments' | 'reposts'): Promise<void> => {
-  if (typeof postId !== 'string' || !FORMA_DE_ID.test(postId)) return;
-  const db = getFirestore();
-  const ref = db.collection('posts').doc(postId);
+/**
+ * EL VOTO MUEVE SU CONTADOR, en el servidor (A-5). Crear, cambiar o quitar un voto de `votes/{id}` suma la diferencia
+ * (`deltaDeVoto`) a un fragmento de la publicación. Quitar un voto de una publicación que ya no existe es limpieza: no
+ * deja fragmentos huérfanos. Los votos heredados `hidi_<uid>_<post>` siguen moviendo su contador al cambiarlos o quitarlos.
+ */
+export const alEscribirVoto = onDocumentWritten({ document: 'votes/{voteId}', ...OPCIONES_DE_CONTADOR }, async (event) => {
+  const antes = event.data?.before?.exists ? event.data.before.data() : undefined;
+  const despues = event.data?.after?.exists ? event.data.after.data() : undefined;
+  const postId = (despues ?? antes)?.postId;
+  /* El voto no cambia de publicación (la regla lo impide); si llegara a cambiar, no se cuenta nada. */
+  if (antes && despues && antes.postId !== despues.postId) return;
+  const delta = deltaDeVoto(antes?.type, despues?.type);
+  if (!delta || typeof postId !== 'string' || !FORMA_DE_ID.test(postId)) return;
   try {
-    await db.runTransaction(async (tx) => {
-      const snap = await tx.get(ref);
-      if (!snap.exists) return;
-      tx.update(ref, { [campo]: restarUno(snap.get(campo)) });
-    });
+    if (!despues && !(await getFirestore().collection('posts').doc(postId).get()).exists) return;
+    await aplicarDelta(base(), { eventoId: event.id, postId, delta, origen: 'voto' }, herramientas());
   } catch (e) {
-    console.error(`Contadores: no se pudo restar ${campo}`, sanitizeForLog(e, 200));
+    siPasajeroRelanzar('no se pudo aplicar un voto', e);
   }
-};
+});
 
 /* ── Comentarios ──────────────────────────────────────────────────────────── */
 
-export const alCrearComentario = onDocumentCreated({ document: 'comments/{commentId}', region: 'us-central1', retry: false }, async (event) => {
-  await sumar(event.data?.get('postId'), 'comments', 1);
+const contarComentario = async (eventoId: string, postId: unknown, n: 1 | -1): Promise<void> => {
+  try {
+    await aplicarDelta(base(), { eventoId, postId, delta: { comments: n }, origen: n > 0 ? 'comentario' : 'comentario-borrado' }, herramientas());
+  } catch (e) {
+    siPasajeroRelanzar('no se pudo contar un comentario', e);
+  }
+};
+
+export const alCrearComentario = onDocumentCreated({ document: 'comments/{commentId}', ...OPCIONES_DE_CONTADOR }, async (event) => {
+  await contarComentario(event.id, event.data?.get('postId'), 1);
 });
 
-export const alBorrarComentario = onDocumentDeleted({ document: 'comments/{commentId}', region: 'us-central1', retry: false }, async (event) => {
-  await restar(event.data?.get('postId'), 'comments');
+export const alBorrarComentario = onDocumentDeleted({ document: 'comments/{commentId}', ...OPCIONES_DE_CONTADOR }, async (event) => {
+  await contarComentario(event.id, event.data?.get('postId'), -1);
 });
 
-/* ── Publicaciones: reposts y la duración del vídeo ───────────────────────── */
+/* ── Publicaciones: reposts únicos ────────────────────────────────────────── */
+
+/**
+ * De qué cuenta es la cara que repostea (M-5). Se LEE (`cuentaDeIdentidadLeida`), nunca se deduce del prefijo; si no se
+ * puede resolver (un Perfil Real antiguo con id automático), la clave es la propia cara: el repost sigue siendo único
+ * por cara. La cuenta solo vive en `repostsUnicos`, que nadie lee desde la app.
+ */
+const claveDelRepost = async (cara: string): Promise<string> => {
+  try {
+    const cuenta = await cuentaDeIdentidadLeida(getFirestore() as never, cara);
+    return typeof cuenta === 'string' && FORMA_DE_ID.test(cuenta) ? cuenta : cara;
+  } catch {
+    return cara;
+  }
+};
+
+/** Retira el repost duplicado (solo esa publicación: ni activos ni el original). */
+const retirarPublicacionDuplicada = async (ref: FirebaseFirestore.DocumentReference): Promise<void> => {
+  await getFirestore().batch().delete(ref, { exists: true }).commit();
+};
+
+export const alCrearPublicacion = onDocumentCreated({ document: 'posts/{postId}', ...OPCIONES_DE_CONTADOR }, async (event) => {
+  const datos = event.data?.data();
+  if (!datos || datos.isRepost !== true || typeof datos.userId !== 'string' || !FORMA_DE_ID.test(datos.userId)) return;
+  try {
+    const r = await registrarRepost(base(), {
+      clave: await claveDelRepost(datos.userId), cara: datos.userId, repostId: event.params.postId, originalPostId: datos.originalPostId,
+    }, herramientas());
+    /* Un segundo repost del mismo original desde la MISMA cara: se retira (no suma y no llena el muro). */
+    if (r === 'duplicado') await retirarPublicacionDuplicada(event.data!.ref);
+  } catch (e) {
+    siPasajeroRelanzar('no se pudo registrar un repost', e);
+  }
+});
+
+/* ── Publicaciones: la duración del vídeo (B-3: función aparte) ───────────── */
 
 /**
  * ¿Hay que medir este vídeo? Solo si es del Storage de Weë —el cubo de Weë, en la carpeta de vídeos de
@@ -96,14 +171,15 @@ export const marcaDeDuracion = (duracionSec: number | undefined, maximoSec: numb
     ? { duracionSec: Math.round(duracionSec * 10) / 10, maximoSec }
     : null;
 
-export const alCrearPublicacion = onDocumentCreated(
-  { document: 'posts/{postId}', region: 'us-central1', retry: false, memory: '512MiB', timeoutSeconds: 60 },
+/**
+ * MEDIR EL VÍDEO PUBLICADO, aparte de los contadores (B-3). FFmpeg necesita memoria y una CPU por vídeo: aquí tiene su
+ * propio techo (10 instancias, una petición cada una) y no reintenta (medir dos veces no cuenta nada, pero un vídeo que
+ * no se deja medir no se arregla reintentando). Una publicación sin vídeo sale enseguida.
+ */
+export const medirVideoPublicado = onDocumentCreated(
+  { document: 'posts/{postId}', region: 'us-central1', retry: false, memory: '512MiB', timeoutSeconds: 60, maxInstances: 10, concurrency: 1 },
   async (event) => {
-    const datos = event.data?.data();
-    if (!datos) return;
-    if (datos.isRepost === true) await sumar(datos.originalPostId, 'reposts', 1);
-
-    const url = videoQueMedir(datos.videoUrl);
+    const url = videoQueMedir(event.data?.get('videoUrl'));
     if (!url) return;
     try {
       const sonda = await mediosDeWee().sondear(url);
@@ -136,10 +212,33 @@ export const videoQueBorrar = (url: unknown, autor: unknown): string | null => {
   return /^[A-Za-z0-9._-]{1,200}$/.test(partes[3]) && !partes[3].startsWith('.') ? objeto.path : null;
 };
 
-export const alBorrarPublicacion = onDocumentDeleted({ document: 'posts/{postId}', region: 'us-central1', retry: false }, async (event) => {
+/** Los fragmentos de una publicación borrada (son pocos: como mucho `POST_COUNTER_SHARDS`). Borrar es idempotente. */
+const borrarFragmentos = async (postId: string): Promise<void> => {
+  const db = getFirestore();
+  const snap = await db.collection('posts').doc(postId).collection(SUBCOLECCION_DE_CONTADORES).limit(200).get();
+  if (snap.empty) return;
+  const lote = db.batch();
+  for (const d of snap.docs) lote.delete(d.ref);
+  await lote.commit();
+};
+
+export const alBorrarPublicacion = onDocumentDeleted({ document: 'posts/{postId}', ...OPCIONES_DE_CONTADOR }, async (event) => {
   const datos = event.data?.data();
   if (!datos) return;
-  if (datos.isRepost === true) await restar(datos.originalPostId, 'reposts');
+  if (datos.isRepost === true && typeof datos.userId === 'string' && FORMA_DE_ID.test(datos.userId)) {
+    try {
+      await retirarRepost(base(), {
+        clave: await claveDelRepost(datos.userId), cara: datos.userId, repostId: event.params.postId, originalPostId: datos.originalPostId,
+      }, herramientas());
+    } catch (e) {
+      siPasajeroRelanzar('no se pudo retirar un repost', e);
+    }
+  }
+  try {
+    await borrarFragmentos(event.params.postId);
+  } catch (e) {
+    siPasajeroRelanzar('no se pudieron borrar los fragmentos de una publicación borrada', e);
+  }
 
   const ruta = videoQueBorrar(datos.videoUrl, datos.userId);
   if (!ruta) return;
@@ -183,24 +282,34 @@ export const alBorrarPublicacion = onDocumentDeleted({ document: 'posts/{postId}
  * contarlas dos veces: es lo que este archivo ya prefería.
  *
  * Capacidad (órdenes de magnitud; HIPÓTESIS hasta medir en producción con `Vistas agregadas`):
- *   · antes: 10 páginas × 1 000 lotes cada 5 min ≈ 33 lotes/s → saturaba con ~670 personas activas (1 lote/20 s);
- *   · ahora: 16 particiones en paralelo, páginas de 500, borrado y suma por BulkWriter con hasta 500 ops/s por
- *     partición, durante `PRESUPUESTO_MS` de cada minuto ≈ 16 × ~400 lotes/s × 50/60 ≈ 5 000 lotes/s sostenidos. La
- *     app manda como mucho un lote cada 20 s por persona activa (y nada si no ha visto nada nuevo), así que da para
- *     del orden de 100 000 personas mirando el muro a la vez, unas 150 veces lo de antes. Lo que limita es el
- *     escritor del borrado: más particiones o más instancias suben la cifra sin cambiar el modelo;
- *   · coste: 1 lectura + 1 borrado por lote, más una escritura por publicación cada `CADA_CUANTO_SE_SUMA_MS`;
- *   · a 10 M de personas a la vez (~500 000 lotes/s) Firestore no es el sitio de las vistas: el paso siguiente es
- *     mandarlas a Pub/Sub o Analytics/BigQuery y escribir aquí solo el agregado. No se adelanta.
+ *   · ronda 1: 10 páginas × 1 000 lotes cada 5 min ≈ 33 lotes/s → saturaba con ~670 personas activas (1 lote/20 s);
+ *   · ronda 2, primer arreglo: 16 particiones, lotes de ≤50 ids cada 20 s ≈ 5 000 lotes/s ≈ 100 000 personas;
+ *   · AHORA (M-1, cierre): lotes MÁS GRANDES y MENOS frecuentes por persona —hasta `MAX_IDS_POR_LOTE` (100) ids, uno cada
+ *     60 s como mucho (services/vistasService.ts), o antes si se llena— y el doble de particiones (`PARTICIONES`, 32) en
+ *     una instancia de 1 vCPU y 1 GiB. Cada partición borra con su propio escritor (≤ `OPS_POR_SEGUNDO_Y_PARTICION`),
+ *     así que el techo teórico es 32 × 500 = 16 000 lotes/s; lo realista para UNA instancia (CPU y red) está entre
+ *     5 000 y 10 000 lotes/s durante `PRESUPUESTO_MS` de cada minuto. Con un lote por persona y minuto, del orden de
+ *     300 000 a 600 000 personas mirando el muro a la vez, y unas 6 veces menos documentos por vista que antes;
+ *   · coste: 1 lectura + 1 borrado por lote (ahora de hasta 100 vistas), más una escritura por publicación cada
+ *     `CADA_CUANTO_SE_SUMA_MS`;
+ *   · CUÁNDO CAMBIAR DE MODELO. La pasada avisa cuando no le llega el minuto: `saturadas` en el resumen (particiones
+ *     que acabaron por presupuesto y no por vaciarse) y el aviso «Vistas: cola saturada». Si sale en pasadas seguidas,
+ *     la cola crece más deprisa de lo que se vacía y el siguiente escalón NO es otra vuelta de tuerca aquí: es sacar las
+ *     vistas de Firestore —la app las manda a un endpoint que publica en Pub/Sub (o a Analytics con exportación a
+ *     BigQuery), una agregación en streaming las cuenta por publicación y ventana, y aquí solo se escribe el agregado—.
+ *     A 10 M de personas a la vez (~170 000 lotes/s aun con lotes de minuto) Firestore no es el sitio de las vistas.
+ *     No se adelanta: exige infraestructura nueva (tema, permisos de publicación, la tubería) y decisión del dueño.
  */
 export const COLECCION_DE_LOTES = 'postViewBatches';
 /** Cuántos lotes se leen por página y cuántos lotes de una misma cuenta cuentan en una pasada. */
 export const LOTES_POR_PAGINA = 500;
+/** Cuántos ids lleva como mucho un lote (lo mismo que deja la regla de `postViewBatches` y que manda la app). */
+export const MAX_IDS_POR_LOTE = 100;
 export const LOTES_POR_CUENTA_Y_PASADA = 20;
 /** Las ranuras de lote que tiene cada cuenta (la regla de `postViewBatches` deja crear exactamente estas). */
 export const RANURAS_POR_CUENTA = 10;
 /** En cuántos rangos de id se parte la cola, y cuánto dura como mucho una pasada (la función corre cada minuto). */
-export const PARTICIONES = 16;
+export const PARTICIONES = 32;
 export const PRESUPUESTO_MS = 50_000;
 export const CADA_CUANTO_SE_SUMA_MS = 5_000;
 /** Tope de cada escritor por partición: lo bastante para vaciar una página por segundo sin calentar Firestore. */
@@ -226,7 +335,7 @@ export const contarVistas = (
     const n = (lotesDe.get(lote.uid) ?? 0) + 1;
     lotesDe.set(lote.uid, n);
     if (n > maxLotesPorCuenta) continue;
-    for (const id of lote.postIds.slice(0, 50)) {
+    for (const id of lote.postIds.slice(0, MAX_IDS_POR_LOTE)) {
       if (typeof id !== 'string' || !FORMA_DE_ID.test(id)) continue;
       const clave = `${lote.uid}\u0000${id}`;
       if (vistas.has(clave)) continue;
@@ -265,7 +374,8 @@ export const rangosDeParticion = (n: number = PARTICIONES): { desde: string | nu
   return Array.from({ length: partes }, (_, i) => ({ desde: i === 0 ? null : cortes[i - 1], hasta: i === partes - 1 ? null : cortes[i] }));
 };
 
-export interface ResumenDeVistas { lotes: number; publicaciones: number; vistas: number; noBorrados: number; particiones: number }
+/** `saturadas`: particiones que acabaron por presupuesto y no por vaciarse (la cola crece más deprisa de lo que se vacía). */
+export interface ResumenDeVistas { lotes: number; publicaciones: number; vistas: number; noBorrados: number; particiones: number; saturadas: number }
 
 /**
  * El borrado no se reintenta si la precondición falla: quiere decir que otra pasada ya lo contó (o que el lote cambió,
@@ -280,7 +390,7 @@ export const agregarLotesDeVistas = async (presupuestoMs: number = PRESUPUESTO_M
   const db = getFirestore();
   const lotes = db.collection(COLECCION_DE_LOTES);
   const fin = Date.now() + presupuestoMs;
-  const resumen: ResumenDeVistas = { lotes: 0, publicaciones: 0, vistas: 0, noBorrados: 0, particiones: 0 };
+  const resumen: ResumenDeVistas = { lotes: 0, publicaciones: 0, vistas: 0, noBorrados: 0, particiones: 0, saturadas: 0 };
   const tocadas = new Set<string>();
   let pendiente = new Map<string, number>();
 
@@ -334,6 +444,8 @@ export const agregarLotesDeVistas = async (presupuestoMs: number = PRESUPUESTO_M
       memoria = podarMemoria(memoria, typeof ultimo.uid === 'string' ? ultimo.uid : null);
       if (snap.size < LOTES_POR_PAGINA) return;
     }
+    /* Se acabó el minuto con la partición aún llena: la cola va por delante. */
+    resumen.saturadas++;
   };
 
   /* 3) Las particiones en paralelo; las sumas salen cada pocos segundos mientras tanto y una última vez al final. */
@@ -362,9 +474,10 @@ export const agregarLotesDeVistas = async (presupuestoMs: number = PRESUPUESTO_M
 };
 
 export const agregarVistas = onSchedule(
-  { schedule: 'every 1 minutes', region: 'us-central1', timeoutSeconds: 120, memory: '512MiB', maxInstances: 1 },
+  { schedule: 'every 1 minutes', region: 'us-central1', timeoutSeconds: 120, memory: '1GiB', cpu: 1, maxInstances: 1 },
   async () => {
     const r = await agregarLotesDeVistas();
     if (r.lotes > 0 || r.noBorrados > 0) console.log('Vistas agregadas', JSON.stringify(r));
+    if (r.saturadas > 0) console.warn('Vistas: cola saturada', JSON.stringify({ saturadas: r.saturadas, particiones: r.particiones, lotes: r.lotes }));
   },
 );
