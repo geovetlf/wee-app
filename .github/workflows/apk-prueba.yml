@@ -16,6 +16,8 @@ on:
     branches:
       - feat/avatar-en-vivo-nativo
       - feat/filtros-weel
+      # Integración del avatar sobre el diseño nuevo de main (versión casi final para el teléfono del dueño).
+      - integracion/avatar-en-main
   workflow_dispatch:
 
 permissions:
