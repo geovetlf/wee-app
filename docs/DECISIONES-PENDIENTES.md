@@ -120,6 +120,13 @@ PENDIENTES, sin resolver. Auditoría de solo lectura de las fechas: `scripts/aud
 
 ### Despliegue de la seguridad de `users` por fases (correcciones 1–5, 2026-10-07)
 
+> **Actualización 2026-12-12 (rama `cierre/users-privado`, hallazgo C1 de la auditoría correctiva):** el cierre ya está
+> EN `firestore.rules` —el bloque marcado ahora se llama `<lectura-de-users>` y lleva `users-cierre.fase2.rules`—, y la
+> fase 1 es solo la VUELTA ATRÁS (`ops/despliegue/reglas/users-lectura.fase1.rules`, `componerFase1`). La puerta no
+> cambia: `ops/permitido.mjs` sigue bloqueando cualquier `firestore:rules` desde ese commit hasta que `cierreDeUsers`
+> demuestre espejo, relleno y cliente. El cliente ya no cae a `users` para lo ajeno, «Sugerencias para ti» lee
+> `publicProfiles` y el espejo no publica cuentas desactivadas. Lo de abajo describe el estado anterior.
+
 - **Fase 1** (lo que hay en `firestore.rules`): `publicProfiles`, `private/account` con fecha 18+ fija y `country` fijo. La lectura de `users` se queda **como está en producción** (`allow read: if true`, ruleset de c3515b3), entre las marcas `<fase-1:lectura-de-users>`. Conserva la exposición actual —ni la empeora ni la arregla— y no rompe a nadie: ni la web, ni las apps nativas publicadas.
 - **Fase 2** (el cierre): `ops/despliegue/reglas/users-cierre.fase2.rules`, que sustituye ese bloque (`componerFase2`, `ops/despliegue/cierre-users.mjs`). `ops/permitido.mjs` (y con él `despliegue.yml` y el Guardian) **bloquea** publicar unas reglas que cierren `users` hasta que `ops/produccion.json` demuestre: `espejoDelPerfilPublico` desplegada; `cierreDeUsers.relleno` verificado (`users == publicProfiles > 0`); `cierreDeUsers.cliente` (commit del cliente web, ya contenido en el `hosting:wee-app` vivo, y versión nativa mínima). Las tres son decisiones del dueño; escribirlas en el mapa es una afirmación de quien lo comprobó.
 - **Secuencia de la fase 2, preparada y sin ejecutar** (`ops/despliegue/grupos.json` → `primeros_despliegues` → `f2-1-espejo`): 1 desplegar el espejo SOLO; 2 verificarlo; 3 relleno con autorización explícita; 4 verificar `users == publicProfiles > 0`; 5 publicar clientes; 6 comprobar las tres condiciones por código (`permitido.mjs` en el workflow y el Guardian); 7 solo entonces el cierre. `permitido.mjs` bloquea el primer despliegue del espejo mezclado con cualquier otro objetivo.

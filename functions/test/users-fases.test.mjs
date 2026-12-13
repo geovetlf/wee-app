@@ -2,8 +2,11 @@
  * EL CIERRE DE `users` NO PUEDE ADELANTARSE (correcciones 1–5, 2026-10-07).
  *
  * Determinista, sin red ni credenciales. Fija que:
- *   A. `firestore.rules` es la FASE 1: deja la lectura de `users` como en producción (entre las marcas) y trae lo
- *      demás (publicProfiles, fecha 18+ fija, país fijo); la FASE 2 vive en ops/despliegue/reglas/ y se compone.
+ *   A. `firestore.rules` es la FASE 2 (cierre de users en código, 2026-12-12, hallazgo C1): el bloque marcado
+ *      `<lectura-de-users>` es exactamente ops/despliegue/reglas/users-cierre.fase2.rules; la FASE 1 (la lectura
+ *      abierta de producción) es la VUELTA ATRÁS, ops/despliegue/reglas/users-lectura.fase1.rules, y se compone.
+ *      Re-anclado el 2026-12-12 (rama cierre/users-privado) porque el cierre pasa de «preparado» a «en el archivo»;
+ *      la puerta de B no cambia: sigue bloqueando su publicación sin las tres condiciones.
  *   B. `ops/permitido.mjs` (`decidir`, que usan el workflow de despliegue y el Guardian) BLOQUEA publicar unas reglas
  *      que cierren `users` mientras `ops/produccion.json` no demuestre el espejo desplegado, el relleno verificado y
  *      el cliente nuevo. Cada condición, por separado, basta para bloquear. Las de fase 1 pasan.
@@ -28,26 +31,34 @@ const { comandoDeSuite } = await imp('functions/test/_emuladores.mjs');
 let ok = 0; let mal = 0;
 const check = (n, c, extra = '') => { if (c) { ok++; console.log(`✔ ${n}`); } else { mal++; console.log(`✘ ${n} ${extra}`); } };
 
-const fase1 = leer('firestore.rules');
-const fase2 = C.componerFase2(fase1, leer(C.RUTA_FASE_2));
+const reglasDelArchivo = leer('firestore.rules');
+const fase2 = reglasDelArchivo;
+const fase1 = C.componerFase1(reglasDelArchivo, leer(C.RUTA_FASE_1));
 const manifiesto = JSON.parse(leer('ops/produccion.json'));
 const siempre = () => true;
 const SHA = 'a'.repeat(40);
+/** El texto con el CONTENIDO del bloque marcado vaciado: lo que las dos fases deben tener idéntico. */
+const sinBloque = (r) => r.slice(0, r.indexOf(C.MARCA_INICIO) + C.MARCA_INICIO.length) + r.slice(r.indexOf(C.MARCA_FIN));
+const bloque = (r) => r.slice(r.indexOf(C.MARCA_INICIO) + C.MARCA_INICIO.length, r.indexOf(C.MARCA_FIN));
 
 /* ── A. Las dos fases ── */
-check('1) firestore.rules (fase 1) deja leer users como en producción', C.lecturaDeUsersAbierta(fase1) === true);
-check('2) …con el bloque marcado UNA sola vez', fase1.split(C.MARCA_INICIO).length === 2 && fase1.split(C.MARCA_FIN).length === 2);
-check('3) la fase 2 compuesta cierra users (get/list del dueño) y no deja `allow read: if true` en su bloque',
-  C.lecturaDeUsersAbierta(fase2) === false && /allow get: if isAuthenticated\(\) &&/.test(fase2) && /allow list: if isAuthenticated\(\) && esCaraDeLaCuenta/.test(fase2) && !fase2.includes(C.MARCA_INICIO));
-check('4) fuera de ese bloque, las dos fases son idénticas (la fase 2 no trae nada más)',
-  fase1.slice(0, fase1.indexOf(C.MARCA_INICIO)).trimEnd() === fase2.slice(0, fase1.indexOf(C.MARCA_INICIO)).trimEnd()
-  && fase1.slice(fase1.indexOf(C.MARCA_FIN) + C.MARCA_FIN.length) === fase2.slice(fase2.length - (fase1.length - fase1.indexOf(C.MARCA_FIN) - C.MARCA_FIN.length)));
+check('1) firestore.rules ES la fase 2: cierra la lectura de users, y su bloque marcado es exactamente users-cierre.fase2.rules',
+  C.lecturaDeUsersAbierta(reglasDelArchivo) === false && C.componerFase2(reglasDelArchivo, leer(C.RUTA_FASE_2)) === reglasDelArchivo);
+check('1b) la VUELTA ATRÁS (fase 1 compuesta) reabre la lectura, y volver a componer la fase 2 devuelve firestore.rules exacto',
+  C.lecturaDeUsersAbierta(fase1) === true && /allow read: if true;/.test(bloque(fase1)) && C.componerFase2(fase1, leer(C.RUTA_FASE_2)) === reglasDelArchivo);
+check('2) …con el bloque marcado UNA sola vez (en las dos fases)',
+  [fase1, fase2].every((r) => r.split(C.MARCA_INICIO).length === 2 && r.split(C.MARCA_FIN).length === 2));
+check('3) la fase 2 cierra users (get/list del dueño) y no deja `allow read: if true` en su bloque',
+  C.lecturaDeUsersAbierta(fase2) === false && /allow get: if isAuthenticated\(\) &&/.test(bloque(fase2)) && /allow list: if isAuthenticated\(\) && esCaraDeLaCuenta/.test(bloque(fase2))
+  && !/allow read: if true/.test(bloque(fase2)));
+check('4) fuera de ese bloque, las dos fases son idénticas (la vuelta atrás no trae nada más)', sinBloque(fase1) === sinBloque(fase2));
 check('5) la fase 1 ya trae lo demás: publicProfiles (write false), fecha 18+ fija y país fijo',
   /match \/publicProfiles\/\{perfilId\} \{[\s\S]*?allow write: if false;/.test(fase1) && /function fechaDeNacimientoFija\(\)/.test(fase1)
   && /fechaDeNacimientoAdulta\(request\.resource\.data\.birthDate\)/.test(fase1) && /paisFijo\(\) &&/.test(fase1));
 check('6) componer sin marcas (o con dos) falla: no se adivina dónde va el cierre',
   (() => { try { C.componerFase2('sin marcas', 'x'); return false; } catch { return true; } })()
-  && (() => { try { C.componerFase2(`${C.MARCA_INICIO}\n${C.MARCA_FIN}\n${C.MARCA_INICIO}`, 'x'); return false; } catch { return true; } })());
+  && (() => { try { C.componerFase2(`${C.MARCA_INICIO}\n${C.MARCA_FIN}\n${C.MARCA_INICIO}`, 'x'); return false; } catch { return true; } })()
+  && (() => { try { C.componerFase1('sin marcas', 'x'); return false; } catch { return true; } })());
 check('7) lectura comentada, solo `get: if true`, o sin bloque users → se trata como CERRADA (falla cerrada)',
   !C.lecturaDeUsersAbierta('match /users/{userId} {\n // allow read: if true;\n}')
   && !C.lecturaDeUsersAbierta('match /users/{userId} {\n allow get: if true;\n}')
@@ -59,9 +70,9 @@ check('8) una lectura abierta DENTRO de una subcolección no cuenta como lectura
 /* ── B. El bloqueo ── */
 const conRules = (reglas, m = manifiesto, contiene = siempre) => decidir({ manifiesto: m, otros: ['firestore:rules'], contiene, candidato: 'HEAD', reglas });
 const r1 = conRules(fase1);
-check('9) las reglas de FASE 1 se pueden publicar hoy (no cierran users)', r1.permitido && !r1.bloqueos.some((b) => /users/.test(b)), JSON.stringify(r1));
+check('9) la VUELTA ATRÁS (fase 1) se puede publicar hoy (no cierra users)', r1.permitido && !r1.bloqueos.some((b) => /users/.test(b)), JSON.stringify(r1));
 const r2 = conRules(fase2);
-check('10) las de FASE 2, con el mapa de HOY, quedan BLOQUEADAS por las tres condiciones',
+check('10) firestore.rules (FASE 2), con el mapa de HOY, queda BLOQUEADO por las tres condiciones: el cierre está en el código y NO se publica antes de tiempo',
   !r2.permitido && r2.bloqueos.filter((b) => /cierran la lectura de users/.test(b)).length === 3, r2.bloqueos.join(' | '));
 const listo = JSON.parse(JSON.stringify(manifiesto));
 listo.funciones.push({ funcion: 'espejoDelPerfilPublico', revision: 'espejodelperfilpublico-00001-abc', commit: SHA });

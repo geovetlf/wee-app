@@ -1,8 +1,8 @@
 /*
  * SEGURIDAD DE `users` (2026-10-07): LO PÚBLICO DE UN PERFIL Y SOLO ESO.
  *
- * Determinista, sin red. Comprueba la proyección con lista blanca (functions/lib), que las reglas de FASE 2 cierran
- * `users` (las de fase 1 lo dejan como en producción: ops/despliegue/cierre-users.mjs), que el cliente lee lo ajeno
+ * Determinista, sin red. Comprueba la proyección con lista blanca (functions/lib), que firestore.rules (FASE 2, desde
+ * el 2026-12-12) cierra `users` y que la vuelta atrás (fase 1) lo reabre (ops/despliegue/cierre-users.mjs), que el cliente lee lo ajeno
  * de `publicProfiles`, y el espejo y el relleno (correcciones 1–5): releen el perfil ACTUAL en una transacción,
  * comparan de forma canónica, reintentan lo pasajero y no se tragan los errores. Las reglas EJECUTADAS están en
  * `users-privado.emulator.mjs` y el relleno contra el emulador en `relleno-perfiles.emulator.mjs`.
@@ -17,7 +17,7 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const leer = (r) => fs.readFileSync(path.join(RAIZ, r), 'utf8');
 const PP = require(path.join(RAIZ, 'functions/lib/identity/perfilPublico.js'));
 const { proyectarPerfilPublico, CAMPOS_PUBLICOS_DEL_PERFIL, COLECCION_PERFILES_PUBLICOS } = PP;
-const { componerFase2, RUTA_FASE_2 } = await import(pathToFileURL(path.join(RAIZ, 'ops/despliegue/cierre-users.mjs')).href);
+const { componerFase1, RUTA_FASE_1, MARCA_INICIO, MARCA_FIN } = await import(pathToFileURL(path.join(RAIZ, 'ops/despliegue/cierre-users.mjs')).href);
 
 let ok = 0; let mal = 0;
 const check = (n, c, extra = '') => { if (c) { ok++; console.log(`✔ ${n}`); } else { mal++; console.log(`✘ ${n} ${extra}`); } };
@@ -47,14 +47,13 @@ check('6b) cuenta desactivada → sin copia pública (y `cuentaEstado` nunca ent
   && proyectarPerfilPublico({ ...completo, cuentaEstado: 'activa' })?.uid === 'hidi_abc');
 
 /* Re-anclado el 2026-12-12 (cierre/users-privado, hallazgo C1): firestore.rules pasa a ser la fase 2 y la fase 1 es la vuelta atrás. */
-const reglasFase1 = leer('firestore.rules');
-const reglas = componerFase2(reglasFase1, leer(RUTA_FASE_2));
-const inicio1 = reglasFase1.indexOf('match /users/{userId} {');
-const bloqueUsers1 = reglasFase1.slice(inicio1, reglasFase1.indexOf('allow create:', inicio1));
-check('7a) FASE 1 (firestore.rules): la lectura de users sigue como en producción, entre las marcas, sin get/list cerrados',
-  /\/\/ <fase-1:lectura-de-users>\s*\n\s*allow read: if true;\s*\n\s*\/\/ <\/fase-1:lectura-de-users>/.test(bloqueUsers1) && !/allow get: if isAuthenticated\(\)/.test(bloqueUsers1));
+const reglas = leer('firestore.rules');
+const reglasFase1 = componerFase1(reglas, leer(RUTA_FASE_1));
+const bloqueMarcado = (r) => r.slice(r.indexOf(MARCA_INICIO), r.indexOf(MARCA_FIN));
+check('7a) VUELTA ATRÁS (fase 1 compuesta): la lectura de users se reabre entre las marcas, sin get/list cerrados',
+  /allow read: if true;/.test(bloqueMarcado(reglasFase1)) && !/allow get: if isAuthenticated\(\)/.test(bloqueMarcado(reglasFase1)));
 const bloqueUsers = reglas.slice(reglas.indexOf('match /users/{userId} {'), reglas.indexOf('allow create:', reglas.indexOf('match /users/{userId} {')));
-check('7) FASE 2 (compuesta): users ya no se lee en público (sin `allow read: if true`) y get/list exigen sesión',
+check('7) FASE 2 (firestore.rules): users ya no se lee en público (sin `allow read: if true`) y get/list exigen sesión',
   !/allow read: if true/.test(bloqueUsers) && /allow get: if isAuthenticated\(\)/.test(bloqueUsers) && /allow list: if isAuthenticated\(\) && esCaraDeLaCuenta/.test(bloqueUsers));
 const bloquePub = reglas.slice(reglas.indexOf('match /publicProfiles/{perfilId} {'), reglas.indexOf('// === USUARIOS ==='));
 check('8) publicProfiles: nadie la escribe y el listado lleva techo', /allow write: if false;/.test(bloquePub) && /request\.query\.limit != null/.test(bloquePub));
@@ -63,6 +62,7 @@ const servicio = leer('services/firestoreService.ts');
 check('9) el buscador ya no lista users entero', !/collection\(db, 'users'\), limit\(100\)/.test(servicio));
 check('10) lo ajeno (por referencia pública y por tandas) sale de publicProfiles',
   /\{ field: 'entityId', operator: '==', value: referencia \};\s*const users = await perfilesPublicos\(\[filtro\], 1\)/.test(servicio) && /perfilesPublicos\(\[\{ field: 'uid', operator: 'in', value: tanda \}\], 30\)/.test(servicio));
+
 {
   /* Cierre de users, paso 4: lo ajeno sale SOLO de publicProfiles; la caída a `users` se retiró. */
   const a = servicio.indexOf('const perfilesPublicos = async');

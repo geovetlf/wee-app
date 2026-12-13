@@ -414,6 +414,7 @@ web viva, leer qué bloquearía, y solo entonces imponerla. Llegan con el próxi
 ### Seguridad de `users` y cuenta Weë válida (integración 2026-10-07, sin desplegar)
 
 - `users/{id}` solo lo leerán su dueño y el servidor en la fase 2 (fase 2, retenida: `ops/despliegue/reglas/users-cierre.fase2.rules`; en fase 1 la lectura de `users` sigue como en producción hasta espejo + relleno verificado + cliente nuevo, y `ops/permitido.mjs` bloquea el cierre antes de tiempo); la cara pública es `publicProfiles/{id}` (lista blanca, escrita solo por `espejoDelPerfilPublico`, `list` limitado). Ver DD-15 en [DECISIONES-DELIBERADAS.md](DECISIONES-DELIBERADAS.md). Pruebas: `functions/test/users-privado.emulator.mjs` (las dos fases) y `functions/test/users-fases.test.mjs` (el bloqueo del orden).
+  - **2026-12-12 (`cierre/users-privado`):** el cierre está ya en `firestore.rules` (bloque `<lectura-de-users>`); la fase 1 queda como vuelta atrás (`users-lectura.fase1.rules`). Publicarlo sigue exigiendo las tres condiciones de `cierreDeUsers`.
 - Las callables que generan o cobran exigen **cuenta Weë válida** (`exigirCuentaWeeValida`, `functions/src/identity/sesion.ts`): sesión no anónima + `private/account.birthDate` que la regla pura única (`identity/edad.ts`) da por 18+ HOY + país del catálogo. Una fecha histórica de menor, inválida, futura o ausente → `ACCOUNT_REQUIRED` (corrección F). Auditoría de solo lectura: `scripts/auditoria-edades.mjs` (solo conteos).
 
 ## 7. Pendiente (requiere al dueño)

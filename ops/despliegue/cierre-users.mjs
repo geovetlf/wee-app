@@ -1,27 +1,36 @@
 /*
- * EL CIERRE DE `users` VA EN FASE 2, Y SOLO CUANDO SE PUEDE (seguridad de `users`, 2026-10-07).
+ * EL CIERRE DE `users` VA EN FASE 2, Y SOLO SE PUBLICA CUANDO SE PUEDE (seguridad de `users`, 2026-10-07;
+ * cerrado en código el 2026-12-12, rama cierre/users-privado, hallazgo C1 de la auditoría correctiva).
  *
- * `firestore.rules` (fase 1) deja la lectura de `users` como está en producción y añade `publicProfiles`,
- * la fecha 18+ fija de `private/account` y el país fijo. El cierre —solo su dueño lee `users`— vive aparte, en
- * `ops/despliegue/reglas/users-cierre.fase2.rules`, y sustituye el bloque marcado `<fase-1:lectura-de-users>`.
+ * `firestore.rules` YA ES LA FASE 2: el bloque marcado `<lectura-de-users>` del `match /users/{userId}` lleva el
+ * cierre —solo su dueño lee `users`; los demás, `publicProfiles`—, que es exactamente
+ * `ops/despliegue/reglas/users-cierre.fase2.rules`. La FASE 1 (la lectura abierta que hay hoy en producción) queda
+ * como VUELTA ATRÁS en `ops/despliegue/reglas/users-lectura.fase1.rules`, y se compone con `componerFase1`. Las dos
+ * composiciones conservan las marcas, así que se puede ir y volver sobre el mismo archivo.
  *
- * Publicarlo antes de tiempo deja el muro, los perfiles ajenos y el buscador vacíos para todos (y rompe las
+ * Publicar el cierre antes de tiempo deja el muro, los perfiles ajenos y el buscador vacíos para todos (y rompe las
  * apps nativas instaladas que leen `users` ajeno). Por eso esto no es un texto: `ops/permitido.mjs` llama a
  * `motivosContraElCierreDeUsers` siempre que el objetivo es `firestore:rules`, con las reglas DEL COMMIT
  * candidato, y bloquea si cierran `users` y `ops/produccion.json` → `cierreDeUsers` no demuestra:
  *
  *   1. el espejo desplegado: `espejoDelPerfilPublico` está en `funciones` del mapa (revisión viva);
  *   2. el relleno verificado: `cierreDeUsers.relleno` = { verificado: true, fecha, users, publicProfiles } con
- *      `publicProfiles === users > 0` (perfiles con uid), escrito por quien lo comprobó;
+ *      `publicProfiles === users > 0` (perfiles con uid y cara pública: las cuentas desactivadas no tienen copia),
+ *      escrito por quien lo comprobó;
  *   3. el cliente nuevo: `cierreDeUsers.cliente` = { web: <commit del hosting:wee-app que lee publicProfiles>,
  *      nativoMinimo: 'x.y.z' (versión mínima obligatoria de las apps nativas, ya publicada) }.
+ *
+ * CONSECUENCIA: desde que este cierre está en `firestore.rules`, NINGÚN despliegue de `firestore:rules` sale hasta
+ * que se cumplan las tres. Un arreglo urgente de reglas antes de eso se publica desde un commit con la fase 1
+ * compuesta (`componerFase1`), nunca saltándose la puerta.
  *
  * Puro: sin red, sin git. Lo prueban functions/test/users-fases.test.mjs.
  */
 
-export const MARCA_INICIO = '// <fase-1:lectura-de-users>';
-export const MARCA_FIN = '// </fase-1:lectura-de-users>';
+export const MARCA_INICIO = '// <lectura-de-users>';
+export const MARCA_FIN = '// </lectura-de-users>';
 export const RUTA_FASE_2 = 'ops/despliegue/reglas/users-cierre.fase2.rules';
+export const RUTA_FASE_1 = 'ops/despliegue/reglas/users-lectura.fase1.rules';
 
 /*
  * Las reglas SIN COMENTARIOS (lo comentado no autoriza nada), con un tokenizador sencillo: recorre el texto carácter
@@ -142,18 +151,31 @@ export const estadoDeLecturaDeUsers = (reglas) => {
 /** ¿Las reglas dejan leer `users/{userId}` a cualquiera? Solo 'abierta' es sí; cerrada o malformada, no (falla cerrada). */
 export const lecturaDeUsersAbierta = (reglas) => estadoDeLecturaDeUsers(reglas).estado === 'abierta';
 
-/** Las reglas de fase 2: las de fase 1 con el bloque marcado sustituido por el cierre. Lanza si falta una marca. */
-export const componerFase2 = (reglasFase1, cierre) => {
-  const s = String(reglasFase1);
+/**
+ * Sustituye el CONTENIDO del bloque marcado `<lectura-de-users>` por `bloque` y conserva las marcas (con la
+ * indentación de la marca de inicio). Lanza si las marcas no están exactamente una vez y en orden.
+ */
+const componerLectura = (reglas, bloque) => {
+  const s = String(reglas);
   const a = s.indexOf(MARCA_INICIO);
   const b = s.indexOf(MARCA_FIN);
-  if (a < 0 || b < a || s.indexOf(MARCA_INICIO, a + 1) >= 0) throw new Error('firestore.rules no trae UNA vez el bloque <fase-1:lectura-de-users>');
-  const ini = s.lastIndexOf('\n', a) + 1;
-  const fin = s.indexOf('\n', b);
+  if (a < 0 || b < a || s.indexOf(MARCA_INICIO, a + 1) >= 0 || s.indexOf(MARCA_FIN, b + 1) >= 0) {
+    throw new Error('firestore.rules no trae UNA vez el bloque <lectura-de-users>');
+  }
   const eol = s.includes('\r\n') ? '\r\n' : '\n';
-  const cuerpo = String(cierre).replace(/\r\n/g, '\n').replace(/\n+$/, '').split('\n').join(eol);
-  return s.slice(0, ini) + cuerpo + (fin < 0 ? '' : s.slice(fin));
+  const finDeInicio = s.indexOf('\n', a) + 1;
+  const iniDeFin = s.lastIndexOf('\n', b) + 1;
+  const sangria = s.slice(s.lastIndexOf('\n', a) + 1, a);
+  const lineas = String(bloque).replace(/\r\n/g, '\n').replace(/\n+$/, '').split('\n')
+    .map((l) => (l.trim() === '' ? '' : (l.startsWith(sangria) ? l : sangria + l.trimStart())));
+  return s.slice(0, finDeInicio) + lineas.join(eol) + eol + s.slice(iniDeFin);
 };
+
+/** Las reglas de FASE 2 (el cierre): el bloque marcado con `users-cierre.fase2.rules`. Idempotente. */
+export const componerFase2 = (reglas, cierre) => componerLectura(reglas, cierre);
+
+/** Las reglas de FASE 1 (VUELTA ATRÁS: la lectura abierta de antes): el bloque marcado con `users-lectura.fase1.rules`. */
+export const componerFase1 = (reglas, apertura) => componerLectura(reglas, apertura);
 
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const SHA = /^[0-9a-f]{40}$/;
