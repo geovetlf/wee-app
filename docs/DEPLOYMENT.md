@@ -150,10 +150,12 @@ procedimiento a mano; ya no.
   está decidida se declara aparte, en `primeros_despliegues` (id, fase, paso,
   funciones y secuencia): `ops/permitido.mjs` la deja pasar solo si el
   objetivo es EXACTAMENTE ese grupo, sin otra función ni otro objetivo, y su
-  aviso dice el paso siguiente. Hoy hay uno: `f2-1-espejo`
+  aviso dice el paso siguiente. Hoy hay dos: `f2-1-espejo`
   (`functions:espejoDelPerfilPublico`), paso 1 de la fase 2 de `users`
   (espejo → verificar → relleno autorizado → `users == publicProfiles > 0` →
-  clientes → tres condiciones de `cierre-users.mjs` → cierre). Desplegado,
+  clientes → tres condiciones de `cierre-users.mjs` → cierre), y
+  `f4-1-crear-alter-ego` (`functions:crearAlterEgo`, sin `retirarAlterEgo`),
+  autorizado por el dueño el 2026-12-13. Desplegado,
   pasa a `ops/produccion.json` y a un grupo de las vivas. Lo prueban
   `despliegue-workflow` (51–52) y `users-fases` (20–20c).
 - **La marcha atrás sigue a mano**, porque NO es un despliegue: es mover el
