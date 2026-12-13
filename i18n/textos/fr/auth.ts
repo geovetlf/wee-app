@@ -77,4 +77,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'L’inscription par e-mail n’est pas autorisée',
   googleFailedTitle: 'Nous n’avons pas pu continuer avec Google',
   guestFailedTitle: 'Nous n’avons pas pu te connecter en invité',
+  continueWithApple: 'Continuer avec Apple',
+  appleFailed: 'La connexion avec Apple n’a pas abouti. Réessaie.',
+  appleFailedTitle: 'Nous n’avons pas pu continuer avec Apple',
 };

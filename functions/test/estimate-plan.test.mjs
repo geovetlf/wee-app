@@ -64,13 +64,20 @@ const cotizar = async (plan = planChef) => {
 console.log('\n── El plan de Chef es el esperado ──');
 check('dos pasos: receta de texto y foto del plato', planChef.steps.map((s) => s.capability).join(',') === 'text.generate,image.generate', planChef.steps.map((s) => s.capability).join(','));
 
-// ─── 2) Camino simulado: nada cambia ───────────────────────────────────────────
-console.log('\n── 2 · modo simulado: el comportamiento de hoy ──');
+/*
+ * REGLA DEL DOBLE (decisión del dueño, 2026-11-28; docs/CREDITS.md § 6b): precio = el doble del coste del proveedor,
+ * con el margen del motor en 1 y el catálogo como suelo de modo prueba que vale el doble del coste MÍNIMO de cada
+ * servicio. Para Chef eso deja la receta en 1 Credit (≈ USD 0.0037 × 2 = 0.74, moneda entera; antes el catálogo de
+ * ai_text la subía a 2) y la foto de FLUX Klein en 3 (USD 0.015 × 2) en los DOS modos: el total pasa de 5 (simulado)
+ * y 3 (real) a 4 en ambos. Lo que separa los modos sigue intacto: el camino (router o catálogo), no el precio.
+ */
+// ─── 2) Camino simulado ────────────────────────────────────────────────────────
+console.log('\n── 2 · modo simulado ──');
 {
   modo = 'simulated';
   const q = await cotizar();
-  check('receta 2 Credits y foto 3 Credits, como hoy', q.pasos.recipe === 2 && q.pasos.dish === 3, JSON.stringify(q.pasos));
-  check('total 5 Credits', q.total === 5, String(q.total));
+  check('receta 1 Credit y foto 3 Credits: el doble de su coste', q.pasos.recipe === 1 && q.pasos.dish === 3, JSON.stringify(q.pasos));
+  check('total 4 Credits', q.total === 4, String(q.total));
   check('el paso de texto NO pasa por el router en simulado', q.rutas.length === 0, q.rutas.join(', '));
   check('los servicios del catálogo son los de siempre', q.servicios.recipe === 'ai_text' && q.servicios.dish === 'ai_image_lite', JSON.stringify(q.servicios));
 }
@@ -102,7 +109,7 @@ console.log('\n── 4 · modo real: la imagen sigue por el Weë Image Engine �
   modo = 'real';
   const q = await cotizar();
   check('la imagen NO pasa por el router: la cotiza el motor de imagen', !q.rutas.includes('image.generate'), q.rutas.join(', '));
-  check('FLUX Klein Standard 1024x1024, 1 imagen, 0 referencias → 2 Credits', q.pasos.dish === 2, String(q.pasos.dish));
+  check('FLUX Klein Standard 1024x1024, 1 imagen, 0 referencias → 3 Credits (USD 0.015 × 2)', q.pasos.dish === 3, String(q.pasos.dish));
 
   // El mismo número que da la fórmula directa, con el coste protegido de FLUX.
   const P = lib('credits/aiPricing.js');
@@ -115,12 +122,12 @@ console.log('\n── 5 · Chef entero en modo real ──');
 {
   modo = 'real';
   const q = await cotizar();
-  check('receta 1 + imagen 2', q.pasos.recipe === 1 && q.pasos.dish === 2, JSON.stringify(q.pasos));
-  check('TOTAL 3 Credits', q.total === 3, String(q.total));
+  check('receta 1 + imagen 3', q.pasos.recipe === 1 && q.pasos.dish === 3, JSON.stringify(q.pasos));
+  check('TOTAL 4 Credits', q.total === 4, String(q.total));
 
   modo = 'simulated';
   const s = await cotizar();
-  check('y en simulado siguen siendo 5: la diferencia es del modo, no del plan', s.total === 5 && q.total === 3, `real ${q.total} · simulado ${s.total}`);
+  check('y en simulado también 4: con la regla del doble el precio no depende del modo', s.total === 4 && q.total === 4, `real ${q.total} · simulado ${s.total}`);
 }
 
 // ─── 6) La variable de entorno no manda ────────────────────────────────────────
@@ -131,12 +138,12 @@ console.log('\n── 6 · manda engine.settings(), no el entorno ──');
   process.env.CREATOR_PRICING_MODE = 'real';
   modo = 'simulated';
   const a = await cotizar();
-  check('entorno "real" + engine "simulado" → cotiza como simulado (5)', a.total === 5 && a.rutas.length === 0, `${a.total} Credits, rutas: ${a.rutas.length}`);
+  check('entorno "real" + engine "simulado" → cotiza como simulado (4, sin router)', a.total === 4 && a.rutas.length === 0, `${a.total} Credits, rutas: ${a.rutas.length}`);
 
   process.env.CREATOR_PRICING_MODE = 'simulated';
   modo = 'real';
   const b = await cotizar();
-  check('entorno "simulado" + engine "real" → cotiza como real (3)', b.total === 3 && b.rutas.join(',') === 'text.generate', `${b.total} Credits, rutas: ${b.rutas.join(',')}`);
+  check('entorno "simulado" + engine "real" → cotiza como real (4, por el router)', b.total === 4 && b.rutas.join(',') === 'text.generate', `${b.total} Credits, rutas: ${b.rutas.join(',')}`);
 
   if (antes === undefined) delete process.env.CREATOR_PRICING_MODE;
   else process.env.CREATOR_PRICING_MODE = antes;
@@ -146,13 +153,15 @@ console.log('\n── 6 · manda engine.settings(), no el entorno ──');
 console.log('\n── 7 · el texto real nunca baja del coste protegido ──');
 {
   const { creditsFor } = lib('engine/pricing.js');
+  const { usdToCredits } = lib('credits/aiPricing.js');
   const real = { ...DEFAULT_SETTINGS, pricingMode: 'real' };
   const bajos = [];
   for (const usd of [0.0001, 0.001, 0.0037, 0.02, 0.5, 3]) {
     const credits = creditsFor('text.generate', usd, real, false, { kind: 'recipe', brief: 'una receta' });
-    if (credits < Math.ceil(usd * real.creditsPerUsd)) bajos.push(`usd=${usd} → ${credits} < ${Math.ceil(usd * real.creditsPerUsd)}`);
+    // Desde la regla del doble (2026-11-28) el suelo es el doble del coste, no el coste pelado.
+    if (credits < usdToCredits(usd, real)) bajos.push(`usd=${usd} → ${credits} < ${usdToCredits(usd, real)}`);
   }
-  check('el crédito estimado del candidato nunca queda por debajo del suelo', bajos.length === 0, bajos.join(' · '));
+  check('el crédito estimado del candidato nunca queda por debajo del suelo (el doble del coste)', bajos.length === 0, bajos.join(' · '));
   check('y el proveedor demo no cobra nada', creditsFor('text.generate', 0.5, real, true, {}) === 0);
 }
 
@@ -160,7 +169,7 @@ console.log('\n── 7 · el texto real nunca baja del coste protegido ──')
 console.log('\n── 8 · sin proveedores ni configuración real ──');
 {
   check('el modo de producción sigue siendo "simulated"', DEFAULT_SETTINGS.pricingMode === 'simulated', DEFAULT_SETTINGS.pricingMode);
-  check('margin sigue en 0.3 y creditsPerUsd en 100', DEFAULT_SETTINGS.margin === 0.3 && DEFAULT_SETTINGS.creditsPerUsd === 100);
+  check('margin en 1 (el doble, decisión del dueño 2026-11-28) y creditsPerUsd en 100', DEFAULT_SETTINGS.margin === 1 && DEFAULT_SETTINGS.creditsPerUsd === 100);
   check('el engine real nunca se llamó: solo el doble', typeof engineReal.engine.route === 'function');
 }
 

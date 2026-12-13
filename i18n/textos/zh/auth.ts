@@ -91,4 +91,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: '暂不支持用邮箱注册',
   googleFailedTitle: '没能用 Google 继续',
   guestFailedTitle: '没能以访客身份进入',
+  continueWithApple: '使用 Apple 继续',
+  appleFailed: '无法使用 Apple 登录。请再试一次。',
+  appleFailedTitle: '没能用 Apple 继续',
 };

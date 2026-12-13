@@ -41,8 +41,11 @@ console.log('\n── F2 · setSettings no acepta valores que romperían el suel
 
   rechaza('margin = -1 se rechaza', () => validateSettings({ margin: -1 }));
   rechaza('margin = -0.0001 también', () => validateSettings({ margin: -0.0001 }));
-  acepta('margin = 0 se acepta (vender exactamente al coste)', () => validateSettings({ margin: 0 }));
-  acepta('margin = 0.3, el actual, se acepta', () => validateSettings({ margin: 0.3 }));
+  /* M-2 de la auditoría ronda 2 (2026-11-29): la regla del doble va IMPUESTA en código; por debajo de 1 se rechaza. */
+  rechaza('margin = 0 se rechaza (vendería al coste, por debajo del doble)', () => validateSettings({ margin: 0 }));
+  rechaza('margin = 0.3, el de antes, se rechaza', () => validateSettings({ margin: 0.3 }));
+  rechaza('margin = 0.9999 también', () => validateSettings({ margin: 0.9999 }));
+  acepta('margin = 1, el actual (el doble, decisión del dueño 2026-11-28), se acepta', () => validateSettings({ margin: 1 }));
   rechaza('margin no numérico se rechaza', () => validateSettings({ margin: 'mucho' }));
 
   rechaza('creditsPerUsd = 0 se rechaza', () => validateSettings({ creditsPerUsd: 0 }));
@@ -60,7 +63,7 @@ console.log('\n── F2 · setSettings no acepta valores que romperían el suel
   acepta('y un patch vacío también', () => validateSettings({}));
 
   // Se rechaza ANTES de escribir: la función no devuelve nada corregido.
-  check('no hay corrección silenciosa: validar no devuelve valores', validateSettings({ margin: 0.3 }) === undefined);
+  check('no hay corrección silenciosa: validar no devuelve valores', validateSettings({ margin: 1.5 }) === undefined);
 }
 
 // ─── El suelo aguanta con cualquier margin admitido ────────────────────────────
@@ -81,9 +84,20 @@ console.log('\n── El precio nunca queda por debajo del coste protegido ─�
   }
   check('con margin >= 0 el precio real nunca baja del suelo', bajoElSuelo.length === 0, bajoElSuelo.join(' · '));
 
-  // Y con un margen negativo sí bajaría: por eso la validación lo rechaza.
-  const negativo = { ...DEFAULT_SETTINGS, pricingMode: 'real', margin: -0.5 };
-  check('un margen negativo SÍ bajaría del suelo, y por eso no se admite', P.usdToCredits(0.5, negativo) < Math.ceil(0.5 * negativo.creditsPerUsd), String(P.usdToCredits(0.5, negativo)));
+  /*
+   * M-2 (auditoría ronda 2, 2026-11-29): aunque un margen por debajo de 1 llegara a la fórmula —un `aiSettings/global`
+   * escrito a mano, un `creditCosts/{servicio}.margin`, una política del código—, el precio NO baja del doble del coste:
+   * `margenEfectivo` lo sube a 1. Antes un margen negativo sí bajaba del coste.
+   */
+  const { margenEfectivo, MARGEN_MINIMO, getCreditMargin } = lib('credits/creditCosts.js');
+  const doble = (usd) => Math.ceil(usd * 100 * 2);
+  check('M-2) ni 0, ni 0.3, ni un margen negativo bajan el precio del doble del coste: el código impone 1',
+    MARGEN_MINIMO === 1 && [-0.5, 0, 0.3, 0.99].every((margin) => [0.0001, 0.015, 0.5, 2, 17.5].every((usd) => P.usdToCredits(usd, { ...DEFAULT_SETTINGS, margin }) === P.usdToCredits(usd, DEFAULT_SETTINGS)))
+    && P.usdToCredits(0.5, { ...DEFAULT_SETTINGS, margin: -0.5 }) === doble(0.5));
+  check('M-2) el margen por servicio también se sube a 1 (y uno mayor se respeta)', getCreditMargin('ai_video', 0.3) === 1 && getCreditMargin('ai_video', 1.5) === 1.5 && margenEfectivo(Number.NaN) === 1);
+  check('M-2) con margin 0 el precio de una imagen y el de un texto siguen siendo el doble',
+    P.priceImage({ capability: 'image.generate', quality: 'standard', count: 1, aspectRatio: '1:1', available: (x) => x === 'flux' }, { ...DEFAULT_SETTINGS, pricingMode: 'real', margin: 0 }).credits === doble(0.015)
+    && P.priceOperation('text.search', { prompt: 'x' }, 'ai_search', { ...DEFAULT_SETTINGS, pricingMode: 'real', margin: 0 }).credits === P.priceOperation('text.search', { prompt: 'x' }, 'ai_search', { ...DEFAULT_SETTINGS, pricingMode: 'real' }).credits);
 
   // En imágenes el suelo además está escrito de forma explícita.
   const soloFlux = (x) => x === 'flux';
@@ -120,10 +134,17 @@ console.log('\n── F1 · cotización, fórmula y cobro leen el MISMO modo ─
   if (antes === undefined) delete process.env.CREATOR_PRICING_MODE;
   else process.env.CREATOR_PRICING_MODE = antes;
 
-  // La fórmula de precio lee ese mismo campo de los ajustes.
+  /*
+   * La fórmula de precio lee ese mismo campo de los ajustes. Desde la regla del doble (2026-11-28) el suelo del
+   * catálogo vale el doble del coste MÍNIMO de cada servicio, así que los dos modos solo se separan donde ese suelo
+   * todavía manda: la prueba de ropa, cuyo coste no se ha medido (catálogo 15 frente a 3 por la regla). La receta de
+   * texto, que antes servía de ejemplo, ya cuesta lo mismo en los dos.
+   */
   const P = lib('credits/aiPricing.js');
-  const precio = (pricingMode) => P.priceOperation('text.generate', { kind: 'recipe', brief: 'una receta' }, 'ai_text', { ...DEFAULT_SETTINGS, pricingMode });
+  const precio = (pricingMode) => P.priceImage({ capability: 'image.try_on' }, { ...DEFAULT_SETTINGS, pricingMode });
   check('la fórmula distingue los dos modos por el mismo campo', precio('simulated').credits !== precio('real').credits, `${precio('simulated').credits} vs ${precio('real').credits}`);
+  const receta = (pricingMode) => P.priceOperation('text.generate', { kind: 'recipe', brief: 'una receta' }, 'ai_text', { ...DEFAULT_SETTINGS, pricingMode });
+  check('y donde el suelo no manda, los dos modos cobran lo mismo: el doble del coste', receta('simulated').credits === receta('real').credits && receta('real').credits === P.usdToCredits(receta('real').usd, DEFAULT_SETTINGS), `${receta('simulated').credits} vs ${receta('real').credits}`);
 
   // La regla de cobro: en simulado se captura lo cotizado; en real, nunca más
   // de lo medido. Es la misma decisión que toma creator/index.ts con este modo.
@@ -149,7 +170,8 @@ console.log('\n── La configuración vigente no ha cambiado ──');
   delete require.cache[require.resolve(path.resolve(here, '../lib/engine/index.js'))];
   const { DEFAULT_SETTINGS } = lib('engine/registry.js');
   check('pricingMode sigue siendo "simulated"', DEFAULT_SETTINGS.pricingMode === 'simulated', DEFAULT_SETTINGS.pricingMode);
-  check('margin sigue siendo 0.3', DEFAULT_SETTINGS.margin === 0.3, String(DEFAULT_SETTINGS.margin));
+  // Regla del doble (decisión del dueño, 2026-11-28): el margen por defecto pasó de 0.3 a 1. El modo no se toca.
+  check('margin es 1: el precio es el doble del coste del proveedor', DEFAULT_SETTINGS.margin === 1, String(DEFAULT_SETTINGS.margin));
   check('creditsPerUsd sigue siendo 100', DEFAULT_SETTINGS.creditsPerUsd === 100, String(DEFAULT_SETTINGS.creditsPerUsd));
 }
 

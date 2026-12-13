@@ -37,7 +37,8 @@ const mock = { id: 'mock', name: 'demo', modalities: ['video'], models: [{ id: '
 const config = (overrides = {}) => ({
   providers: { alpha: { enabled: true, priority: 1 }, seedance: { enabled: true, priority: 2 }, gamma: { enabled: true, priority: 3 }, mock: { enabled: true, priority: 99 }, ...(overrides.providers || {}) },
   routing: { 'video.generate': { capability: 'video.generate', chain: [{ provider: 'alpha' }, { provider: 'seedance' }, { provider: 'gamma' }], policy: 'quality-first' }, ...(overrides.routing || {}) },
-  settings: { ...DEFAULT_SETTINGS, ...(overrides.settings || {}) },
+  /* El vídeo encendido (Línea B · X2): aquí se prueba cómo enruta cuando SÍ se puede; el apagado tiene su suite. */
+  settings: { ...DEFAULT_SETTINGS, videoHabilitado: true, ...(overrides.settings || {}) },
   source: 'test',
 });
 
@@ -73,11 +74,12 @@ const req = (extra = {}) => ({ capability: 'video.generate', input: { prompt: 'u
   check('alpha falla → Seedance atiende', result.provider === 'seedance' && result.attempts === 2, `${result.provider} en ${result.attempts} intentos`);
   const records = Object.values(ledger.records);
   check('cada intento queda registrado (fallido + exitoso) con estados del libro', records.length === 2 && records[0].status === 'FAILED' && records[1].status === 'COMPLETED', JSON.stringify(records.map((r) => [r.provider, r.status, r.creditsCharged])));
-  check('el registro separa providerCost (USD) del precio del paso y guarda la salida', records[1].providerCost === 1 && records[1].providerCurrency === 'USD' && records[1].creditsEstimated === Math.ceil(1 * 100 * 1.3) && records[1].outputType === 'video' && records[1].inputType === 'text', JSON.stringify(records[1]));
+  check('el registro separa providerCost (USD) del precio del paso y guarda la salida', records[1].providerCost === 1 && records[1].providerCurrency === 'USD' && records[1].creditsEstimated === Math.ceil(1 * 100 * 2) && records[1].outputType === 'video' && records[1].inputType === 'text', JSON.stringify(records[1]));
   check('cerrar NO declara ningún cobro: creditsCharged queda ausente hasta liquidar', records[1].creditsCharged === undefined);
   check('las filas nuevas llevan la versión 2 de la semántica del libro', records[0].ledgerVersion === 2 && records[1].ledgerVersion === 2);
   check('el registro guarda usuario, modelo, tipo, duración y error', records[0].userId === 'u1' && records[0].model === 'alpha-3' && records[0].capability === 'video.generate' && typeof records[0].durationMs === 'number' && /falló/.test(records[0].error), JSON.stringify(records[0]));
-  check('Credits reales = USD × creditsPerUsd × (1+margen)', result.credits === Math.ceil(1 * 100 * 1.3), String(result.credits));
+  // Margen del motor = 1: el precio es el doble del coste del proveedor (decisión del dueño, 2026-11-28; antes 1.3).
+  check('Credits reales = USD × creditsPerUsd × (1+margen), con margen 1 (el doble)', result.credits === Math.ceil(1 * 100 * 2), String(result.credits));
   check('en modo real el demo NO entra si hay candidatos reales', !result.decision.candidates.some((c) => c.provider === 'mock'));
 }
 
@@ -127,13 +129,14 @@ const req = (extra = {}) => ({ capability: 'video.generate', input: { prompt: 'u
   check('desactivado por admin no se usa y la cadena manda', d.candidates[0].provider === 'gamma' && d.skipped.some((s) => s.provider === 'alpha' && /desactivado/.test(s.reason)));
 }
 
-// 7) Sin ningún proveedor real: modo demo atiende (y cobra precio de prueba)
+// 7) Sin ningún proveedor real: modo demo atiende (y desde B4-03 no cobra)
 {
   const alpha = fake('alpha', [{ id: 'alpha-3', quality: 5 }], { configured: false });
   const { router } = build({ alpha, mock }, config());
   const result = await router.execute(req());
   check('sin claves, atiende el modo demo', result.provider === 'mock' && result.demo === true);
-  check('en modo prueba cobra el precio del catálogo de Credits de la capacidad', result.credits === CREDIT_COSTS[serviceForCapability('video.generate', {})], String(result.credits));
+  /* Línea B · B4-03 (2026-10-14): antes el demo valía el precio de catálogo en modo prueba; un resultado de muestra vale 0. */
+  check('el demo NO se cobra, tampoco en modo prueba (B4-03)', result.credits === 0 && CREDIT_COSTS[serviceForCapability('video.generate', {})] > 0, String(result.credits));
 }
 
 // 8) Nada disponible en modo real sin fallback demo → error claro

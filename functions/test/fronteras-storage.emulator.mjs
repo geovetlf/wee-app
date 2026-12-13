@@ -157,5 +157,59 @@ console.log('\n── C · La foto con tu avatar (avatar-replacement) es tuya, c
   await esperar('C9) y nadie la escribe desde la app, ni su dueña', 'DENIEGA', subir('uAna', 'users/uAna/avatar-replacement/colada.png', 'image/png'));
 }
 
+{
+  /*
+   * D · EL VÍDEO DE UNA PUBLICACIÓN (auditoría correctiva 2026-11-29, M5): a la carpeta de la cara, mp4 o mov, y la
+   * extensión dice lo mismo que el tipo. La duración la mide el servidor al publicar (no la ve una regla del Storage).
+   */
+  await esperar('D1) CONTROL: Ana sube un .mp4 como video/mp4 a su carpeta', 'PERMITE', subir('uAna', 'videos/posts/uAna/1-a.mp4', 'video/mp4'));
+  await esperar('D2) CONTROL: y un .mov como video/quicktime', 'PERMITE', subir('uAna', 'videos/posts/uAna/1-b.mov', 'video/quicktime'));
+  await esperar('D3) pero no un .mov que dice ser mp4', 'DENIEGA', subir('uAna', 'videos/posts/uAna/1-c.mov', 'video/mp4'));
+  await esperar('D4) ni un .mp4 que dice ser quicktime', 'DENIEGA', subir('uAna', 'videos/posts/uAna/1-d.mp4', 'video/quicktime'));
+  await esperar('D5) ni un .html con tipo de vídeo', 'DENIEGA', subir('uAna', 'videos/posts/uAna/1-e.html', 'video/mp4'));
+  await esperar('D6) ni un webm', 'DENIEGA', subir('uAna', 'videos/posts/uAna/1-f.webm', 'video/webm'));
+  await esperar('D7) ni en la carpeta de otra persona', 'DENIEGA', subir('uBea', 'videos/posts/uAna/1-g.mp4', 'video/mp4'));
+  /* Ronda 2 de la auditoría correctiva (L3 de la ronda 1): el vídeo se abre por su dirección, pero la carpeta no se lista. */
+  await esperar('D8) CONTROL: el vídeo publicado lo abre cualquiera por su dirección', 'PERMITE', leerObjeto(null, 'videos/posts/uAna/1-a.mp4'));
+  await esperar('D9) pero nadie lista los vídeos de una cara', 'DENIEGA', listarCarpeta('uBea', 'videos/posts/uAna/'));
+  await esperar('D10) ni sin sesión', 'DENIEGA', listarCarpeta(null, 'videos/posts/uAna/'));
+  await esperar('D11) ni su dueña (no hace falta: la app sabe qué subió)', 'DENIEGA', listarCarpeta('uAna', 'videos/posts/uAna/'));
+}
+
+{
+  /*
+   * E · LAS IMÁGENES PÚBLICAS, POR CARA (fix subidas-sin-cloudinary, 2026-12-13). La app ya no sube a Cloudinary: el
+   * avatar del Perfil Weë, las portadas, las fotos de publicaciones, comunidades y comentarios van a la carpeta de la
+   * CARA que sube. Se comprueban las tres caras de una cuenta —Perfil Real, Perfil Weë heredado (`hidi_<uid>`) y
+   * alter ego opaco (`ent_…`, que la regla lee en `entities`)— y que ninguna cara escribe en la carpeta de otra.
+   */
+  const ENT = 'ent_0123456789abcdefghjkmnpqrs';
+  check('alter ego de uAna sembrado (entities, WEE_PROFILE, ACTIVE)',
+    (await sembrar(`/entities/${ENT}`, { entityType: 'WEE_PROFILE', status: 'ACTIVE', ownerAccountId: 'uAna' })) < 400);
+  const ENT_AJENO = 'ent_zyxwvtsrqpnmkjhgfedcba9876';
+  check('alter ego de uBea sembrado', (await sembrar(`/entities/${ENT_AJENO}`, { entityType: 'WEE_PROFILE', status: 'ACTIVE', ownerAccountId: 'uBea' })) < 400);
+
+  await esperar('E1) CONTROL: el Perfil Real sube su avatar a su carpeta', 'PERMITE', subir('uAna', 'images/profile/uAna/1-a.jpg', 'image/jpeg'));
+  await esperar('E2) CONTROL: el Perfil Weë heredado sube su avatar a SU carpeta', 'PERMITE', subir('uAna', 'images/profile/hidi_uAna/1-a.png', 'image/png'));
+  await esperar('E3) CONTROL: el alter ego (ent_) sube su avatar a SU carpeta', 'PERMITE', subir('uAna', `images/profile/${ENT}/1-a.webp`, 'image/webp'));
+  await esperar('E4) CONTROL: y una foto HEIC del teléfono', 'PERMITE', subir('uAna', 'images/posts/uAna/1-a.heic', 'image/heic'));
+  await esperar('E5) nadie sube a la carpeta del Perfil Real de otra persona', 'DENIEGA', subir('uBea', 'images/profile/uAna/1-b.jpg', 'image/jpeg'));
+  await esperar('E6) ni a la de su Perfil Weë', 'DENIEGA', subir('uBea', 'images/profile/hidi_uAna/1-b.jpg', 'image/jpeg'));
+  await esperar('E7) ni a la de su alter ego', 'DENIEGA', subir('uBea', `images/profile/${ENT}/1-b.jpg`, 'image/jpeg'));
+  await esperar('E8) ni uAna a la de un alter ego que no es suyo', 'DENIEGA', subir('uAna', `images/posts/${ENT_AJENO}/1-b.jpg`, 'image/jpeg'));
+  await esperar('E9) un id con forma de alter ego pero sin entidad no es una cara', 'DENIEGA', subir('uAna', 'images/posts/ent_00000000000000000000000000/1.jpg', 'image/jpeg'));
+  await esperar('E10) sin sesión no se sube nada', 'DENIEGA', subir(null, 'images/posts/uAna/1-c.jpg', 'image/jpeg'));
+  await esperar('E11) un SVG no es una imagen pública (lleva scripts)', 'DENIEGA', subir('uAna', 'images/posts/uAna/1-d.svg', 'image/svg+xml'));
+  await esperar('E12) ni en la foto de perfil', 'DENIEGA', subir('uAna', 'images/profile/hidi_uAna/1-d.svg', 'image/svg+xml'));
+  await esperar('E13) ni un HTML disfrazado', 'DENIEGA', subir('uAna', 'images/comments/uAna/1-e.html', 'text/html'));
+  await esperar('E14) ni un vídeo en la carpeta de imágenes', 'DENIEGA', subir('uAna', 'images/communities/uAna/1-f.mp4', 'video/mp4'));
+  await esperar('E15) CONTROL: la imagen publicada la abre cualquiera por su dirección', 'PERMITE', leerObjeto(null, 'images/profile/hidi_uAna/1-a.png'));
+  await esperar('E16) pero nadie lista las fotos de una cara', 'DENIEGA', listarCarpeta('uBea', 'images/profile/hidi_uAna/'));
+  await esperar('E17) ni sin sesión', 'DENIEGA', listarCarpeta(null, 'images/posts/uAna/'));
+  await esperar('E18) ni su dueña', 'DENIEGA', listarCarpeta('uAna', 'images/posts/uAna/'));
+  await esperar('E19) en WeeTalk tampoco entra un SVG', 'DENIEGA', subir('uAna', 'users/uAna/weetalk/c1/1-g.svg', 'image/svg+xml'));
+  await esperar('E20) CONTROL: pero sí una nota de voz', 'PERMITE', subir('uAna', 'users/uAna/weetalk/c1/1-h.m4a', 'audio/mp4'));
+}
+
 console.log(failures ? `\n${failures} comprobación(es) fallaron` : '\nStorage: lo generado es de su dueño y la foto única solo la ven los participantes');
 process.exit(failures ? 1 : 0);

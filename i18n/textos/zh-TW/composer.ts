@@ -18,12 +18,12 @@
  * cantidad en ninguna de sus dos formas, así que el chino tampoco la inventa y
  * el botón se queda en «移除提及».
  *
- * LAS MARCAS NO PASAN A HANZI: Weël, Wäll y ËContact se escriben igual que en
+ * LAS MARCAS NO PASAN A HANZI: Weël, Ẅall y ËContact se escriben igual que en
  * español, con sus diéresis. Lo técnico que los demás idiomas dejaron tal cual
  * —face swap, Firebase Storage— también se queda.
  *
  * ESPACIADO: un espacio entre hanzi y latín o cifras («最長 {{segundos}} 秒»,
- * «公共 Wäll»), ninguno entre palabras chinas, y puntuación de ancho completo.
+ * «公共 Ẅall»), ninguno entre palabras chinas, y puntuación de ancho completo.
  *
  * VOCABULARIO COMPARTIDO con el resto del chino, para que la misma cosa se llame
  * igual en todas las pantallas: una publicación es «貼文» (wall, notifications),
@@ -41,6 +41,12 @@ export const composer: typeof import('../es/composer').composer = {
   photoOrVideo: '照片或影片',
   camera: '相機',
   location: '位置',
+  place: '地點',
+  gallery: '相簿',
+  projects: '專案',
+  createWithAi: '用 AI 創作',
+  newPost: '新貼文',
+  multimedia: '多媒體',
   poll: '投票',
   sheetTitle: '創作',
   sheetSubtitle: '今天想分享點什麼？',
@@ -57,7 +63,7 @@ export const composer: typeof import('../es/composer').composer = {
   showOptions: '顯示發布選項',
   hideOptions: '隱藏發布選項',
   currentDestination: '{{destino}}，目前的發布位置',
-  generalWall: '公共 Wäll',
+  generalWall: '公共 Ẅall',
   placeholderPollExtra: '還想補充點什麼（選填）…',
   placeholderQuestion: '想問社群什麼？',
   placeholderWeel: '說說你的 Weël 做了什麼，用了哪些 AI…',
@@ -66,16 +72,11 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: '分享一段文字、一個提示詞或一個想法…',
   placeholderDefault: '寫點什麼…',
   postTextLabel: '貼文內文',
-  weelHint: 'Weël：最長 {{segundos}} 秒的影片。分享到 Weë 以外時，會帶上一個小小的浮水印。',
-  newPost: '新貼文',
+  weelHint: 'Weël：最長 {{segundos}} 秒的影片。在 Weë 之外透過連結分享。',
   you: '我',
   shareWithCommunity: '分享給 Weë 社群',
-  publicVisibility: '公開',
-  visibilityIs: '可見範圍：{{estado}}',
-  publicExplain: '目前 Weë 上的貼文都是公開的。',
   profileReal: '真實個人檔案',
   profileWee: 'Weë 個人檔案',
-  multimedia: '多媒體',
   actionWithBadge: '{{accion}}，{{insignia}}',
   removeVideo: '移除影片',
   removePhotoNumber: '移除第 {{numero}} 張照片',
@@ -166,4 +167,22 @@ export const composer: typeof import('../es/composer').composer = {
   aiProcessDemoPreview: '{{proceso}}（示範模式預覽）',
   distanceUnder: '{{distancia}}以內',
   distanceOver: '{{distancia}}以上',
+  /* Un Weël es un vídeo (2026-11-28): primero se elige —Grabar o Subir de la galería—, luego se escribe. */
+  weelPickTitle: '選擇你的 Weël 影片',
+  weelRecord: '錄影',
+  weelRecordDesc: '用相機拍下你自己，最長 {{segundos}} 秒',
+  weelRecordUnavailable: '此瀏覽器無法錄影。請從相簿上傳。',
+  weelUpload: '從相簿上傳',
+  weelUploadDesc: '選擇最長 {{segundos}} 秒的影片',
+  weelNeedsVideo: 'Weël 是影片：請選擇影片，而不是照片。',
+  weelChangeVideo: '更換影片',
+  weelVideoLabel: '你的 Weël 影片',
+  weelRecordStart: '開始錄影',
+  weelRecordStop: '停止錄影',
+  weelRecordCounter: '{{transcurrido}} / {{maximo}}',
+  weelFlipCamera: '翻轉相機',
+  weelCameraNeeded: '要錄製 Weël，Weë 需要使用你的相機和麥克風。',
+  weelAllow: '允許',
+  weelRecordFailed: '無法錄製影片，請再試一次。',
+  galleryForVideos: '要選取影片，我們需要取用你的相簿',
 };

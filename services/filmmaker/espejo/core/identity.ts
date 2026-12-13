@@ -22,10 +22,19 @@ export const tipoPorSecuencia = (entitySequence: number): EntityType | undefined
         return 'WEE_PROFILE';
     return 'PAGE';
 };
+export const tiposAdmitidosPorSecuencia = (entitySequence: number): readonly EntityType[] => {
+    if (!Number.isSafeInteger(entitySequence) || entitySequence < 1)
+        return [];
+    if (entitySequence === SECUENCIA_DE_PERFIL_REAL)
+        return ['REAL_PROFILE'];
+    if (entitySequence === SECUENCIA_DE_PERFIL_WEE)
+        return ['WEE_PROFILE'];
+    return ['PAGE', 'WEE_PROFILE'];
+};
 export type EntityHandle = string;
 export const FORMA_DE_HANDLE = /^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/;
 export const esHandle = (v: unknown): v is EntityHandle => typeof v === 'string' && FORMA_DE_HANDLE.test(v) && !v.includes('..') && !v.includes('__');
-export type EntityStatus = 'ACTIVE' | 'SUSPENDED' | 'DELETED';
+export type EntityStatus = 'ACTIVE' | 'SUSPENDED' | 'DELETED' | 'RETIRED';
 export interface EntityIdentity extends EntityRef {
     contract: typeof IDENTITY_CONTRACT_VERSION;
     ownerAccountId: string;
@@ -69,7 +78,7 @@ export const entidadValida = (e: EntityIdentity | undefined): boolean => {
         return false;
     if (e.handle !== undefined && !esHandle(e.handle))
         return false;
-    return tipoPorSecuencia(e.entitySequence) === e.entityType;
+    return tiposAdmitidosPorSecuencia(e.entitySequence).includes(e.entityType);
 };
 export const FORMA_DE_ID_DE_CUENTA = /^(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{1,128}$/;
 export const esIdDeCuenta = (v: unknown): v is string => typeof v === 'string' && FORMA_DE_ID_DE_CUENTA.test(v);

@@ -88,4 +88,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'Det er ikke muligt at oprette en konto med e-mail.',
   googleFailedTitle: 'Vi kunne ikke fortsætte med Google',
   guestFailedTitle: 'Vi kunne ikke logge dig ind som gæst',
+  continueWithApple: 'Fortsæt med Apple',
+  appleFailed: 'Vi kunne ikke logge dig ind med Apple. Prøv igen.',
+  appleFailedTitle: 'Vi kunne ikke fortsætte med Apple',
 };

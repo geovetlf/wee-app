@@ -13,8 +13,8 @@ import {
  *                    Mañana puede haber varios en la misma cuenta.
  *   ACCOUNT ID       la identidad interna de la cuenta. Opaca. No se
  *                    interpreta, no se enseña y no cambia nunca.
- *   ACCOUNT NUMBER   el número visible de la cuenta. Nueve dígitos, texto.
- *                    Se lee por teléfono; no autoriza nada.
+ *   ACCOUNT NUMBER   el número interno de la cuenta. Doce dígitos, texto,
+ *                    terminado en 00 (2026-11-28). No autoriza nada.
  *   WALLET NUMBER    el mismo número, mirado desde el dinero. No se guarda
  *                    aparte: se deriva de la cuenta.
  *   ENTITY ID        la identidad de una cara o una Página. Opaca y sin
@@ -51,12 +51,27 @@ import {
  */
 
 /**
- * La versión del contrato de identidad de CUENTA. Es `2.0` porque sustituye a
+ * La versión del contrato de identidad de CUENTA. Fue `2.0` porque sustituyó a
  * la convención de la Fase 10 —identificador de entidad formado con el número
  * de la cuenta y una serie correlativa de números— por identificadores opacos.
  * Vive aquí, y no en `contracts.ts`, hasta que la sustitución se apruebe.
+ *
+ * Es `2.1` desde el plan de alter egos (2026-11-23): una cuenta puede tener
+ * varios Perfiles Weë (`crearAlterEgo`), de la secuencia 3 en adelante cabe un
+ * Perfil Weë además de una Página, la cuenta guarda `identidadesWee` y
+ * `weeProfileEntityIds`, y una entidad puede quedar `RETIRED`. Es un cambio
+ * compatible: todo lo escrito con `2.0` sigue siendo válido y se sigue leyendo.
+ * Lo NUEVO se escribe con `2.1`.
  */
-export const ACCOUNT_IDENTITY_CONTRACT_VERSION = '2.0' as const;
+export const ACCOUNT_IDENTITY_CONTRACT_VERSION = '2.1' as const;
+
+/** Las versiones que los lectores aceptan: la de hoy y la anterior, compatible. */
+export const VERSIONES_LEIDAS_DEL_CONTRATO_DE_CUENTA: readonly string[] = Object.freeze(['2.0', '2.1']);
+
+export type VersionDelContratoDeCuenta = '2.0' | typeof ACCOUNT_IDENTITY_CONTRACT_VERSION;
+
+const versionLeida = (v: unknown): boolean =>
+  typeof v === 'string' && VERSIONES_LEIDAS_DEL_CONTRATO_DE_CUENTA.includes(v);
 
 /* ── El principal: quién está autenticado ───────────────────────────────── */
 
@@ -80,68 +95,156 @@ export type AccountId = string;
 /* ── El número de cuenta ────────────────────────────────────────────────── */
 
 /**
- * EL NÚMERO VISIBLE. Nueve dígitos, SIEMPRE texto.
+ * EL NÚMERO VISIBLE. Doce dígitos, SIEMPRE texto (decisión del dueño, 2026-11-28,
+ * que sustituye a los nueve dígitos de la Fase 11.x-5A).
  *
- * Nueve porque el sistema tiene que llegar a diez millones de cuentas sin
- * volver a tocar el ancho, y con nueve caben mil millones. Texto porque los
- * ceros de delante son parte del número: `008432175` metido en un `number`
- * vuelve como 8432175, que es el número de OTRA cuenta.
+ *     BBBBBBBBBB SS
+ *     └ base ──┘ └ posición
+ *
+ * Diez dígitos de BASE, sorteados, que son de la cuenta y de nadie más, y dos de
+ * POSICIÓN que dicen qué es cada número dentro de ella:
+ *
+ *     …00         la cuenta y su billetera (Credits): ESTE es el número de cuenta
+ *     …01         el Perfil Real
+ *     …02         el Perfil Weë
+ *     …03 a …99   las Páginas (y los Perfiles Weë adicionales, que comparten el contador)
+ *
+ * Lo que se GUARDA como `accountNumber` es el que termina en `00`. Los de las
+ * entidades no se guardan: se DERIVAN con `numeroDeEntidad`, y son de uso
+ * INTERNO —la consola de administración y la pantalla del propio dueño—. Nunca
+ * en un perfil público, una publicación, una URL o un aviso: el nombre público
+ * de una entidad sigue siendo su `ent_…` opaco, porque un número derivado de la
+ * cuenta enlazaría a simple vista las dos caras de una persona.
+ *
+ * Texto porque los ceros de delante son parte del número: `000843217500` metido
+ * en un `number` vuelve como 843217500, que es otro número.
  */
 export type NumeroDeCuenta = string;
 
-export const ANCHO_DEL_NUMERO_DE_CUENTA = 9;
-export const FORMA_DEL_NUMERO_DE_CUENTA = /^[0-9]{9}$/;
+export const ANCHO_DEL_NUMERO_DE_CUENTA = 12;
+export const ANCHO_DE_LA_BASE = 10;
+export const ANCHO_DE_LA_POSICION = 2;
+export const FORMA_DEL_NUMERO_DE_CUENTA = /^[0-9]{10}00$/;
+/** Cualquier número de la familia de una cuenta: la cuenta (`00`) o una de sus entidades (`01`–`99`). */
+export const FORMA_DEL_NUMERO_INTERNO = /^[0-9]{12}$/;
+/** La posición de la cuenta y su billetera. */
+export const POSICION_DE_LA_CUENTA = '00';
+/** La última secuencia que cabe en dos dígitos: hasta 97 Páginas (03–99). */
+export const ULTIMA_SECUENCIA_DE_ENTIDAD = 99;
 
 /**
- * Los cien mil primeros quedan RESERVADOS y no se sortean: son para cuentas
- * de Weë, para soporte y para las pruebas, que así nunca chocan con una real.
+ * Las BASES que se sortean: de 1 000 000 000 a 9 999 999 999 (nueve mil
+ * millones). Todas las que empiezan por 0 quedan fuera del sorteo:
+ *
+ *   0000000000 – 0000099999   reservadas para cuentas de Weë, soporte y pruebas.
+ *   0000100000 – 0999999999   las cuentas que nacieron con nueve dígitos: su base
+ *                             es su número de siempre con un 0 delante, así que
+ *                             la migración no choca nunca con una cuenta nueva.
  */
-export const PRIMER_NUMERO_SORTEABLE = 100000;
-export const ULTIMO_NUMERO_SORTEABLE = 999999999;
-const NUMEROS_SORTEABLES = ULTIMO_NUMERO_SORTEABLE - PRIMER_NUMERO_SORTEABLE + 1;
+export const PRIMERA_BASE_SORTEABLE = 1_000_000_000;
+export const ULTIMA_BASE_SORTEABLE = 9_999_999_999;
+const BASES_SORTEABLES = ULTIMA_BASE_SORTEABLE - PRIMERA_BASE_SORTEABLE + 1;
+/** Las bases por debajo de esta son de Weë: válidas, nunca sorteadas. */
+export const BASES_RESERVADAS = 100_000;
+/** Cuántos bytes al azar hacen falta para un sorteo: 40 bits cubren los nueve mil millones con poco rechazo. */
+export const BYTES_POR_SORTEO = 5;
 
 export const esNumeroDeCuentaCanonico = (v: unknown): v is NumeroDeCuenta =>
-  typeof v === 'string' && FORMA_DEL_NUMERO_DE_CUENTA.test(v) && v !== '000000000';
+  typeof v === 'string' && FORMA_DEL_NUMERO_DE_CUENTA.test(v) && v !== '000000000000';
 
 /** Un número del rango reservado: válido, pero nunca sorteado. */
 export const esNumeroDeCuentaReservado = (v: unknown): boolean =>
-  esNumeroDeCuentaCanonico(v) && Number(v) < PRIMER_NUMERO_SORTEABLE;
+  esNumeroDeCuentaCanonico(v) && Number(v.slice(0, ANCHO_DE_LA_BASE)) < BASES_RESERVADAS;
 
 /**
- * Lo que alguien escribe → el número canónico, o nada.
+ * EL NÚMERO DE NUEVE DÍGITOS de las cuentas que nacieron antes del 2026-11-28.
+ * Se sigue LEYENDO —una cuenta así no deja de existir porque cambie el ancho—,
+ * pero no se escribe nunca más: el nacimiento solo reparte números de doce, y
+ * las que ya lo tienen pasan a doce con `numeroDeDoceDesdeElDeNueve` en la
+ * migración (`scripts/migrar-numeros-de-cuenta.mjs`).
+ */
+export const FORMA_DEL_NUMERO_HEREDADO = /^[0-9]{9}$/;
+export const esNumeroDeCuentaHeredado = (v: unknown): v is string =>
+  typeof v === 'string' && FORMA_DEL_NUMERO_HEREDADO.test(v) && v !== '000000000';
+
+/** Lo que vale en una cuenta GUARDADA: el de doce o, hasta la migración, el de nueve. */
+export const esNumeroDeCuentaGuardable = (v: unknown): v is NumeroDeCuenta =>
+  esNumeroDeCuentaCanonico(v) || esNumeroDeCuentaHeredado(v);
+
+/** El de nueve → el de doce: un 0 delante (la base) y `00` detrás (la posición de la cuenta). Determinista. */
+export const numeroDeDoceDesdeElDeNueve = (v: unknown): NumeroDeCuenta | undefined =>
+  esNumeroDeCuentaHeredado(v) ? `0${v}${POSICION_DE_LA_CUENTA}` : undefined;
+
+const sinSeparadores = (v: string): string => v.replace(/[\s.\-·  ]/g, '');
+
+/**
+ * Lo que alguien escribe → el número canónico de la CUENTA, o nada.
  *
  * Se admiten los separadores con los que la gente lo copia —espacios, guiones,
- * puntos— y nada más. NO se rellenan ceros: ocho dígitos no son un número de
- * cuenta al que le falta uno, son un número que no existe, y completarlo
- * llevaría el dinero a otra persona.
+ * puntos y el punto medio de la presentación— y nada más. NO se rellenan
+ * ceros: once dígitos no son un número de cuenta al que le falta uno, son un
+ * número que no existe, y completarlo llevaría el dinero a otra persona. Un
+ * número de ENTIDAD (`01`–`99`) tampoco es un número de cuenta: el dinero va a
+ * la cuenta, no a una de sus caras.
  */
 export const normalizarNumeroDeCuenta = (v: unknown): NumeroDeCuenta | undefined => {
   if (typeof v !== 'string') return undefined;
-  const limpio = v.replace(/[\s.\- ]/g, '');
+  const limpio = sinSeparadores(v);
   return esNumeroDeCuentaCanonico(limpio) ? limpio : undefined;
 };
 
-/** Cómo se enseña: en grupos de tres. Presentación, nunca almacenamiento. */
+/** Cómo se enseña cualquier número de doce: `0084 3217 50·00`. Presentación, nunca almacenamiento. */
+const presentar = (n: string): string => `${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8, 10)}·${n.slice(10)}`;
+
+/** El número de la cuenta, en grupos de cuatro con la posición aparte: `0084 3217 50·00`. */
 export const formatearNumeroDeCuenta = (v: unknown): string | undefined => {
   const n = normalizarNumeroDeCuenta(v);
-  return n ? `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}` : undefined;
+  return n ? presentar(n) : undefined;
 };
 
 /**
- * UN NÚMERO SORTEADO A PARTIR DE CUATRO BYTES.
+ * EL NÚMERO INTERNO DE UNA ENTIDAD: la base de la cuenta y la secuencia en dos
+ * dígitos. `numeroDeEntidad('008432175000', 2)` → `'008432175002'`.
+ *
+ * SOLO para uso interno: la consola de administración y la pantalla del propio
+ * dueño. No se guarda en ningún documento, y una prueba (`cuenta-identidad` § M)
+ * falla si aparece en `publicProfiles`, en `users`, en una publicación o en
+ * cualquier documento que lea alguien más. El nombre público de una entidad es
+ * su `ent_…`.
+ *
+ * Una cuenta que todavía tiene el número de nueve no tiene números de entidad:
+ * eso llega con la migración.
+ */
+export const numeroDeEntidad = (numeroDeCuenta: unknown, secuencia: unknown): string | undefined => {
+  const cuenta = typeof numeroDeCuenta === 'string' ? sinSeparadores(numeroDeCuenta) : undefined;
+  if (!esNumeroDeCuentaCanonico(cuenta)) return undefined;
+  if (!Number.isSafeInteger(secuencia) || (secuencia as number) < 1 || (secuencia as number) > ULTIMA_SECUENCIA_DE_ENTIDAD) return undefined;
+  return cuenta.slice(0, ANCHO_DE_LA_BASE) + String(secuencia).padStart(ANCHO_DE_LA_POSICION, '0');
+};
+
+/** Un número interno de entidad (`01`–`99`), en la misma presentación. Solo pantalla interna. */
+export const formatearNumeroDeEntidad = (v: unknown): string | undefined => {
+  if (typeof v !== 'string') return undefined;
+  const n = sinSeparadores(v);
+  return FORMA_DEL_NUMERO_INTERNO.test(n) && !n.endsWith(POSICION_DE_LA_CUENTA) ? presentar(n) : undefined;
+};
+
+/**
+ * UNA BASE SORTEADA A PARTIR DE CINCO BYTES → el número de la cuenta (`…00`).
  *
  * Sin sesgo: si los bytes caen fuera del mayor múltiplo del rango que cabe en
- * 32 bits, se devuelve `undefined` y quien llama vuelve a sortear. Repartir el
- * resto con un módulo haría más probables los primeros números del rango, y un
+ * 40 bits, se devuelve `undefined` y quien llama vuelve a sortear. Repartir el
+ * resto con un módulo haría más probables las primeras bases del rango, y un
  * sorteo con favoritos deja de ser un sorteo.
  */
 export const sortearNumeroDeCuenta = (bytes: Uint8Array | readonly number[]): NumeroDeCuenta | undefined => {
   const b = Array.from(bytes ?? []);
-  if (b.length < 4 || b.some((x) => !Number.isInteger(x) || x < 0 || x > 255)) return undefined;
-  const valor = ((b[0] * 256 + b[1]) * 256 + b[2]) * 256 + b[3];
-  const tope = Math.floor(4294967296 / NUMEROS_SORTEABLES) * NUMEROS_SORTEABLES;
+  if (b.length < BYTES_POR_SORTEO || b.some((x) => !Number.isInteger(x) || x < 0 || x > 255)) return undefined;
+  let valor = 0;
+  for (let i = 0; i < BYTES_POR_SORTEO; i++) valor = valor * 256 + b[i];
+  const tope = Math.floor(2 ** (8 * BYTES_POR_SORTEO) / BASES_SORTEABLES) * BASES_SORTEABLES;
   if (valor >= tope) return undefined;
-  return String(PRIMER_NUMERO_SORTEABLE + (valor % NUMEROS_SORTEABLES)).padStart(ANCHO_DEL_NUMERO_DE_CUENTA, '0');
+  return String(PRIMERA_BASE_SORTEABLE + (valor % BASES_SORTEABLES)) + POSICION_DE_LA_CUENTA;
 };
 
 /* ── El identificador de una entidad ────────────────────────────────────── */
@@ -184,6 +287,9 @@ export type EstadoDeCuenta = 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
 
 export const ESTADOS_DE_CUENTA: readonly EstadoDeCuenta[] = Object.freeze(['ACTIVE', 'SUSPENDED', 'CLOSED'] as const);
 
+/** Los estados de una entidad. `RETIRED` llega con 2.1: un alter ego que su dueño retiró. */
+export const ESTADOS_DE_ENTIDAD: readonly EntityStatus[] = Object.freeze(['ACTIVE', 'SUSPENDED', 'DELETED', 'RETIRED'] as const);
+
 /**
  * LA CUENTA. Un documento por cuenta, que escribe solo el servidor.
  *
@@ -194,19 +300,40 @@ export const ESTADOS_DE_CUENTA: readonly EstadoDeCuenta[] = Object.freeze(['ACTI
  * entre ellas y no con las del resto del mundo.
  */
 export interface CuentaWee {
-  contract: typeof ACCOUNT_IDENTITY_CONTRACT_VERSION;
+  contract: VersionDelContratoDeCuenta;
   /** Opaco. Hoy, el uid del principal que la fundó. */
   accountId: AccountId;
-  /** Nueve dígitos. Inmutable desde que se asigna. */
+  /**
+   * Doce dígitos terminados en `00` (desde 2026-11-28). Las cuentas nacidas antes
+   * guardan todavía el de nueve hasta su migración: se leen, nunca se escriben.
+   * Inmutable salvo por esa migración, que conserva la base (`numeroDeDoceDesdeElDeNueve`).
+   */
   accountNumber: NumeroDeCuenta;
   status: EstadoDeCuenta;
   /** Quién la fundó. Historia, no autorización: quién manda hoy lo dice la membresía. */
   foundingPrincipalId: PrincipalId;
   /** La entidad del Perfil Real. Nace con la cuenta. */
   realProfileEntityId: EntityId;
-  /** La del Perfil Weë, si ya existe. */
+  /**
+   * La del PRIMER Perfil Weë, el de la secuencia 2 (número interno …02), si ya
+   * existe. La ocupa la cara heredada o, desde 2026-11-28, el primer alter ego de
+   * una cuenta que no la tenga; se conserva aunque se retire, para que la
+   * secuencia 2 no se vuelva a dar. Los siguientes van al contador común.
+   */
   weeProfileEntityId?: EntityId;
-  /** La siguiente secuencia libre para una Página. Nunca baja. */
+  /**
+   * 2.1 · Los `users.uid` de los Perfiles Weë VIVOS de la cuenta: el heredado,
+   * si lo hay, y los alter egos opacos. Es lo que leerán las reglas para saber
+   * de quién es una cara sin mirar ningún prefijo. Solo lo escribe el servidor.
+   */
+  identidadesWee?: readonly string[];
+  /** 2.1 · Las entidades de esos mismos Perfiles Weë vivos. */
+  weeProfileEntityIds?: readonly EntityId[];
+  /**
+   * La siguiente secuencia libre de la cuenta a partir de la 3. Nunca baja.
+   * Desde 2.1 es el contador COMÚN de toda entidad ≥3 —Páginas y alter egos—;
+   * el nombre del campo no cambia porque ya está escrito en los datos.
+   */
   nextPageSequence: number;
   createdAt: number;
   updatedAt: number;
@@ -228,7 +355,7 @@ export interface ReferenciaDePerfil {
  * sirve para CREAR, y lo guardado es lo que manda al leer.
  */
 export interface EntidadDeCuenta extends EntityRef {
-  contract: typeof ACCOUNT_IDENTITY_CONTRACT_VERSION;
+  contract: VersionDelContratoDeCuenta;
   entityId: EntityId;
   ownerAccountId: AccountId;
   entityType: EntityType;
@@ -252,7 +379,7 @@ export type EstadoDeMembresia = 'ACTIVE' | 'INVITED' | 'REVOKED';
  * empresa tenga dueño, administrador y contable, no hay que inventar nada.
  */
 export interface MembresiaDePrincipal {
-  contract: typeof ACCOUNT_IDENTITY_CONTRACT_VERSION;
+  contract: VersionDelContratoDeCuenta;
   accountId: AccountId;
   principalId: PrincipalId;
   role: RolDeCuenta;
@@ -268,15 +395,26 @@ export interface MembresiaDePrincipal {
 
 const esEntero = (v: unknown): v is number => Number.isSafeInteger(v);
 
+/** Un `users.uid` que puede viajar en una lista de la cuenta: texto corto, sin barras ni espacios. */
+const esUidDePerfil = (v: unknown): v is string =>
+  typeof v === 'string' && v.length > 0 && v.length <= 200 && !/[/\s]/.test(v);
+
+/* Las listas de 2.1 son opcionales (una cuenta 2.0 no las tiene) y, si están, sin repetidos y acotadas. */
+const listaValida = (l: unknown, valido: (v: unknown) => boolean): boolean =>
+  l === undefined
+  || (Array.isArray(l) && l.length <= TECHO_DE_ALTER_EGOS_POR_CUENTA + 1 && l.every(valido) && new Set(l).size === l.length);
+
 export const cuentaWeeValida = (c: CuentaWee | undefined): boolean =>
   !!c && typeof c === 'object'
-  && c.contract === ACCOUNT_IDENTITY_CONTRACT_VERSION
+  && versionLeida(c.contract)
   && esIdDeCuenta(c.accountId)
-  && esNumeroDeCuentaCanonico(c.accountNumber)
+  && esNumeroDeCuentaGuardable(c.accountNumber)
   && (ESTADOS_DE_CUENTA as readonly string[]).includes(c.status)
   && esIdDePrincipal(c.foundingPrincipalId)
   && esIdDeEntidad(c.realProfileEntityId)
   && (c.weeProfileEntityId === undefined || esIdDeEntidad(c.weeProfileEntityId))
+  && listaValida(c.identidadesWee, esUidDePerfil)
+  && listaValida(c.weeProfileEntityIds, esIdDeEntidad)
   && esEntero(c.nextPageSequence) && c.nextPageSequence >= PRIMERA_SECUENCIA_DE_PAGE
   && esEntero(c.createdAt) && esEntero(c.updatedAt);
 
@@ -291,10 +429,12 @@ export const referenciaDePerfilValida = (r: ReferenciaDePerfil | undefined): boo
  */
 export const entidadDeCuentaValida = (e: EntidadDeCuenta | undefined): boolean =>
   !!e && typeof e === 'object'
-  && e.contract === ACCOUNT_IDENTITY_CONTRACT_VERSION
+  && versionLeida(e.contract)
+  && (ESTADOS_DE_ENTIDAD as readonly string[]).includes(e.status)
   && esIdDeEntidad(e.entityId)
   && esIdDeCuenta(e.ownerAccountId)
   && esTipoDeEntidad(e.entityType)
+  && esEntero(e.entitySequence) && e.entitySequence <= ULTIMA_SECUENCIA_DE_ENTIDAD
   && entidadValida({
     contract: IDENTITY_CONTRACT_VERSION,
     entityId: e.entityId, entityType: e.entityType, entitySequence: e.entitySequence,
@@ -305,7 +445,7 @@ export const entidadDeCuentaValida = (e: EntidadDeCuenta | undefined): boolean =
 
 export const membresiaValida = (m: MembresiaDePrincipal | undefined): boolean =>
   !!m && typeof m === 'object'
-  && m.contract === ACCOUNT_IDENTITY_CONTRACT_VERSION
+  && versionLeida(m.contract)
   && esIdDeCuenta(m.accountId) && esIdDePrincipal(m.principalId)
   && (ROLES_DE_CUENTA as readonly string[]).includes(m.role)
   && ['ACTIVE', 'INVITED', 'REVOKED'].includes(m.status)
@@ -340,6 +480,13 @@ export interface TransaccionDeCuentas {
   guardarEntidad(entidad: EntidadDeCuenta): void;
   guardarOperacion(accountId: AccountId, clave: string, entityId: EntityId, at: number): void;
   actualizarCuenta(accountId: AccountId, campos: Partial<CuentaWee>): void;
+  /** 2.1 · Cambia campos de una entidad que ya existe (retirar un alter ego). */
+  actualizarEntidad(entityId: EntityId, campos: Partial<EntidadDeCuenta>): void;
+  /**
+   * 2.1 · Crea el documento del perfil de un alter ego. Falla si ya existía: el
+   * id es el de la entidad recién sorteada, así que un choque repite la transacción.
+   */
+  guardarPerfil(uid: string, perfil: Readonly<Record<string, unknown>>): void;
 }
 
 export interface AlmacenDeCuentas {
@@ -396,7 +543,7 @@ export const asegurarCuenta = async (
 
     let numero: NumeroDeCuenta | undefined;
     for (let i = 0; i < SORTEOS_POR_INTENTO && !numero; i++) {
-      const candidato = sortearNumeroDeCuenta(azar.bytes(4));
+      const candidato = sortearNumeroDeCuenta(azar.bytes(BYTES_POR_SORTEO));
       if (!candidato) continue;
       if (!(await tx.numeroTomado(candidato))) numero = candidato;
     }
@@ -437,7 +584,7 @@ export const asegurarCuenta = async (
       createdAt: datos.at,
       updatedAt: datos.at,
     });
-    if (!cuentaWeeValida(cuenta) || !entidadDeCuentaValida(entidadReal) || !membresiaValida(membresia)) {
+    if (!esNumeroDeCuentaCanonico(cuenta.accountNumber) || !cuentaWeeValida(cuenta) || !entidadDeCuentaValida(entidadReal) || !membresiaValida(membresia)) {
       throw new Error('asegurarCuenta: lo que iba a guardarse no cumple el contrato');
     }
 
@@ -536,7 +683,7 @@ export const asegurarEntidadDeCaraWee = async (
  * UNA PÁGINA DE LA CUENTA. Reservado: no hay producto detrás todavía.
  *
  * La secuencia sale del contador de la propia cuenta y NO se reutiliza cuando
- * una Página se retira: «la Página 4 de la cuenta 008432175» tiene que querer
+ * una Página se retira: «la Página 4 de la cuenta 0084 3217 50·00» tiene que querer
  * decir lo mismo dentro de cinco años, también en un registro de soporte.
  * `clave` hace la creación idempotente: la misma petición repetida devuelve la
  * misma Página en vez de abrir otra.
@@ -560,6 +707,8 @@ export const crearPagina = async (
       return { entidad, creada: false };
     }
     const secuencia = Math.max(cuenta.nextPageSequence, PRIMERA_SECUENCIA_DE_PAGE);
+    /* Dos dígitos de posición: de la 03 a la 99. La 100 no tiene número, así que no se crea. */
+    if (secuencia > ULTIMA_SECUENCIA_DE_ENTIDAD) throw new Error('crearPagina: la cuenta no tiene más secuencias libres');
     const entityId = idDeEntidadDesdeBytes(azar.bytes(LARGO_SORTEADO_DEL_ID_DE_ENTIDAD));
     if (!entityId) throw new Error('crearPagina: no se pudo formar el identificador');
     const entidad: EntidadDeCuenta = Object.freeze({
@@ -578,6 +727,256 @@ export const crearPagina = async (
     tx.guardarOperacion(datos.accountId, datos.clave, entityId, datos.at);
     tx.actualizarCuenta(datos.accountId, { nextPageSequence: secuencia + 1, updatedAt: datos.at });
     return { entidad, creada: true };
+  });
+};
+
+/* ── Alter egos: más Perfiles Weë en la misma cuenta (contrato 2.1) ─────── */
+
+/**
+ * CUÁNTOS PERFILES WEË PUEDE TENER UNA CUENTA.
+ *
+ * Por defecto 1 (decisión del dueño, 2026-11-26: «por el momento solo un Perfil Weë»; sustituye al 5 de D1, 2026-11-23).
+ * Una cuenta = su Perfil Real + UN Perfil Weë. Las cuentas que ya tengan más los conservan: el límite solo frena el
+ * siguiente que se cree. Se puede bajar o subir en
+ * la configuración del servidor (`identitySettings/limites.alterEgosPorCuenta`),
+ * pero NUNCA por encima del techo de aquí: la configuración puede cerrar, no
+ * abrir más de lo que el código permite. El mismo patrón que la capacidad de
+ * un canary. La cara heredada, si existe, cuenta para el límite.
+ */
+export const ALTER_EGOS_POR_CUENTA_POR_DEFECTO = 1;
+export const TECHO_DE_ALTER_EGOS_POR_CUENTA = 10;
+
+/** Lo configurado → el límite que vale. Lo que no sea un entero ≥0 vale el de por defecto; lo que pase del techo, el techo. */
+export const limiteDeAlterEgos = (configurado: unknown): number => {
+  if (!Number.isSafeInteger(configurado) || (configurado as number) < 0) return ALTER_EGOS_POR_CUENTA_POR_DEFECTO;
+  return Math.min(configurado as number, TECHO_DE_ALTER_EGOS_POR_CUENTA);
+};
+
+/** Por qué no se pudo crear o retirar un alter ego. Sin datos dentro: ni la cuenta, ni el número. */
+export type MotivoDeAlterEgo =
+  | 'cuenta-no-nacida'
+  | 'cuenta-inactiva'
+  | 'limite-alcanzado'
+  | 'clave-de-otra-operacion'
+  | 'perfil-invalido'
+  | 'alter-ego-ajeno';
+
+export class AlterEgoRechazado extends Error {
+  constructor(public readonly motivo: MotivoDeAlterEgo) {
+    super(`alter ego: ${motivo}`);
+    this.name = 'AlterEgoRechazado';
+  }
+}
+
+/** Lo que devuelve crear un alter ego. NUNCA la cuenta, su número ni su secuencia. */
+export interface AlterEgoCreado {
+  /** El `users.uid` del alter ego: es su identificador de entidad. */
+  uid: string;
+  entityId: EntityId;
+  /** false cuando la misma clave ya lo había creado. */
+  creada: boolean;
+}
+
+export interface AlterEgoRetirado {
+  uid: string;
+  entityId: EntityId;
+  /** false cuando ya estaba retirado (o la misma clave ya lo retiró). */
+  retirada: boolean;
+}
+
+/** Una clave de idempotencia que puede ser id de documento. */
+const claveValida = (v: unknown): v is string =>
+  typeof v === 'string' && v.length > 0 && v.length <= 200 && !/[/\s]/.test(v) && v !== '.' && v !== '..';
+
+/** Las operaciones de retirada van en su propio espacio de claves: la misma clave no puede crear y retirar. */
+const claveDeRetirada = (clave: string): string => `retirada-${clave}`;
+
+/** Campos que nunca pueden viajar en el documento PÚBLICO de un alter ego. */
+const CAMPOS_PROHIBIDOS_EN_EL_PERFIL = Object.freeze(['linkedAccountId', 'ownerAccountId', 'accountId', 'accountNumber', 'entitySequence']);
+
+/**
+ * LO QUE LA CUENTA YA TIENE: sus Perfiles Weë vivos, según la cuenta 2.1 y su
+ * ranura de la secuencia 2. Si la cara heredada está viva y aún no figura en
+ * las listas (una cuenta 2.0), se añade aquí: cuenta para el límite.
+ *
+ * `perfilHeredado` es el `uid` de esa cara LEÍDO de los datos por quien llama
+ * —la frontera de compatibilidad—, para las cuentas cuya cara no tiene entidad
+ * todavía. El Core no lo compone ni lo interpreta.
+ */
+const perfilesWeeVivos = async (
+  tx: TransaccionDeCuentas,
+  cuenta: CuentaWee,
+  perfilHeredado: string | undefined,
+): Promise<{ identidades: string[]; entidades: EntityId[] }> => {
+  const identidades = [...(cuenta.identidadesWee ?? [])];
+  const entidades = [...(cuenta.weeProfileEntityIds ?? [])];
+  if (cuenta.weeProfileEntityId) {
+    const primera = await tx.leerEntidad(cuenta.weeProfileEntityId);
+    if (primera && primera.ownerAccountId === cuenta.accountId && primera.entityType === 'WEE_PROFILE'
+      && primera.status === 'ACTIVE' && primera.profileRef) {
+      if (!identidades.includes(primera.profileRef.uid)) identidades.unshift(primera.profileRef.uid);
+      if (!entidades.includes(primera.entityId)) entidades.unshift(primera.entityId);
+    }
+  } else if (perfilHeredado && esUidDePerfil(perfilHeredado) && perfilHeredado !== cuenta.accountId
+    && !identidades.includes(perfilHeredado)) {
+    identidades.unshift(perfilHeredado);
+  }
+  return { identidades, entidades };
+};
+
+/**
+ * UN PERFIL WEË MÁS (un alter ego) EN LA CUENTA. Gratis (D3).
+ *
+ * En UNA transacción, idempotente por `clave` como `crearPagina`:
+ *   1. comprueba el límite (la cara heredada viva cuenta);
+ *   2. toma la secuencia 2 si su ranura está libre (2026-11-28: el primer Perfil Weë es el 02);
+ *      si no, la del contador común `nextPageSequence` (3–99, nunca se reutiliza);
+ *   3. crea la entidad WEE_PROFILE, ACTIVE, con `profileRef.uid == entityId`;
+ *   4. crea `users/{entityId}` con el perfil que construye `perfilDe`;
+ *   5. añade el uid a `identidadesWee` y la entidad a `weeProfileEntityIds`.
+ *
+ * El perfil lo construye quien llama (`perfilDe(entityId)`), porque los
+ * valores guardados de `users` son de la frontera de compatibilidad, no del
+ * Core. Lo que el Core SÍ exige: que el perfil diga `uid` y `entityId` iguales
+ * al identificador sorteado y que no lleve ningún vínculo con la cuenta —el
+ * documento de `users` se lee en público—.
+ *
+ * `weeProfileEntityId` solo se escribe cuando el alter ego ocupa la secuencia 2.
+ */
+export const crearAlterEgo = async (
+  almacen: AlmacenDeCuentas,
+  azar: Azar,
+  datos: {
+    accountId: AccountId;
+    clave: string;
+    at: number;
+    /** Ya resuelto con `limiteDeAlterEgos`; aun así se vuelve a acotar aquí. */
+    limite: number;
+    perfilDe: (entityId: EntityId) => Readonly<Record<string, unknown>>;
+    perfilHeredado?: string;
+  },
+): Promise<AlterEgoCreado> => {
+  if (!esIdDeCuenta(datos.accountId)) throw new Error('crearAlterEgo: cuenta inválida');
+  if (!claveValida(datos.clave)) throw new Error('crearAlterEgo: hace falta una clave de idempotencia válida');
+  if (!esEntero(datos.at)) throw new Error('crearAlterEgo: instante inválido');
+  if (typeof datos.perfilDe !== 'function') throw new Error('crearAlterEgo: falta quién construye el perfil');
+  const limite = limiteDeAlterEgos(datos.limite);
+
+  return almacen.enTransaccion(async (tx) => {
+    const cuenta = await tx.leerCuenta(datos.accountId);
+    if (!cuenta) throw new AlterEgoRechazado('cuenta-no-nacida');
+
+    const hecha = await tx.leerOperacion(datos.accountId, datos.clave);
+    if (hecha) {
+      const entidad = await tx.leerEntidad(hecha.entityId);
+      if (!entidad || entidad.ownerAccountId !== datos.accountId || entidad.entityType !== 'WEE_PROFILE' || !entidad.profileRef) {
+        throw new AlterEgoRechazado('clave-de-otra-operacion');
+      }
+      return Object.freeze({ uid: entidad.profileRef.uid, entityId: entidad.entityId, creada: false });
+    }
+    if (cuenta.status !== 'ACTIVE') throw new AlterEgoRechazado('cuenta-inactiva');
+
+    const { identidades, entidades } = await perfilesWeeVivos(tx, cuenta, datos.perfilHeredado);
+    if (identidades.length >= limite) throw new AlterEgoRechazado('limite-alcanzado');
+
+    /*
+     * EL PRIMER PERFIL WEË ES EL 02 (decisión del dueño, 2026-11-28). Si la ranura de la secuencia 2 está libre —la
+     * cuenta no la ha dado nunca y no hay una cara heredada esperándola—, el alter ego la ocupa: así la cuenta nueva
+     * queda 00 cuenta · 01 Perfil Real · 02 Perfil Weë. Si ya se dio (aunque esté retirada) o la espera la cara
+     * heredada, va al contador común desde la 3, como siempre. La 2 no se reutiliza nunca.
+     */
+    const ranuraLibre = !cuenta.weeProfileEntityId && identidades.length === 0;
+    const secuencia = ranuraLibre ? SECUENCIA_DE_PERFIL_WEE : Math.max(cuenta.nextPageSequence, PRIMERA_SECUENCIA_DE_PAGE);
+    if (secuencia > ULTIMA_SECUENCIA_DE_ENTIDAD) throw new AlterEgoRechazado('limite-alcanzado');
+    const entityId = idDeEntidadDesdeBytes(azar.bytes(LARGO_SORTEADO_DEL_ID_DE_ENTIDAD));
+    if (!entityId) throw new Error('crearAlterEgo: no se pudo formar el identificador');
+
+    const perfil = datos.perfilDe(entityId);
+    if (!perfil || typeof perfil !== 'object' || Array.isArray(perfil)
+      || perfil.uid !== entityId || perfil.entityId !== entityId
+      || CAMPOS_PROHIBIDOS_EN_EL_PERFIL.some((k) => k in perfil)) {
+      throw new AlterEgoRechazado('perfil-invalido');
+    }
+
+    const entidad: EntidadDeCuenta = Object.freeze({
+      contract: ACCOUNT_IDENTITY_CONTRACT_VERSION,
+      entityId,
+      ownerAccountId: datos.accountId,
+      entityType: 'WEE_PROFILE' as const,
+      entitySequence: secuencia,
+      profileRef: Object.freeze({ coleccion: 'users' as const, uid: entityId }),
+      status: 'ACTIVE' as const,
+      createdAt: datos.at,
+      updatedAt: datos.at,
+    });
+    if (!entidadDeCuentaValida(entidad)) throw new Error('crearAlterEgo: la entidad no cumple el contrato');
+
+    tx.guardarEntidad(entidad);
+    tx.guardarPerfil(entityId, perfil);
+    tx.guardarOperacion(datos.accountId, datos.clave, entityId, datos.at);
+    tx.actualizarCuenta(datos.accountId, {
+      contract: ACCOUNT_IDENTITY_CONTRACT_VERSION,
+      ...(ranuraLibre ? { weeProfileEntityId: entityId } : { nextPageSequence: secuencia + 1 }),
+      identidadesWee: [...identidades, entityId],
+      weeProfileEntityIds: [...entidades, entityId],
+      updatedAt: datos.at,
+    });
+    return Object.freeze({ uid: entityId, entityId, creada: true });
+  });
+};
+
+/**
+ * RETIRAR UN ALTER EGO. INMEDIATO (decisión del dueño D10): sin los 30 días de
+ * la cuenta.
+ *
+ * En el Core, en una transacción idempotente por `clave`:
+ *   · la entidad pasa a `RETIRED` y deja de resolver como identidad;
+ *   · sale de `identidadesWee` y de `weeProfileEntityIds`, así que el hueco del
+ *     límite se libera en ese mismo commit;
+ *   · su secuencia NO se reutiliza: `nextPageSequence` no baja.
+ *
+ * Lo que NO hace: borrar sus datos (publicaciones, ficha, material, Storage,
+ * ẄContacts…). Eso es de la fase 4 y tiene su contrato en
+ * `cuenta/borrado.ts` → `planDeBorradoDeUnAlterEgo`, que se ejecuta DESPUÉS de
+ * este commit con el `uid` que devuelve esta función. Si la cara retirada es
+ * la heredada, la fase 4 tiene además que quitarle el vínculo guardado en su
+ * perfil, porque la identidad heredada se resuelve por ese vínculo.
+ */
+export const retirarAlterEgo = async (
+  almacen: AlmacenDeCuentas,
+  datos: { accountId: AccountId; entityId: EntityId; clave: string; at: number },
+): Promise<AlterEgoRetirado> => {
+  if (!esIdDeCuenta(datos.accountId)) throw new Error('retirarAlterEgo: cuenta inválida');
+  if (!esIdDeEntidad(datos.entityId)) throw new AlterEgoRechazado('alter-ego-ajeno');
+  if (!claveValida(datos.clave)) throw new Error('retirarAlterEgo: hace falta una clave de idempotencia válida');
+  if (!esEntero(datos.at)) throw new Error('retirarAlterEgo: instante inválido');
+  const clave = claveDeRetirada(datos.clave);
+
+  return almacen.enTransaccion(async (tx) => {
+    const cuenta = await tx.leerCuenta(datos.accountId);
+    if (!cuenta) throw new AlterEgoRechazado('cuenta-no-nacida');
+    const hecha = await tx.leerOperacion(datos.accountId, clave);
+    const entidad = await tx.leerEntidad(datos.entityId);
+    /* Ajena, inexistente o que no es un Perfil Weë: la misma respuesta, para no confirmar que existe. */
+    if (!entidad || entidad.ownerAccountId !== datos.accountId || entidad.entityType !== 'WEE_PROFILE' || !entidad.profileRef) {
+      throw new AlterEgoRechazado('alter-ego-ajeno');
+    }
+    const uid = entidad.profileRef.uid;
+    if (hecha) {
+      if (hecha.entityId !== datos.entityId) throw new AlterEgoRechazado('clave-de-otra-operacion');
+      return Object.freeze({ uid, entityId: entidad.entityId, retirada: false });
+    }
+    if (entidad.status === 'RETIRED') return Object.freeze({ uid, entityId: entidad.entityId, retirada: false });
+
+    tx.actualizarEntidad(entidad.entityId, { contract: ACCOUNT_IDENTITY_CONTRACT_VERSION, status: 'RETIRED', updatedAt: datos.at });
+    tx.guardarOperacion(datos.accountId, clave, entidad.entityId, datos.at);
+    tx.actualizarCuenta(datos.accountId, {
+      contract: ACCOUNT_IDENTITY_CONTRACT_VERSION,
+      identidadesWee: (cuenta.identidadesWee ?? []).filter((x) => x !== uid),
+      weeProfileEntityIds: (cuenta.weeProfileEntityIds ?? []).filter((x) => x !== entidad.entityId),
+      updatedAt: datos.at,
+    });
+    return Object.freeze({ uid, entityId: entidad.entityId, retirada: true });
   });
 };
 
@@ -636,6 +1035,65 @@ export const buscarCuentaPorNumero = async (
  */
 export const vistaPublicaDeEntidad = (e: EntidadDeCuenta): { entityId: EntityId; entityType: EntityType; status: EntityStatus } =>
   Object.freeze({ entityId: e.entityId, entityType: e.entityType, status: e.status });
+
+/**
+ * LA FICHA INTERNA DE UNA CUENTA: lo que verán la consola de administración y
+ * la pantalla del propio dueño (decisión del dueño, 2026-11-28). Es lo ÚNICO
+ * que junta la cuenta con los números de sus entidades, y por eso no se guarda
+ * en ningún sitio: se compone al leer, desde la cuenta y sus entidades.
+ *
+ * Nunca viaja a un documento público, a una publicación, a una URL ni a un
+ * aviso; `cuenta-identidad` § M lo vigila.
+ */
+export interface FichaInternaDeCuenta {
+  accountId: AccountId;
+  /** El guardado: doce dígitos (`…00`) o, hasta la migración, el de nueve. */
+  accountNumber: NumeroDeCuenta;
+  /** `0084 3217 50·00`, o el de nueve tal cual si aún no se migró. */
+  accountNumberFormateado: string;
+  /** La billetera: el mismo número. Una cuenta, un número, una economía. */
+  walletNumber: NumeroDeCuenta;
+  /** true mientras la cuenta tenga el número de nueve. */
+  pendienteDeMigrar: boolean;
+  status: EstadoDeCuenta;
+  entidades: ReadonlyArray<{
+    entityId: EntityId;
+    entityType: EntityType;
+    entitySequence: number;
+    status: EntityStatus;
+    /** `…01`, `…02`, `…03`…; ausente mientras la cuenta no tenga el número de doce. */
+    numero?: string;
+    numeroFormateado?: string;
+  }>;
+}
+
+export const fichaInternaDeCuenta = (
+  cuenta: CuentaWee | undefined,
+  entidades: readonly EntidadDeCuenta[],
+): FichaInternaDeCuenta | undefined => {
+  if (!cuenta || !cuentaWeeValida(cuenta)) return undefined;
+  const pendiente = !esNumeroDeCuentaCanonico(cuenta.accountNumber);
+  const propias = entidades
+    .filter((e) => entidadDeCuentaValida(e) && e.ownerAccountId === cuenta.accountId)
+    .slice()
+    .sort((a, b) => a.entitySequence - b.entitySequence)
+    .map((e) => {
+      const numero = numeroDeEntidad(cuenta.accountNumber, e.entitySequence);
+      return Object.freeze({
+        entityId: e.entityId, entityType: e.entityType, entitySequence: e.entitySequence, status: e.status,
+        ...(numero ? { numero, numeroFormateado: formatearNumeroDeEntidad(numero) } : {}),
+      });
+    });
+  return Object.freeze({
+    accountId: cuenta.accountId,
+    accountNumber: cuenta.accountNumber,
+    accountNumberFormateado: formatearNumeroDeCuenta(cuenta.accountNumber) ?? cuenta.accountNumber,
+    walletNumber: cuenta.accountNumber,
+    pendienteDeMigrar: pendiente,
+    status: cuenta.status,
+    entidades: Object.freeze(propias),
+  });
+};
 
 /** El tipo que CORRESPONDE a una secuencia al crear. Nunca sirve para clasificar lo ya guardado. */
 export const tipoQueTocaPorSecuencia = tipoPorSecuencia;

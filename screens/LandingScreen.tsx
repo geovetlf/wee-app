@@ -32,16 +32,28 @@ import { useComentariosDeLaPublicacion } from '../contexts/ComentariosContext';
 import { postsService, Post } from '../services/firestoreService';
 import { DocumentSnapshot } from 'firebase/firestore';
 import PostCard from '../components/PostCard';
+import PromotedSlot from '../components/boost/PromotedSlot';
 import Header from '../components/Header';
 import DrawerMenu from '../components/DrawerMenu';
 import { formatNumber } from '../utils/formatoCorto';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
 import { scale } from '../utils/scale';
-import WeelsRow from '../components/WeelsRow';
-import HomeGreeting from '../components/HomeGreeting';
-import ComposerEntry, { ComposerKind } from '../components/creator/ComposerEntry';
-import { HOME_SECTION_FILTERS, SeccionesElegidas, alternarSeccion, estaActiva, filterBySections } from '../utils/feedFilters';
+import { sembrarMuro } from '../utils/semillaDelMuro';
+import PestanasDeInicio, { FiltroDeInicio, ALTO_DE_LAS_PESTANAS } from '../components/inicio/PestanasDeInicio';
+import CampanaDePortada from '../components/inicio/CampanaDePortada';
+import FilaDeWeels from '../components/inicio/FilaDeWeels';
+import CarruselDeSugerencias from '../components/inicio/CarruselDeSugerencias';
+import MuroVacioDeFiltro from '../components/inicio/MuroVacioDeFiltro';
+import { useIdentidadActiva } from '../hooks/useEContact';
+import { useMuroDeFiltro } from '../hooks/useMuroDeFiltro';
+import { useSugerencias } from '../hooks/useSugerencias';
+import { intercalarMuro, PiezaDelMuro } from '../utils/intercalarMuro';
+import type { Sugerencia } from '../utils/sugerencias';
+import { HomeFeedId, filterBySections, seccionesDelFeed } from '../utils/feedFilters';
+import { aplicarPreferencias } from '../utils/preferenciasDeContenido';
+import { usePreferenciasDeContenido } from '../hooks/usePreferenciasDeContenido';
 import { useScrollDeBarra } from '../hooks/useScrollDeBarra';
+import { RellenoDeMarca } from '../components/GradienteDeMarca';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isWeb = Platform.OS === 'web';
@@ -54,7 +66,7 @@ const LandingScreen: React.FC = () => {
   const { user } = useAuth();
   const { userProfile, hasWeeProfile } = useUserProfile();
   const { onScroll: reportarScroll } = useScrollDeBarra();
-  const { scrollToTopTrigger, refreshTrigger } = useScroll();
+  const { scrollToTopTrigger, refreshTrigger, isScrollingDown } = useScroll();
   const { abrirComentarios } = useComentariosDeLaPublicacion();
   const navigation = useNavigation<LandingScreenNavigationProp>();
   const route = useRoute<any>();
@@ -70,14 +82,21 @@ const LandingScreen: React.FC = () => {
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [feedPosts, setFeedPosts] = useState<Post[]>([]);
   /*
-   * El filtro del Wäll: Todo · WeeStudio · WeeTravel · WeeMusic · WeeChef ·
-   * WeeDesign · WEEBusiness. Son SECCIONES de Weë —de dónde viene cada
-   * publicación—, no tipos de archivo, y solo acotan el muro: no cambian de
-   * página ni abren Weëls. Se pueden poner una o varias a la vez; la lista
-   * vacía es "Todo", que es como se entra. La lógica vive en `feedFilters`,
-   * compartida con la web.
+   * El filtro del Ẅall: «Para ti» (el muro entero, que es como se entra) o
+   * «Creatividad» (lo que viene de las secciones creativas de Weë). Solo acota
+   * el muro: no cambia de página ni abre Weëls. La lógica vive en
+   * `feedFilters`, compartida con la web.
    */
-  const [feedFilter, setFeedFilter] = useState<SeccionesElegidas>([]);
+  const [feedFilter, setFeedFilter] = useState<HomeFeedId>('paraTi');
+  /*
+   * CABEZAL A (decisión del dueño, 2026-11-29): la pestaña puesta filtra ESTE muro —Para ti · ËContacts/ẄContacts ·
+   * Comunidades— sin navegar a ninguna parte, así que la puesta se ve siempre. La del medio es la agenda de la cara puesta.
+   */
+  const [filtro, setFiltro] = useState<FiltroDeInicio>('paraTi');
+  const { identidad, nombrePlural } = useIdentidadActiva();
+  const comunidadesDeLaCara: string[] = Array.isArray(userProfile?.joinedCommunities) ? userProfile!.joinedCommunities : [];
+  const muroDeFiltro = useMuroDeFiltro(filtro, identidad, comunidadesDeLaCara);
+  const { sugerencias, nombresDeComunidades, descartar } = useSugerencias(!!user);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [visiblePostIds, setVisiblePostIds] = useState<Set<string>>(new Set());
@@ -102,19 +121,27 @@ const LandingScreen: React.FC = () => {
   const { isDesktop } = useResponsive();
   const barraDeAbajo = isDesktop ? 0 : ALTO_DE_LA_BARRA_INFERIOR + insets.bottom;
   const alturaVisibleDelMuro = Math.max(0, altoDelArea - headerHeight - barraDeAbajo);
+  /* Lo que sube el cabezal al bajar: todo menos la barra de estado y las pestañas, que se quedan. */
+  const recorridoDelCabezal = Math.max(0, headerHeight - insets.top - ALTO_DE_LAS_PESTANAS);
+  const recogidaDelCabezal = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(recogidaDelCabezal, {
+      toValue: !isDesktop && isScrollingDown ? -recorridoDelCabezal : 0,
+      duration: 200,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [isScrollingDown, isDesktop, recorridoDelCabezal, recogidaDelCabezal]);
 
   /*
    * EL HOME ES UNA SOLA LISTA.
    *
-   * Arriba, el saludo, el compositor y la fila de Weëls; después el carrusel
-   * de secciones, y debajo el Wäll con sus publicaciones. No hay páginas, ni
-   * gesto de lado, ni selector de página: lo que hubo aquí —un pager
-   * Wäll ↔ Weëls con su píldora y un bloque flotante que subía con la lista
-   * activa— se fue con esa decisión y no vuelve. A los Weëls se entra desde su
-   * fila, y esa fila abre WeëlsScreen, la experiencia de siempre.
+   * Arriba, quietos, la cabecera y los atajos Ẅall · Weëls · Explorar ·
+   * Comunidades; en la lista, la tarjeta de WeëAI, las pastillas y debajo el
+   * Ẅall con sus publicaciones. No hay páginas ni gesto de lado: los atajos
+   * NAVEGAN a pantallas que ya existían (rediseño del 2026-11-15).
    */
 
-  // Los Weëls de la fila (se cargan aparte del muro)
+  // Los Weëls con los que se abre el visor (se cargan aparte del muro)
   const [videoPosts, setVideoPosts] = useState<Post[]>([]);
   const [videoLastDoc, setVideoLastDoc] = useState<DocumentSnapshot | null>(null);
   const [videosLoading, setVideosLoading] = useState(false);
@@ -263,8 +290,10 @@ const LandingScreen: React.FC = () => {
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     const ids = new Set<string>();
     viewableItems.forEach((item) => {
-      if (item.isViewable && item.item?.id) {
-        ids.add(item.item.id);
+      /* El muro es una lista de piezas (publicación, fila de Weëls, sugerencias): solo cuentan las publicaciones. */
+      const id = item.item?.post?.id ?? item.item?.id;
+      if (item.isViewable && id) {
+        ids.add(id);
       }
     });
     visiblePostIdsRef.current = ids;
@@ -304,8 +333,8 @@ const LandingScreen: React.FC = () => {
   }, [navigation]);
 
   /*
-   * La lupa del saludo. Abre la pantalla de Buscar que ya existe —la misma de la
-   * barra de abajo, con sus personas, hashtags y publicaciones—: aquí no hay un
+   * La lupa de la cabecera y el atajo «Explorar». Abren la pantalla de Buscar que
+   * ya existe, con sus personas, hashtags y publicaciones: aquí no hay un
    * buscador nuevo, solo otra puerta al de siempre.
    * Buscar es una pestaña, así que se sube un nivel: HomeStack → TabNavigator.
    */
@@ -326,7 +355,10 @@ const LandingScreen: React.FC = () => {
     const tabNavigation = navigation.getParent();
     const mainNavigation = tabNavigation?.getParent();
     if (mainNavigation) {
-      (mainNavigation as any).navigate('PostDetail', { postId: post.id, post });
+      /* Tocar una publicación abre el Ẅall inmersivo en ella, con lo que el muro ya tiene cargado (utils/semillaDelMuro.ts). */
+      const indice = Math.max(0, filteredFeedPostsRef.current.findIndex((p) => p.id === post.id));
+      sembrarMuro({ posts: filteredFeedPostsRef.current, indice, cursor: lastDocRef.current, hayMas: hasMoreRef.current });
+      (mainNavigation as any).navigate('Wall');
     }
   }, [navigation]);
 
@@ -334,23 +366,21 @@ const LandingScreen: React.FC = () => {
    * ─── EL VISOR, QUE ES OTRA COSA ───────────────────────────────────────────
    *
    * A pantalla completa, uno detrás de otro y con el dedo: eso es WeëlsScreen,
-   * y se entra a ella a propósito: tocando una tarjeta de la fila de Weëls,
-   * "Ver todos →", un vídeo del muro o "Explora → Weëls" en el menú.
+   * y se entra a ella a propósito: con el atajo «Weëls» de arriba, tocando un
+   * vídeo del muro o desde «Weëls» en el menú.
    *
-   * Es la pantalla de siempre, intacta; se le pasa por dónde empezar y la lista
-   * que ya está cargada, igual que hacen el perfil y la comunidad. Sin Weëls
-   * cargados no hay nada que ver: se va a crear el primero, como en la web.
+   * Es la pantalla de siempre; se le pasa por dónde empezar y la lista que ya
+   * está cargada, igual que hacen el perfil y la comunidad. Sin Weëls cargados
+   * se abre IGUAL: el feed pide los suyos y dice si carga, si falló o si no hay
+   * ninguno. Ver Weëls nunca lleva al compositor; crear un Weël es otra acción
+   * (el + de la barra y el + del propio feed).
    */
-  const crearWeel = useCallback(() => {
-    const mainNavigation = navigation.getParent()?.getParent();
-    (mainNavigation as any)?.navigate(user ? 'Create' : 'Login', user ? { kind: 'weel' } : undefined);
-  }, [navigation, user]);
-
   const abrirElVisor = useCallback((desde?: Post) => {
-    if (videoPosts.length === 0) return crearWeel();
     const raiz = navigation.getParent()?.getParent();
-    (raiz as any)?.navigate('Reels', { initialPost: desde || videoPosts[0], initialVideoPosts: videoPosts });
-  }, [videoPosts, navigation, crearWeel]);
+    (raiz as any)?.navigate('Reels', videoPosts.length > 0
+      ? { initialPost: desde || videoPosts[0], initialVideoPosts: videoPosts }
+      : undefined);
+  }, [videoPosts, navigation]);
 
   const handleVideoPress = useCallback((post: Post) => abrirElVisor(post), [abrirElVisor]);
 
@@ -390,41 +420,21 @@ const LandingScreen: React.FC = () => {
     });
   }, [user, navigation, handleRegister]);
 
-  // Lo primero del Home: tu cara, tu nombre y la lupa. Nada encima del muro.
-  const renderHero = () => <HomeGreeting onSearch={irABuscar} />;
-
   /*
-   * La puerta de publicar, la misma que los muros de sección.
-   *
-   * Es `ComposerEntry`, el componente que ya usaban Weë Chef, Design, Studio y
-   * Travel. No publica aquí —ninguno de sus controles lo hace—: abre el
-   * compositor global, que es donde están Cámara, Foto o vídeo, ËContact,
-   * Ubicación y Encuesta.
-   *
-   * Y en el Home es DIRECTA: la barra no se despliega ni lleva chevron. Tocar
-   * la pregunta o el "+" lleva a "Crear publicación" sin pasos intermedios; el
-   * Home se queda como muro y el compositor vive entero en su pantalla.
-   *
-   * Sin `sourceSection`: quien publica desde el Home no viene de ninguna sección,
-   * así que el compositor preselecciona el muro general y nada más.
+   * LAS PESTAÑAS DE ARRIBA (cabezal A, 2026-11-29). Filtran el muro; tocar la
+   * puesta sube al principio. Weëls tiene su pestaña abajo y su fila en el muro;
+   * Explorar es la lupa; el explorador de comunidades, la tarjeta de su pestaña.
    */
-  const handleCompose = (kind: ComposerKind) => {
-    if (!user) return handleRegister();
-    const tabNavigation = navigation.getParent();
-    const mainNavigation = tabNavigation?.getParent();
-    if (mainNavigation) (mainNavigation as any).navigate('Create', { kind });
-    else (navigation as any).navigate('Create', { kind });
+  const elegirFiltro = (f: FiltroDeInicio) => {
+    if (f !== filtro) setFiltro(f);
+    flatListRef.current?.scrollToOffset({ offset: 0, animated: f === filtro });
   };
-  /*
-   * El margen lo pone el Home, no el componente: en los muros de sección la
-   * tarjeta ya viene dentro de un contenedor con su padding, y aquí lo traía el
-   * bloque de comunidades que ocupaba este sitio. Mismo aire que tenía antes.
-   */
-  const renderComposer = () => (
-    <View style={styles.composerSlot}>
-      <ComposerEntry placeholder={t('home.composerPlaceholder')} onCompose={handleCompose} variante="home" directo />
-    </View>
-  );
+  const irAComunidades = () => (navigation as any).navigate('ExploreCommunities');
+  const abrirSugerencia = (s: Sugerencia) => {
+    const raiz = navigation.getParent()?.getParent();
+    if (s.clase === 'pagina') (raiz as any)?.navigate('WeePage', { pageId: s.id });
+    else (navigation as any).navigate('UserProfile', { userId: s.id });
+  };
 
   /*
    * Aquí vivían `renderCategories` y `renderCommunityCategories` (con sus
@@ -654,94 +664,42 @@ const LandingScreen: React.FC = () => {
     );
   };
 
+  /* Las pastillas «Para ti · Creatividad» se quitaron del Home (encargo del dueño, 2026-11-16): el muro sube justo bajo WeëAI y se ve entero. */
+
+  /* El muro, acotado por la pastilla puesta. Con «Para ti», entero. */
+  /* Tus secciones (motores de contenido, 2026-11-27): más, normal o nada de cada sección de titulares. */
+  const { prefs: prefsDeSecciones, pais: paisDeTitulares, idioma: idiomaDeTitulares } = usePreferenciasDeContenido();
+  const filteredFeedPosts = useMemo(() => aplicarPreferencias(filterBySections(feedPosts, seccionesDelFeed(feedFilter)), prefsDeSecciones, paisDeTitulares, idiomaDeTitulares), [feedPosts, feedFilter, prefsDeSecciones, paisDeTitulares, idiomaDeTitulares]);
+  /* Lo que el Ẅall inmersivo recibe al tocar una publicación: el muro tal como se ve, y por dónde seguir. */
   /*
-   * Fila de Weëls: videos cortos de la comunidad. Cualquier tarjeta y
-   * "Ver todos →" abren WeëlsScreen, la experiencia de vídeos de siempre; el
-   * botón de la izquierda lleva a crear el primero.
-   *
-   * Va sobre el fondo de la pantalla, sin franja gris propia. Saludo, compositor
-   * y Weëls son tres pasos de una misma bienvenida, y pintar uno de otro color
-   * los partía en bloques pegados. Lo único que se despega del fondo en todo el
-   * Home es la tarjeta de publicar, que es donde se actúa.
+   * LO QUE PINTA LA LISTA. «Para ti»: el Ẅall con la fila de Weëls cada ~10 publicaciones y «Sugerencias para ti» cada
+   * ~15 (máx. 2), nunca pegados a un titular (utils/intercalarMuro.ts). Las otras dos pestañas: el mismo muro acotado a
+   * la cara puesta, sin bloques intercalados.
    */
-  const renderWeelsRow = () => (
-    <View style={{ backgroundColor: theme.colors.background }}>
-      <WeelsRow
-        posts={videoPosts}
-        compacta
-        onOpenWeels={() => abrirElVisor()}
-        onCreateWeel={crearWeel}
-      />
-    </View>
-  );
+  const piezasDelMuro = useMemo<PiezaDelMuro<Post>[]>(() => (filtro === 'paraTi'
+    ? intercalarMuro(filteredFeedPosts, { esTitular: (p) => !!p.motor, idDe: (p) => p.id || '', conWeels: videoPosts.length > 0, conSugerencias: sugerencias.length > 0 })
+    : aplicarPreferencias(muroDeFiltro.posts, prefsDeSecciones, paisDeTitulares, idiomaDeTitulares).map((post, i) => ({ tipo: 'post' as const, post, clave: post.id || `post-${i}` }))),
+  [filtro, filteredFeedPosts, videoPosts.length, sugerencias.length, muroDeFiltro.posts, prefsDeSecciones, paisDeTitulares, idiomaDeTitulares]);
+  const filteredFeedPostsRef = useRef(filteredFeedPosts);
+  filteredFeedPostsRef.current = filteredFeedPosts;
+  const lastDocRef = useRef(lastDoc);
+  lastDocRef.current = lastDoc;
+  const hasMoreRef = useRef(hasMore);
+  hasMoreRef.current = hasMore;
 
-  /*
-   * EL CARRUSEL DE SECCIONES: UN FILTRO DEL WÄLL, Y NADA MÁS.
-   *
-   * Una fila de pastillas que se desliza de lado por dentro —solo ella: el Home
-   * sigue siendo vertical— con las siete secciones. Tocar una la pone o la
-   * quita, y el muro se acota en el acto a la unión de las puestas; no navega,
-   * no abre Weëls, no cambia de página. No es la antigua píldora
-   * Wäll ↔ Weëls: aquella elegía qué página ver; esta elige de dónde vienen
-   * las publicaciones que se ven.
-   *
-   * Pastillas bajas porque son un filtro, no una acción principal; cómodas de
-   * tocar porque el `hitSlop` les añade por fuera lo que no se les da por
-   * dentro. La apagada lleva borde: sobre el blanco del Home, un gris tan
-   * claro sin borde no se lee como algo que se pueda tocar.
-   */
-  const renderFeedFilters = () => (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.feedFiltersRow}
-      style={{ backgroundColor: theme.colors.background }}
-      directionalLockEnabled
-      nestedScrollEnabled
-    >
-      {HOME_SECTION_FILTERS.map((f) => {
-        const active = estaActiva(feedFilter, f.id);
-        /* "Todo" se traduce; los nombres de las secciones son marca y no. */
-        const etiqueta = f.clave ? t(f.clave) : f.label;
-        return (
-          <TouchableOpacity
-            key={f.id}
-            style={[
-              styles.feedFilterChip,
-              {
-                backgroundColor: active ? theme.colors.accent : theme.colors.surface,
-                borderColor: active ? theme.colors.accent : theme.colors.border,
-              },
-            ]}
-            onPress={() => setFeedFilter((elegidas) => alternarSeccion(elegidas, f.id))}
-            activeOpacity={0.7}
-            hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={t('home.filterBy', { nombre: etiqueta })}
-          >
-            <Text style={[styles.feedFilterText, { color: active ? '#1F2937' : theme.colors.text }, active && styles.feedFilterTextActive]}>
-              {etiqueta}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </ScrollView>
-  );
-
-  /* El muro, acotado por las secciones puestas: la unión de todas ellas. Con "Todo", entero. */
-  const filteredFeedPosts = useMemo(() => filterBySections(feedPosts, feedFilter), [feedPosts, feedFilter]);
-
-  // Home = solo lo esencial: hero → publicar → Weëls → secciones → creado por la comunidad.
-  // Comunidades se alcanza por Buscar, en la barra inferior.
+  // Home = solo lo esencial: WeëAI → pastillas → creado por la comunidad. Los atajos van fijos arriba, con la cabecera.
   const listHeader = useMemo(() => (
     <>
-      {renderHero()}
-      {renderComposer()}
-      {renderWeelsRow()}
-      {feedPosts.length > 0 && renderFeedFilters()}
+      {/* Boost: UNA publicación promocionada de otra cuenta, si el servidor tiene alguna para ti (docs/BOOST.md). */}
+      <PromotedSlot pintar={(p, abrir) => <PostCard post={p} onPress={abrir} onComment={handleComment} onPrivateMessage={handlePrivateMessage} isVisible variante="muro" />} />
     </>
   ), [theme, videoPosts, user, hasWeeProfile, abrirElVisor, feedPosts.length > 0, feedFilter]);
+
+  const renderPieza = ({ item }: { item: PiezaDelMuro<Post> }) => (
+    item.tipo === 'weels' ? <FilaDeWeels weels={videoPosts} onAbrir={abrirElVisor} />
+      : item.tipo === 'sugerencias' ? <CarruselDeSugerencias sugerencias={sugerencias} nombresDeComunidades={nombresDeComunidades} onAbrir={abrirSugerencia} onDescartar={(s) => descartar(s.id)} />
+        : renderPostItem({ item: item.post })
+  );
 
   const renderPostItem = useCallback(({ item }: { item: Post; index?: number }) => (
     <PostCard
@@ -760,7 +718,7 @@ const LandingScreen: React.FC = () => {
 
   /*
    * LA PORTADA NO ESPERA AL MURO. Antes, mientras llegaba la primera tanda, la
-   * pantalla entera era una rueda: ni cabecera, ni saludo, ni fila de Weëls.
+   * pantalla entera era una rueda: ni cabecera, ni atajos, ni tarjeta de WeëAI.
    * Ahora la cáscara se pinta al instante y la rueda gira solo donde va a
    * aparecer el muro, que es lo único que de verdad está viajando.
    */
@@ -780,12 +738,32 @@ const LandingScreen: React.FC = () => {
         una página más del Home, con su fondo y su selector, esa segunda capa ya
         no tiene a quién servir.
       */}
-      <View
-        style={[styles.headerOverlay, { pointerEvents: 'box-none' }]}
+      {/*
+        CABEZAL A: tu cara (abre el ☰) · logo centrado · lupa · campana, y debajo las pestañas. Al bajar, la capa sube lo
+        que mide la fila del cabezal y quedan las pestañas fijas arriba (96 → 44); al subir, vuelve. El hueco de la barra
+        de estado lo tapa su propio fondo, que no se mueve. En escritorio no hay cabezal: la barra lateral ya es el menú;
+        la campana va al final de la banda de pestañas.
+      */}
+      <Animated.View
+        style={[styles.headerOverlay, { pointerEvents: 'box-none', transform: [{ translateY: recogidaDelCabezal }] }]}
         onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
       >
-        <Header onMenuPress={() => setDrawerVisible(true)} conMarca />
-      </View>
+        {!isDesktop && (
+          <Header
+            onMenuPress={() => setDrawerVisible(true)}
+            portada
+            onSearchPress={irABuscar}
+            onNotificationsPress={() => (navigation as any).navigate('Notifications')}
+          />
+        )}
+        <PestanasDeInicio
+          puesto={filtro}
+          onSelect={elegirFiltro}
+          nombreDeContactos={nombrePlural}
+          alFinal={isDesktop && user ? <CampanaDePortada onPress={() => (navigation as any).navigate('Notifications')} /> : null}
+        />
+      </Animated.View>
+      {!isDesktop && <View pointerEvents="none" style={[styles.fondoDeLaBarraDeEstado, { height: insets.top, backgroundColor: theme.colors.background }]} />}
       {/* StatusBar — after Headers so it takes precedence */}
       <StatusBar
         barStyle={theme.dark ? 'light-content' : 'dark-content'}
@@ -816,9 +794,9 @@ const LandingScreen: React.FC = () => {
           {listHeader}
           {/* Las mismas publicaciones que la lista nativa: las de las secciones puestas, no el muro entero. */}
           {ruedaDelMuro}
-          {filteredFeedPosts.map((item, index) => (
-            <View key={item.id || index}>
-              {renderPostItem({ item, index })}
+          {piezasDelMuro.map((pieza) => (
+            <View key={pieza.clave}>
+              {renderPieza({ item: pieza })}
             </View>
           ))}
           {loadingMore && (
@@ -831,19 +809,27 @@ const LandingScreen: React.FC = () => {
         /*
           UNA SOLA LISTA, EL WÄLL, CON LA BIENVENIDA COMO CABECERA.
 
-          Saludo, compositor, fila de Weëls y carrusel de secciones van como
-          cabecera de la lista y suben con ella; debajo, las publicaciones de
-          la sección puesta, con sus WeeTags. El Home no se mueve de lado: lo
-          único horizontal es el carrusel, por dentro. Al bajar, la lista le
+          La tarjeta de WeëAI y las pastillas van como cabecera de la lista y
+          suben con ella; debajo, las publicaciones del muro, con sus WeeTags.
+          El Home no se mueve de lado. Al bajar, la lista le
           cuenta a la barra de abajo hacia dónde va el dedo.
         */
         <FlatList
           ref={flatListRef}
-          data={filteredFeedPosts}
-          renderItem={renderPostItem}
-          keyExtractor={(item: Post) => item.id || Math.random().toString()}
+          data={piezasDelMuro}
+          renderItem={renderPieza}
+          keyExtractor={(item: PiezaDelMuro<Post>) => item.clave}
           ListHeaderComponent={listHeader}
-          ListEmptyComponent={ruedaDelMuro}
+          ListEmptyComponent={filtro === 'paraTi' ? ruedaDelMuro : muroDeFiltro.cargando ? (
+            <View style={styles.loadingContainer} accessibilityRole="progressbar" accessibilityLabel={t('common.loading')}>
+              <ActivityIndicator size="large" color={theme.colors.accent} />
+            </View>
+          ) : (
+            <View style={styles.muroVacio}>
+              <MuroVacioDeFiltro filtro={filtro} nombreDeContactos={nombrePlural} onExplorarComunidades={irAComunidades} />
+              {filtro === 'contactos' && <CarruselDeSugerencias sugerencias={sugerencias} nombresDeComunidades={nombresDeComunidades} onAbrir={abrirSugerencia} onDescartar={(s) => descartar(s.id)} />}
+            </View>
+          )}
           /*
            * Cuánto se pinta de golpe y cuánto se guarda alrededor de lo visible.
            * Una publicación del muro es alta —foto o vídeo a lo ancho—, así que
@@ -853,7 +839,7 @@ const LandingScreen: React.FC = () => {
           initialNumToRender={6}
           maxToRenderPerBatch={4}
           windowSize={7}
-          ListFooterComponent={loadingMore ? (
+          ListFooterComponent={(filtro === 'paraTi' ? loadingMore : muroDeFiltro.cargandoMas) ? (
             <View style={styles.loadingMore}>
               <ActivityIndicator size="small" color={theme.colors.accent} />
             </View>
@@ -869,7 +855,7 @@ const LandingScreen: React.FC = () => {
               progressViewOffset={headerHeight}
             />
           }
-          onEndReached={loadMorePosts}
+          onEndReached={filtro === 'paraTi' ? loadMorePosts : muroDeFiltro.cargarMas}
           onEndReachedThreshold={0.5}
           onScroll={reportarScroll}
           scrollEventThrottle={16}
@@ -886,12 +872,7 @@ const LandingScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  /* El sitio del compositor en el Home: el mismo aire que tenía el bloque anterior. */
-  composerSlot: {
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.xs,
-    paddingBottom: SPACING.xs,
-  },
+  /* El sitio de la tarjeta de WeëAI en el Home. */
   weelsSection: {
     paddingTop: SPACING.lg,
     paddingBottom: SPACING.md,
@@ -1160,6 +1141,18 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 20,
+  },
+  /* El fondo de la barra de estado: no se mueve, así el cabezal recogido no asoma por debajo de la hora. */
+  fondoDeLaBarraDeEstado: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 21,
+  },
+  muroVacio: {
+    paddingHorizontal: SPACING.lg,
+    gap: SPACING.md,
   },
 
   loadingMore: {

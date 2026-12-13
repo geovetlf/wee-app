@@ -89,4 +89,7 @@ export const auth: typeof import('../es/auth').auth = {
   errSignUpNotAllowed: 'E-posta ile kayda izin verilmiyor',
   googleFailedTitle: 'Google ile devam edilemedi',
   guestFailedTitle: 'Misafir girişi yapılamadı',
+  continueWithApple: 'Apple ile devam et',
+  appleFailed: 'Apple ile giriş yapılamadı. Yeniden dene.',
+  appleFailedTitle: 'Apple ile devam edilemedi',
 };

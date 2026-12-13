@@ -24,6 +24,7 @@ export const common: typeof import('../es/common').common = {
   send: 'Skicka',
   share: 'Dela',
   retry: 'Försök igen',
+  mediaUnavailable: 'Den här filen är inte tillgänglig',
   loading: 'Laddar…',
   error: 'Fel',
   somethingWentWrong: 'Något gick fel',
@@ -41,4 +42,5 @@ export const common: typeof import('../es/common').common = {
   postsCount_one: '{{cantidad}} inlägg',
   postsCount_other: '{{cantidad}} inlägg',
   someone: 'Någon',
+  labelValue: '{{etiqueta}}: {{valor}}',
 };

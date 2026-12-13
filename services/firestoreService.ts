@@ -6,7 +6,6 @@ import {
   getDocs,
   setDoc,
   updateDoc,
-  increment,
   deleteDoc,
   query,
   where,
@@ -27,6 +26,7 @@ import { asegurarPerfilReal, asegurarPerfilWee, conUnaSolaEnVuelo, idDelPerfilRe
 import { identidadWeeDe } from '../utils/econtactModel';
 import { campoQueResuelve } from '../utils/identidadPublica';
 import { ErrorConClave } from '../i18n/servidor';
+import { vistasService } from './vistasService';
 
 // Tipos para las colecciones principales
 /*
@@ -50,6 +50,8 @@ import type { PostPlace } from '../data/places';
 import type { UbicacionPublica } from '../utils/locationPrivacy';
 import { paginaDelMuroGeneral, sobreconsulta } from '../utils/sectionFeed';
 import { paraBuscar } from '../i18n/caja';
+import { perfilDesactivado, visibleParaLosDemas } from '../utils/cuentaDesactivada';
+import { fusionarLotes, partirEnLotes } from '../utils/muroPorLotes';
 
 /*
  * Una encuesta dentro de una publicación.
@@ -93,13 +95,35 @@ export interface Post {
    */
   assetIds?: (string | null)[];
   videoAssetId?: string;
-  isWeel?: boolean; // Weël: video corto (máx. 15 s) creado desde el botón +
+  isWeel?: boolean; // Weël: video corto (máx. 30 s) creado desde el botón +
+  /** Marca del SERVIDOR: el vídeo medido pasa del tope del Weël (alCrearPublicacion, auditoría correctiva 2026-11-29, M5). */
+  videoFueraDeTope?: { duracionSec: number; maximoSec: number };
   poll?: PostPoll; // Encuesta opcional
 
   // === Cómo lo hice (creaciones con IA) ===
   aiTools?: string[]; // Herramientas de IA usadas (ej. ["Kling", "ElevenLabs"])
+  /** La escribió un personaje con autonomía (IA); lo pone SOLO el servidor. La app la marca «Personaje con IA». */
+  autonomo?: boolean;
   aiPrompt?: string; // Prompt que usó el autor (se puede copiar)
   aiProcess?: string; // Breve explicación del proceso
+  /**
+   * WeëAI sencillo (2026-11-23): la publicación nació en «crear para publicar». Datos, no frases: quien pinta
+   * «Cómo lo hice» los dice en el idioma de quien mira (`utils/publicacionDeWeeAi.ts`). Sin datos técnicos.
+   */
+  weeAi?: { tipo: 'imagen' | 'video' | 'editar'; segundos?: number };
+  /** «Recrear este estilo»: de qué publicación salió la idea y a quién se menciona como inspiración. */
+  estiloDe?: { postId: string; userId: string; nombre: string };
+
+  // === Motores de contenido (2026-11-26, functions/src/motores) ===
+  /** Titular con enlace a su fuente original. Solo lo escribe el servidor (firestore.rules). */
+  /** `imagen`: la imagen que el medio pone en su feed para esa noticia (https), enseñada desde su servidor. */
+  enlace?: { url: string; fuente: string; dominio: string | null; publicadoEn: number | null; imagen?: string | null };
+  /** Lo publicó un motor de contenido de Weë (una cuenta oficial). Solo lo escribe el servidor. */
+  motor?: { seccion: string; fuenteId: string; idioma: string; pais: string | null };
+  /** La WeëPage que firma la publicación (las cuentas oficiales de los motores). Solo lo escribe el servidor. */
+  pageId?: string;
+  /** «Haz tu Weël sobre esto»: este Weël comenta otra publicación (p. ej. un titular). */
+  respondeA?: { postId: string };
 
   // === NUEVO: Sistema de comunidades ===
   communityId?: string; // ID de la comunidad (requerido para nuevos posts)
@@ -130,7 +154,7 @@ export interface Post {
   /*
    * DÓNDE QUIERE APARECER ESTA PUBLICACIÓN. Lo decide quien publica.
    *
-   * `['general']` solo el muro general. `['travel']` solo Weë Travel, y entonces
+   * `['general']` solo el muro general. `['travel']` solo WeëTravel, y entonces
    * NO sale en el muro general. `['general', 'travel', 'design']` en los tres.
    * Sin límite de cuántos.
    *
@@ -197,7 +221,9 @@ export interface Post {
 
   // === NUEVO: Sistema de votación (% de acuerdo) ===
   agreementCount: number; // Votos "de acuerdo"
-  disagreementCount: number; // Votos "en desacuerdo"
+  disagreementCount: number; // Votos "en desacuerdo" (el 👎 ya no se pinta; los guardados cuentan)
+  fireCount?: number; // Reacción Fuego (reglas 2026-11-16); ausente en publicaciones anteriores
+  laughCount?: number; // Reacción Risa (ídem)
 
   // === DEPRECADO: Sistema de likes (mantener para retrocompatibilidad) ===
   likes: number; // @deprecated - usar agreementCount/disagreementCount
@@ -337,6 +363,8 @@ export interface Comment {
   createdAt: Timestamp;
   updatedAt?: Timestamp;
   parentCommentId?: string; // Para respuestas a comentarios
+  /** Lo escribió un personaje con autonomía (IA); lo pone SOLO el servidor. La app lo marca «Personaje con IA». */
+  autonomo?: boolean;
 
   // === NUEVO: Sistema de votación para comentarios ===
   agreementCount?: number;
@@ -367,6 +395,8 @@ class FirestoreService {
       const docSnap = await getDoc(docRef);
       
       if (docSnap.exists()) {
+        /* Lo de una cuenta desactivada no se enseña (utils/cuentaDesactivada.ts). */
+        if (collectionName === 'posts' && !visibleParaLosDemas(docSnap.data())) return null;
         return { id: docSnap.id, ...docSnap.data() } as T;
       }
       return null;
@@ -409,6 +439,8 @@ class FirestoreService {
       const documents: T[] = [];
 
       querySnapshot.forEach((doc) => {
+        /* Las publicaciones de una cuenta desactivada no salen en ningún listado. */
+        if (collectionName === 'posts' && !visibleParaLosDemas(doc.data())) return;
         documents.push({ id: doc.id, ...(doc.data() as object) } as T);
       });
 
@@ -456,6 +488,8 @@ class FirestoreService {
       const documents: T[] = [];
 
       querySnapshot.forEach((doc) => {
+        /* Las publicaciones de una cuenta desactivada no salen en ningún listado. */
+        if (collectionName === 'posts' && !visibleParaLosDemas(doc.data())) return;
         documents.push({ id: doc.id, ...(doc.data() as object) } as T);
       });
 
@@ -531,6 +565,7 @@ class FirestoreService {
       return onSnapshot(queryRef, (querySnapshot: QuerySnapshot) => {
         const documents: T[] = [];
         querySnapshot.forEach((doc: QueryDocumentSnapshot) => {
+          if (collectionName === 'posts' && !visibleParaLosDemas(doc.data())) return;
           documents.push({ id: doc.id, ...(doc.data() as object) } as T);
         });
         callback(documents);
@@ -558,6 +593,11 @@ export const postsService = {
     return firestoreService.create<Post>('posts', postData);
   },
   getById: (id: string) => firestoreService.getById<Post>('posts', id),
+  /** «Weëls sobre esto»: los Weëls que comentan una publicación, los más nuevos primero (índice respondeA.postId + createdAt). */
+  getWeelsSobre: (postId: string, limitCount = 10) => firestoreService.getMany<Post>('posts',
+    [{ field: 'respondeA.postId', operator: '==', value: postId }],
+    'createdAt', 'desc', limitCount,
+  ),
   getByUserId: async (userId: string, limitCount = 50) => {
     // Obtener posts del usuario sin ordenamiento para evitar índice compuesto
     const posts = await firestoreService.getMany<Post>('posts', 
@@ -604,7 +644,7 @@ export const postsService = {
 
   /*
    * No hay método para el muro de una SECCIÓN porque ya no hay muros de
-   * sección: Weë tiene uno solo, el Wäll, y de qué experiencia viene cada
+   * sección: Weë tiene uno solo, el Ẅall, y de qué experiencia viene cada
    * publicación lo dice su WeeTag. Lo que sí queda es `paginaDeLaSeccion` en
    * `utils/sectionFeed`, que sigue sirviendo para acotar por sección sobre esta
    * misma colección general.
@@ -682,18 +722,13 @@ export const postsService = {
    * no es pulsable. Se retiró como código muerto en el cierre post-auditoría (2026-10-01).
    */
   /*
-   * Contar una vista es UNA escritura atómica, no leer-y-entonces-escribir.
-   * Antes cada tarjeta visible leía el post entero y escribía `views + 1` con
-   * lo leído: quince lecturas de más por pantalla de muro, y dos personas
-   * mirando a la vez se pisaban la cuenta. `increment(1)` es lo que la regla
-   * `contadorSano('views')` espera: exactamente +1, sin traerse el documento.
+   * Contar una vista ya NO escribe en el documento del post (auditoría correctiva 2026-11-29, A2): cada vista era
+   * una escritura sobre el mismo documento —contención en lo viral— y cualquiera podía sumar las que quisiera. Se
+   * apunta en la cola de `vistasService` (una vez por publicación y sesión), que manda lotes a `postViewBatches`;
+   * `posts.views` lo escribe solo el servidor (`agregarVistas`).
    */
   incrementViews: async (postId: string): Promise<void> => {
-    try {
-      await updateDoc(doc(db, 'posts', postId), { views: increment(1) });
-    } catch (error) {
-      console.error('Error incrementando vistas:', error);
-    }
+    vistasService.apuntar(postId);
   },
 
   // === NUEVAS FUNCIONES PARA COMUNIDADES ===
@@ -769,6 +804,48 @@ export const postsService = {
     };
   },
 
+  /*
+   * EL MURO DE UNA LISTA (pestañas «ËContacts/ẄContacts» y «Comunidades» del Home, decisión del dueño del 2026-11-29).
+   *
+   * La misma colección `posts`, acotada a `campo in lista`, en lotes de 30 con un cursor por lote (utils/muroPorLotes.ts,
+   * docs/MURO-FILTROS.md). Índices: `userId+createdAt` y `communityId+createdAt`, ya declarados en firestore.indexes.json.
+   * El estado de la paginación son los cursores de los lotes: quien llama lo guarda tal cual y lo devuelve en la siguiente.
+   */
+  getMuroDeListaPaginado: async (
+    campo: 'userId' | 'communityId',
+    lista: readonly string[],
+    cuantos = 20,
+    estado?: { lotes: string[][]; cursores: (DocumentSnapshot | null)[]; agotados: boolean[] },
+  ): Promise<{ visibles: Post[]; hayMas: boolean; estado: { lotes: string[][]; cursores: (DocumentSnapshot | null)[]; agotados: boolean[] } }> => {
+    const lotes = estado?.lotes ?? partirEnLotes(lista);
+    const cursores = estado?.cursores ?? lotes.map(() => null);
+    const agotados = estado?.agotados ?? lotes.map(() => false);
+    if (lotes.length === 0) return { visibles: [], hayMas: false, estado: { lotes, cursores, agotados } };
+
+    const tandas = await Promise.all(lotes.map(async (lote, i) => {
+      if (agotados[i]) return { docs: [] as { item: { post: Post; snap: QueryDocumentSnapshot }; ms: number }[], corta: true };
+      const partes = [where(campo, 'in', lote), orderBy('createdAt', 'desc')] as any[];
+      if (cursores[i]) partes.push(startAfter(cursores[i]));
+      partes.push(limit(cuantos));
+      const snap = await getDocs(query(collection(db, 'posts'), ...partes));
+      return {
+        docs: snap.docs.map((d) => ({
+          item: { post: { id: d.id, ...(d.data() as object) } as Post, snap: d },
+          ms: (d.data() as { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0,
+        })),
+        corta: snap.docs.length < cuantos,
+      };
+    }));
+
+    const fusion = fusionarLotes(tandas, cuantos);
+    const nuevosCursores = tandas.map((t, i) => (fusion.ultimoConsumido[i] >= 0 ? t.docs[fusion.ultimoConsumido[i]].item.snap : cursores[i]));
+    return {
+      visibles: fusion.visibles.map((v) => v.post).filter((p) => visibleParaLosDemas(p as unknown as DocumentData)),
+      hayMas: fusion.hayMas,
+      estado: { lotes, cursores: nuevosCursores, agotados: fusion.agotado.map((a, i) => a || agotados[i]) },
+    };
+  },
+
   // Obtener posts con video, con paginación (over-fetch y filtra client-side)
   getVideoPostsPaginated: async (limitCount = 15, lastDoc?: DocumentSnapshot, communitySlug?: string | null) => {
     const fetchSize = limitCount * 3; // Over-fetch 3x because not all posts have video
@@ -818,11 +895,16 @@ export const postsService = {
       if (result.documents.length < fetchSize) break;
     }
 
+    /*
+     * SE DEVUELVEN TODOS LOS VÍDEOS RECORRIDOS (migración demo YC, 2026-11-03). Antes se cortaba a `limitCount`, pero el
+     * cursor ya estaba DETRÁS del último documento recorrido: los vídeos que sobraban de la tanda no volvían nunca (con 20
+     * Weëls, 5 no se alcanzaban). Una página puede traer unos pocos más de los pedidos; no se pierde ninguno.
+     */
     return {
-      documents: allVideoPosts.slice(0, limitCount),
+      documents: allVideoPosts,
       lastDoc: lastVisible,
       /* Quedan posts detrás del cursor, aunque esta vuelta no haya dado quince vídeos. */
-      hasMore: hayMasPosts || allVideoPosts.length > limitCount,
+      hasMore: hayMasPosts,
     };
   },
 
@@ -849,6 +931,43 @@ const perfilRealPorUid = async (uid: string): Promise<UserProfile | null> => {
 };
 
 /*
+ * LO QUE SE LEE DE OTRA PERSONA SALE DE `publicProfiles` (seguridad de `users`, 2026-10-07).
+ *
+ * `users/{id}` solo lo lee su dueño: lleva el saldo, el país, el idioma y `linkedAccountId`. La cara pública
+ * —nombre, foto, bio, contadores, referencia— la copia el servidor con lista blanca
+ * (`functions/src/identity/perfilPublico.ts`) a `publicProfiles/{id}`, y de ahí leen tarjetas, perfil ajeno,
+ * buscador, avisos y ËContact. Lo propio sigue leyéndose de `users` (`perfilRealPorUid`).
+ *
+ * TRANSICIÓN: mientras la copia no esté rellena, una consulta vacía cae a `users` como antes. Con las reglas
+ * nuevas esa caída la deniega Firestore para lo ajeno y aquí se queda en «no hay», nunca en un error en pantalla.
+ * Se retira cuando el relleno esté hecho (scratchpad/users/INFORME.md, «migración pendiente»).
+ */
+export const COLECCION_PERFILES_PUBLICOS = 'publicProfiles';
+type FiltroDePerfil = { field: 'uid' | 'entityId'; operator: '==' | 'in'; value: string | string[] };
+/** true cuando las reglas desplegadas aún no abren `publicProfiles`: entonces se lee directamente `users`. */
+let publicProfilesCerrada = false;
+const perfilesPublicos = async (filtros: FiltroDePerfil[], limite: number): Promise<UserProfile[]> => {
+  /*
+   * Mientras las reglas desplegadas no tengan `publicProfiles` (las de producción aún no la abren), su lectura
+   * falla con permission-denied: eso no puede tumbar el perfil; se cae a `users`, igual que si estuviera vacía.
+   */
+  let publicos: UserProfile[] = [];
+  if (!publicProfilesCerrada) {
+    try {
+      let q: any = collection(db, COLECCION_PERFILES_PUBLICOS);
+      for (const f of filtros) q = query(q, where(f.field, f.operator, f.value));
+      const snap = await getDocs(query(q, limit(limite)));
+      publicos = snap.docs.map((d) => ({ id: d.id, ...(d.data() as object) } as UserProfile));
+    } catch (e: any) {
+      // Sin registrar como error (en desarrollo nativo cada console.error abre una alerta) y sin reintentar.
+      if (e?.code === 'permission-denied') publicProfilesCerrada = true;
+    }
+  }
+  if (publicos.length > 0) return publicos;
+  return firestoreService.getMany<UserProfile>('users', filtros, undefined, 'desc', limite).catch(() => [] as UserProfile[]);
+};
+
+/*
  * UN PERFIL POR SU REFERENCIA PÚBLICA (Fase 11.x-6).
  *
  * La referencia pública de un perfil es su ENTIDAD —`ent_` y 26 caracteres
@@ -864,10 +983,10 @@ const perfilRealPorUid = async (uid: string): Promise<UserProfile | null> => {
 const perfilPorReferenciaPublica = async (referencia: string): Promise<UserProfile | null> => {
   if (typeof referencia !== 'string' || !referencia) return null;
   const campo = campoQueResuelve(referencia);
-  if (campo === 'uid') return perfilRealPorUid(referencia);
-  const users = await firestoreService.getMany<UserProfile>('users',
-    [{ field: 'entityId', operator: '==', value: referencia }], undefined, 'desc', 1
-  );
+  const filtro: FiltroDePerfil = campo === 'uid'
+    ? { field: 'uid', operator: '==', value: referencia }
+    : { field: 'entityId', operator: '==', value: referencia };
+  const users = await perfilesPublicos([filtro], 1);
   return users.length > 0 ? users[0] : null;
 };
 
@@ -950,8 +1069,7 @@ export const usersService = {
     for (let i = 0; i < unicos.length; i += 30) tandas.push(unicos.slice(i, i + 30));
     const resultados = await Promise.all(
       tandas.map((tanda) =>
-        firestoreService
-          .getMany<UserProfile>('users', [{ field: 'uid', operator: 'in', value: tanda }])
+        perfilesPublicos([{ field: 'uid', operator: 'in', value: tanda }], 30)
           .catch((error) => {
             // Una tanda que falla se queda sin sus personas. Que se vea, en vez
             // de que la lista salga corta sin que nadie sepa por qué.
@@ -1032,9 +1150,9 @@ export const usersService = {
    * que un negocio pudiera hacerse pasar por una tercera cara de la cuenta.
    *
    * Se han eliminado. Un negocio no es una cara de una persona: es una PÁGINA
-   * de la cuenta, y una Página es una entidad, no un perfil. Lo que sí sigue
-   * existiendo es el negocio en sí —`businesses/{id}`, su catálogo y sus
-   * pantallas— porque eso es Weë Business, el producto, que no se toca.
+   * de la cuenta, y una Página es una entidad, no un perfil. El directorio de
+   * negocios del proyecto anterior también se retiró de Weë, definitivamente,
+   * el 2026-11-06.
    */
 };
 
@@ -1087,13 +1205,9 @@ export const repostsService = {
         repostData.repostComment = comment.trim();
       }
 
-      // Crear el repost
+      // Crear el repost. El contador `reposts` del original lo suma el servidor al ver el repost
+      // (`alCrearPublicacion`, auditoría correctiva 2026-11-29, A2): la app ya no escribe contadores ajenos.
       const repostId = await postsService.create(repostData);
-
-      // Incrementar el contador de reposts en el post original
-      await updateDoc(doc(db, 'posts', originalPostId), {
-        reposts: (originalPost.reposts || 0) + 1,
-      });
 
       return repostId;
     } catch (error) {
@@ -1105,16 +1219,8 @@ export const repostsService = {
   // Eliminar un repost
   deleteRepost: async (repostId: string, originalPostId: string): Promise<void> => {
     try {
-      // Eliminar el repost
+      // Eliminar el repost. El contador del original lo resta el servidor (`alBorrarPublicacion`).
       await postsService.delete(repostId);
-
-      // Decrementar el contador de reposts en el post original
-      const originalPost = await postsService.getById(originalPostId);
-      if (originalPost) {
-        await updateDoc(doc(db, 'posts', originalPostId), {
-          reposts: Math.max(0, (originalPost.reposts || 0) - 1),
-        });
-      }
     } catch (error) {
       console.error('Error deleting repost:', error);
       throw error;
@@ -1188,17 +1294,12 @@ export const searchUsers = async (searchQuery: string, limitCount = 10, locale?:
 
     // Firebase no soporta búsqueda de texto completo, así que obtenemos usuarios y filtramos
     // En producción se usaría Algolia o Elasticsearch
-    const snapshot = await getDocs(
-      query(collection(db, 'users'), limit(100))
-    );
+    // Solo la cara pública (`publicProfiles`): `users` ya no se lista. Ver `perfilesPublicos`.
+    const users = await perfilesPublicos([], 100);
 
-    const users = snapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    } as UserProfile));
-
-    // Filtrar por displayName que contenga el query (case insensitive)
-    const filtered = users.filter(user =>
+    // Filtrar por displayName que contenga el query (case insensitive).
+    // Una cuenta desactivada no aparece (utils/cuentaDesactivada.ts).
+    const filtered = users.filter(user => !perfilDesactivado(user)).filter(user =>
       paraBuscar(user.displayName).includes(searchLower) ||
       paraBuscar(user.bio).includes(searchLower)
     );
@@ -1247,7 +1348,7 @@ export const searchPosts = async (searchQuery: string, limitCount = 10): Promise
     const posts = snapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data()
-    } as Post));
+    } as Post)).filter(visibleParaLosDemas);
 
     // Filtrar por contenido que contenga el query
     const filtered = posts.filter(post =>
@@ -1277,7 +1378,7 @@ export const getTrendingPosts = async (limitCount = 10): Promise<Post[]> => {
     const posts = snapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data()
-    } as Post));
+    } as Post)).filter(visibleParaLosDemas);
 
     // Ordenar por engagement (likes + comments)
     const sorted = posts.sort((a, b) => {
@@ -1315,6 +1416,7 @@ export const getPopularHashtags = async (limitCount = 10): Promise<PopularHashta
 
     snapshot.docs.forEach(doc => {
       const post = doc.data() as Post;
+      if (!visibleParaLosDemas(post)) return;
       if (post.hashtags && Array.isArray(post.hashtags)) {
         post.hashtags.forEach(tag => {
           const normalizedTag = tag.toLowerCase().trim();
@@ -1354,7 +1456,7 @@ export const getPostsByHashtag = async (hashtag: string, limitCount = 20): Promi
     const posts = snapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data()
-    } as Post));
+    } as Post)).filter(visibleParaLosDemas);
 
     // Filtrar por hashtag
     const filtered = posts.filter(post =>

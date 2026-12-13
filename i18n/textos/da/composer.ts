@@ -12,8 +12,8 @@
  * es «vandmærke» (§ 9.4). «Face swap» es «ansigtsbytte».
  *
  * «PUBLICAR EN» va en mayúsculas porque así lo escribe el español (diseño, guía
- * § 3): «SLÅ OP I», encima de los destinos (Wäll y las comunidades). El muro
- * general es «Fælles Wäll»: adjetivo delante de la marca, sin declinarla.
+ * § 3): «SLÅ OP I», encima de los destinos (Ẅall y las comunidades). El muro
+ * general es «Fælles Ẅall»: adjetivo delante de la marca, sin declinarla.
  *
  * Weël es «en Weël», de género común como «en video» (guía § 4): «din Weël»,
  * «En Weël må højst vare…», «For lang Weël». La marca nunca se declina.
@@ -47,6 +47,12 @@ export const composer: typeof import('../es/composer').composer = {
   photoOrVideo: 'Foto eller video',
   camera: 'Kamera',
   location: 'Placering',
+  place: 'Sted',
+  gallery: 'Galleri',
+  projects: 'Projekter',
+  createWithAi: 'Skab med AI',
+  newPost: 'Nyt opslag',
+  multimedia: 'Galleri',
   poll: 'Afstemning',
   sheetTitle: 'Opret',
   sheetSubtitle: 'Hvad vil du dele i dag?',
@@ -63,7 +69,7 @@ export const composer: typeof import('../es/composer').composer = {
   showOptions: 'Vis mulighederne for opslaget',
   hideOptions: 'Skjul mulighederne for opslaget',
   currentDestination: '{{destino}}, valgt',
-  generalWall: 'Fælles Wäll',
+  generalWall: 'Fælles Ẅall',
   placeholderPollExtra: 'Tilføj mere, hvis du vil (valgfrit)…',
   placeholderQuestion: 'Hvad vil du spørge fællesskabet om?',
   placeholderWeel: 'Fortæl, hvad du har lavet til din Weël, og med hvilken AI…',
@@ -72,16 +78,11 @@ export const composer: typeof import('../es/composer').composer = {
   placeholderText: 'Del en tekst, en prompt eller en idé…',
   placeholderDefault: 'Skriv noget…',
   postTextLabel: 'Opslagets tekst',
-  weelHint: 'Weël: en video på op til {{segundos}} sekunder. Når den deles uden for Weë, får den et lille vandmærke.',
-  newPost: 'Nyt opslag',
+  weelHint: 'Weël: video på op til {{segundos}} sekunder. Uden for Weë deles den med et link.',
   you: 'Du',
   shareWithCommunity: 'Del med fællesskabet på Weë',
-  publicVisibility: 'Offentlig',
-  visibilityIs: 'Synlighed: {{estado}}',
-  publicExplain: 'Indtil videre er alle opslag på Weë offentlige.',
   profileReal: 'Ægte profil',
   profileWee: 'Weë-profil',
-  multimedia: 'Galleri',
   actionWithBadge: '{{accion}}, {{insignia}}',
   removeVideo: 'Fjern videoen',
   removePhotoNumber: 'Fjern foto {{numero}}',
@@ -146,7 +147,7 @@ export const composer: typeof import('../es/composer').composer = {
   imageUploadFailed: 'Billedet kunne ikke uploades',
   publishFailed: 'Opslaget kunne ikke slås op',
   uploadErrorBody: 'Filen kunne ikke uploades. Tjek din forbindelse, og prøv igen.',
-  publishErrorBody: 'Noget gik galt. Prøv igen.',
+  publishErrorBody: 'Det kunne ikke slås op. Prøv igen.',
   addLocation: 'Tilføj placering',
   searchPlace: 'Søg efter et sted, en by eller et land',
   clearSearch: 'Ryd søgningen',
@@ -172,4 +173,22 @@ export const composer: typeof import('../es/composer').composer = {
   aiProcessDemoPreview: '{{proceso}} (forhåndsvisning i demotilstand)',
   distanceUnder: 'Under {{distancia}}',
   distanceOver: 'Over {{distancia}}',
+  /* Un Weël es un vídeo (2026-11-28): primero se elige —Grabar o Subir de la galería—, luego se escribe. */
+  weelPickTitle: 'Vælg videoen til din Weël',
+  weelRecord: 'Optag',
+  weelRecordDesc: 'Film dig selv med kameraet, op til {{segundos}} s',
+  weelRecordUnavailable: 'Denne browser kan ikke optage video. Upload den fra dit galleri.',
+  weelUpload: 'Upload fra galleri',
+  weelUploadDesc: 'Vælg en video på op til {{segundos}} s',
+  weelNeedsVideo: 'En Weël er en video: vælg en video, ikke et foto.',
+  weelChangeVideo: 'Skift video',
+  weelVideoLabel: 'Videoen til din Weël',
+  weelRecordStart: 'Start optagelse',
+  weelRecordStop: 'Stop optagelse',
+  weelRecordCounter: '{{transcurrido}} / {{maximo}}',
+  weelFlipCamera: 'Vend kameraet',
+  weelCameraNeeded: 'For at optage din Weël skal Weë have adgang til dit kamera og din mikrofon.',
+  weelAllow: 'Tillad',
+  weelRecordFailed: 'Videoen kunne ikke optages. Prøv igen.',
+  galleryForVideos: 'Vi skal have adgang til dit galleri for at kunne vælge en video.',
 };

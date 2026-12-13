@@ -55,6 +55,20 @@ console.log('\n── A · «Mis creaciones»: sus estados, y de quién es ─�
   check('9) borrar pide confirmación que funciona también en web', /confirmAction\(t\('creaciones\.delete'\), t\('creaciones\.deleteConfirm'\), t\('creaciones\.delete'\), true, t\)/.test(pantalla) && /assetsService\.eliminar\(asset\.assetId\)/.test(pantalla));
   check('10) abrir una creación vuelve a su trabajo, si lo tiene', /navigation\.navigate\('CreatorFlow', \{ experienceId, jobId: asset\.provenance\.jobId \}\)/.test(pantalla));
   check('11) vive dentro de Weë AI, con su entrada en el menú', /activeId="creations"/.test(pantalla) && /creations/.test(leer('constants/weeMenu.ts')));
+  /*
+   * La App pinta la biblioteca rediseñada (N, 2026-11-05) con su propia galería —`RejillaDeCreaciones` sigue siendo
+   * la de Weë Creator—: la misma lista, el mismo «cargar más», y además descargar desde la tarjeta con el servicio de
+   * descargas de siempre.
+   */
+  const galeria = leer('components/biblioteca/GaleriaDeCreaciones.tsx');
+  check('5b) la App pinta su galería con la misma lista y el mismo «cargar más»',
+    /<GaleriaDeCreaciones items=\{estado\.items\} columnas=\{columnas\} onOpen=\{abrir\} onDelete=\{eliminar\} onDownload=\{descargar\} \/>/.test(pantalla)
+    && (pantalla.match(/estado\.pagina\.hayMas && \(/g) || []).length === 2 && (pantalla.match(/t\('creaciones\.loadMore'\)/g) || []).length === 2);
+  check('5c) descargar desde la tarjeta: el servicio de siempre, y lo 3D pasa por lo que su licencia deja hacer',
+    /const resultado = await descargarCreacion\(url, asset\.kind, asset\.mimeType\);/.test(pantalla)
+    && /if \(asset\.kind === 'world' \|\| asset\.kind === 'model3d'\) \{\s*void abrirTresD\(asset, asset\.kind, url\);/.test(pantalla)
+    && /t\('creaciones\.download'\)/.test(galeria) && /vista\.estado === 'disponible'/.test(galeria));
+  check('5d) la galería tampoco enseña identificadores, proveedores ni porcentajes', !/provenance\.|%\s*\}|progress/i.test(sinComentarios(galeria)));
   check('12) y todos sus textos pasan por i18n', !/(title|label)=["'][A-Za-zÁ-ú ]{4,}["']/.test(sinComentarios(pantalla).replace(/t\([^)]*\)/g, '')));
 }
 
@@ -103,7 +117,8 @@ console.log('\n── D · Sin progreso inventado, sin ids a la vista ──');
   check('27) el progreso de un trabajo se cuenta en pasos hechos, no en un porcentaje inventado', /t\('creaciones\.progressSteps', \{ hechos/.test(progreso) && !/\d+ ?%/.test(sinComentarios(progreso)));
   check('28) y su texto pasa por i18n (C12)', /useIdioma\(\)|useT\(\)/.test(progreso) && /t\('creaciones\.progressWorking'/.test(progreso) && /t\('creaciones\.progressFindLater'\)/.test(progreso));
   check('29) el compositor cuenta archivos, no porcentajes (C11)', /t\('composer\.uploadingFiles', \{ n: subida\.n, total: subida\.total \}\)/.test(crear) && !/uploadProgressFill|porcentaje/.test(sinComentarios(crear)));
-  check('30) las subidas a Cloudinary avisan de empezar y terminar, y nada más', !/onProgress\?\.\(\d+\)/.test(leer('services/cloudinaryService.ts')) && /onEstado\?\.\('subiendo'\)/.test(leer('services/cloudinaryService.ts')) && /onEstado\?\.\('terminado'\)/.test(leer('services/cloudinaryService.ts')));
+  /* Re-anclada 2026-12-13 (fix/subidas-sin-cloudinary): Cloudinary se retiró; la propiedad se vigila en la puerta que queda. */
+  check('30) las subidas avisan de empezar y terminar, y nada más', !/onProgress\?\.\(\d+\)/.test(leer('services/storageService.ts')) && /onEstado\?\.\('subiendo'\)/.test(leer('services/storageService.ts')) && /onEstado\?\.\('terminado'\)/.test(leer('services/storageService.ts')));
   /* El id solo puede aparecer como `key` de React o como `recyclingKey` de expo-image (reciclado de celdas): ninguno se pinta. */
   /*
    * Y el nombre del tipo ya no se fabrica pegando el `kind` interno: sale de

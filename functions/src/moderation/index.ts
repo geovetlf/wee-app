@@ -37,6 +37,8 @@ import { actorDeLaCuenta } from '../core/social-identity';
 import { ENTIDADES, cuentaDeWee, entidadDelPerfil } from '../identity/cuentas';
 import { identidadHeredadaEsDeLaCuenta } from '../identity/compatibilidad';
 import { assertAdmin } from '../shared/admin';
+import { esIdDeCuenta } from '../core/identity';
+import { duenaDeLaPagina } from '../social/pages';
 
 /**
  * WEE MODERATION — LA COMPOSICIÓN.
@@ -121,12 +123,30 @@ export const RESOLUTORES: Readonly<Partial<Record<ReportTargetType, (db: Firesto
     if (!snap.exists) return null;
     return { ...(await duenoDelPerfil(db, (snap.data() as Record<string, unknown>).userId)), modality: 'TEXT' as const };
   },
-  /* Un Perfil Real, un Perfil Weë y una Página son la misma clase de objetivo: una entidad. */
+  /*
+   * Un Perfil Real, un Perfil Weë y una Página son la misma clase de objetivo: una entidad (pauta 1.2 de Apple: todo
+   * lo que publica la gente se puede denunciar). Se lee, por este orden:
+   *   1. su entidad (`entities/{ent_…}`), que es la referencia pública de hoy;
+   *   2. un perfil que todavía no tiene entidad (`users/{uid}`): de quién es se LEE por `entidadDelPerfil`, y si no hay,
+   *      lo propio se sigue reconociendo por la firma (`firmadoPor`), igual que en una publicación;
+   *   3. una WeëPage (`pages/{pageId}`): su dueña sale del privado `private/ownership` (o del campo público antiguo).
+   * Ninguno de los tres copia nada del objetivo al reporte: solo de quién es.
+   */
   ENTITY: async (db: Firestore, id: string) => {
     const snap = await db.collection(ENTIDADES).doc(id).get();
-    if (!snap.exists) return null;
-    const e = snap.data() as { ownerAccountId?: string; entityId?: string };
-    return { ownerAccountId: e.ownerAccountId, ownerEntityId: e.entityId };
+    if (snap.exists) {
+      const e = snap.data() as { ownerAccountId?: string; entityId?: string };
+      return { ownerAccountId: e.ownerAccountId, ownerEntityId: e.entityId };
+    }
+    const perfil = await db.collection('users').doc(id).get();
+    if (perfil.exists) return duenoDelPerfil(db, id);
+    const pagina = await db.collection('pages').doc(id).get();
+    if (pagina.exists) {
+      const propiedad = await db.collection('pages').doc(id).collection('private').doc('ownership').get();
+      const duena = duenaDeLaPagina(propiedad.exists ? propiedad.data() : undefined, pagina.data());
+      return duena && esIdDeCuenta(duena) ? { ownerAccountId: duena } : {};
+    }
+    return null;
   },
 });
 
@@ -244,8 +264,12 @@ export const crearModeracion = (deps: ModeracionDeps) => {
     const objetivo = await resolver(db, peticion.targetId);
     if (!objetivo) throw new RechazoDeModeracion('target_not_found');
     const { firmadoPor, ...resuelto } = objetivo;
-    /* Lo propio no se denuncia. Se mira por la entidad, y por la firma heredada cuando no la hay. */
-    if (esContenidoPropio(cuenta.accountId, resuelto) || identidadHeredadaEsDeLaCuenta(firmadoPor, cuenta.accountId)) {
+    /*
+     * Lo propio no se denuncia. Se mira por la entidad, y por la firma de cualquiera de sus caras cuando no la hay: la
+     * heredada por su frontera y los alter egos (F4) por `identidadesWee` de la cuenta que ya se leyó (sin otra lectura).
+     */
+    if (esContenidoPropio(cuenta.accountId, resuelto) || identidadHeredadaEsDeLaCuenta(firmadoPor, cuenta.accountId)
+      || (typeof firmadoPor === 'string' && (cuenta.identidadesWee ?? []).includes(firmadoPor))) {
       throw new RechazoDeModeracion('own_content');
     }
 

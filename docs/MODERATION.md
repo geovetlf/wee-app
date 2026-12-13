@@ -78,10 +78,38 @@ Hoy tienen resolutor —algo detrás que leer— `POST`, `COMMENT` y `ENTITY`. L
 se rechazan con `target_type_not_enabled`. Abrir una es escribir una función y
 una línea en `RESOLUTORES`; así entrarán WeeTalk, las comunidades y el material.
 
-Diez motivos: `SPAM`, `HARASSMENT`, `HATE`, `SEXUAL_CONTENT`, `VIOLENCE`, `SCAM`,
-`IMPERSONATION`, `ILLEGAL_CONTENT`, `SELF_HARM`, `OTHER`. Son **categorías internas**
-para ordenar señales, no tipos legales. La lista crece con una línea en el
-contrato y su texto en `i18n`.
+Catorce motivos: `SPAM`, `HARASSMENT`, `HATE`, `SEXUAL_CONTENT`, `VIOLENCE`, `SCAM`,
+`IMPERSONATION`, `ILLEGAL_CONTENT`, `SELF_HARM`, `OTHER` y, desde el 2026-11-28,
+`MINOR_SAFETY`, `INTELLECTUAL_PROPERTY`, `RESTRICTED_GOODS` y `FALSE_INFORMATION`.
+Son **categorías internas** para ordenar señales, no tipos legales. La lista crece
+con una línea al FINAL del contrato y su texto en `i18n`: ningún reporte guardado
+cambia de significado.
+
+La hoja no los enseña en el orden del contrato sino por **gravedad y claridad**
+(`MOTIVOS_DE_REPORTE` de `services/moderationService.ts`): un menor en riesgo,
+autolesiones, violencia, odio, acoso, contenido sexual, venta de artículos
+prohibidos, estafa, suplantación, información falsa, obra o marca ajena, contenido
+ilegal (lo que no está en la lista), spam y otro motivo. Tres motivos dicen qué pasa después al
+elegirlos (`moderation.hint*`): un menor o una persona en peligro ahora mismo →
+avisar también a emergencias o a las autoridades; obra o marca ajena → quien tiene
+los derechos puede pedir que se retire.
+
+Por qué dos motivos propios y no meterlos en otro cajón:
+
+- **`RESTRICTED_GOODS`** (venta de drogas, armas…): «contenido ilegal» obliga a la
+  persona a saber qué es legal en su país, y no lo sabe; «vende drogas o armas» lo
+  ve cualquiera. Además se atiende antes que lo demás de `ILLEGAL_CONTENT`, que se
+  queda para lo ilegal que no está en la lista.
+- **`FALSE_INFORMATION`**: `SCAM` es engañar para quitar dinero o datos, y su cola se
+  atiende con prisa; un bulo o un montaje hecho pasar por real no busca dinero. Juntos,
+  los bulos ahogarían las estafas. En una red de contenido hecho con IA, además, es la
+  señal que más va a crecer.
+
+**«No quiero ver esto» no es un motivo** ni un reporte: oculta la publicación solo
+para esa cuenta (`users/{uid}/hiddenPosts/{postId}`, `services/ocultasService.ts` +
+`hooks/useOcultas.ts`), sin avisar a nadie, con «Deshacer» en el mismo sitio. Está en
+el ⋯ de cualquier publicación ajena —también en los titulares de los motores, que
+no se denuncian ni se bloquean (decisión del dueño)—.
 
 ## 4. Estados
 
@@ -169,6 +197,10 @@ cuenta: no hay ningún documento compartido entre cuentas.
   mensaje es siempre el mismo y no cuenta nada: ni rutas, ni el proyecto, ni la cuenta.
 - `moderationAdmin` comprueba administración (`shared/admin.ts`) antes de mirar nada.
 
+### Nota (integración 2026-10-07, sin desplegar)
+
+`users/{id}` deja de ser público en la fase 2 (fase 2, retenida: `ops/despliegue/reglas/users-cierre.fase2.rules`; en fase 1 la lectura de `users` sigue como en producción hasta espejo + relleno verificado + cliente nuevo, y `ops/permitido.mjs` bloquea el cierre antes de tiempo): la moderación lee perfiles en el servidor (Admin SDK), así que no cambia; lo que un revisor o la app enseñen de otra persona sale de `publicProfiles/{id}` (DD-15). Denunciar **no** exige «cuenta Weë válida» (fecha y país): sigue exigiendo una cuenta nacida y `ACTIVE`, como dice este apartado.
+
 ## 8. Coste
 
 Crear un reporte lee como mucho seis documentos y escribe tres. No lee el contenido
@@ -210,6 +242,39 @@ diccionario y sin ofrecerse). La deriva `direccionDe(codigo)`, la entrega
 de denunciar es el primer componente que la usa: sentido en la raíz, sentido en los
 textos, ninguna propiedad física de lado, ni separación de letras ni mayúsculas
 forzadas. **Nada de esto activa RTL**: hoy devuelve `ltr` siempre.
+
+## 12. Pauta 1.2 de Apple: denunciar y bloquear en todo lo que publica la gente (2026-11-27)
+
+Lo vigila `functions/test/apple-ugc-legal.test.mjs` (en `npm test`).
+
+**Dónde se denuncia** — siempre con la hoja única `ReportSheet`, solo con sesión y nunca sobre una cara propia:
+
+| Superficie | Objetivo | Cómo se abre |
+|---|---|---|
+| Publicación (`PostCard`) | `POST` | ⋯ → Denunciar (el de siempre) |
+| Muro inmersivo (`PublicacionInmersiva`) | `POST` | ⋯ → `MenuDeSeguridad` |
+| Weëls (`ReelsScreen`) | `POST` | bandera del carril |
+| Comentario (`CommentCard`) | `COMMENT` | ⋯ → `MenuDeSeguridad` |
+| Perfil (`UserProfileScreen`) | `ENTITY` (referencia pública) | ⋯ → `MenuDeSeguridad` |
+| WeeTalk (`ConversationScreen`) | `ENTITY` (la otra persona) | ⋯ de la cabecera → `MenuDeSeguridad` |
+| WeëPage (`WeePageScreen`) | `ENTITY` (la Página) | bandera junto a Compartir |
+
+`MenuDeSeguridad` no es otra hoja de denunciar: es el menú corto «Denunciar · Bloquear» que monta la misma
+`ReportSheet`. El resolutor `ENTITY` del servidor lee, por este orden, la entidad (`entities/{ent_…}`), un perfil que
+aún no tiene entidad (`users/{uid}`, dueño por `entidadDelPerfil` o, si no, por su firma) y una WeëPage
+(`pages/{id}`, dueña por `private/ownership` o el campo público antiguo). Un **mensaje** de WeeTalk suelto no se
+denuncia todavía: su identificador vive dentro de la conversación y el contrato solo admite un id; se denuncia a la
+persona. Abrir `MESSAGE` exige ampliar la petición con la conversación (decisión pendiente).
+
+**Bloquear** — `services/bloqueadosService.ts` + `hooks/useBloqueados.ts`: la lista privada de la CUENTA en
+`users/{uid}/blockedUsers/{identidad}` (reglas: solo el dueño; forma cerrada; nadie se bloquea a sí mismo). Se
+bloquea la identidad que se ve (el `uid` del perfil que firma), sin deducir la cuenta de detrás. Ocultan lo bloqueado:
+`PostCard`, `CommentCard`, `WallScreen`, `ReelsScreen`, `InboxScreen` y `ConversationScreen`. No se le avisa a la
+persona bloqueada. **Es un ocultado en el cliente**: el servidor no impide todavía que la persona bloqueada escriba
+por WeeTalk (sus mensajes llegan, pero no se pintan).
+
+**Los titulares de los motores de contenido** (`components/motores/TarjetaDeTitular.tsx`) no se denuncian ni se
+moderan (decisión del dueño): `PostCard` los desvía antes de su menú.
 
 ## 11. Cómo se prueba
 

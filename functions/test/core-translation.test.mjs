@@ -278,8 +278,13 @@ console.log('\n── G · Preparar esto NO cambió nada de lo que ya funcionaba
   check('47) y ninguna de traducción es enrutable', !routable.some((c) => c.startsWith('translation.')));
   check('48) el catálogo creció en dos y nada más (y después, en world.generate)', core.CAPABILITY_CATALOG.length === 69, `${core.CAPABILITY_CATALOG.length} capacidades`);
   /* Más fal (excepción controlada, 2026-10-05): un proveedor, un modelo y un adaptador. */
-  check('49) los proveedores, modelos y adaptadores de siempre siguen igual, más fal',
-    datos.providers.length === 18 && datos.models.length === 33 && datos.adapters.length === 12 && datos.providers.some((p) => p.id === 'fal'),
+  /* Más byteplus-text (2026-11-23): un proveedor, un adaptador y sus dos modelos Seed, desactivado y fuera de las cadenas. */
+  /* Más wavespeed (2026-11-26, decisión del dueño): un proveedor, un adaptador y sus dos modelos, solo para WITE y fuera de las cadenas. */
+  /* Más el tercer modelo de wavespeed (2026-11-27, decisión del dueño, commit 208d453b «Animar» de «Entra en la escena»):
+   * `wavespeed-ai/minimax-h3/image-to-video`, del MISMO proveedor y adaptador, solo WITE. Se cuenta por su nombre. */
+  check('49) los proveedores, modelos y adaptadores de siempre siguen igual, más fal, byteplus-text y wavespeed',
+    datos.providers.length === 20 && datos.models.length === 38
+    && datos.models.filter((m) => m.providerId === 'wavespeed').map((m) => m.id).sort().join() === 'wavespeed-ai/minimax-h3/image-to-video,wavespeed-ai/video-face-swap,wavespeed-ai/wan-2.2/animate' && datos.adapters.length === 14 && datos.providers.some((p) => p.id === 'fal') && datos.providers.some((p) => p.id === 'byteplus-text') && datos.providers.some((p) => p.id === 'wavespeed'),
     `${datos.providers.length} prov · ${datos.models.length} mod · ${datos.adapters.length} adap`);
   check('50) el registro real sigue sin errores de integridad', composicion.problemasDelRegistro().filter((p) => p.severity === 'error').length === 0);
   /* Y las matrices que sí estaban pendientes siguen exactamente donde estaban. */
@@ -289,8 +294,9 @@ console.log('\n── G · Preparar esto NO cambió nada de lo que ya funcionaba
     && pendientes.every((id) => (datos.providers.find((p) => p.id === id)?.capabilities || []).length === 0));
   check('52) la adaptación de idioma que YA existía sigue sin cobrarse: no es Weë Translation',
     /billable: false/.test(leer('functions/src/core/language.ts')) && /nunca se le cobra|no se cobra/i.test(leer('functions/src/engine/promptLanguage.ts')));
+  /* Regla del doble (decisión del dueño, 2026-11-28): Brain pierde su margen propio (20 %) y lleva el global; su modo real y sus bloques de doce, intactos. */
   check('53) y Credits, precios y la política de Weë Brain no se tocaron',
-    /RESPUESTAS_POR_CREDIT = 12/.test(leer('functions/src/creator/brainUsage.ts')) && /ai_brain: \{ margin: 0\.2, pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
+    /RESPUESTAS_POR_CREDIT = 12/.test(leer('functions/src/creator/brainUsage.ts')) && /ai_brain: \{ pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
 }
 
 console.log('\n── H · Y mañana entra sin rehacer nada ──');

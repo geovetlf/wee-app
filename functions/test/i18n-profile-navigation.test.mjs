@@ -146,13 +146,14 @@ console.log('\n── C · Accesibilidad: la que había, ni una más ──');
   /* 16 · Ni una etiqueta nueva: sigue habiendo exactamente una. */
   const etiquetas = (PERFIL.match(/accessibilityLabel=/g) || []).length;
   const pistas = (PERFIL.match(/accessibilityHint=/g) || []).length;
-  check('16) sigue habiendo exactamente una etiqueta y ninguna pista',
-    etiquetas === 1 && pistas === 0, etiquetas + ' etiqueta(s) · ' + pistas + ' pista(s)');
+/* Coordinación UX (decisión del dueño, 2026-11-28): el perfil propio lleva flecha atrás (no ☰) y un solo ⚙; los dos, con nombre accesible. */
+  check('16) hay tres etiquetas (agenda, Volver, Configuración), todas con clave, y ninguna pista',
+    etiquetas === 3 && pistas === 0 && /accessibilityLabel=\{t\('common\.back'\)\}/.test(PERFIL) && /accessibilityLabel=\{t\('menu\.settings'\)\}/.test(PERFIL), etiquetas + ' etiqueta(s) · ' + pistas + ' pista(s)');
 
   /* 17 · Y los roles no se tocan: el que había sigue tal cual. */
   const roles = (PERFIL.match(/accessibilityRole="[a-z]+"/g) || []);
-  check('17) el único rol sigue siendo el mismo',
-    roles.length === 1 && roles[0] === 'accessibilityRole="button"', roles.join(' · '));
+  check('17) todos los roles son de botón',
+    roles.length >= 1 && roles.every((r) => r === 'accessibilityRole="button"'), roles.join(' · '));
 
   /* 18 y 19 · La etiqueta, en los dos idiomas, con la marca y la cifra puestas. */
   check('18) en español: ' + ES('profile.viewMyEcontacts', { nombre: 'ËContacts', total: 12 }),
@@ -260,8 +261,9 @@ console.log('\n── E · La ruta que faltaba ──');
   const fabricas = navegadores
     .map((f) => (leer('navigation/' + f).match(/create(?:Stack|BottomTab|MaterialTopTab)Navigator[<(]/g) || []).length)
     .reduce((a, b) => a + b, 0);
-  check('32) no se creó ningún navegador nuevo', fabricas === 6, fabricas + ' navegadores');
-  check('32) ni ningún archivo de navegación nuevo', navegadores.length === 7, navegadores.join(' · '));
+  /* 7 y 8: Weë versión creator (decisión del dueño, 2026-10-30) es el único añadido. */
+  check('32) no se creó ningún navegador nuevo', fabricas === 7, fabricas + ' navegadores');
+  check('32) ni ningún archivo de navegación nuevo', navegadores.length === 8, navegadores.join(' · '));
 
   /*
    * 33 · Y NADIE ABRIÓ UN DEEP LINK. El mapa de enlaces de App.tsx no menciona
@@ -282,10 +284,11 @@ console.log('\n── F · Control: no se rediseñó nada ──');
    * Lo que se mira es lo que la hace ser ella.
    */
   const COMUNIDADES = soloCodigo(leer('screens/CommunitiesManagementScreen.tsx'));
-  check('34) la pantalla de comunidades sigue igual por dentro',
-    /communityService\.joinCommunity/.test(COMUNIDADES)
-    && /communityService\.leaveCommunity/.test(COMUNIDADES)
-    && /communityService\.createCommunity/.test(COMUNIDADES)
+  /* Re-anclado 2026-11-05 (docs/COMUNIDADES-IDENTIDAD.md, decisiones 1–3 del dueño): unirse, salir y crear van por las callables con la cara ACTIVA. */
+  check('34) la pantalla de comunidades sigue igual por dentro (unirse, salir y crear, ahora por el servidor)',
+    /comunidadesService\.unirse/.test(COMUNIDADES)
+    && /comunidadesService\.salir/.test(COMUNIDADES)
+    && /comunidadesService\.crear/.test(COMUNIDADES)
     && /navigation\.goBack\(\)/.test(COMUNIDADES));
   check('34) y su texto sigue saliendo del diccionario de la fase anterior',
     /t\('communities\.searchPlaceholder'\)/.test(COMUNIDADES) && /t\('menu\.communities'\)/.test(COMUNIDADES));
@@ -302,11 +305,13 @@ console.log('\n── F · Control: no se rediseñó nada ──');
    * donde estaban.
    */
   check('36) el hueco de la portada conserva icono y medidas',
-    /<Ionicons name="camera-outline" size=\{32\} color=\{theme\.colors\.textSecondary\} \/>/.test(PERFIL)
+    /<IconoDeTrazo name="camera-outline" size=\{32\} color=\{theme\.colors\.textSecondary\} \/>/.test(PERFIL)
     && /const BANNER_HEIGHT = 180;/.test(CRUDO));
-  check('36) y el encabezado flotante sigue con sus dos botones',
-    /<Ionicons name="menu" size=\{22\} color="#fff" \/>/.test(PERFIL)
-    && /<Ionicons name="settings-outline" size=\{20\} color="#fff" \/>/.test(PERFIL));
+/* Coordinación UX (decisión del dueño, 2026-11-28): el perfil propio lleva flecha atrás (no ☰) y un solo ⚙; los dos, con nombre accesible. */
+  check('36) y el encabezado flotante lleva UN botón: volver (ni ☰ ni un segundo ⚙)',
+    /<IconoDireccional name="arrow-back" size=\{22\} color="#fff" \/>/.test(PERFIL)
+    && !/<IconoDeTrazo name="menu"/.test(PERFIL) && !/<IconoDeTrazo name="settings-outline" size=\{20\} color="#fff" \/>/.test(PERFIL)
+    && (PERFIL.match(/name="settings-outline"/g) || []).length === 1);
   check('36) el toque de la portada sigue siendo el mismo',
     /onPress=\{handleBannerSelect\}/.test(PERFIL)
     && /onLongPress=\{\(\) => userProfile\?\.bannerURL && setShowBannerViewer\(true\)\}/.test(PERFIL));

@@ -163,7 +163,8 @@ console.log('\n── C · Cada puerta declara su capacidad y lleva la cuenta de
     && /const CAPACIDAD_DEL_CANARY: CapabilityId = 'video\.generate';/.test(fuentes.video)
     && /const CAPACIDAD_DEL_CANARY: CapabilityId = 'world\.generate';/.test(fuentes.mundo));
   check('C2) y solo manda al Core esa: brainChat y generateVideo comparan con su capacidad aunque la puerta diga «core» para otra',
-    /const porElCore = puerta\.runtime === 'core' && capacidad === CAPACIDAD_DEL_CANARY;/.test(fuentes.brain)
+    /* `&& !director` (Filmmaker, f4c10135): con contexto de director va SIEMPRE por legacy; estrecha, nunca amplía. */
+    /const porElCore = puerta\.runtime === 'core' && capacidad === CAPACIDAD_DEL_CANARY(?: && !director)?;/.test(fuentes.brain)
     && /const porElCore = puerta\.runtime === 'core' && normalizado\.capability === CAPACIDAD_DEL_CANARY;/.test(fuentes.video)
     && /capability: CAPACIDAD_DEL_CANARY,\s*userId: uid,\s*experienceId: EXPERIENCIA_DE_STUDIO,\s*\}\);/.test(fuentes.mundo));
   check('C3) la cuenta es la de la SESIÓN (`request.auth.uid`), nunca un dato de la petición',

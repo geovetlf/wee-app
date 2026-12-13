@@ -65,12 +65,19 @@ const VIVO_H0 = {
  */
 const AVATAR = ['avatarReplacement', 'generateAvatarWithGemini'];
 const SIETE = NUEVE.filter((f) => !AVATAR.includes(f));
-const conEval = (l) => [...l, 'evalRun'].sort();
+/*
+ * Autonomía del Perfil Weë (2026-11-22, docs/AUTONOMIA.md): `encargoDelPersonaje` atiende los encargos del personaje a
+ * Weë AI por el motor vivo, así que monta los OCHO secretos de modelo y, como puede crear vídeo de Seedance, el token del
+ * webhook. Igual que evalRun, NO está desplegada (ops/despliegue/grupos.json → no_se_despliegan): la rotación la aparta y
+ * 1b la cuenta aparte. Antes de desplegarla, esta suite y la rotación se revisan con su montaje real.
+ */
+const SIN_DESPLEGAR_CON_MODELO = ['encargoDelPersonaje', 'evalRun'];
+const conEval = (l) => [...l, ...SIN_DESPLEGAR_CON_MODELO].sort();
 const CODIGO = {
   ANTHROPIC_API_KEY: conEval(SIETE), BFL_API_KEY: conEval(SIETE), DEEPSEEK_API_KEY: conEval(SIETE), ELEVENLABS_API_KEY: conEval(SIETE), MINIMAX_API_KEY: conEval(SIETE), OPENAI_API_KEY: conEval(SIETE),
   GEMINI_API_KEY: conEval(NUEVE),
   ARK_API_KEY: conEval([...SIETE, 'barridoDeLiquidacion']),
-  SEEDANCE_CALLBACK_TOKEN: ['creatorRun', 'generateVideo', 'seedanceCallback'],
+  SEEDANCE_CALLBACK_TOKEN: ['creatorRun', 'encargoDelPersonaje', 'generateVideo', 'seedanceCallback'],
   R2_ACCESS_KEY_ID: ['mediaCanary'], R2_SECRET_ACCESS_KEY: ['mediaCanary'],
 };
 const montajes = rot.montajes(compilado);
@@ -82,9 +89,9 @@ const anadidos = Object.keys(CODIGO).flatMap((k) => CODIGO[k].filter((f) => !(VI
 /* F2-C1: lo único añadido frente a H0 es evalRun en los ocho secretos de modelo, y tiene que estar SIN desplegar. */
 const MODELO = ['ANTHROPIC_API_KEY', 'ARK_API_KEY', 'BFL_API_KEY', 'DEEPSEEK_API_KEY', 'ELEVENLABS_API_KEY', 'GEMINI_API_KEY', 'MINIMAX_API_KEY', 'OPENAI_API_KEY'];
 const noDesplegadas = JSON.parse(leer('ops/despliegue/grupos.json')).no_se_despliegan.map((n) => n.funcion);
-check('1b) frente a lo vivo (H0): se RETIRA lo previsto (el token de las cinco que no crean vídeo; el avatar se queda con Gemini) y se AÑADE solo evalRun, en los ocho secretos de modelo y SIN desplegar',
-  anadidos.sort().join(',') === MODELO.map((k) => `${k}→evalRun`).sort().join(',')
-  && noDesplegadas.includes('evalRun')
+check('1b) frente a lo vivo (H0): se RETIRA lo previsto (el token de las cinco que no crean vídeo; el avatar se queda con Gemini) y se AÑADEN solo evalRun y encargoDelPersonaje (este también con el token del webhook), en los ocho secretos de modelo y SIN desplegar',
+  anadidos.sort().join(',') === [...MODELO.flatMap((k) => SIN_DESPLEGAR_CON_MODELO.map((f) => `${k}→${f}`)), 'SEEDANCE_CALLBACK_TOKEN→encargoDelPersonaje'].sort().join(',')
+  && SIN_DESPLEGAR_CON_MODELO.every((f) => noDesplegadas.includes(f))
   && JSON.stringify(retirados.SEEDANCE_CALLBACK_TOKEN) === JSON.stringify(['avatarReplacement', 'brainChat', 'brainQuote', 'creatorChat', 'creatorQuote', 'engineAdmin', 'generateAvatarWithGemini'])
   && ['ANTHROPIC_API_KEY', 'ARK_API_KEY', 'BFL_API_KEY', 'DEEPSEEK_API_KEY', 'ELEVENLABS_API_KEY', 'MINIMAX_API_KEY', 'OPENAI_API_KEY'].every((k) => JSON.stringify(retirados[k]) === JSON.stringify(AVATAR))
   && Object.keys(retirados).length === 8,

@@ -19,6 +19,7 @@ export const common: typeof import('../es/common').common = {
   send: 'Invia',
   share: 'Condividi',
   retry: 'Riprova',
+  mediaUnavailable: 'Questo file non è disponibile',
   loading: 'Caricamento…',
   error: 'Errore',
   somethingWentWrong: 'Qualcosa è andato storto',
@@ -36,4 +37,5 @@ export const common: typeof import('../es/common').common = {
   postsCount_one: '{{cantidad}} post',
   postsCount_other: '{{cantidad}} post',
   someone: 'Qualcuno',
+  labelValue: '{{etiqueta}}: {{valor}}',
 };

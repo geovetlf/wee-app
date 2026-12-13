@@ -36,8 +36,9 @@
   "submit": {
     "production": {
       "ios": {
-        "appleId": "giiacomo@gmail.com",
-        "ascAppId": "6762245333"
+        "appleId": "PENDIENTE_DEL_DUENO",
+        "ascAppId": "PENDIENTE_DEL_DUENO",
+        "appleTeamId": "PENDIENTE_DEL_DUENO"
       }
     }
   }

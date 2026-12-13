@@ -161,8 +161,10 @@ check('F7/F8) `brain` está declarado `null`: la exclusión es explícita, no un
   BRAIN_SPECIALISTS.brain === null
   && !EXPERIENCIAS_PARA_DERIVAR.includes('brain') && !EXPERIENCIAS_PARA_SUGERIR.includes('brain'),
   'y sigue siendo ExperienceId: ' + CANONICAS.includes('brain'));
+// La condición puede llevar detrás otras exclusiones (decisión del dueño, 2026-11-27: Weë Music y Weë Design retiradas del
+// lanzamiento, `estaRetirada` de constants/weeAiLanzamiento.ts), pero `brain` tiene que seguir descartándose la primera.
 check('7) el motivo es comprobable: la app ya descarta esa sugerencia',
-  /exp && exp\.id !== 'brain' \? exp : null/.test(soloCodigo(leer('screens/BrainChatScreen.tsx'))),
+  /exp && exp\.id !== 'brain'(?: && !estaRetirada\(exp\.id\))? \? exp : null/.test(soloCodigo(leer('screens/BrainChatScreen.tsx'))),
   'derivar el chat a sí mismo no lleva a ninguna parte');
 
 console.log('\n── Las dos proyecciones ──');

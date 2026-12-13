@@ -21,6 +21,10 @@ const check = (name, cond, extra = '') => {
 const leer = (p) => comoSeLee(fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8'));
 /* Para EJECUTAR se compila el fuente original: el traductor va dentro. */
 const leerCrudo = (p) => (fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8'));
+/* Re-anclada (auditoría correctiva ronda 2, parche 01): la regla del vídeo del Weël fija el CUBO de Weë por nombre,
+   y el id del proyecto de desarrollo («wee-dev-ge·o·vet») contiene «geo». Es un nombre de proyecto, no ubicación:
+   se quitan SOLO los ids de proyecto de Weë antes de buscar palabras de ubicación en las reglas. Nada más cambia. */
+const leerReglas = () => leer('firestore.rules').replace(/wee-dev-geovet|get-wee/g, '');
 
 /** El cuerpo del catálogo mundial, tal cual lo recibe la aplicación. */
 const catalogoMundial = () => {
@@ -310,7 +314,7 @@ console.log('\n── D · seguimiento, coordenadas guardadas y consultas geogr�
 console.log('\n── E · el User público sigue sin saber dónde vives ──');
 {
   const tipos = leer('services/firestoreService.ts');
-  const reglas = leer('firestore.rules');
+  const reglas = leerReglas();
   const campos = /latitude|longitude|geohash|locationCell|cityFromLocation|regionFromLocation/i;
   const perfil = tipos.slice(tipos.indexOf('export interface UserProfile'), tipos.indexOf('}', tipos.indexOf('export interface UserProfile')));
   check('E) el perfil público no tiene coordenadas', perfil.length > 100 && !campos.test(perfil));
@@ -338,7 +342,13 @@ console.log('\n── F · LocationProvider, useLocation y el interruptor ──
   check('F) apagar en Weë no toca el permiso del sistema', /const desactivar = [\s\S]*?guardarPreferencia\('off'\)/.test(contexto) && !/const desactivar = [\s\S]*?pedirPermiso/.test(contexto.slice(contexto.indexOf('const desactivar'), contexto.indexOf('const leerUnaVez'))));
   check('F) con la preferencia apagada no se lee la ubicación', /if \(preferencia === 'off'\) return null;/.test(contexto));
 
-  check('F) el interruptor vive en Configuración → Privacidad', ajustes.indexOf('📍 Ubicación') > ajustes.indexOf("Privacidad") && ajustes.indexOf('📍 Ubicación') < ajustes.indexOf('Notificaciones push'));
+  /*
+   * Decisión del dueño 2026-11-06: un solo pin, sistema visual de Ajustes. El título ya no lleva «📍» (salía doble y
+   * en rojo junto al icono de la fila): se ancla al título resuelto entre comillas, 'Ubicación'.
+   */
+  /* Región común (leyes de UX §2.12, decisión del dueño del 2026-11-27): las notificaciones pasan a Preferencias, ANTES de Privacidad; Ubicación sigue en Privacidad, antes de Información. */
+  check('F) el interruptor vive en Configuración → Privacidad', ajustes.indexOf("'Ubicación'") > ajustes.indexOf("Privacidad") && ajustes.indexOf("'Ubicación'") < ajustes.lastIndexOf('Información'));
+  check('F) un solo pin: el icono de la fila y ningún «📍» en el título', /renderSettingItem\(\s*'location',\s*'Ubicación',/.test(ajustes) && !/📍/u.test(ajustes));
 const diccionarioEs = fs.readFileSync(new URL('../../i18n/textos/es/settings.ts', import.meta.url), 'utf8');
   const diccionarioEn = fs.readFileSync(new URL('../../i18n/textos/en/settings.ts', import.meta.url), 'utf8');
   check('F) con los tres estados que pide el producto',
@@ -436,14 +446,18 @@ console.log('\n── G · ninguna foto pública se lleva sus coordenadas ──
 // ════════════════════════════════════════════════════════════════════════════
 console.log('\n── H · una sola puerta, y está vigilada ──');
 {
-  const cloudinary = leer('services/cloudinaryService.ts');
+  /*
+   * Re-anclada 2026-12-13 (fix/subidas-sin-cloudinary): Cloudinary se retiró para siempre y sus dos puertas
+   * desaparecieron con él. La limpieza vive ahora en storageService, que prepara el archivo antes de la única puerta
+   * de subida (`subirMedio`, services/subidaDeMedios.ts).
+   */
   const almacen = leer('services/storageService.ts');
 
-  check('H) las dos subidas de imagen limpian antes de enviar', /resourceType === 'image' \? await blobSinMetadatos\(blob\) : blob/.test(cloudinary) && /const limpio = resourceType === 'image' \? await uriSinMetadatos\(uri\) : uri;/.test(cloudinary));
-  // Desde la Fase 11 (C10) esa segunda puerta pasa también por el límite de tamaño y tipo.
-  check('H) y la de blobs en memoria también', /const limpio = await blobSinMetadatos\(comprobarBlob\(blob, 'image'\)\);/.test(cloudinary) && /readAsDataURL\(limpio\)/.test(cloudinary));
-  check('H) el original ya no se envía nunca', !/formData\.append\('file', blob,/.test(cloudinary) && !/readAsDataURL\(blob\)/.test(cloudinary));
-  check('H) el video no se toca', /resourceType === 'image' \?/.test(cloudinary) && /uploadVideoToCloudinary/.test(cloudinary));
+  check('H) las dos subidas de imagen limpian antes de enviar', /const limpia = await uriSinMetadatos\(imageUri, lado\);/.test(almacen) && /const limpio = await blobSinMetadatos\(blob, lado\);/.test(almacen));
+  // Desde la Fase 11 (C10) la de blobs en memoria pasa también por el límite de tamaño y tipo.
+  check('H) y la de blobs en memoria también', /comprobar\(limpio, MAXIMO_DE_IMAGEN\);\s*const tipo = tipoDeImagen\(limpio\);/.test(almacen));
+  check('H) el original ya no se envía nunca', /subir\(destino, cara, limpio,/.test(almacen) && !/subir\(destino, cara, original,/.test(almacen));
+  check('H) el video no se toca', /export const uploadPostVideoFromUri[\s\S]*?comprobar\(blob, MAXIMO_DE_VIDEO\);/.test(almacen) && !/SinMetadatos\(video/.test(almacen));
   check('H) todo lo público pasa por ahí: perfil, portada, publicación, comunidad, mensaje y comentario', ['uploadProfileImageFromUri', 'uploadBannerImageFromUri', 'uploadPostImage', 'uploadPostImageFromUri', 'uploadCommunityImage', 'uploadMessageImageFromUri', 'uploadCommentImage'].every((f) => almacen.includes(f)) && !/fetch\(`\$\{BASE_URL\}/.test(almacen));
 
   // Weë Creator no se toca: sus fotos son privadas y suyas.
@@ -734,9 +748,9 @@ console.log('\n── Q · una publicación es del muro, venga de donde venga �
 
   // 4) El contexto se dice con una etiqueta, no mudando la publicación.
   check('Q) la tarjeta pinta el contexto con un WeeTag', /<WeeTag/.test(tarjeta) && /import WeeTag from '\.\/WeeTag'/.test(tarjeta));
-  check('Q) la comunidad lleva al sitio; la sección solo etiqueta', /<WeeTag nombre=\{nombreDeComunidad\(community, t, locale\)\} icono=\{community\.icon\} onPress=\{handleCommunityPress\} \/>/.test(tarjeta) && /<WeeTag nombre=\{seccion\.nombre\} icono="sparkles-outline" \/>/.test(tarjeta));
+  check('Q) la comunidad lleva al sitio (la etiqueta de sección se retiró el 2026-11-16)', /<WeeTag nombre=\{nombreDeComunidad\(community, t, locale\)\} icono=\{community\.icon\} onPress=\{handleCommunityPress\} \/>/.test(tarjeta) && !/<WeeTag nombre=\{seccion\.nombre\}/.test(tarjeta));
   check('Q) y va detrás de la hora, en el mismo renglón', tarjeta.indexOf('getRelativeTime(post.createdAt') < tarjeta.indexOf('<WeeTag'));
-  check('Q) una publicación sin contexto no pinta nada', /\{community && \(/.test(tarjeta) && /\{!community && seccion && \(/.test(tarjeta));
+  check('Q) una publicación sin contexto no pinta nada', /\{community && \(/.test(tarjeta));
 
   // 5) El WeeTag no dice dónde está nadie.
   const tag = leer('components/WeeTag.tsx');
@@ -757,7 +771,7 @@ console.log('\n── R · el contexto se lee, no se supone ──');
 
   const post = (extra = {}) => ({ content: '', aiTools: [], tags: [], hashtags: [], ...extra });
 
-  check('R) una publicación de Weë Studio se reconoce', feed.seccionDe(post({ aiTools: ['Weë Studio'] }))?.nombre === 'Weë Studio');
+  check('R) una publicación de Weë Studio se reconoce', feed.seccionDe(post({ aiTools: ['Weë Studio'] }))?.nombre === 'WeëStudio');
   check('R) y una de Weë Design', feed.seccionDe(post({ aiTools: ['Weë Design'] }))?.id === 'design');
   check('R) y una de Hogar & Diseño, que por dentro es Design', feed.seccionDe(post({ aiTools: ['Weë Design · Hogar & Diseño'] }))?.id === 'design');
   check('R) la diéresis y las mayúsculas dan igual', feed.seccionDe(post({ aiTools: ['WEE CHEF'] }))?.id === 'chef');
@@ -801,7 +815,7 @@ console.log('\n── S · el muro no pide ubicación ni inventa cercanía ─�
 
   // La capa de ubicación sigue donde estaba, intacta y sin consumidores nuevos.
   check('S) expo-location sigue viviendo en un solo archivo', /from 'expo-location'/.test(leer('services/locationService.ts')));
-  check('S) y Firestore sigue sin reglas ni índices geográficos', !/location|geo|latitude/i.test(leer('firestore.rules')) && !/location|geo|latitude/i.test(leer('firestore.indexes.json')));
+  check('S) y Firestore sigue sin reglas ni índices geográficos', !/location|geo|latitude/i.test(leerReglas()) && !/location|geo|latitude/i.test(leer('firestore.indexes.json')));
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -816,7 +830,7 @@ console.log('\n── T · de dónde viene: declarado, no adivinado ──');
   const post = (extra = {}) => ({ content: '', aiTools: [], tags: [], hashtags: [], ...extra });
 
   // 1–5) Cada sección se representa con la misma estructura, sin código propio.
-  for (const [id, nombre] of [['travel', 'Weë Travel'], ['studio', 'Weë Studio'], ['design', 'Weë Design'], ['chef', 'Weë Chef'], ['writer', 'Weë Writer']]) {
+  for (const [id, nombre] of [['travel', 'WeëTravel'], ['studio', 'WeëStudio'], ['design', 'WeëDesign'], ['chef', 'WeëChef'], ['writer', 'Weë Writer']]) {
     check(`T) una publicación de ${nombre} lo dice`, feed.seccionDe(post({ sourceSection: id }))?.nombre === nombre);
   }
 
@@ -834,6 +848,18 @@ console.log('\n── T · de dónde viene: declarado, no adivinado ──');
   check('T) una publicación histórica sin el campo sigue mostrando su contexto', feed.seccionDe(post({ aiTools: ['Weë Design'] }))?.id === 'design');
   check('T) y una histórica sin nada tampoco se rompe', feed.seccionDe(post()) === undefined);
   check('T) un valor desconocido no inventa un nombre', feed.seccionDe(post({ sourceSection: 'inexistente' })) === undefined);
+
+  // 11b) Weë Business pasó a llamarse Weë Fashion (2026-10-14): el identificador `business` no se movió.
+  check('T) una publicación de Weë Fashion lo dice, con el id de siempre', (() => {
+    const s = feed.seccionDe(post({ sourceSection: 'business' }));
+    return s?.id === 'business' && s?.nombre === 'WeëFashion';
+  })());
+  check('T) una histórica firmada con el nombre de antes sigue en su sección, y se lee con el nombre de hoy', (() => {
+    const s = feed.seccionDe(post({ aiTools: ['Weë Business'] }));
+    return s?.id === 'business' && s?.nombre === 'WeëFashion';
+  })());
+  check('T) y la firmada con el nombre nuevo también', feed.seccionDe(post({ aiTools: ['Weë Fashion'] }))?.id === 'business');
+  check('T) control: el nombre de antes solo vale para su sección', feed.seccionDe(post({ aiTools: ['Weë Business'] }))?.id !== 'chef');
 
   // 12–13) Un solo documento, y el contexto no lo duplica.
   const crear = leer('screens/CreateScreen.tsx');
@@ -895,7 +921,7 @@ console.log('\n── U · el lugar del contenido no es dónde está el teléfon
 
   // 16–18) Lugar y WeeTag son cosas distintas.
   check('U) el lugar se pinta aparte del WeeTag', /\{!!lugar && \(/.test(tarjeta) && /icono=\{bandera \? undefined : 'location-outline'\}/.test(tarjeta));
-  check('U) el WeeTag de sección sigue siendo suyo', /icono="sparkles-outline"/.test(tarjeta));
+  check('U) el WeeTag de sección ya no se pinta en la tarjeta (decisión del dueño, 2026-11-16)', !/icono="sparkles-outline"/.test(tarjeta));
   check('U) y no se mezclan en un solo campo', /sourceSection\?: string;/.test(modelo) && /placeLabel\?: string;/.test(modelo));
 
   // El caso obligatorio: en Lima, publicando París.
@@ -905,7 +931,7 @@ console.log('\n── U · el lugar del contenido no es dónde está el teléfon
   const feed = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
   const deParis = { content: 'Esta foto es de hace años', aiTools: [], sourceSection: 'travel', placeLabel: 'París' };
   check('U) una foto de París publicada desde Lima dice París', deParis.placeLabel === 'París');
-  check('U) y su contexto sigue siendo Weë Travel, que es otra cosa', feed.seccionDe(deParis)?.nombre === 'Weë Travel');
+  check('U) y su contexto sigue siendo Weë Travel, que es otra cosa', feed.seccionDe(deParis)?.nombre === 'WeëTravel');
   check('U) sin que nadie escriba "Lima" en ningún sitio', !JSON.stringify(deParis).includes('Lima'));
 
   // 19–20) Sin lugar no se pierde nada.
@@ -941,7 +967,7 @@ console.log('\n── V · ninguna coordenada, ningún permiso de más ──');
   check('V) expo-location sigue en un solo archivo', !/from 'expo-location'/.test(todo));
 
   // Firestore: dos campos opcionales no necesitan reglas ni índices nuevos.
-  const reglas = leer('firestore.rules');
+  const reglas = leerReglas();
   check('V) las reglas de posts validan quién eres, no qué campos traes', /match \/posts\/\{postId\}/.test(reglas) && /request\.resource\.data\.userId == request\.auth\.uid/.test(reglas));
   check('V) sin reglas nuevas de ubicación', !/placeLabel|sourceSection|location|geo/i.test(reglas));
   check('V) sin índices nuevos', !/placeLabel|sourceSection/.test(leer('firestore.indexes.json')));
@@ -1045,7 +1071,7 @@ console.log('\n── Y · en Lima, publicando París ──');
     place: lugares.lugarPropio('París'),
   };
 
-  check('Y) el contexto es Weë Travel', feed.seccionDe(publicacion)?.nombre === 'Weë Travel');
+  check('Y) el contexto es Weë Travel', feed.seccionDe(publicacion)?.nombre === 'WeëTravel');
   check('Y) el lugar es París', lugares.etiquetaDeLugar(publicacion) === 'París');
   check('Y) y son dos campos distintos', publicacion.sourceSection !== publicacion.place.label);
   check('Y) "Lima" no aparece por ningún lado', !JSON.stringify(publicacion).includes('Lima'));
@@ -1261,7 +1287,7 @@ console.log('\n── AD · en Lima, publicando París ──');
 
   check('AD) el lugar es París con identidad estable', publicacion.place.id === 'FR-PAR');
   check('AD) se lee "París, Francia"', lugares.etiquetaDeLugar(publicacion) === 'París, Francia');
-  check('AD) el contexto sigue siendo Weë Travel', feed.seccionDe(publicacion)?.nombre === 'Weë Travel');
+  check('AD) el contexto sigue siendo Weë Travel', feed.seccionDe(publicacion)?.nombre === 'WeëTravel');
   check('AD) y son campos distintos', publicacion.sourceSection === 'travel' && publicacion.place.countryCode === 'FR');
   check('AD) "Lima" no aparece por ningún lado', !JSON.stringify(publicacion).includes('Lima') && !JSON.stringify(publicacion).includes('PE-'));
   check('AD) ni una coordenada', !/latitude|longitude|-12\.|-77\.|48\.85|2\.35/.test(JSON.stringify(publicacion)));

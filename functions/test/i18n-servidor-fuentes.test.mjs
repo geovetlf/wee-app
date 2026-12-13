@@ -191,6 +191,14 @@ console.log('\n── B · En la app: nada del servidor se enseña sin pasar por
     'services/creatorService.ts': 'lee la frase para reconocerla en el catálogo (humanizeCreatorError), no la enseña',
     'services/creditsService.ts': 'busca el código INSUFFICIENT_CREDITS dentro del mensaje',
     'screens/EngineAdminScreen.tsx': 'panel de administración del motor: el detalle técnico es para quien administra',
+    'services/comunidadesService.ts': 'lee el CÓDIGO del error de las callables de comunidades (details.motivo / el mensaje, que es el mismo código); no lo enseña',
+    /* 2026-11-27 (PR #50): mismos casos —leen un código para elegir la CLAVE que se pinta— en los servicios nuevos. */
+    'services/autonomyService.ts': 'lee el código (details.motivo / el mensaje) y lo cruza con la lista cerrada de motivos; se pinta su clave, no el mensaje',
+    'services/cuentaService.ts': 'lee el código (details.motivo / el mensaje) y lo cruza con la lista cerrada de motivos; se pinta su clave',
+    'services/documentosService.ts': 'busca INSUFFICIENT/DUPLICATE en código y mensaje para elegir una clave filmmakerDocumentos.err*',
+    'services/filmmakerImagenesService.ts': 'busca INSUFFICIENT/DUPLICATE en código y mensaje para elegir una clave filmmakerImagenes.err*',
+    'hooks/useCrearPublicacion.ts': 'compara con el código interno «foto-demasiado-grande» para elegir entre dos claves de publicar',
+    'hooks/useReferenciasDeFilmmaker.ts': 'compara con el código interno «foto-demasiado-grande» para elegir entre dos claves de filmmaker',
   };
   const quitarComentarios = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   const conMensaje = app.filter((f) => {
@@ -254,9 +262,11 @@ console.log('\n── D · Ningún respaldo accidental al español, en ningún i
   for (const codigo of Object.keys(DICCIONARIOS)) {
     if (/^es(-|$)/.test(codigo)) continue;
     const t = traducir.crearTraductor(codigo, DICCIONARIOS, { modoDesarrollo: false });
+    /* Lo que el propio idioma declara no ha caído a nadie: «Robot» o «Weë AI» se escriben igual. Lo copiado por descuido lo vigila i18n-servidor-idiomas. */
+    const declaradas = new Set(aplanar(DICCIONARIOS[codigo]).map(([k]) => k.replace(/_(zero|one|two|few|many|other)$/, '')));
     for (const k of new Set(claves)) {
       const suyo = t(k, valores);
-      if (suyo === tEs(k, valores) && suyo !== EN(k, valores)) enEspanol.push(`${codigo}:${k}`);
+      if (suyo === tEs(k, valores) && suyo !== EN(k, valores) && !declaradas.has(k)) enEspanol.push(`${codigo}:${k}`);
     }
   }
   check('20) ningún idioma —declare o no la sección del servidor— cae al español en un texto del servidor', enEspanol.length === 0, muestra(enEspanol));

@@ -427,9 +427,10 @@ console.log('\n── N · Lo que no se ha roto ──');
 {
   check('73) el contrato de Workflow de la Fase 0 sigue intacto',
     /export const pasosListos/.test(leer('functions/src/core/workflow.ts')) && /El paralelismo NO se declara/.test(leer('functions/src/core/workflow.ts')));
+  /* Regla del doble (decisión del dueño, 2026-11-28): Brain pierde su margen propio (20 %) y lleva el global; su modo real y sus bloques de doce, intactos. */
   check('74) Weë Brain sigue funcionando y su política no se tocó',
     /RESPUESTAS_POR_CREDIT = 12/.test(leer('functions/src/creator/brainUsage.ts'))
-    && /ai_brain: \{ margin: 0\.2, pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
+    && /ai_brain: \{ pricingMode: 'real' \}/.test(leer('functions/src/credits/creditCosts.ts')));
   check('75) CreatorFlow sigue entrando por donde entraba', /getPlanner\(\)/.test(leer('functions/src/creator/index.ts')));
   check('76) los dos planificadores de plantilla siguen existiendo, intactos',
     /export const templatePlanner/.test(leer(CREATOR_PLANNER)) && /export const llmPlanner/.test(leer(CREATOR_PLANNER)));

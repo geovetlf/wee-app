@@ -23,6 +23,7 @@ export const common: typeof import('../es/common').common = {
   send: '送信',
   share: '共有',
   retry: 'もう一度お試しください',
+  mediaUnavailable: 'このファイルは利用できません',
   loading: '読み込み中…',
   error: 'エラー',
   somethingWentWrong: '問題が発生しました',
@@ -40,4 +41,5 @@ export const common: typeof import('../es/common').common = {
   postsCount_one: '投稿{{cantidad}}件',
   postsCount_other: '投稿{{cantidad}}件',
   someone: '誰か',
+  labelValue: '{{etiqueta}}：{{valor}}',
 };

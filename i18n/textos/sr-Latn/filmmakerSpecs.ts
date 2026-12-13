@@ -1,0 +1,62 @@
+/*
+ * GENERADO — NO EDITAR A MANO. Serbio en alfabeto LATINO, producido por scripts/i18n-sr-latn.mjs a partir del cirílico
+ * (i18n/textos/sr/). Cualquier corrección se hace en el cirílico y se vuelve a generar.
+ */
+/* PROVISIONAL: traducido al serbio desde el español (2026-11-27, PR #50), SIN revisión nativa (ver CLAVES-I18N). */
+/*
+ * WEË FILMMAKER — specifications panel: the model (provider-grouped pill grid), format, resolution, duration and sound of the work.
+ * Model and provider names are data (`constants/filmmakerModelos.ts`) and are not translated.
+ */
+export const filmmakerSpecs: typeof import('../es/filmmakerSpecs').filmmakerSpecs = {
+  title: 'Specifikacije',
+  summaryLabel: 'Specifikacije dela',
+  openLabel: 'Promeni specifikacije',
+  model: 'Model',
+  sound: 'Zvuk',
+  soundYes: 'Sa zvukom',
+  soundNo: 'Bez zvuka',
+  soundUnknown: 'Čeka potvrdu',
+  soundHint: 'Glas, muzika i efekti biraju se za svaki lik i svaki kadar.',
+  perShot: 'Svaki kadar: od {{min}} do {{max}} s sa ovim modelom.',
+  tagQuality: 'Kvalitet',
+  tagFast: 'Brzo',
+  tagAudio: 'Sa zvukom',
+  tagLong: 'Dugo trajanje',
+  tag4k: '4K',
+  tagEconomy: 'Povoljno',
+  soon: 'Uskoro',
+  notConfigured: 'Nije podešeno',
+  soonReason: 'Još nije povezano sa aplikacijom Weë.',
+  notConfiguredReason: 'Postoji, ali ga treba podesiti da bi se mogao koristiti.',
+  otherStageReason: 'Bira se u sopstvenoj fazi, ne ovde.',
+  modelsTitle: 'Izaberi model',
+  noResults: 'Nijedan model ne odgovara.',
+  typeVideo: 'Video',
+  typeImage: 'Slika',
+  typeVoice: 'Glas',
+  seed: 'Seme',
+  seedFold: 'Seme i doslednost',
+  seedHint: 'Broj zadržava sličnost između pokušaja. Prazno = automatski.',
+  sheetTitle: 'Podešavanja videa',
+  durationTotal: 'Ukupno trajanje',
+  adjust: 'Podesi',
+  quality: 'Kvalitet',
+  qualityFast: 'Brzi',
+  qualityBalanced: 'Uravnoteženi',
+  qualityBest: 'Najviši',
+  qualityFixed: 'Određuje ga model koji si izabrao.',
+  variantsClosed: 'Uskoro: Weë još ne generiše više verzija odjednom.',
+  variants: 'Varijante',
+  seedClosed: 'Uskoro: ovaj model još ne podržava seme.',
+  seedNeedsModel: 'Izaberi model koji podržava seme da bi ga koristio.',
+  configure: 'Podesi video',
+  storyPlaceholder: 'Opiši svoju priču…',
+  continueHint: 'Opiši svoju priču i dodirni {{flecha}} za nastavak.',
+  byDefault: 'Podrazumevano',
+  defaultNote: 'Podrazumevano: model koji ti Weë preporučuje. Možeš ga promeniti.',
+  recommended: 'Weë preporučuje',
+  qualityHint: 'Kvalitet koji izabereš određuje model koji se koristi.',
+  costTbc: 'Trošak: cena će biti potvrđena',
+  done: 'Gotovo',
+  selected: 'Izabrano',
+};

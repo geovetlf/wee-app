@@ -4,14 +4,14 @@
  *
  * Tipado contra el español: si allí hay una clave que aquí falta, no compila.
  *
- * Se tutea («sen») y todo va en mayúscula de frase. El vocabulario es el de Weë Studio en turco: la escena es «sahne»
+ * Se tutea («sen») y todo va en mayúscula de frase. El vocabulario es el de WeëStudio en turco: la escena es «sahne»
  * y el plano es «plan», como los tipos de plano de `studio.ts` (genel plan, yakın plan); la experiencia se llama
  * «Birden çok sahne», igual que `studio.xpMultiScene`. Una producción es un «yapım» (la palabra del cine y la
  * televisión turcos, «yerli yapım»), que no se confunde con «proje», que en Weë son los proyectos de Weë AI. La toma
  * es «çekim», como en la claqueta («Sahne 3, plan 2, çekim 1»). El storyboard es «Görsel senaryo», el nombre turco
  * del oficio; el panel Director, «Yönetmen», y dirigir una escena o un plano, «yönet».
  *
- * «Formato» es «Biçim», como en Weë Studio: aquí es la proporción y su resolución, y los formatos de destino se
+ * «Formato» es «Biçim», como en WeëStudio: aquí es la proporción y su resolución, y los formatos de destino se
  * leen como en Weë Business, «TikTok videosu», «Instagram videosu», «YouTube videosu» («Video de Instagram» y no
  * «Reels»: en Weë los vídeos cortos son Weëls). «YouTube Shorts» se queda sin «videosu», como en español: es el nombre
  * del formato de la plataforma, ya dice que es un vídeo, y con la coletilla sería la casilla más larga de una rejilla
@@ -29,10 +29,10 @@
  * {{numero}}», «Toplam: {{duracion}}», «Yönet: {{nombre}}»); en una frase, el número es ordinal con punto
  * («{{numero}}. çekim hazır») y el sufijo lo lleva el sustantivo que sigue («{{titulo}} yapımını aç», «{{lista}}
  * biçimine geçir»). Tras una cifra, singular: «{{contador}} sahne», «{{contador}} plan». Las marcas solo con las
- * terminaciones de la tabla del § 9 («Weë'ye», «Weë'nin», «Weë Studio'da», «Weë Studio'ya»); Credits no lleva
+ * terminaciones de la tabla del § 9 («Weë'ye», «Weë'nin», «WeëStudio'da», «WeëStudio'ya»); Credits no lleva
  * ninguna: «Credits bakiyen yetersiz», «harcanan Credits iade edildi».
  *
- * QUÉ NO ESTÁ AQUÍ: «Weë», «Weë Studio» y «Credits», que son marca; ni las proporciones (9:16) y resoluciones (1080p,
+ * QUÉ NO ESTÁ AQUÍ: «Weë», «WeëStudio» y «Credits», que son marca; ni las proporciones (9:16) y resoluciones (1080p,
  * 4K), que entran por los huecos tal cual.
  */
 export const filmmaker: typeof import('../es/filmmaker').filmmaker = {
@@ -45,20 +45,20 @@ export const filmmaker: typeof import('../es/filmmaker').filmmaker = {
   createProduction: 'Yapım oluştur',
   creatingProduction: 'Yapım oluşturuluyor…',
   openProduction: '{{titulo}} yapımını aç',
-  goToStudio: 'Weë Studio\'ya git',
+  goToStudio: 'WeëStudio\'ya git',
   loadMore: 'Daha fazla göster',
   backToList: 'Yapımlarına dön',
   updatedAgo: '{{cuando}} güncellendi',
 
   emptyListTitle: 'Henüz yapımın yok',
-  emptyListText: 'Weë Studio\'da başla: Videolar bölümüne gir, “Birden çok sahne” seçeneğine dokun ve ne anlatmak istediğini Weë\'ye anlat.',
+  emptyListText: 'WeëStudio\'da başla: Videolar bölümüne gir, “Birden çok sahne” seçeneğine dokun ve ne anlatmak istediğini Weë\'ye anlat.',
   emptyArchived: 'Arşivlenmiş yapımın yok.',
   emptyStoryboardTitle: 'Bu yapımda henüz sahne yok',
   emptyStoryboardText: 'İlk sahneyi ekle ve hikâyeni plan plan kur.',
   addFirstScene: 'İlk sahneyi ekle',
 
   yourIdea: 'Fikrin',
-  ideaFromStudio: 'Fikir Weë Studio\'da yazılır. Değiştirmek için oraya dön.',
+  ideaFromStudio: 'Fikir WeëStudio\'da yazılır. Değiştirmek için oraya dön.',
   whereWillItPlay: 'Nerede izlenecek?',
   otherFormat: 'Başka bir biçim',
   continueOne: 'Ya da yapımlarından biriyle devam et',
@@ -356,4 +356,161 @@ export const filmmaker: typeof import('../es/filmmaker').filmmaker = {
   takeReasonConflict: 'Bu çekim daha önce farklı bir şekilde istendi.',
   takeReasonDone: 'Bu çekim zaten tamamlandı: “Oluşturduklarım” bölümüne bak.',
   takeReasonInvalid: 'Oluşturmak için hazırlanamadı.',
+  /* Primera capa de Filmmaker (2026-11-17). PROVISIONAL en inglés, SIN traducir (pendiente de traducción y revisión nativa). */
+  hubTitle: 'Prodüksiyonunu oluştur',
+  hubSub: 'Weë ile konuş ve fikrine hayat ver',
+  hubPlaceholder: 'Ne oluşturmak istediğini anlat…',
+  hubTypeSection: 'Proje türünü seç',
+  hubTypeSectionHint: 'Bugün ne üretmek istersin?',
+  hubTypeFilm: 'Uzun film',
+  hubTypeFilmSub: 'Uzun metraj sinema filmi',
+  hubTypeShort: 'Kısa film',
+  hubTypeShortSub: 'Kısa süreli bir hikâye',
+  hubTypeSeries: 'Dizi',
+  hubTypeSeriesSub: 'Sezonlar ve bölümler',
+  hubTypeAd: 'Reklam',
+  hubTypeAdSub: 'Reklam ve ticari içerik',
+  hubTypeSeriesWhy: 'Dizi yakında geliyor.',
+  hubCreateError: 'Prodüksiyonun oluşturulamadı.',
+  hubCreating: 'Prodüksiyonun oluşturuluyor…',
+  hubNeedSession: 'Prodüksiyonunu oluşturmak için giriş yap.',
+  hubAuto: 'Otomatik',
+  hubSeconds: '{{n}} sn.',
+  hubFormatLabel: 'Biçim, süre ve model',
+  hubBrain: 'Weë Brain',
+  hubContinue: 'Prodüksiyonuna devam et',
+  hubNotYet: 'Henüz kullanılamıyor',
+  /* Taller de Idea de Filmmaker (2026-11-17). PROVISIONAL en inglés, SIN traducir (pendiente de traducción y revisión nativa). */
+  attachTitle: 'Fikrine ekle',
+  attachPaste: 'Metin yapıştır',
+  attachPasteHint: 'Senaryonu ya da notlarını buraya yapıştır. İsimler, çatışmalar ve tür eklemek sonucu iyileştirir.',
+  attachPastePlaceholder: 'Metnini yapıştır ya da yaz…',
+  attachPasteCount: '{{n}} / {{max}}',
+  attachPasteUse: 'Metni kullan',
+  askDoneNeedIdea: 'Devam edebilmem için biraz daha anlat.',
+  ideaFieldDone: 'Bitti',
+  /* Universo de Filmmaker (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  stagesLabel: 'Prodüksiyon aşamaları',
+  stageIdea: 'Fikir',
+  stageUniverse: 'Evren',
+  stageBatches: 'Bölümler',
+  stageProduction: 'Prodüksiyon',
+  stageJoin: 'Birleştirme',
+  stageOutput: 'Çıktı',
+  stageSoon: 'Bu aşama sonraki bir evrede gelecek.',
+  uniTitle: 'Filminin evreni',
+  uniCharacters: 'Karakterler',
+  uniPlaces: 'Yerler',
+  uniObjects: 'Nesneler',
+  uniEmptyCharacters: 'Henüz karakter yok. İlkini aşağıya “ad: açıklama” biçiminde yaz.',
+  uniEmptyPlaces: 'Henüz yer yok. İlkini aşağıya “ad: açıklama” biçiminde yaz.',
+  uniEmptyObjects: 'Henüz nesne yok. İlkini aşağıya “ad: açıklama” biçiminde yaz.',
+  uniAddCharacter: 'Karakter ekle (ad: açıklama)',
+  uniAddPlace: 'Yer ekle (ad: açıklama)',
+  uniAddObject: 'Nesne ekle (ad: açıklama)',
+  uniGroupMain: 'Ana karakterler',
+  uniGroupImportant: 'Önemliler',
+  uniGroupGroups: 'Gruplar',
+  uniGroupOther: 'Diğer',
+  uniRegenerateClosed: 'Yakında: Weë evreninin görsellerini oluşturacak.',
+  uniApproveWhy: 'Örnekler sayılmaz. En az bir karakter ekle: adını aşağıya yaz, görselini yükle ya da Projelerim içinden seç.',
+  uniContinue: 'Bölümlere geç',
+  uniOpenSheet: 'Kartı aç',
+  sheetTitle: 'Kart',
+  sheetName: 'Ad',
+  sheetLine: 'Açıklama',
+  sheetGroup: 'Grup',
+  sheetRemove: 'Kaldır',
+  sheetRemoveSure: 'Kaldırmak için tekrar dokun',
+  /* Voz y sonidos de la ficha (ola 2, simplificado por el dueño). PROVISIONAL en inglés, SIN traducir. */
+  sheetVoiceLabel: 'Karakterin sesi',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  uniExampleBadge: 'Örnek',
+  uniLoadExample: 'Örnek bir evren gör',
+  uniClearExample: 'Örneği kaldır',
+  uniEx1: 'İnatçı ve cesur bir deniz feneri bekçisi. Denize ait bir sır saklıyor.',
+  uniEx2: 'Ağabeyi. Yıllar sonra geri dönen sessiz bir denizci.',
+  uniEx3: 'Batığı araştıran meraklı bir gazeteci.',
+  uniEx4: 'Kasabanın sakinleri: her şeyi gören balıkçılar ve yaşlılar.',
+  uniEx5: 'Bir uçurumun üstünde, hep sisin içinde duran eski bir deniz feneri.',
+  uniEx6: 'Kuzeyi göstermeyen antika bir pusula.',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  projOpen: 'Proje ayarları',
+  projDuration: 'Süre',
+  projFormat: 'Biçim',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  ideaGreetShort: 'Nasıl bir kısa film oluşturmak istersin?',
+  ideaGreetFilm: 'Nasıl bir film oluşturmak istersin?',
+  ideaGreetAd: 'Nasıl bir reklam oluşturmak istersin?',
+  pillChange: 'Türü ya da tarzı değiştir',
+  styleTitle: 'Hangi tarzı istersin?',
+  styleRealistic: 'Gerçekçi',
+  styleScifi: 'Bilim kurgu',
+  styleFantasy: 'Fantezi',
+  styleAnime: 'Anime tarzı',
+  styleAnimation3d: '3D animasyon',
+  styleNoir: 'Kara film',
+  styleGothic: 'Gotik',
+  styleVintage: 'Nostaljik',
+  styleDocumentary: 'Belgesel',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  styleCartoon: 'Çizgi film',
+  styleClaymation: 'Kil animasyon',
+  styleWatercolor: 'Suluboya',
+  stylePixel: 'Piksel sanatı',
+  styleComic: 'Çizgi roman',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  pickTypeFirst: 'Önce proje türünü seç.',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  ideaKept: 'Fikrin hâlâ burada.',
+  stageOf: '{{etapa}} · {{n}}/{{total}}',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  projResolution: 'Çözünürlük',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  hubRetry: 'Yeniden dene',
+  /* Claves nuevas (Universo y Capítulos). PROVISIONAL en inglés, SIN traducir. */
+  uniOriginMine: 'Senin',
+  uniOriginWee: 'Weë önerisi',
+  uniOriginDoc: 'Belgeden',
+  uniWorldTitle: 'Dünya',
+  uniWorldPlaceholder: 'Dünyanı anlat ya da bu işi Weë üstlensin',
+  uniWorldWee: 'Weë bunu hikâyene, türüne ve tarzına göre önerir.',
+  uniWorldHint: 'İstediğin zaman kendi sözlerinle değiştir: örneğin yanardağı kaldır ya da sis ekle.',
+  uniFoundTitle: 'Belgende bulunan karakterler: {{contador}}',
+  uniFoundAsk: 'Bir karakter kartı yüklemek ister misin, yoksa ben mi yapayım?',
+  uniFoundUpload: 'Kart yükle',
+  uniFoundWee: 'Sen yap, Weë',
+  uniUploadImage: 'Görsel yükle',
+  uniUploadCreate: 'Weë Görseller ile oluştur',
+  uniUploadHint: 'Oluşturduğun her şey Projelerim içinde kalır: sonra “+” üzerinden seç.',
+  uniSheetMode: 'Karakter kartı',
+  uniSheetUpload: 'Kartı yükle',
+  uniSheetWee: 'Weë yorumlasın',
+  sheetSoon: 'Yakında: görsel tarz ve varyasyonlar.',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  refFromProjects: 'Projelerim içinden',
+  refRoleReference: 'Referans',
+  refRoleCharacter: 'Karakter',
+  refRoleWorld: 'Dünya',
+  refUploading: 'Yükleniyor…',
+  refError: 'Görsel yüklenemedi. Yeniden denemek için dokun.',
+  refTooBig: 'Görsel çok büyük (en fazla 10 MB).',
+  refPermission: 'Görsel yüklemek için fotoğraflarına erişim izni ver.',
+  refRemove: 'Kaldır: {{nombre}}',
+  refCharacterName: 'Karakter {{n}}',
+  refWorldName: 'Dünya',
+  refPickerEmpty: 'Weë ile oluşturduğun bir görsel henüz yok.',
+  refPickerError: 'Görsellerin yüklenemedi.',
+  refWaitUpload: 'Görselin yüklenmesi bitene kadar bekle.',
+  hubSoon: 'Yakında',
+  /* Claves nuevas de Universo (ola 2). PROVISIONAL en inglés, SIN traducir. */
+  attachImage: 'Görsel',
+  attachProjects: 'Projelerim',
+  attachText: 'Metin',
+  attachDocument: 'Belge',
+  attachHint: 'Tek bir görsel yeter. İlk görselin karakterin olur.',
+  refRoleChange: 'Rolünü değiştir: {{nombre}}',
+  demoSampleIdea: 'Ekranı görmek için örnek bir hikâye',
 };

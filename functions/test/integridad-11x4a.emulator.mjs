@@ -90,6 +90,15 @@ const escribir = (ruta, uid, datos) => {
   return pedir('PATCH', `${ruta}?${mascara}&currentDocument.exists=true`, { uid, body: doc(cuerpo) });
 };
 const leer = (ruta, uid) => pedir('GET', ruta, { uid });
+/*
+ * UN LOTE, como `writeBatch` del cliente (auditoría correctiva 2026-11-29, A2): un voto y su contador van juntos o no
+ * van, así que los CONTROLES de votos se escriben como los escribe la app (voteService.vote / voteOnComment).
+ */
+const nombreDe = (ruta) => `projects/${PROY}/databases/(default)/documents${ruta}`;
+const lote = async (uid, escrituras) => (await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${sesion(uid)}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: escrituras }) })).status;
+const crearEn = (ruta, datos) => ({ update: { name: nombreDe(ruta), ...doc(datos) }, currentDocument: { exists: false } });
+const cambiarEn = (ruta, datos) => ({ update: { name: nombreDe(ruta), ...doc(datos) }, updateMask: { fieldPaths: Object.keys(datos) }, currentDocument: { exists: true } });
+const sumarEn = (ruta, cambios) => ({ update: { name: nombreDe(ruta), fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: Object.entries(cambios).map(([fieldPath, k]) => ({ fieldPath, increment: { integerValue: String(k) } })), currentDocument: { exists: true } });
 
 let failures = 0;
 const check = (name, cond, extra = '') => {
@@ -169,7 +178,9 @@ console.log('\n── 2 · Publicaciones, reposts, comentarios y votos: la autor
   await espera('28) ni mueve su fecha para colarse arriba del muro', 'DENIEGA', escribir('/posts/p1', A, { createdAt: new Date(Date.now() + 86400000) }));
   await espera('29) desde su Perfil Weë edita lo que publicó su Perfil Weë', 'PERMITE', escribir('/posts/p2', A, { content: 'editado' }));
   await espera('30) pero no lo firma con la cuenta', 'DENIEGA', escribir('/posts/p2', A, { userId: A }));
-  await espera('31) Beto suma un acuerdo', 'PERMITE', escribir('/posts/p1', B, { agreementCount: 1 }));
+  /* Re-anclado (auditoría correctiva 2026-11-29, A2): el acuerdo va con el voto de Beto, en el mismo lote. */
+  await espera('31) Beto suma un acuerdo (con su voto, en el mismo lote)', 'PERMITE',
+    lote(B, [crearEn(`/votes/${B}_p1`, { userId: B, postId: 'p1', type: 'agree', createdAt: ahora }), sumarEn('/posts/p1', { agreementCount: 1 })]));
   await espera('32) pero no toca el texto', 'DENIEGA', escribir('/posts/p1', B, { content: 'hackeado' }));
   await espera('33) ni el autor', 'DENIEGA', escribir('/posts/p1', B, { userId: B }));
 
@@ -186,25 +197,27 @@ console.log('\n── 2 · Publicaciones, reposts, comentarios y votos: la autor
   await espera('41) Ana edita su comentario', 'PERMITE', escribir('/comments/c1', A, { content: 'editado' }));
   await espera('42) pero no le cambia la firma', 'DENIEGA', escribir('/comments/c1', A, { userId: A }));
   await espera('43) ni lo muda a otra publicación', 'DENIEGA', escribir('/comments/c1', A, { postId: 'p2' }));
-  await espera('44) Beto le suma un acuerdo', 'PERMITE', escribir('/comments/c1', B, { agreementCount: 1 }));
+  await espera('44) Beto le suma un acuerdo (con su voto, en el mismo lote)', 'PERMITE',
+    lote(B, [crearEn(`/commentVotes/comment_${B}_c1`, { userId: B, commentId: 'c1', type: 'agree', createdAt: ahora }), sumarEn('/comments/c1', { agreementCount: 1 })]));
   await espera('45) pero no le toca el texto', 'DENIEGA', escribir('/comments/c1', B, { content: 'hackeado' }));
   await espera('46) Beto comenta con su cara Weë en la publicación de la cara Weë de Ana', 'PERMITE', crear('/comments/c2', B, { postId: 'p2', userId: WB, content: 'hola', likes: 0, createdAt: ahora }));
   await espera('47) pero no firmando como Ana', 'DENIEGA', crear('/comments/c3', B, { postId: 'p2', userId: A, content: 'hola', likes: 0, createdAt: ahora }));
 
   const voto = (userId, postId, type = 'agree') => ({ userId, postId, type, createdAt: ahora });
-  await espera(`48) Ana vota en su documento {cuenta}_{publicación}`, 'PERMITE', crear(`/votes/${A}_p1`, A, voto(A, 'p1')));
+  await espera(`48) Ana vota en su documento {cuenta}_{publicación}`, 'PERMITE', lote(A, [crearEn(`/votes/${A}_p1`, voto(A, 'p1')), sumarEn('/posts/p1', { agreementCount: 1 })]));
   await espera('49) no abre otro voto con otro id para la misma publicación', 'DENIEGA', crear('/votes/otroVoto', A, voto(A, 'p1')));
   await espera('50) ni un id que dice otra publicación', 'DENIEGA', crear(`/votes/${A}_p2`, A, voto(A, 'p1')));
   await espera('51) ni un tipo que no existe', 'DENIEGA', crear(`/votes/${A}_p9`, A, voto(A, 'p9', 'love')));
-  await espera('52) cambia su voto', 'PERMITE', escribir(`/votes/${A}_p1`, A, { type: 'disagree' }));
+  await espera('52) cambia su voto', 'PERMITE', lote(A, [cambiarEn(`/votes/${A}_p1`, { type: 'disagree' }), sumarEn('/posts/p1', { agreementCount: -1, disagreementCount: 1 })]));
   await espera('53) pero no lo muda a otra publicación', 'DENIEGA', escribir(`/votes/${A}_p1`, A, { postId: 'p2' }));
   await espera('54) ni se lo pasa a otra persona', 'DENIEGA', escribir(`/votes/${A}_p1`, A, { userId: B }));
   await espera('55) Beto no toca el voto de Ana', 'DENIEGA', escribir(`/votes/${A}_p1`, B, { type: 'agree' }));
   await espera('56) ni lo borra', 'DENIEGA', pedir('DELETE', `/votes/${A}_p1`, { uid: B }));
   await sembrar(`/votes/${WA}_p7`, voto(WA, 'p7'));
-  await espera('57) un voto antiguo con la cara Weë lo sigue cambiando su dueña', 'PERMITE', escribir(`/votes/${WA}_p7`, A, { type: 'disagree' }));
+  await sembrar('/posts/p7', post(B, { agreementCount: 1 }));
+  await espera('57) un voto antiguo con la cara Weë lo sigue cambiando su dueña', 'PERMITE', lote(A, [cambiarEn(`/votes/${WA}_p7`, { type: 'disagree' }), sumarEn('/posts/p7', { agreementCount: -1, disagreementCount: 1 })]));
   await espera('58) pero no lo convierte en uno de la cuenta', 'DENIEGA', escribir(`/votes/${WA}_p7`, A, { userId: A }));
-  await espera('59) voto de comentario en su documento', 'PERMITE', crear(`/commentVotes/comment_${A}_c1`, A, { userId: A, commentId: 'c1', type: 'agree', createdAt: ahora }));
+  await espera('59) voto de comentario en su documento', 'PERMITE', lote(A, [crearEn(`/commentVotes/comment_${A}_c1`, { userId: A, commentId: 'c1', type: 'agree', createdAt: ahora }), sumarEn('/comments/c1', { agreementCount: 1 })]));
   await espera('60) y no en otro', 'DENIEGA', crear('/commentVotes/otroVotoDeComentario', A, { userId: A, commentId: 'c1', type: 'agree', createdAt: ahora }));
   await espera('61) ni se muda de comentario', 'DENIEGA', escribir(`/commentVotes/comment_${A}_c1`, A, { commentId: 'c2' }));
 }
@@ -275,11 +288,15 @@ console.log('\n── 3 · WeeTalk: quién habla lo dice la sesión ──');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-console.log('\n── 4 · Comunidades: quién la creó lo dice la sesión ──');
+console.log('\n── 4 · Comunidades: ningún cliente las crea, administra ni cuenta (las escribe el servidor) ──');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   const comunidad = (extra = {}) => ({ name: 'Weë Devs', slug: 'devs', description: '', icon: 'code', rules: [], memberCount: 1, postCount: 0, isOfficial: false, moderators: [A], createdBy: A, status: 'active', createdAt: ahora, updatedAt: ahora, ...extra });
-  await espera(num('Ana crea una comunidad a su nombre'), 'PERMITE', crear('/communities/k1', A, comunidad()));
+  /* Re-anclado (docs/COMUNIDADES-IDENTIDAD.md, decisión 3 del dueño (2026-11-05)): crear, unirse, papeles y contadores pasan por las callables de
+   * functions/src/social/comunidades.ts, que validan la IDENTIDAD; el camino directo de antes queda cerrado entero.
+   * La cobertura por identidad está en comunidades-identidad.emulator.mjs. */
+  await espera(num('Ana ya no crea una comunidad a su nombre desde el cliente (lo hace createCommunity)'), 'DENIEGA', crear('/communities/k1', A, comunidad()));
+  await sembrar('/communities/k1', comunidad());
   await espera(num('no a nombre de Beto'), 'DENIEGA', crear('/communities/k2', A, comunidad({ createdBy: B })));
   await espera(num('ni a nombre de su cara: una comunidad es de la cuenta, como un negocio'), 'DENIEGA', crear('/communities/k3', A, comunidad({ createdBy: WA, moderators: [WA] })));
   await espera(num('ni se da moderadores ajenos'), 'DENIEGA', crear('/communities/k4', A, comunidad({ moderators: [A, B] })));
@@ -288,16 +305,18 @@ console.log('\n── 4 · Comunidades: quién la creó lo dice la sesión ─�
   await espera(num('ni nace con 999 miembros'), 'DENIEGA', crear('/communities/k7', A, comunidad({ memberCount: 999 })));
   await espera(num('una sesión con el claim `admin` sí siembra una oficial'), 'PERMITE', crear('/communities/oficial1', M, { name: 'Oficial', slug: 'oficial', isOfficial: true, moderators: [], memberCount: 0, postCount: 0, status: 'active' }, { admin: true }));
 
-  await espera(num('la creadora la renombra'), 'PERMITE', escribir('/communities/k1', A, { name: 'Weë Developers' }));
+  await espera(num('ni la creadora heredada la renombra desde el cliente'), 'DENIEGA', escribir('/communities/k1', A, { name: 'Weë Developers' }));
   await espera(num('pero no se la pasa a otro'), 'DENIEGA', escribir('/communities/k1', A, { createdBy: B }));
   await espera(num('ni la vuelve oficial'), 'DENIEGA', escribir('/communities/k1', A, { isOfficial: true }));
-  await espera(num('la creadora nombra moderadores'), 'PERMITE', escribir('/communities/k1', A, { moderators: [A, M] }));
-  await espera(num('un moderador edita la comunidad'), 'PERMITE', escribir('/communities/k1', M, { description: 'Para devs' }));
+  await espera(num('ni nombra moderadores por uid (los papeles son por identidad, en el servidor)'), 'DENIEGA', escribir('/communities/k1', A, { moderators: [A, M] }));
+  await sembrar('/communities/k1', comunidad({ moderators: [A, M] }));
+  await espera(num('ni un moderador heredado la edita desde el cliente'), 'DENIEGA', escribir('/communities/k1', M, { description: 'Para devs' }));
   await espera(num('pero no cambia quién modera'), 'DENIEGA', escribir('/communities/k1', M, { moderators: [M] }));
-  await espera(num('cualquiera suma un miembro, de uno en uno'), 'PERMITE', escribir('/communities/k1', B, { memberCount: 2 }));
+  await espera(num('ni nadie suma un miembro, ni de uno en uno (lo cuenta el servidor al unir)'), 'DENIEGA', escribir('/communities/k1', B, { memberCount: 2 }));
+  await espera(num('CONTROL: `postCount` (de las publicaciones, sin cambios) sí, de uno en uno'), 'PERMITE', escribir('/communities/k1', B, { postCount: 1 }));
   await espera(num('pero no la renombra'), 'DENIEGA', escribir('/communities/k1', B, { name: 'Mía' }));
-  await espera(num('Ana se une con su cuenta'), 'PERMITE', crear(`/communities/k1/members/${A}`, A, { userId: A, joinedAt: ahora, postCount: 0, reputation: 0 }));
-  await espera(num('y con su cara Weë'), 'PERMITE', crear(`/communities/k1/members/${WA}`, A, { userId: WA, joinedAt: ahora, postCount: 0, reputation: 0 }));
+  await espera(num('Ana no escribe su membresía desde el cliente (joinCommunity)'), 'DENIEGA', crear(`/communities/k1/members/${A}`, A, { userId: A, joinedAt: ahora, postCount: 0, reputation: 0 }));
+  await espera(num('ni la de su cara Weë'), 'DENIEGA', crear(`/communities/k1/members/${WA}`, A, { userId: WA, joinedAt: ahora, postCount: 0, reputation: 0 }));
   await espera(num('pero no une a Beto'), 'DENIEGA', crear(`/communities/k1/members/${B}`, A, { userId: B, joinedAt: ahora, postCount: 0, reputation: 0 }));
   await sembrar('/communities/k9', { name: 'Otra', slug: 'otra', createdBy: M, moderators: [M], memberCount: 0, postCount: 0, isOfficial: false });
   await espera(num('ni se une diciendo ser otra persona'), 'DENIEGA', crear(`/communities/k9/members/${A}`, A, { userId: B, joinedAt: ahora }));

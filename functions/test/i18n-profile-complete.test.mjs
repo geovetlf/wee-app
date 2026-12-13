@@ -104,7 +104,8 @@ console.log('\n── B · Los dos estados con los que puede abrirse ──');
   check('6) y su detalle, con el respaldo traducido detrás',
     /\{t\(profileError \|\| 'profile\.loadFailedDetail'\)\}/.test(PERFIL)
     && /setError\('profile\.loadFailedDetail'\)/.test(soloCodigo(leer('contexts/UserProfileContext.tsx'))));
-  check('7) y el botón de volver', /\{t\('profile\.backToLogin'\)\}/.test(PERFIL));
+/* QA-26 (coordinación UX, decisión del dueño 2026-11-28): un error al cargar TU perfil ya no cierra la sesión; su botón es «Volver» (common.back). backToLogin y signOutFailed se quedan en los diccionarios hasta que i18n las retire. */
+  check('7) y el botón de volver, que vuelve y no cierra la sesión', /onPress=\{volver\}[\s\S]{0,400}\{t\('common\.back'\)\}/.test(PERFIL) && !/logout\(\)/.test(PERFIL));
 
   for (const [clave, es, en] of [
     ['loading', 'Cargando perfil...', 'Loading profile...'],
@@ -126,7 +127,8 @@ console.log('\n── C · Las siete alertas ──');
    * función vacía y la persona no veía ninguna—. Mismas claves, mismo número, ninguna `Alert.alert` de vuelta.
    */
   const alertas = PERFIL.match(/\bnotify\([^;]*\);/g) || [];
-  check('10) hay siete, ni una más', alertas.length === 7 && !/Alert\.alert\(/.test(PERFIL)
+  /* Seis desde el 2026-11-28: la de «no se pudo cerrar la sesión» se fue con el cierre de sesión del estado de error (QA-26). */
+  check('10) hay seis, ni una más', alertas.length === 6 && !/Alert\.alert\(/.test(PERFIL)
     && (PERFIL.match(/notify\(t\('common\.error'\), t\('profile\.avatarUpdateFailed'\)\)/g) || []).length === 1, String(alertas.length));
   check('10) y ninguna lleva una frase escrita a mano',
     alertas.every((a) => !/'[^']*[a-záéíóúñ]{4,}[^']*'/.test(a.replace(/t\('[^']*'/g, 't('))),
@@ -134,7 +136,7 @@ console.log('\n── C · Las siete alertas ──');
 
   check('11) el nombre vacío', /notify\(t\('common\.error'\), t\('profile\.nameRequired'\)\)/.test(PERFIL));
   check('12) el perfil que no se actualiza', /notify\(t\('common\.error'\), t\('profile\.updateFailed'\)\)/.test(PERFIL));
-  check('13) la sesión que no se cierra', /notify\(t\('common\.error'\), t\('profile\.signOutFailed'\)\)/.test(PERFIL));
+  check('13) el perfil ya no cierra la sesión desde su error (QA-26)', !/profile\.signOutFailed/.test(PERFIL) && !/handleLogout/.test(PERFIL));
   check('14) la sesión que no hay', /notify\(t\('common\.error'\), t\('profile\.noSession'\)\)/.test(PERFIL));
   check('15) la portada que no sube', /notify\(t\('common\.error'\), t\('profile\.coverUploadFailed'\)\)/.test(PERFIL));
   check('16) el permiso de la galería', /notify\(t\('profile\.permissionsTitle'\), t\('profile\.galleryPermission'\)\)/.test(PERFIL));
@@ -307,9 +309,10 @@ console.log('\n── H · Accesibilidad: la que había, ni una más ──');
   const etiquetas = (PERFIL.match(/accessibilityLabel=/g) || []).length;
   const pistas = (PERFIL.match(/accessibilityHint=/g) || []).length;
   const roles = PERFIL.match(/accessibilityRole="[a-z]+"/g) || [];
-  check('46) sigue habiendo una etiqueta y ninguna pista', etiquetas === 1 && pistas === 0,
+  /* Coordinación UX (2026-11-28): la flecha atrás y el ⚙ (que no tenían nombre) lo tienen ahora: tres etiquetas, todas con clave. */
+  check('46) hay tres etiquetas (agenda, Volver y Configuración) y ninguna pista', etiquetas === 3 && pistas === 0 && /accessibilityLabel=\{t\('common\.back'\)\}/.test(PERFIL) && /accessibilityLabel=\{t\('menu\.settings'\)\}/.test(PERFIL),
     etiquetas + ' etiqueta(s) · ' + pistas + ' pista(s)');
-  check('46) y un solo rol, el mismo', roles.length === 1 && roles[0] === 'accessibilityRole="button"', roles.join(' · '));
+  check('46) y todos los roles son de botón', roles.length >= 1 && roles.every((r) => r === 'accessibilityRole="button"'), roles.join(' · '));
   check('47) la etiqueta que hay está traducida en los dos idiomas',
     ES('profile.viewMyEcontacts', { nombre: 'ËContacts', total: 7 }) === 'Ver mis ËContacts, 7'
     && EN('profile.viewMyEcontacts', { nombre: 'ËContacts', total: 7 }) === 'View my ËContacts, 7');
@@ -321,7 +324,7 @@ console.log('\n── I · Control: la pantalla es la misma ──');
 {
   /* 48 · Los manejadores siguen siendo los suyos y siguen colgados donde estaban. */
   for (const h of ['handleBannerSelect', 'handleShareProfile', 'handleEditProfile', 'handleSaveProfile',
-    'handleSettingsPress', 'handleLogout', 'handleAvatarSelect', 'handleAvatarLongPress', 'irAEContact']) {
+    'handleSettingsPress', 'volver', 'handleAvatarSelect', 'handleAvatarLongPress', 'irAEContact']) {
     check('48) ' + h + ' sigue definido', new RegExp('const ' + h + ' =').test(PERFIL));
   }
   check('49) y siguen colgados de los mismos botones',
@@ -362,7 +365,9 @@ console.log('\n── J · El módulo, cuadrado ──');
    * ninguna de ellas sigue siendo una clave que sobra.
    */
   const AJENO = leer('screens/UserProfileScreen.tsx');
-  const sinUsar = clavesEs.filter((k) => !new RegExp("'profile\\." + k + "'").test(PERFIL + AJENO));
+  /* QA-26 (coordinación UX, decisión del dueño 2026-11-28): un error al cargar TU perfil ya no cierra la sesión; su botón es «Volver» (common.back). backToLogin y signOutFailed se quedan en los diccionarios hasta que i18n las retire. */
+  const RETIRADAS = ['backToLogin', 'signOutFailed'];
+  const sinUsar = clavesEs.filter((k) => !RETIRADAS.includes(k) && !new RegExp("'profile\\." + k + "'").test(PERFIL + AJENO));
   check('54) todas las claves del módulo se usan en una de las dos pantallas', sinUsar.length === 0, sinUsar.join(' · '));
 
   /*
