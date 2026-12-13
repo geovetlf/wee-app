@@ -33,7 +33,7 @@ export const estilosGrabadorConAvatar = StyleSheet.create({
   disparadorParar: { width: 30, height: 30, borderRadius: 6, backgroundColor: '#EF4444' },
   permiso: { flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', gap: 20, paddingHorizontal: SPACING.xl },
   permisoTexto: { color: '#FFFFFF', fontSize: FONT_SIZE.md, textAlign: 'center' },
-  permisoBoton: { paddingHorizontal: 28, paddingVertical: 12, borderRadius: 24, minHeight: 44, justifyContent: 'center', backgroundColor: DORADO },
+  permisoBoton: { paddingHorizontal: 28, paddingVertical: 12, borderRadius: 24, minHeight: 44, justifyContent: 'center', overflow: 'hidden' },
   permisoBotonTexto: { color: TEXTO_SOBRE_DORADO, fontSize: FONT_SIZE.base, fontWeight: FONT_WEIGHT.semibold },
   permisoCancelar: { color: 'rgba(255,255,255,0.6)', fontSize: FONT_SIZE.sm, marginTop: 8 },
 });

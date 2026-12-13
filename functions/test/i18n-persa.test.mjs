@@ -133,7 +133,8 @@ const sinPersa = FA.filter(([k, v]) => (esDe(k).match(/\p{L}/gu) || []).length >
 const soloHuecosOUrl = (v) => /^https?:\/\/\S+$/.test(v) || /^\S+@\S+\.\S+$/.test(v) || !/\p{L}/u.test(v.replace(/\{\{[^}]+\}\}/g, ''));
 const noJustificadas = sinPersa.filter(([k, v]) => v !== EN[k] && v !== esDe(k) && !MARCAS.some((m) => v.includes(m)) && !soloHuecosOUrl(v));
 check('D11) lo que no tiene letras persas es igual al inglés/español, solo marca, solo huecos/puntuación o una URL de ejemplo', noJustificadas.length === 0, muestra(noJustificadas));
-check('D12) y es poco: como mucho 90 de las ' + FA.length + ' frases', sinPersa.length <= 90, `${sinPersa.length}: ${muestra(sinPersa)}`);
+/* Re-anclado 2026-12-13 (avatar en vivo): 90 → 91 por `avatarLive.counter` («{{transcurrido}} / {{maximo}}»), que solo son huecos. */
+check('D12) y es poco: como mucho 91 de las ' + FA.length + ' frases', sinPersa.length <= 91, `${sinPersa.length}: ${muestra(sinPersa)}`);
 
 console.log('\n── E · la dirección: lo que ya está y lo que falta, medido ──');
 const hook = leer('hooks/useDireccion.ts');

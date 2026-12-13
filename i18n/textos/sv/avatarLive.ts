@@ -30,7 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   testPreparing: 'Förbereder din avatar …',
   testNoAvatar: 'Din profil har ingen avatarbild',
   testUnavailable: 'Den här enheten har inte live-avataren',
-  testResult: 'Video: {{segundos}} s',
+  testResult: 'Videoklipp: {{segundos}} s',
   normalCamera: 'Använd vanliga kameran',
   saveToGallery: 'Spara i galleriet',
   saved: 'Sparad i galleriet',

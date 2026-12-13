@@ -168,8 +168,10 @@ const grabanAudio = fuentesCliente.filter(([, s]) => /Audio\.Recording|requestRe
  * que cubrir los dos usos sin prometer nada más, y la excepción es ESTRECHA: un tercer archivo que grabe falla aquí.
  */
 /* Tercer uso (decisión del dueño, 2026-11-28): grabar un Weël con la cámara graba también su sonido. Un archivo más, con nombre. */
-const MIC_PERMITIDO = ['components/crear/GrabadorDeWeel.tsx', 'hooks/useMusicAudio.ts', 'screens/ConversationScreen.tsx'];
-check('F1) el micrófono solo lo piden las notas de voz de WeeTalk, la grabación de Weë Music y la cámara del Weël (tres archivos, ni uno más)',
+/* Re-anclado 2026-12-13 (integración del avatar en vivo): la cámara del Weël con el avatar del Perfil Weë es LA MISMA cámara del Weël
+ * (mismo uso, mismas frases de iOS: «vídeos de tus Weëls»), en otro archivo. Sigue siendo una lista cerrada con nombre. */
+const MIC_PERMITIDO = ['components/crear/GrabadorConAvatar.tsx', 'components/crear/GrabadorDeWeel.tsx', 'hooks/useMusicAudio.ts', 'screens/ConversationScreen.tsx'];
+check('F1) el micrófono solo lo piden las notas de voz de WeeTalk, la grabación de Weë Music y la cámara del Weël (con o sin avatar; cuatro archivos, ni uno más)',
   JSON.stringify([...grabanAudio].sort()) === JSON.stringify(MIC_PERMITIDO) && /Audio\.requestPermissionsAsync/.test(conversacion), grabanAudio.join(', '));
 const musica = existe('hooks/useMusicAudio.ts') ? leer('hooks/useMusicAudio.ts') : '';
 const empezar = (musica.match(/const empezar = useCallback\(async \(\) => \{[\s\S]*?\n  \}, \[parar\]\);/) || [''])[0];

@@ -227,6 +227,7 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
     ['weels.motorSeccion_fitness', '«Fitness» es la palabra turca de uso común para esa sección (PR #50)'],
     ['filmmakerSpecs.typeVideo', '«Video» es la palabra turca (glosario § 10.1)'],
     ['weeai.portadaFilmmaker', '«Filmmaker» (Weë Filmmaker) es marca de Weë y no se traduce (PR #50)'],
+    ['avatarLive.modeAvatar', '«Avatar» es la palabra turca (TDK la recoge así), igual que en español (avatar en vivo, 2026-12-13)'],
   ]);
   const copiadas = TR.filter(([k, v]) => !IGUALES.has(k) && /\p{L}{3,}/u.test(sinLoAjeno(v)) && (ES[k] === v || EN[k] === v));
   check('20) ninguna cadena copiada tal cual del español o del inglés, salvo las que se escriben igual con su porqué',

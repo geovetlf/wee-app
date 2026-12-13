@@ -1,5 +1,5 @@
 // Etiqueta «Con avatar» (decisión del dueño, 2026-11-29): apagada por defecto, se enciende por país desde
-// aiSettings/etiquetaAvatar.paises. Y la marca pública no existe sin esa lista.
+// publicSettings/etiquetaAvatar.paises. Y la marca pública no existe sin esa lista.
 // node --test modules/avatar-en-vivo/__tests__/etiqueta-avatar.test.mjs   (desde la raíz del worktree)
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';

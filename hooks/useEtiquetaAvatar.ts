@@ -4,7 +4,7 @@ import { db } from '../config/firebase';
 import { paisesValidos } from '../utils/etiquetaAvatar';
 
 /**
- * Países donde se ve la etiqueta «Con avatar» (`aiSettings/etiquetaAvatar`). Una sola lectura por sesión,
+ * Países donde se ve la etiqueta «Con avatar» (`publicSettings/etiquetaAvatar`). Una sola lectura por sesión,
  * compartida por todas las tarjetas. Si falla o no existe: lista vacía = apagada.
  */
 let cache: string[] | null = null;
@@ -12,7 +12,7 @@ let pendiente: Promise<string[]> | null = null;
 
 const cargar = (): Promise<string[]> => {
   if (!pendiente) {
-    pendiente = getDoc(doc(db, 'aiSettings', 'etiquetaAvatar'))
+    pendiente = getDoc(doc(db, 'publicSettings', 'etiquetaAvatar'))
       .then((s) => (s.exists() ? paisesValidos(s.data()) : []))
       .catch(() => [])
       .then((p) => {

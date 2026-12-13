@@ -1,7 +1,7 @@
 /*
  * ETIQUETA «Con avatar» (decisión del dueño, 2026-11-29): por defecto NO se ve nada en los Weëls con avatar.
  * El metadato interno `conAvatar: true` siempre se guarda; la etiqueta se enciende POR PAÍS desde el servidor
- * (documento Firestore `aiSettings/etiquetaAvatar` con `{ paises: ['PE', ...] }`, ISO-3166 alfa-2).
+ * (documento Firestore `publicSettings/etiquetaAvatar` con `{ paises: ['PE', ...] }`, ISO-3166 alfa-2).
  * Sin documento, con la lectura fallida o con la lista vacía: apagada.
  *
  * El país NUNCA se deduce del idioma de la app (regla 8 de CLAUDE.md).
@@ -13,7 +13,7 @@ export interface EntradaEtiquetaAvatar {
   paises: readonly string[] | null | undefined;
 }
 
-const norma = (p: unknown): string => (typeof p === 'string' ? p.trim().toUpperCase() : '');
+const norma = (p: unknown): string => (typeof p === 'string' ? p.trim().toLocaleUpperCase('en-US') : '');
 
 export function mostrarEtiquetaAvatar({ conAvatar, paisEspectador, paises }: EntradaEtiquetaAvatar): boolean {
   if (conAvatar !== true) return false;

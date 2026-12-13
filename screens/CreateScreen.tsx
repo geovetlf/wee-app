@@ -528,10 +528,8 @@ const CreateScreen: React.FC = () => {
   const caraWee = isWeel && activeProfileType === 'hidi' && !!userProfile?.uid;
   const [pasoWite, setPasoWite] = useState<'cerrado' | 'abierto' | 'hecho'>('cerrado');
   const transformadoAqui = pasoWite === 'hecho';
-  /* Un vídeo grabado con el avatar en vivo ya no lleva la cara de la persona: no se ofrece transformarlo con WITE. */
-  const videoEsDelAvatar = !!videoDelWeel && !!videoConAvatarUri && videoDelWeel.uri === videoConAvatarUri;
-  const ofrecerPonerte = caraWee && !!videoDelWeel && !videoDelWeel.assetId && !videoEsDelAvatar && pasoWite === 'cerrado';
-  const mostrarPonerte = caraWee && !!videoDelWeel && !videoDelWeel.assetId && !videoEsDelAvatar && pasoWite === 'abierto';
+  const ofrecerPonerte = caraWee && !!videoDelWeel && !videoDelWeel.assetId && pasoWite === 'cerrado';
+  const mostrarPonerte = caraWee && !!videoDelWeel && !videoDelWeel.assetId && pasoWite === 'abierto';
   /* «Grabar uno de 15 s» desde el paso de WITE: la cámara para a los 15 s y, al volver, se reabre el paso. */
   const [topeDelGrabador, setTopeDelGrabador] = useState<number | undefined>(undefined);
   const reabrirWite = useRef(false);
@@ -780,15 +778,18 @@ const CreateScreen: React.FC = () => {
   /*
    * AVATAR EN VIVO (decisión del dueño, 2026-11-28): con el Perfil Weë activo y su foto, «Grabar» abre POR DEFECTO el
    * grabador con el avatar (`GrabadorConAvatar`: escena real nítida, solo se sustituye la cara; decisión 2026-12-13).
-   * `conAvatar: false` lo usa solo «Grabar uno de 15 s» del paso de WITE, que necesita la cámara de siempre.
+   * «Grabar uno de 15 s» del paso de WITE (marca `reabrirWite` antes de llamar, y una ref se lee al momento) necesita la
+   * cámara de siempre, igual que «Usar la cámara normal» dentro del grabador del avatar (`grabarConCamaraNormal`).
    */
-  const grabarVideoDelWeel = (opciones?: { conAvatar?: boolean }) => {
-    const usarAvatar = opciones?.conAvatar !== false;
-    if (usarAvatar && fuenteAvatar.tipo === 'avatar') { setGrabadorAvatarAbierto(true); return; }
+  const grabarConCamaraNormal = () => {
     if (!sePuedeGrabar) { notify(t('composer.notAvailable'), t('composer.weelRecordUnavailable')); return; }
-    /* Perfil Weë sin foto: se le invita a ponerla y, mientras, la cámara de siempre. */
-    if (usarAvatar && fuenteAvatar.tipo === 'sin-foto') notify(t('avatarLive.noPhotoTitle'), t('avatarLive.noPhotoBody'));
     setGrabadorAbierto(true);
+  };
+  const grabarVideoDelWeel = () => {
+    if (!reabrirWite.current && fuenteAvatar.tipo === 'avatar') { setGrabadorAvatarAbierto(true); return; }
+    /* Perfil Weë sin foto: se le invita a ponerla y, mientras, la cámara de siempre. */
+    if (!reabrirWite.current && fuenteAvatar.tipo === 'sin-foto') notify(t('avatarLive.noPhotoTitle'), t('avatarLive.noPhotoBody'));
+    grabarConCamaraNormal();
   };
 
   // Función para tomar foto con la cámara
@@ -1494,9 +1495,9 @@ const CreateScreen: React.FC = () => {
         <OpcionDeVideo
           icono="camaraCine"
           titulo={t('composer.weelRecord')}
-          detalle={t(sePuedeGrabar || conAvatarEnVivo ? 'composer.weelRecordDesc' : 'composer.weelRecordUnavailable', { segundos: maxVideoDurationSeconds })}
-          onPress={() => grabarVideoDelWeel()}
-          apagada={!sePuedeGrabar && !conAvatarEnVivo}
+          detalle={t(sePuedeGrabar ? 'composer.weelRecordDesc' : 'composer.weelRecordUnavailable', { segundos: maxVideoDurationSeconds })}
+          onPress={grabarVideoDelWeel}
+          apagada={!sePuedeGrabar}
         />
         <OpcionDeVideo
           icono="galeria"
@@ -1919,7 +1920,7 @@ const CreateScreen: React.FC = () => {
               }}
               onSinTransformar={() => setPasoWite('cerrado')}
               onCambiarVideo={() => setAttachedMedia([])}
-              onGrabarCorto={() => { setAttachedMedia([]); setTopeDelGrabador(DURACION_SIN_MODELO_LARGO); reabrirWite.current = true; grabarVideoDelWeel({ conAvatar: false }); }}
+              onGrabarCorto={() => { setAttachedMedia([]); setTopeDelGrabador(DURACION_SIN_MODELO_LARGO); reabrirWite.current = true; grabarVideoDelWeel(); }}
               onRecortar={recortarParaWite}
             />
           ) : (
@@ -1992,7 +1993,7 @@ const CreateScreen: React.FC = () => {
           onCamaraNormal={() => {
             /* La persona pide la cámara de siempre: el grabador del Weël, nunca la cámara de fotos. */
             setGrabadorAvatarAbierto(false);
-            grabarVideoDelWeel({ conAvatar: false });
+            grabarConCamaraNormal();
           }}
         />
       )}
@@ -2013,8 +2014,9 @@ const CreateScreen: React.FC = () => {
         La cámara del Weël (teléfono: expo-camera; web: getUserMedia + MediaRecorder). Graba hasta MAX_WEEL_SEC también
         con el Perfil Weë; solo «Grabar uno de 15 s» del paso de WITE baja el tope (topeDelGrabador).
 
-        AVATAR EN VIVO (decisión del dueño, 2026-11-28): con el Perfil Weë y su foto, «Grabar» abre POR DEFECTO
-        <GrabadorConAvatar> (módulo nativo `modules/avatar-en-vivo`, MediaPipe en el dispositivo), declarado arriba; este
+        ENGANCHE · AVATAR EN VIVO (decisión del dueño, 2026-11-28): el filtro gratuito que nació en `poc/avatar-en-vivo`
+        es hoy el módulo nativo `modules/avatar-en-vivo` (MediaPipe en el dispositivo). Con el Perfil Weë y su foto,
+        «Grabar» abre POR DEFECTO <GrabadorConAvatar>, declarado arriba; este
         grabador queda para el Perfil Real, la web, el Perfil Weë sin foto y «Grabar uno de 15 s» de WITE. No cuesta
         Credits ni llama a ninguna IA de pago; WITE sigue siendo la opción aparte, con IA y Credits.
       */}

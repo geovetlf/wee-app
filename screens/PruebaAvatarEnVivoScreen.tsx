@@ -7,7 +7,6 @@ import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ResizeMode, Video } from 'expo-av';
 import * as ImagePicker from 'expo-image-picker';
-import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { notify } from '../utils/notify';
 import { useIdioma } from '../contexts/IdiomaContext';
@@ -15,6 +14,7 @@ import { useUserProfile } from '../contexts/UserProfileContext';
 import { formatearNumero } from '../i18n/formato';
 import { useAvatarPreparado } from '../hooks/useAvatarPreparado';
 import GrabadorConAvatar from '../components/crear/GrabadorConAvatar';
+import { RellenoDeMarca } from '../components/GradienteDeMarca';
 import { avatarEnVivoDisponible } from '../modules/avatar-en-vivo';
 
 interface VideoGrabado {
@@ -43,22 +43,11 @@ const PruebaAvatarEnVivoScreen: React.FC = () => {
     if (!r.canceled && uri) setFotoElegida(uri);
   };
 
-  const guardarEnGaleria = async () => {
-    if (!video) return;
-    try {
-      /* Solo escritura en la galería: el mismo permiso mínimo que `services/assetDownload.ts`. */
-      const { status } = await MediaLibrary.requestPermissionsAsync(true);
-      if (status !== 'granted') {
-        notify(t('avatarLive.saveFailed'));
-        return;
-      }
-      await MediaLibrary.saveToLibraryAsync(video.uri);
-      notify(t('avatarLive.saved'));
-    } catch {
-      notify(t('avatarLive.saveFailed'));
-    }
-  };
-
+  /*
+   * Sin «Guardar en la galería» (integración en main, 2026-12-13): en Weë solo se guarda en la galería al descargar una
+   * creación de Weë AI (services/assetDownload.ts; lo vigilan location.test K e i18n-permisos-ios F5). Para sacar el MP4
+   * de prueba del teléfono queda Compartir, que abre la hoja del sistema (Drive, WhatsApp, Archivos…).
+   */
   const compartir = async () => {
     if (!video) return;
     try {
@@ -89,6 +78,7 @@ const PruebaAvatarEnVivoScreen: React.FC = () => {
         onPress={() => setAbierto(true)}
         accessibilityRole="button"
       >
+        <RellenoDeMarca radio={12} />
         <Text style={s.botonTexto}>{t('avatarLive.testOpen')}</Text>
       </TouchableOpacity>
 
@@ -108,9 +98,6 @@ const PruebaAvatarEnVivoScreen: React.FC = () => {
             isLooping
             resizeMode={ResizeMode.CONTAIN}
           />
-          <TouchableOpacity style={s.boton} onPress={guardarEnGaleria} accessibilityRole="button">
-            <Text style={s.botonTexto}>{t('avatarLive.saveToGallery')}</Text>
-          </TouchableOpacity>
           <TouchableOpacity style={s.botonSecundario} onPress={compartir} accessibilityRole="button">
             <Text style={s.botonTexto}>{t('avatarLive.share')}</Text>
           </TouchableOpacity>
@@ -140,7 +127,7 @@ const s = StyleSheet.create({
   dato: { fontSize: 14, color: '#1F2937' },
   aviso: { fontSize: 14, color: '#B45309' },
   uri: { fontSize: 11, color: '#6B7280' },
-  boton: { backgroundColor: '#F5B731', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
+  boton: { borderRadius: 12, paddingVertical: 14, alignItems: 'center', overflow: 'hidden' },
   botonInactivo: { opacity: 0.4 },
   botonSecundario: { borderWidth: 1, borderColor: '#F5B731', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   miniatura: { width: 120, height: 120, borderRadius: 12, alignSelf: 'center', backgroundColor: '#F3F4F6' },

@@ -350,6 +350,8 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
     ['weels.figura_leonardo_da_vinci', 'nombre propio: en danés se escribe igual'],
     ['weels.figura_shakespeare', 'nombre propio: en danés se escribe igual'],
     ['weels.figura_mozart', 'nombre propio: en danés se escribe igual'],
+    ['avatarLive.modeAvatar', '«Avatar» es la palabra danesa (Den Danske Ordbog), igual que en español (avatar en vivo, 2026-12-13)'],
+    ['avatarLive.recordStop', '«Stop» es el imperativo danés de «stoppe» y lo que pone en el botón de parar (avatar en vivo, 2026-12-13)'],
   ]);
   const copiadas = DA.filter(([k, v]) => !IGUALES.has(k) && /\p{L}{3,}/u.test(sinLoAjeno(v)) && (ES[k] === v || EN[k] === v));
   if (process.env.DETALLE) console.log(copiadas.map(([k, v]) => `${k} = ${v}`).join('\n'));

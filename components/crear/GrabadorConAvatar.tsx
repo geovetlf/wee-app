@@ -19,6 +19,7 @@ import { useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { useIdioma } from '../../contexts/IdiomaContext';
 import { formatearNumero } from '../../i18n/formato';
 import { IconoWee } from '../icons/IconoWee';
+import { RellenoDeMarca } from '../GradienteDeMarca';
 import { AvatarEnVivoView, avatarEnVivoDisponible } from '../../modules/avatar-en-vivo';
 import type {
   AvatarEnVivoViewRef,
@@ -192,6 +193,7 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
             accessibilityRole="button"
             accessibilityLabel={t('avatarLive.allow')}
           >
+            <RellenoDeMarca radio={24} />
             <Text style={s.permisoBotonTexto}>{t('avatarLive.allow')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
