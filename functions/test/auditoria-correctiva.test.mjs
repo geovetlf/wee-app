@@ -47,27 +47,34 @@ const bloque = (desde, hasta) => reglas.slice(reglas.indexOf(desde), reglas.inde
 /* ── A2 · Reglas ── */
 console.log('── A2 · contadores: reglas ──');
 const posts = bloque('match /posts/{postId}', 'match /pollVotes/');
-const caminoDeContadores = (posts.match(/\.hasOnly\(\[([^\]]*)\]\)/) || [])[1] || '';
-check('A1 · por el camino de los contadores de un post solo pasan las cuatro reacciones (ni views, ni likes, ni comments, ni shares, ni reposts, ni updatedAt)',
-  caminoDeContadores.replace(/\s/g, '') === "'agreementCount','disagreementCount','fireCount','laughCount'", caminoDeContadores);
-check('A2 · y cuadrando con el voto de esta cuenta (antes/después del voto, en la misma escritura)',
-  /reaccionesCuadranConMiVoto\(postId\)/.test(posts) && /function reaccionesCuadranConMiVoto\(postId\)[\s\S]{0,400}votes\/\$\(request\.auth\.uid \+ '_' \+ postId\)[\s\S]{0,200}votes\/\$\('hidi_' \+ request\.auth\.uid \+ '_' \+ postId\)/.test(reglas)
+/*
+ * Re-anclado (ronda 2 de la auditoría correctiva, A-5): el camino de las reacciones del post y su cuadre con el voto
+ * (`reaccionesCuadranConMiVoto`) se RETIRAN: la app ya no escribe ningún contador del post, ni con su voto; el servidor
+ * suma el voto a los fragmentos `posts/{id}/contadores` (contadores-fragmentados.test.mjs y contadores-rules.emulator.mjs).
+ */
+check('A1 · ya no hay camino de contadores en un post: solo el del autor, que no los toca',
+  !/\.hasOnly\(\[\s*'agreementCount'/.test(posts) && !/contadorSano\(/.test(posts));
+check('A2 · y el cuadre con el voto se retiró (ni la función ni su uso): el post no recibe una escritura por voto',
+  !/reaccionesCuadranConMiVoto/.test(reglas) && !/laPublicacionAcompanaAlVoto/.test(reglas)
   && /function tipoDeVotoDespues\(ruta\) \{\s*return existsAfter\(ruta\) \? getAfter\(ruta\)/.test(reglas));
 check('A3 · el autor no mueve sus contadores por el camino del dueño, y una publicación nace a cero',
   /ownsPost\(\)[\s\S]{0,400}\.hasAny\(camposDeContadoresDelPost\(\)\)/.test(posts) && /allow create:[^;]*publicacionNaceACero\(\)/.test(posts)
   && /function camposDeContadoresDelPost\(\) \{\s*return \['views', 'likes', 'comments', 'shares', 'reposts', 'agreementCount', 'disagreementCount', 'fireCount', 'laughCount'\];/.test(reglas));
 const votos = bloque('match /votes/{voteId}', 'match /commentVotes/');
-check('A4 · un voto no se crea, cambia ni borra sin mover su contador en la misma escritura',
-  (votos.match(/laPublicacionAcompanaAlVoto\(/g) || []).length === 3 && /sinPublicacion\(resource\.data\.postId\)/.test(votos));
+check('A4 · un voto se crea sobre una publicación que existe, sin campos de más y sin el heredado de la cara Weë (B-1)',
+  /exists\(\/databases\/\$\(database\)\/documents\/posts\/\$\(request\.resource\.data\.postId\)\)/.test(votos)
+  && /!exists\(\/databases\/\$\(database\)\/documents\/votes\/\$\('hidi_' \+ request\.auth\.uid \+ '_' \+ request\.resource\.data\.postId\)\)/.test(votos)
+  && /keys\(\)\.hasOnly\(\['postId', 'userId', 'type', 'createdAt'\]\)/.test(votos));
 const votosC = bloque('match /commentVotes/{voteId}', 'match /comments/');
 const comentarios = bloque('match /comments/{commentId}', 'match /postViewBatches/');
 check('A5 · lo mismo en los comentarios: su voto con su contador, `likes` del servidor, nacen a cero',
   (votosC.match(/elComentarioAcompanaAlVoto\(/g) || []).length === 3 && /votosDeComentarioCuadran\(commentId\)/.test(comentarios)
   && /\.hasOnly\(\['agreementCount', 'disagreementCount'\]\)/.test(comentarios) && /comentarioNaceACero\(\)/.test(comentarios));
 const lotes = bloque('match /postViewBatches/{loteId}', 'match /likes/');
-check('A6 · las vistas por lotes: de quien las manda, hora del servidor, sin repetidos, ≤50, y nadie las lee',
+/* Re-anclado (cierre de M-1): hasta 100 ids por lote, uno por persona y minuto. */
+check('A6 · las vistas por lotes: de quien las manda, hora del servidor, sin repetidos, ≤100, y nadie las lee',
   /request\.resource\.data\.uid == request\.auth\.uid/.test(lotes) && /createdAt == request\.time/.test(lotes)
-  && /postIds\.toSet\(\)\.size\(\) == request\.resource\.data\.postIds\.size\(\)/.test(lotes) && /postIds\.size\(\) <= 50/.test(lotes)
+  && /postIds\.toSet\(\)\.size\(\) == request\.resource\.data\.postIds\.size\(\)/.test(lotes) && /postIds\.size\(\) <= 100/.test(lotes)
   && /allow read, update, delete: if false;/.test(lotes) && /&& ranuraDeVistas\(loteId\)/.test(lotes));
 
 /* ── A2 · App ── */
@@ -82,8 +89,12 @@ check('A10 · las vistas salen en UN documento por lote a postViewBatches/<uid>_
   /setDoc\(doc\(db, 'postViewBatches', id\), \{ uid, postIds: lote, createdAt: serverTimestamp\(\) \}\)/.test(vistas) && !/addDoc\(/.test(vistas)
   && /const id = idDelLoteDeVistas\(uid, ranura\);/.test(vistas));
 const votoSvc = sinComentarios(leer('services/voteService.ts'));
-check('A11 · el voto y su contador siguen yendo en el mismo lote (writeBatch), como exige la regla',
-  /batch\.set\(voteRef[\s\S]{0,200}batch\.update\(postRef, \{ \[CONTADOR_DE_VOTO\[type\]\]: increment\(1\) \}\)/.test(votoSvc) && /batch\.delete\(voteRef\)/.test(votoSvc));
+/* Re-anclado (ronda 2, A-5): votar ya NO va en un lote con el post; es escribir solo el voto. */
+const votar = votoSvc.slice(votoSvc.indexOf('vote: async'), votoSvc.indexOf('voteAgree: async'));
+const quitar = votoSvc.slice(votoSvc.indexOf('removeVote: async'), votoSvc.indexOf('getUserVote: async'));
+check('A11 · votar y quitar el voto escriben SOLO el voto (ni lote ni increment sobre el post)',
+  /setDoc\(voteRef, \{ postId, userId, type, createdAt: Timestamp\.now\(\) \}\)/.test(votar) && /updateDoc\(voteRef, \{ type, createdAt: Timestamp\.now\(\) \}\)/.test(votar)
+  && /deleteDoc\(voteRef\)/.test(quitar) && ![votar, quitar].some((b) => /postRef|increment\(|writeBatch|batch\./.test(b)));
 {
   const { crearColaDeVistas, MAXIMO_POR_LOTE } = moduloDeLaApp('utils/colaDeVistas.ts');
   const c = crearColaDeVistas();
@@ -94,7 +105,8 @@ check('A11 · el voto y su contador siguen yendo en el mismo lote (writeBatch), 
   check('A13 · volver a ver lo ya contado no suma', c.pendientes() === 0);
   let lleno = false;
   for (let i = 0; i < MAXIMO_POR_LOTE; i++) lleno = c.apuntar(`q${i}`);
-  check('A14 · al llegar a 50 pide mandar, y un lote nunca pasa de 50', lleno && MAXIMO_POR_LOTE === 50 && c.sacarLote().length === 50);
+  /* Re-anclado (cierre de M-1): 100 por lote. */
+  check('A14 · al llegar a 100 pide mandar, y un lote nunca pasa de 100', lleno && MAXIMO_POR_LOTE === 100 && c.sacarLote().length === 100);
   c.apuntar('r1'); const l = c.sacarLote(); c.devolver(l); c.apuntar('r2');
   check('A15 · un lote que no salió vuelve a la cola sin duplicarse', JSON.stringify(c.sacarLote()) === '["r1","r2"]');
 }
@@ -116,19 +128,27 @@ const K = lib('social/contadores.js');
   const memoria = K.memoriaNueva();
   K.contarVistas([{ uid: 'a', postIds: ['p1'] }], 20, memoria);
   check('A18 · la memoria de la pasada vale entre páginas: la misma cuenta no vuelve a sumar', K.contarVistas([{ uid: 'a', postIds: ['p1'] }], 20, memoria).size === 0);
-  check('A19 · restar no baja de cero (los contadores heredados pueden venir descuadrados)', K.restarUno(0) === 0 && K.restarUno(5) === 4 && K.restarUno(undefined) === 0 && K.restarUno('3') === 2);
+  /* Re-anclado (ronda 2, A-5): ya no se resta sobre el post; lo enseñado (post + fragmentos) no baja de cero. */
+  const F = lib('social/fragmentos.js');
+  const t = F.totalesDeLaPublicacion({ comments: 1, reposts: '2' }, [{ comments: -3 }, { reposts: -1 }]);
+  check('A19 · lo que se enseña no baja de cero (los contadores heredados pueden venir descuadrados)', t.comments === 0 && t.reposts === 1 && t.fireCount === 0, JSON.stringify(t));
   const idx = leer('functions/src/index.ts');
   /* Re-anclada el 2026-12-13 (opción C del dueño): las cinco salen de `no_se_despliegan` y pasan a su primer despliegue
-     declarado, `c2-contadores`, que va SOLO y antes de las reglas de main. Sigue exigiendo que estén decididas en el mapa. */
+     declarado, `c2-contadores`, que va SOLO y antes de las reglas de main. Sigue exigiendo que estén decididas en el mapa.
+     Re-anclada otra vez (ronda 2, A-5 y B-3; integracion/lanzamiento): + alEscribirVoto y medirVideoPublicado, sin desplegar
+     (en `no_se_despliegan`). */
   const gruposA20 = JSON.parse(leer('ops/despliegue/grupos.json'));
   const c2 = (gruposA20.primeros_despliegues || []).find((g) => g.id === 'c2-contadores');
-  check('A20 · las cinco funciones exportadas y en el mapa de despliegue (primer despliegue declarado c2-contadores)',
-    /export \{ alCrearComentario, alBorrarComentario, alCrearPublicacion, alBorrarPublicacion, agregarVistas \} from '\.\/social\/contadores';/.test(idx)
+  check('A20 · las siete funciones exportadas y en el mapa de despliegue (cinco en el primer despliegue c2-contadores; alEscribirVoto y medirVideoPublicado sin desplegar)',
+    /export \{ alEscribirVoto, alCrearComentario, alBorrarComentario, alCrearPublicacion, medirVideoPublicado, alBorrarPublicacion, agregarVistas \} from '\.\/social\/contadores';/.test(idx)
     && !!c2 && ['alCrearComentario', 'alBorrarComentario', 'alCrearPublicacion', 'alBorrarPublicacion', 'agregarVistas'].every((f) => c2.funciones.includes(f)
-      && !gruposA20.no_se_despliegan.some((n) => n.funcion === f)));
+      && !gruposA20.no_se_despliegan.some((n) => n.funcion === f))
+    && ['alEscribirVoto', 'medirVideoPublicado'].every((f) => gruposA20.no_se_despliegan.some((n) => n.funcion === f)));
   const src = sinComentarios(leer('functions/src/social/contadores.ts'));
-  check('A21 · los disparadores no reintentan (un increment repetido contaría dos veces) y la agregación va en una sola instancia',
-    (src.match(/retry: false/g) || []).length === 4 && /schedule: 'every 1 minutes'[^}]*maxInstances: 1/.test(src));
+  /* Re-anclado (ronda 2, B-2): reintentan porque ahora son idempotentes por event.id; solo la medición de FFmpeg no reintenta. */
+  check('A21 · los disparadores de contadores reintentan (idempotentes), FFmpeg no, y la agregación va en una sola instancia',
+    /retry: true,/.test(src) && (src.match(/retry: false/g) || []).length === 1 && /medirVideoPublicado = onDocumentCreated\(\s*\{[\s\S]{0,120}?retry: false/.test(src)
+    && /schedule: 'every 1 minutes'[^}]*maxInstances: 1/.test(src));
 }
 
 /* ── M1 · Motores ── */
