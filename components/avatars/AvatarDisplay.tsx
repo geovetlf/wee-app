@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { predefinedAvatars } from './AvatarSVGs';
-import { cloudinaryAvatar } from '../../services/cloudinaryService';
+import { imagenDeAvatar } from '../../services/mediaUrl';
 
 interface AvatarDisplayProps {
   size?: number;
@@ -47,7 +47,7 @@ const AvatarDisplay: React.FC<AvatarDisplayProps> = ({
   const hasValidPhotoURL = isValidImageUrl(photoURL) && fotoRota !== photoURL;
 
   if (avatarType === 'custom' && hasValidPhotoURL) {
-    const imageUrl = cloudinaryAvatar(photoURL!, size * 2);
+    const imageUrl = imagenDeAvatar(photoURL!, size * 2);
     const thumbUrl = isValidImageUrl(photoURLThumbnail) ? photoURLThumbnail : undefined;
 
     return (

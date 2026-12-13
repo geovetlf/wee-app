@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { Post } from '../services/firestoreService';
-import { cloudinaryVideoThumb } from '../services/cloudinaryService';
+import { fotogramaDeVideo } from '../services/mediaUrl';
 import { formatNumber } from '../utils/formatoCorto';
 import { MAX_WEEL_SEC } from '../utils/publicacionDeWeeAi';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
@@ -149,7 +149,7 @@ const WeelsRow: React.FC<WeelsRowProps> = ({ posts, onOpenWeels, onCreateWeel, c
         {hasPosts
           ? posts.slice(0, 10).map((post) => {
               const guardada = post.imageUrlsThumbnails?.[0];
-              const propuesta = guardada || (post.videoUrl && post.videoUrl.includes('cloudinary.com') ? cloudinaryVideoThumb(post.videoUrl, 300) : null);
+              const propuesta = guardada || fotogramaDeVideo(post.videoUrl, 300) || null;
               /* Una miniatura que no carga deja el fondo de siempre, no un recuadro oscuro. */
               const thumb = propuesta && !rotas[post.id ?? ''] ? propuesta : null;
               return (

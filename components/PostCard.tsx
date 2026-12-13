@@ -35,7 +35,7 @@ import { compartirFueraDeWee } from '../utils/compartirFuera';
 import { confirmAction, notify } from '../utils/notify';
 import { useIdioma } from '../contexts/IdiomaContext';
 import ShareablePostCard from './ShareablePostCard';
-import { cloudinaryThumb, cloudinaryFeed } from '../services/cloudinaryService';
+import { miniaturaDeImagen, imagenDeFeed } from '../services/mediaUrl';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { useTheme } from '../contexts/ThemeContext';
@@ -372,7 +372,7 @@ const PostCard: React.FC<PostCardProps> = ({
     alturaVisible ?? alturaVisibleDelMuro(altoDeLaVentana, Dimensions.get('screen').height, huecosDelSistema);
   const altoMaximoDelMedio = topeDelMedio(alturaDelMuro);
   /*
-   * Qué tamaño de foto se le pide a Cloudinary. Los 800 de siempre siguen siendo
+   * Qué tamaño de foto se le pide al almacén (services/mediaUrl.ts). Los 800 de siempre siguen siendo
    * el suelo, así que en el feed del Home, el perfil, la comunidad y Guardados se
    * pide exactamente lo mismo que antes; solo una columna más ancha que eso —el
    * muro de una sección— pide una foto a su medida en vez de estirar una pequeña.
@@ -1075,10 +1075,10 @@ const PostCard: React.FC<PostCardProps> = ({
 
     const thumbnails = displayPost.imageUrlsThumbnails || [];
 
-    // Helper: get thumbnail from stored thumbnails or generate via Cloudinary
+    // Helper: get thumbnail from stored thumbnails or from services/mediaUrl.ts
     const getThumb = (index: number, url: string) => {
       const stored = typeof thumbnails[index] === 'string' ? thumbnails[index] : undefined;
-      return stored || cloudinaryThumb(url);
+      return stored || miniaturaDeImagen(url);
     };
 
     if (displayPost.imageUrls.length === 1) {
@@ -1104,7 +1104,7 @@ const PostCard: React.FC<PostCardProps> = ({
             <MedioNoDisponible style={{ height: '100%' }} alReintentar={() => reintentarMedio(displayPost.imageUrls![0])} />
           ) : (
           <Image
-            source={{ uri: cloudinaryFeed(displayPost.imageUrls[0], feedImageWidth) }}
+            source={{ uri: imagenDeFeed(displayPost.imageUrls[0], feedImageWidth) }}
             placeholder={thumbnail ? { uri: thumbnail } : undefined}
             placeholderContentFit="cover"
             style={[
@@ -1165,7 +1165,7 @@ const PostCard: React.FC<PostCardProps> = ({
                   <MedioNoDisponible style={{ height: '100%' }} alReintentar={() => reintentarMedio(imageUrl)} />
                 ) : (
                 <Image
-                  source={{ uri: cloudinaryFeed(imageUrl, feedImageWidth) }}
+                  source={{ uri: imagenDeFeed(imageUrl, feedImageWidth) }}
                   placeholder={thumbnail ? { uri: thumbnail } : undefined}
                 placeholderContentFit="cover"
                 style={[

@@ -74,8 +74,12 @@ check('ninguna clave de proveedor aparece en el código del cliente', leaked.len
  *
  * EXPO_PUBLIC_PRUEBA_RTL: el modo de prueba de dirección (solo `ar`), que contexts/IdiomaContext.tsx lee solo con
  * __DEV__; no es un secreto ni cambia nada en una compilación de producción. Por nombre exacto.
+ *
+ * EXPO_PUBLIC_MEDIA_PROVIDER (fix/subidas-sin-cloudinary, 2026-12-13): qué proveedor del Media Cloud usa la puerta de
+ * subida (services/subidaDeMedios.ts). Es un NOMBRE de proveedor —«firebase» hoy—, no una credencial; uno desconocido
+ * cae en el de arranque. Por nombre exacto.
  */
-check('el cliente solo usa identificadores públicos (Firebase, emuladores, client id de Google, interruptores de preview, la clave de sitio de App Check)', clientFiles.every((f) => (f.text.match(/EXPO_PUBLIC_[A-Z_]+/g) || []).every((v) => /FIREBASE|EMULATOR|GOOGLE_CLIENT_ID|WALL_PREVIEW/.test(v) || ['EXPO_PUBLIC_APP_CHECK_SITE_KEY', 'EXPO_PUBLIC_DEMO_MEDIOS', 'EXPO_PUBLIC_DEMO_UID', 'EXPO_PUBLIC_PRUEBA_RTL', 'EXPO_PUBLIC_REACCIONES_NUEVAS', 'EXPO_PUBLIC_WEEMUSIC_UI'].includes(v))));
+check('el cliente solo usa identificadores públicos (Firebase, emuladores, client id de Google, interruptores de preview, la clave de sitio de App Check)', clientFiles.every((f) => (f.text.match(/EXPO_PUBLIC_[A-Z_]+/g) || []).every((v) => /FIREBASE|EMULATOR|GOOGLE_CLIENT_ID|WALL_PREVIEW/.test(v) || ['EXPO_PUBLIC_APP_CHECK_SITE_KEY', 'EXPO_PUBLIC_DEMO_MEDIOS', 'EXPO_PUBLIC_DEMO_UID', 'EXPO_PUBLIC_PRUEBA_RTL', 'EXPO_PUBLIC_MEDIA_PROVIDER', 'EXPO_PUBLIC_REACCIONES_NUEVAS', 'EXPO_PUBLIC_WEEMUSIC_UI'].includes(v))));
 /* Ningún nombre de credencial entra en el cliente, aunque alguien lo añada a la lista de arriba: «…_SITE_KEY» es pública por diseño. */
 const credencialesEnElCliente = clientFiles.flatMap((f) => (f.text.match(/EXPO_PUBLIC_[A-Z_]+/g) || []).filter((v) => /(CLAVE|PASSWORD|CONTRASE|SECRET|TOKEN|PRIVATE)/.test(v)).map((v) => `${f.file}: ${v}`));
 check('ninguna variable EXPO_PUBLIC del cliente lleva nombre de credencial (CLAVE, PASSWORD, SECRET, TOKEN, PRIVATE): una variable EXPO_PUBLIC no es un secreto', credencialesEnElCliente.length === 0, credencialesEnElCliente.join(', '));
@@ -249,9 +253,11 @@ console.log('\n── Fronteras de autorización ──');
     && /assertInputImageUrl\(request\.data\?\.avatarUrl, request\.auth\.uid\)/.test(read('functions/src/generateAvatar.ts')),
     'era una petición del servidor a donde dijera otro, con la respuesta guardada en Storage');
 
-  check('las subidas tienen un tope, y está dicho que no es una frontera',
-    /const MAXIMO_DE_IMAGEN/.test(read('services/cloudinaryService.ts'))
-    && /NO es una frontera de seguridad/.test(read('services/cloudinaryService.ts')));
+  /* Re-anclada 2026-12-13 (fix/subidas-sin-cloudinary): sin Cloudinary, la frontera de verdad es storage.rules. */
+  check('las subidas tienen un tope, y está dicho que la frontera son las reglas',
+    /const MAXIMO_DE_IMAGEN/.test(read('services/storageService.ts'))
+    && /las reglas son la frontera/.test(read('services/storageService.ts'))
+    && /request\.resource\.size < 5 \* 1024 \* 1024/.test(read('storage.rules')));
 
   /*
    * El dueño se reconoce por el campo `uid` del perfil, no por el id del
@@ -287,12 +293,12 @@ console.log('\n── Fronteras de autorización ──');
     /ownerAccountId: uid,/.test(read('functions/src/creator/index.ts'))
     && /ownerAccountId: uid,/.test(read('functions/src/creator/video.ts'))
     && !/ownerAccountId: (data|request\.data)/.test(read('functions/src/creator/index.ts') + read('functions/src/creator/video.ts') + read('functions/src/content/index.ts')));
-  /* C10: la segunda puerta a Cloudinary pasa por el mismo límite que la primera. */
+  /* C10 (re-anclada 2026-12-13, sin Cloudinary): la subida de blobs en memoria pasa por el mismo límite que la de URIs. */
   check('la subida de blobs en memoria pasa por el límite de tamaño y tipo',
-    /blobSinMetadatos\(comprobarBlob\(blob, 'image'\)\)/.test(read('services/cloudinaryService.ts')));
+    /comprobar\(limpio, MAXIMO_DE_IMAGEN\);\s*const tipo = tipoDeImagen\(limpio\);/.test(read('services/storageService.ts')));
   /* C11: ninguna barra de progreso inventada. */
   check('nadie fabrica porcentajes de subida: fetch no los da',
-    !/onProgress\?\.\((5|90|100)\)/.test(read('services/cloudinaryService.ts'))
+    !/onProgress\?\.\((5|90|100)\)/.test(read('services/storageService.ts'))
     && !/bytesTransferred: pct/.test(read('services/storageService.ts'))
     && !/uploadProgressFill/.test(read('screens/CreateScreen.tsx')));
   /* C3: la foto única de WeeTalk se puede borrar y la borra el servidor. */

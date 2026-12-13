@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import IconoMeGusta from './IconoMeGusta';
 import { useIdioma } from '../contexts/IdiomaContext';
 import { Post } from '../services/firestoreService';
-import { cloudinaryVideoThumb } from '../services/cloudinaryService';
+import { fotogramaDeVideo } from '../services/mediaUrl';
 import { formatNumber, getRelativeTime } from '../utils/formatoCorto';
 import AvatarDisplay from './avatars/AvatarDisplay';
 import { Timestamp } from 'firebase/firestore';
@@ -122,7 +122,7 @@ const ShareablePostCard: React.FC<ShareablePostCardProps> = ({
           {!!(!post.imageUrls?.length && post.videoUrl) && (
             <View style={styles.videoThumbWrap}>
               <Image
-                source={{ uri: post.imageUrlsThumbnails?.[0] || cloudinaryVideoThumb(post.videoUrl) }}
+                source={post.imageUrlsThumbnails?.[0] || fotogramaDeVideo(post.videoUrl) ? { uri: post.imageUrlsThumbnails?.[0] || fotogramaDeVideo(post.videoUrl) } : undefined}
                 style={styles.postImage}
                 contentFit="cover"
               />
