@@ -383,9 +383,11 @@ console.log('\n── F · Limpieza: nada programado borra activos ──');
    *   · social/contadores.ts — `alBorrarPublicacion` (auditoría correctiva, ronda 2, L3 de la ronda 1): borra el vídeo
    *     de una publicación borrada, SOLO `videos/posts/<autor>/<archivo>` del cubo de Weë y solo si ninguna otra
    *     publicación lo usa; nunca `users/` (el material de la cuenta) ni `assets`.
+   *   · storage/cupo.ts — `apuntarEnElCupo` (auditoría correctiva L4, 2026-12-13): borra SOLO el objeto recién subido que
+   *     no cabe en el cupo de su cuenta (el de su propio evento), en las cuatro carpetas que la persona escribe.
    */
   const borradoresFisicos = ts.filter((f) => { const t = sinComentarios(fs.readFileSync(f, 'utf8')); return /\.file\([^)]*\)\.delete\(|\.deleteFiles\(/.test(t) || (/\.getFiles\(/.test(t) && /\.delete\(\{/.test(t)); }).map((f) => path.relative(SRC, f).replace(/\\/g, '/')).sort();
-  const BORRADORES_REVISADOS = ['content/index.ts', 'social/weetalk.ts', 'creator/documentos/index.ts', 'personajes/materialServidor.ts', 'personajes/borrado.ts', 'cuenta/almacenFirestore.ts', 'social/contadores.ts'];
+  const BORRADORES_REVISADOS = ['content/index.ts', 'social/weetalk.ts', 'creator/documentos/index.ts', 'personajes/materialServidor.ts', 'personajes/borrado.ts', 'cuenta/almacenFirestore.ts', 'social/contadores.ts', 'storage/cupo.ts'];
   check('F3) quién puede borrar un objeto del Storage: retirar (content), la vista única (WeeTalk), el barrido de Media Cloud (que pide permiso al Core) y, por nombre, los originales leídos y la eliminación de la cuenta',
     borradoresFisicos.every((f) => BORRADORES_REVISADOS.includes(f) || f.startsWith('media/')), borradoresFisicos.join(','));
 }

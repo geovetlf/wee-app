@@ -64,13 +64,14 @@ check('A8 las listas están congeladas', Object.isFrozen(A.WEE_AI) && Object.isF
 /*
  * Decisión del 2026-11-26 (motores de contenido, `motoresDeContenido`): `motores` es OTRO —lee titulares de RSS públicos y
  * los publica como cuentas oficiales; no llama a ninguna IA ni a Weë AI (functions/src/motores/index.ts)—.
+ * `storage` (auditoría correctiva L4, 2026-12-13): el cupo de Storage por cuenta; lleva la cuenta de lo subido, sin IA ni Weë AI: OTRO.
  * `wite` (WITE, 2026-11-26) NO se decide aquí: genera vídeo por el WEË AI ENGINE desde Weëls y pide que el dueño diga si
  * es WEE_AI (y entonces también scripts/alcance-wee-ai.mjs) u OTRO. Hasta entonces B1 lo sigue señalando.
  */
 const DECIDIDOS = {
   WEE_AI: ['creator', 'engine', 'gateway', 'runtime', 'planner', 'router', 'registry', 'evals', 'settlement', 'brain', 'orchestrator', 'workflow', 'skills', 'music', 'personajes', 'wite', 'generateAvatar.ts', 'vertexAI.ts', 'secrets.ts'],
   COMPARTIDO: ['core', 'credits', 'financial', 'job', 'content', 'media', 'filmmaker', 'productions', 'shots', 'elements', 'index.ts'],
-  OTRO: ['identity', 'moderation', 'payments', 'public', 'social', 'shared', 'boost', 'cuenta', 'motores', 'opciones.ts'],
+  OTRO: ['identity', 'moderation', 'payments', 'public', 'social', 'shared', 'boost', 'cuenta', 'motores', 'storage', 'opciones.ts'],
 };
 const todos = fs.readdirSync(path.join(RAIZ, 'functions/src'));
 const sinDecidir = todos.filter((e) => !Object.values(DECIDIDOS).flat().includes(e));
