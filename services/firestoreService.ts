@@ -98,6 +98,7 @@ export interface Post {
   isWeel?: boolean; // Weël: video corto (máx. 30 s) creado desde el botón +
   /** Marca del SERVIDOR: el vídeo medido pasa del tope del Weël (alCrearPublicacion, auditoría correctiva 2026-11-29, M5). */
   videoFueraDeTope?: { duracionSec: number; maximoSec: number };
+  conAvatar?: boolean; // Weël grabado con el avatar en vivo del Perfil Weë; solo lo pone el flujo de publicación
   poll?: PostPoll; // Encuesta opcional
 
   // === Cómo lo hice (creaciones con IA) ===

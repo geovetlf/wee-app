@@ -1,0 +1,47 @@
+/*
+ * nb — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeFace: 'Bare ansikt',
+  modeOff: 'Uten filter',
+  modesLabel: 'Kameraeffekt',
+  recordStart: 'Ta opp',
+  recordStop: 'Stopp',
+  flipCamera: 'Snu kameraet',
+  close: 'Lukk kameraet',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Se på kameraet med lukket munn',
+  hintNoFace: 'Vi ser deg ikke',
+  simpleAvatarNote: 'Avataren din har ikke et gjenkjennelig ansikt: den beveger seg som en helhet',
+  privacy: 'Ansiktet ditt forlater aldri telefonen',
+  permissionNeeded: 'For å ta opp med avataren din trenger vi kameraet og mikrofonen.',
+  allow: 'Tillat',
+  errPermCamera: 'Kameraet trengs for å ta opp. Tillat det i telefoninnstillingene.',
+  errPermMic: 'Mikrofonen er av, så videoen får ikke lyd.',
+  errCameraBusy: 'En annen app bruker kameraet.',
+  errDetector: 'Denne telefonen kan ikke følge ansiktet ditt. Ta opp uten filter.',
+  errAvatar: 'Vi kunne ikke bruke denne avataren. Det tas opp uten filter.',
+  errRecording: 'Opptaket mislyktes. Prøv igjen.',
+  errBusy: 'Opptak pågår allerede.',
+  errUnsupported: 'Denne telefonen kan ikke ta opp med avatar.',
+  errGeneric: 'Noe gikk galt med kameraet. Prøv igjen.',
+  testTitle: 'Test av direkteavatar',
+  testOpen: 'Åpne kameraet med avatar',
+  testPickPhoto: 'Velg bilde fra galleriet',
+  testPreparing: 'Forbereder avataren din …',
+  testNoAvatar: 'Profilen din har ikke noe avatarbilde',
+  testUnavailable: 'Denne enheten har ikke direkteavatar',
+  testResult: 'Video: {{segundos}} s',
+  normalCamera: 'Bruk vanlig kamera',
+  saveToGallery: 'Lagre i galleriet',
+  saved: 'Lagret i galleriet',
+  saveFailed: 'Kunne ikke lagre videoen',
+  share: 'Del',
+  noPhotoTitle: 'Legg til bilde på Profil Weë',
+  noPhotoBody: 'For å ta opp med avataren din trenger du et bilde på Profil Weë. Legg det til og kom tilbake; nå åpnes det vanlige kameraet.',
+  withAvatar: 'Med avatar',
+};

@@ -1,0 +1,47 @@
+/*
+ * fi — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeFace: 'Vain kasvot',
+  modeOff: 'Ei suodatinta',
+  modesLabel: 'Kameratehoste',
+  recordStart: 'Tallenna',
+  recordStop: 'Pysäytä',
+  flipCamera: 'Käännä kamera',
+  close: 'Sulje kamera',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Katso kameraan suu kiinni',
+  hintNoFace: 'Emme näe sinua',
+  simpleAvatarNote: 'Avatarissasi ei ole tunnistettavia kasvoja: se liikkuu kokonaisena',
+  privacy: 'Kasvosi eivät lähde puhelimestasi',
+  permissionNeeded: 'Avatarilla kuvaamiseen tarvitsemme kameran ja mikrofonin.',
+  allow: 'Salli',
+  errPermCamera: 'Kuvaamiseen tarvitaan kamera. Salli se puhelimen asetuksissa.',
+  errPermMic: 'Mikrofoni on pois päältä, joten videossa ei ole ääntä.',
+  errCameraBusy: 'Toinen sovellus käyttää kameraa.',
+  errDetector: 'Tämä puhelin ei pysty seuraamaan kasvojasi. Kuvaa ilman suodatinta.',
+  errAvatar: 'Tätä avataria ei voitu käyttää. Kuvataan ilman suodatinta.',
+  errRecording: 'Tallennus epäonnistui. Yritä uudelleen.',
+  errBusy: 'Tallennus on jo käynnissä.',
+  errUnsupported: 'Tämä puhelin ei voi kuvata avatarilla.',
+  errGeneric: 'Kamerassa tapahtui virhe. Yritä uudelleen.',
+  testTitle: 'Live-avatarin testi',
+  testOpen: 'Avaa kamera avatarilla',
+  testPickPhoto: 'Valitse kuva galleriasta',
+  testPreparing: 'Avataria valmistellaan…',
+  testNoAvatar: 'Profiilissasi ei ole avatar-kuvaa',
+  testUnavailable: 'Tässä laitteessa ei ole live-avataria',
+  testResult: 'Video: {{segundos}} s',
+  normalCamera: 'Käytä tavallista kameraa',
+  saveToGallery: 'Tallenna galleriaan',
+  saved: 'Tallennettu galleriaan',
+  saveFailed: 'Videota ei voitu tallentaa',
+  share: 'Jaa',
+  noPhotoTitle: 'Lisää kuva Weë-profiiliisi',
+  noPhotoBody: 'Avatarilla kuvaamiseen tarvitset kuvan Weë-profiiliisi. Lisää se ja palaa; nyt avautuu tavallinen kamera.',
+  withAvatar: 'Avatarilla',
+};

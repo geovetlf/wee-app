@@ -1,0 +1,47 @@
+/*
+ * nl — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeFace: 'Alleen gezicht',
+  modeOff: 'Geen filter',
+  modesLabel: 'Camera-effect',
+  recordStart: 'Opnemen',
+  recordStop: 'Stoppen',
+  flipCamera: 'Camera omdraaien',
+  close: 'Camera sluiten',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Kijk in de camera met je mond dicht',
+  hintNoFace: 'We zien je niet',
+  simpleAvatarNote: 'Je avatar heeft geen herkenbaar gezicht: hij beweegt als geheel',
+  privacy: 'Je gezicht verlaat je telefoon nooit',
+  permissionNeeded: 'Om met je avatar op te nemen hebben we de camera en de microfoon nodig.',
+  allow: 'Toestaan',
+  errPermCamera: 'Je hebt de camera nodig om op te nemen. Sta hem toe in de instellingen van je telefoon.',
+  errPermMic: 'De microfoon staat uit, dus de video heeft geen geluid.',
+  errCameraBusy: 'Een andere app gebruikt de camera.',
+  errDetector: 'Deze telefoon kan je gezicht niet volgen. Neem op zonder filter.',
+  errAvatar: 'We konden deze avatar niet gebruiken. Er wordt opgenomen zonder filter.',
+  errRecording: 'Het opnemen is mislukt. Probeer het opnieuw.',
+  errBusy: 'Er wordt al opgenomen.',
+  errUnsupported: 'Deze telefoon kan niet opnemen met een avatar.',
+  errGeneric: 'Er ging iets mis met de camera. Probeer het opnieuw.',
+  testTitle: 'Test van de live-avatar',
+  testOpen: 'Camera met avatar openen',
+  testPickPhoto: 'Foto uit de galerij kiezen',
+  testPreparing: 'Je avatar wordt voorbereid…',
+  testNoAvatar: 'Je profiel heeft geen avatarafbeelding',
+  testUnavailable: 'Dit apparaat heeft geen live-avatar',
+  testResult: 'Video: {{segundos}} s',
+  normalCamera: 'Normale camera gebruiken',
+  saveToGallery: 'Opslaan in de galerij',
+  saved: 'Opgeslagen in de galerij',
+  saveFailed: 'De video kon niet worden opgeslagen',
+  share: 'Delen',
+  noPhotoTitle: 'Zet een foto op je Weë-profiel',
+  noPhotoBody: 'Om met je avatar op te nemen heb je een foto op je Weë-profiel nodig. Voeg er een toe en kom terug; nu opent de normale camera.',
+  withAvatar: 'Met avatar',
+};

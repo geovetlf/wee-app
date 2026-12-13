@@ -1,0 +1,47 @@
+/*
+ * pl — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Awatar',
+  modeFace: 'Tylko twarz',
+  modeOff: 'Bez filtra',
+  modesLabel: 'Efekt kamery',
+  recordStart: 'Nagraj',
+  recordStop: 'Zatrzymaj',
+  flipCamera: 'Obróć kamerę',
+  close: 'Zamknij kamerę',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Spójrz w kamerę z zamkniętymi ustami',
+  hintNoFace: 'Nie widzimy cię',
+  simpleAvatarNote: 'Twój awatar nie ma rozpoznawalnej twarzy: porusza się w całości',
+  privacy: 'Twoja twarz nie opuszcza telefonu',
+  permissionNeeded: 'Aby nagrywać z awatarem, potrzebujemy kamery i mikrofonu.',
+  allow: 'Zezwól',
+  errPermCamera: 'Do nagrywania potrzebna jest kamera. Zezwól na nią w ustawieniach telefonu.',
+  errPermMic: 'Mikrofon jest wyłączony, więc film nie będzie miał dźwięku.',
+  errCameraBusy: 'Inna aplikacja używa kamery.',
+  errDetector: 'Ten telefon nie może śledzić twojej twarzy. Nagrywaj bez filtra.',
+  errAvatar: 'Nie udało się użyć tego awatara. Nagrywanie odbędzie się bez filtra.',
+  errRecording: 'Nagrywanie nie powiodło się. Spróbuj ponownie.',
+  errBusy: 'Nagrywanie już trwa.',
+  errUnsupported: 'Ten telefon nie może nagrywać z awatarem.',
+  errGeneric: 'Coś poszło nie tak z kamerą. Spróbuj ponownie.',
+  testTitle: 'Test awatara na żywo',
+  testOpen: 'Otwórz kamerę z awatarem',
+  testPickPhoto: 'Wybierz zdjęcie z galerii',
+  testPreparing: 'Przygotowujemy twój awatar…',
+  testNoAvatar: 'Twój profil nie ma obrazu awatara',
+  testUnavailable: 'To urządzenie nie obsługuje awatara na żywo',
+  testResult: 'Film: {{segundos}} s',
+  normalCamera: 'Użyj zwykłej kamery',
+  saveToGallery: 'Zapisz w galerii',
+  saved: 'Zapisano w galerii',
+  saveFailed: 'Nie udało się zapisać filmu',
+  share: 'Udostępnij',
+  noPhotoTitle: 'Dodaj zdjęcie do Profilu Weë',
+  noPhotoBody: 'Aby nagrywać z awatarem, potrzebujesz zdjęcia w Profilu Weë. Dodaj je i wróć; teraz otworzy się zwykła kamera.',
+  withAvatar: 'Z awatarem',
+};

@@ -67,6 +67,8 @@ import ProjectsScreen from '../screens/ProjectsScreen';
 import MisCreacionesScreen from '../screens/MisCreacionesScreen';
 import MyWeesScreen from '../screens/MyWeesScreen';
 import HistorialScreen from '../screens/HistorialScreen';
+import PruebaAvatarEnVivoScreen from '../screens/PruebaAvatarEnVivoScreen';
+import { PRUEBA_AVATAR } from '../constants/pruebaAvatar';
 import ProjectScreen from '../screens/ProjectScreen';
 import AuthStackNavigator from './AuthStackNavigator';
 import Sidebar from '../components/Sidebar';
@@ -181,6 +183,8 @@ export type MainStackParamList = {
   MyWees: { personalizar?: boolean } | undefined;
   /* Historial: la cronología de los trabajos de WeëAI de la cuenta (los que la app ya lee). Sin Credits. */
   Historial: undefined;
+  /* SOLO DESARROLLO Y APK DE PRUEBA (constants/pruebaAvatar.ts): prueba del avatar en vivo, sin pasar por el compositor. */
+  PruebaAvatarEnVivo: undefined;
   /*
    * La dirección es /post/<postId>: el id va siempre. La publicación entera, si ya se tiene, viaja en memoria para no
    * volver a leerla, pero no sale a la URL (navigation/enlaces.ts); al recargar se lee por su id.
@@ -491,6 +495,7 @@ const MainStackNavigator: React.FC = () => {
       <Stack.Screen name="MisCreaciones" component={MisCreacionesScreen} />
       <Stack.Screen name="MyWees" component={MyWeesScreen} />
       <Stack.Screen name="Historial" component={HistorialScreen} />
+      {PRUEBA_AVATAR && <Stack.Screen name="PruebaAvatarEnVivo" component={PruebaAvatarEnVivoScreen} />}
       <Stack.Screen name="Help" component={HelpScreen} />
       <Stack.Screen name="Idioma" component={IdiomaScreen} />
       <Stack.Screen name="EngineAdmin" component={EngineAdminScreen} />

@@ -1,0 +1,47 @@
+/*
+ * fil — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeFace: 'Mukha lang',
+  modeOff: 'Walang filter',
+  modesLabel: 'Epekto ng camera',
+  recordStart: 'I-record',
+  recordStop: 'Itigil',
+  flipCamera: 'Ibaliktad ang camera',
+  close: 'Isara ang camera',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Tumingin sa camera nang nakasara ang bibig',
+  hintNoFace: 'Hindi ka namin makita',
+  simpleAvatarNote: 'Walang makikilalang mukha ang avatar mo: gagalaw ito nang buo',
+  privacy: 'Hindi lumalabas sa phone mo ang mukha mo',
+  permissionNeeded: 'Para mag-record gamit ang avatar mo, kailangan namin ang camera at mikropono.',
+  allow: 'Payagan',
+  errPermCamera: 'Kailangan ang camera para mag-record. Payagan ito sa settings ng phone mo.',
+  errPermMic: 'Naka-off ang mikropono, kaya walang tunog ang video.',
+  errCameraBusy: 'May ibang app na gumagamit ng camera.',
+  errDetector: 'Hindi kayang sundan ng phone na ito ang mukha mo. Mag-record nang walang filter.',
+  errAvatar: 'Hindi namin magamit ang avatar na ito. Magre-record nang walang filter.',
+  errRecording: 'Nabigo ang pag-record. Subukan ulit.',
+  errBusy: 'Nagre-record na.',
+  errUnsupported: 'Hindi kayang mag-record ng phone na ito gamit ang avatar.',
+  errGeneric: 'Nagkaproblema sa camera. Subukan ulit.',
+  testTitle: 'Pagsubok sa live avatar',
+  testOpen: 'Buksan ang camera na may avatar',
+  testPickPhoto: 'Pumili ng larawan sa gallery',
+  testPreparing: 'Inihahanda ang avatar mo…',
+  testNoAvatar: 'Walang larawan ng avatar ang profile mo',
+  testUnavailable: 'Walang live avatar ang device na ito',
+  testResult: 'Video: {{segundos}} segundo',
+  normalCamera: 'Gamitin ang karaniwang camera',
+  saveToGallery: 'I-save sa gallery',
+  saved: 'Na-save sa gallery',
+  saveFailed: 'Hindi ma-save ang video',
+  share: 'Ibahagi',
+  noPhotoTitle: 'Lagyan ng larawan ang Weë profile mo',
+  noPhotoBody: 'Para mag-record gamit ang avatar mo, kailangan mo ng larawan sa Weë profile mo. Idagdag ito at bumalik; bubukas muna ang karaniwang camera.',
+  withAvatar: 'May avatar',
+};

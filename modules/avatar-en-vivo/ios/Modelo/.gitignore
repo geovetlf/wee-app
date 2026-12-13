@@ -1,0 +1,3 @@
+# El modelo se descarga al evaluar el podspec (pod install) y se comprueba con SHA-256. No se versiona.
+face_landmarker.task
+face_landmarker.task.parcial

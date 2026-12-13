@@ -1,0 +1,47 @@
+/*
+ * vi — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeFace: 'Chỉ khuôn mặt',
+  modeOff: 'Không bộ lọc',
+  modesLabel: 'Hiệu ứng camera',
+  recordStart: 'Quay',
+  recordStop: 'Dừng',
+  flipCamera: 'Lật camera',
+  close: 'Đóng camera',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Hãy nhìn vào camera và ngậm miệng',
+  hintNoFace: 'Chúng tôi không thấy bạn',
+  simpleAvatarNote: 'Avatar của bạn không có khuôn mặt nhận diện được: nó sẽ di chuyển cả khối',
+  privacy: 'Khuôn mặt của bạn không rời khỏi điện thoại',
+  permissionNeeded: 'Để quay với avatar, chúng tôi cần camera và micrô.',
+  allow: 'Cho phép',
+  errPermCamera: 'Cần có camera để quay. Hãy cho phép trong phần cài đặt của điện thoại.',
+  errPermMic: 'Micrô đang tắt nên video sẽ không có âm thanh.',
+  errCameraBusy: 'Một ứng dụng khác đang dùng camera.',
+  errDetector: 'Điện thoại này không theo dõi được khuôn mặt của bạn. Hãy quay không bộ lọc.',
+  errAvatar: 'Chúng tôi không dùng được avatar này. Video sẽ được quay không bộ lọc.',
+  errRecording: 'Quay không thành công. Hãy thử lại.',
+  errBusy: 'Đang quay rồi.',
+  errUnsupported: 'Điện thoại này không quay được với avatar.',
+  errGeneric: 'Camera gặp sự cố. Hãy thử lại.',
+  testTitle: 'Thử avatar trực tiếp',
+  testOpen: 'Mở camera với avatar',
+  testPickPhoto: 'Chọn ảnh từ thư viện',
+  testPreparing: 'Đang chuẩn bị avatar của bạn…',
+  testNoAvatar: 'Hồ sơ của bạn chưa có ảnh avatar',
+  testUnavailable: 'Thiết bị này không có avatar trực tiếp',
+  testResult: 'Video: {{segundos}} giây',
+  normalCamera: 'Dùng camera thường',
+  saveToGallery: 'Lưu vào thư viện',
+  saved: 'Đã lưu vào thư viện',
+  saveFailed: 'Không lưu được video',
+  share: 'Chia sẻ',
+  noPhotoTitle: 'Thêm ảnh cho Hồ sơ Weë của bạn',
+  noPhotoBody: 'Để quay với avatar, bạn cần có ảnh trong Hồ sơ Weë. Hãy thêm ảnh rồi quay lại; bây giờ camera thường sẽ mở.',
+  withAvatar: 'Có avatar',
+};

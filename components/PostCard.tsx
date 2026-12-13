@@ -34,6 +34,8 @@ import * as Sharing from 'expo-sharing';
 import { compartirFueraDeWee } from '../utils/compartirFuera';
 import { confirmAction, notify } from '../utils/notify';
 import { useIdioma } from '../contexts/IdiomaContext';
+import { useEtiquetaAvatar } from '../hooks/useEtiquetaAvatar';
+import { mostrarEtiquetaAvatar, paisEfectivo } from '../utils/etiquetaAvatar';
 import ShareablePostCard from './ShareablePostCard';
 import { miniaturaDeImagen, imagenDeFeed } from '../services/mediaUrl';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
@@ -201,6 +203,7 @@ const PostCard: React.FC<PostCardProps> = ({
   const { estaBloqueado, bloquear } = useBloqueados();
   /* «No quiero ver esto» (2026-11-28): la lista privada de publicaciones que la cuenta no quiere ver. No es denunciar. */
   const { estaOculta, ocultaAhora, ocultar, mostrar } = useOcultas();
+  const paisesEtiquetaAvatar = useEtiquetaAvatar();
   const navigation = useNavigation<PostCardNavigationProp>();
   const isFocused = useIsFocused();
 
@@ -1617,6 +1620,11 @@ const PostCard: React.FC<PostCardProps> = ({
                   </Text>
                 </View>
               ))}
+            </View>
+          )}
+          {mostrarEtiquetaAvatar({ conAvatar: displayPost.conAvatar, paisEspectador: paisEfectivo((realProfile ?? activeProfile)?.country), paises: paisesEtiquetaAvatar }) && (
+            <View style={{ alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, backgroundColor: theme.colors.accent + '15' }}>
+              <Text style={{ fontSize: 11, color: theme.colors.accent }}>{t('avatarLive.withAvatar')}</Text>
             </View>
           )}
         </TouchableOpacity>

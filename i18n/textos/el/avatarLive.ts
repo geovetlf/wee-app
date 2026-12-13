@@ -1,0 +1,47 @@
+/*
+ * el — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Άβαταρ',
+  modeFace: 'Μόνο πρόσωπο',
+  modeOff: 'Χωρίς φίλτρο',
+  modesLabel: 'Εφέ κάμερας',
+  recordStart: 'Εγγραφή',
+  recordStop: 'Διακοπή',
+  flipCamera: 'Αλλαγή κάμερας',
+  close: 'Κλείσιμο κάμερας',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Κοίτα την κάμερα με κλειστό στόμα',
+  hintNoFace: 'Δεν σε βλέπουμε',
+  simpleAvatarNote: 'Το άβαταρ σου δεν έχει αναγνωρίσιμο πρόσωπο: κινείται ολόκληρο',
+  privacy: 'Το πρόσωπό σου δεν φεύγει από το κινητό',
+  permissionNeeded: 'Για να γράψεις με το άβαταρ σου χρειαζόμαστε την κάμερα και το μικρόφωνο.',
+  allow: 'Να επιτρέπεται',
+  errPermCamera: 'Για την εγγραφή χρειάζεται η κάμερα. Επίτρεψέ την στις ρυθμίσεις του κινητού.',
+  errPermMic: 'Το μικρόφωνο είναι απενεργοποιημένο, οπότε το βίντεο δεν θα έχει ήχο.',
+  errCameraBusy: 'Μια άλλη εφαρμογή χρησιμοποιεί την κάμερα.',
+  errDetector: 'Αυτό το κινητό δεν μπορεί να ακολουθήσει το πρόσωπό σου. Γράψε χωρίς φίλτρο.',
+  errAvatar: 'Δεν μπορέσαμε να χρησιμοποιήσουμε αυτό το άβαταρ. Η εγγραφή γίνεται χωρίς φίλτρο.',
+  errRecording: 'Η εγγραφή απέτυχε. Δοκίμασε ξανά.',
+  errBusy: 'Η εγγραφή είναι ήδη σε εξέλιξη.',
+  errUnsupported: 'Αυτό το κινητό δεν μπορεί να γράψει με άβαταρ.',
+  errGeneric: 'Κάτι πήγε στραβά με την κάμερα. Δοκίμασε ξανά.',
+  testTitle: 'Δοκιμή ζωντανού άβαταρ',
+  testOpen: 'Άνοιγμα κάμερας με άβαταρ',
+  testPickPhoto: 'Επιλογή φωτογραφίας από τη συλλογή',
+  testPreparing: 'Ετοιμάζουμε το άβαταρ σου…',
+  testNoAvatar: 'Το προφίλ σου δεν έχει εικόνα άβαταρ',
+  testUnavailable: 'Αυτή η συσκευή δεν υποστηρίζει ζωντανό άβαταρ',
+  testResult: 'Βίντεο: {{segundos}} δευτ.',
+  normalCamera: 'Χρήση της κανονικής κάμερας',
+  saveToGallery: 'Αποθήκευση στη συλλογή',
+  saved: 'Αποθηκεύτηκε στη συλλογή',
+  saveFailed: 'Δεν ήταν δυνατή η αποθήκευση του βίντεο',
+  share: 'Κοινοποίηση',
+  noPhotoTitle: 'Βάλε τη φωτογραφία του Προφίλ Weë σου',
+  noPhotoBody: 'Για να γράψεις με το άβαταρ σου χρειάζεσαι μια φωτογραφία στο Προφίλ Weë. Πρόσθεσέ τη και γύρνα πίσω· τώρα θα ανοίξει η κανονική κάμερα.',
+  withAvatar: 'Με άβαταρ',
+};

@@ -1,0 +1,47 @@
+/*
+ * he — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'אווטאר',
+  modeFace: 'פנים בלבד',
+  modeOff: 'בלי פילטר',
+  modesLabel: 'אפקט מצלמה',
+  recordStart: 'הקלטה',
+  recordStop: 'עצירה',
+  flipCamera: 'החלפת מצלמה',
+  close: 'סגירת המצלמה',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'כדאי להסתכל למצלמה עם פה סגור',
+  hintNoFace: 'אנחנו לא רואים אותך',
+  simpleAvatarNote: 'לאווטאר אין פנים מזוהות: הוא זז כולו',
+  privacy: 'הפנים שלך לא יוצאות מהטלפון',
+  permissionNeeded: 'כדי להקליט עם האווטאר צריך גישה למצלמה ולמיקרופון.',
+  allow: 'לאפשר',
+  errPermCamera: 'צריך את המצלמה כדי להקליט. אפשר לאשר אותה בהגדרות הטלפון.',
+  errPermMic: 'המיקרופון כבוי, ולכן לסרטון לא יהיה קול.',
+  errCameraBusy: 'אפליקציה אחרת משתמשת במצלמה.',
+  errDetector: 'הטלפון הזה לא יכול לעקוב אחרי הפנים. אפשר להקליט בלי פילטר.',
+  errAvatar: 'לא הצלחנו להשתמש באווטאר הזה. ההקלטה תהיה בלי פילטר.',
+  errRecording: 'ההקלטה נכשלה. כדאי לנסות שוב.',
+  errBusy: 'כבר מתבצעת הקלטה.',
+  errUnsupported: 'הטלפון הזה לא יכול להקליט עם אווטאר.',
+  errGeneric: 'משהו השתבש במצלמה. כדאי לנסות שוב.',
+  testTitle: 'בדיקת האווטאר החי',
+  testOpen: 'פתיחת המצלמה עם אווטאר',
+  testPickPhoto: 'בחירת תמונה מהגלריה',
+  testPreparing: 'האווטאר בהכנה…',
+  testNoAvatar: 'בפרופיל אין תמונת אווטאר',
+  testUnavailable: 'המכשיר הזה לא תומך באווטאר חי',
+  testResult: 'סרטון: {{segundos}} שנ׳',
+  normalCamera: 'שימוש במצלמה הרגילה',
+  saveToGallery: 'שמירה בגלריה',
+  saved: 'נשמר בגלריה',
+  saveFailed: 'לא ניתן היה לשמור את הסרטון',
+  share: 'שיתוף',
+  noPhotoTitle: 'צריך להוסיף תמונה לפרופיל Weë',
+  noPhotoBody: 'כדי להקליט עם האווטאר צריך תמונה בפרופיל Weë. אפשר להוסיף אותה ולחזור; בינתיים תיפתח המצלמה הרגילה.',
+  withAvatar: 'עם אווטאר',
+};

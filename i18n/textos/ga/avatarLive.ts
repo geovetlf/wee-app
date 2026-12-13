@@ -1,0 +1,47 @@
+/*
+ * ga — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Abhatár',
+  modeFace: 'Aghaidh amháin',
+  modeOff: 'Gan scagaire',
+  modesLabel: 'Maisíocht an cheamara',
+  recordStart: 'Taifead',
+  recordStop: 'Stop',
+  flipCamera: 'Iompaigh an ceamara',
+  close: 'Dún an ceamara',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Féach ar an gceamara agus do bhéal dúnta',
+  hintNoFace: 'Ní fheicimid thú',
+  simpleAvatarNote: 'Níl aghaidh inaitheanta ag d’abhatár: bogann sé ina iomláine',
+  privacy: 'Ní fhágann d’aghaidh do ghuthán',
+  permissionNeeded: 'Chun taifeadadh le d’abhatár, teastaíonn an ceamara agus an micreafón uainn.',
+  allow: 'Ceadaigh',
+  errPermCamera: 'Teastaíonn an ceamara chun taifeadadh. Ceadaigh é i socruithe do ghutháin.',
+  errPermMic: 'Tá an micreafón múchta, mar sin ní bheidh fuaim san fhíseán.',
+  errCameraBusy: 'Tá aip eile ag úsáid an cheamara.',
+  errDetector: 'Ní féidir leis an nguthán seo d’aghaidh a leanúint. Taifead gan scagaire.',
+  errAvatar: 'Níorbh fhéidir an t-abhatár seo a úsáid. Taifeadfar gan scagaire.',
+  errRecording: 'Theip ar an taifeadadh. Bain triail eile as.',
+  errBusy: 'Tá taifeadadh ar siúl cheana.',
+  errUnsupported: 'Ní féidir leis an nguthán seo taifeadadh le habhatár.',
+  errGeneric: 'Chuaigh rud éigin amú leis an gceamara. Bain triail eile as.',
+  testTitle: 'Tástáil an abhatáir bheo',
+  testOpen: 'Oscail an ceamara le habhatár',
+  testPickPhoto: 'Roghnaigh grianghraf ón ngailearaí',
+  testPreparing: 'D’abhatár á ullmhú…',
+  testNoAvatar: 'Níl íomhá abhatáir i do phróifíl',
+  testUnavailable: 'Níl an t-abhatár beo ar an ngléas seo',
+  testResult: 'Físeán: {{segundos}} s',
+  normalCamera: 'Úsáid an gnáthcheamara',
+  saveToGallery: 'Sábháil sa ghailearaí',
+  saved: 'Sábháilte sa ghailearaí',
+  saveFailed: 'Níorbh fhéidir an físeán a shábháil',
+  share: 'Comhroinn',
+  noPhotoTitle: 'Cuir grianghraf le do Phróifíl Weë',
+  noPhotoBody: 'Chun taifeadadh le d’abhatár, teastaíonn grianghraf i do Phróifíl Weë. Cuir ceann leis agus fill ar ais; osclófar an gnáthcheamara anois.',
+  withAvatar: 'Le habhatár',
+};

@@ -1,7 +1,16 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Share } from 'react-native';
 import { localeDeEmergencia } from '../i18n/emergencia';
 import { MARCA } from '../constants/marca';
+import { PRUEBA_AVATAR } from '../constants/pruebaAvatar';
+
+/*
+ * En desarrollo y en los APK de PRUEBA (constants/pruebaAvatar.ts) la pantalla enseña el error con su pila, en texto
+ * seleccionable, y un botón para mandarlo (Compartir abre WhatsApp, correo… o «Copiar» del sistema). En la app
+ * publicada no: ahí solo salen las tres frases. El detalle es técnico (nombres de archivo y funciones, en inglés)
+ * y no se traduce; no lleva datos de la persona.
+ */
+const VER_DETALLE = __DEV__ || PRUEBA_AVATAR;
 
 /*
  * LAS TRES FRASES DE LA PANTALLA DE ERROR, ESCRITAS AQUÍ A PROPÓSITO.
@@ -76,6 +85,7 @@ const textosDeEmergencia = () => {
 interface ErrorBoundaryState {
   hasError: boolean;
   error?: Error;
+  pilaDeComponentes?: string;
 }
 
 interface ErrorBoundaryProps {
@@ -95,6 +105,14 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('Error inesperado en Weë:', error, errorInfo);
+    if (VER_DETALLE) this.setState({ pilaDeComponentes: errorInfo.componentStack ?? undefined });
+  }
+
+  private detalle(): string {
+    const e = this.state.error;
+    if (!e) return '';
+    return [String(e), e.stack ?? '', this.state.pilaDeComponentes ? 'Componentes:' + this.state.pilaDeComponentes : '']
+      .filter(Boolean).join(String.fromCharCode(10, 10));
   }
 
   render() {
@@ -105,7 +123,20 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
           <Text style={styles.emoji}>😵‍💫</Text>
           <Text style={styles.title}>{textos.titulo}</Text>
           <Text style={styles.message}>{textos.mensaje}</Text>
-          {__DEV__ && this.state.error && <Text style={styles.errorDetails}>{this.state.error.toString()}</Text>}
+          {VER_DETALLE && this.state.error ? (
+            <>
+              <ScrollView style={styles.cajaDetalle} contentContainerStyle={styles.cajaDetalleContenido}>
+                <Text style={styles.errorDetails} selectable>{this.detalle()}</Text>
+              </ScrollView>
+              <TouchableOpacity
+                style={styles.botonSecundario}
+                onPress={() => { Share.share({ message: this.detalle() }).catch(() => {}); }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.buttonText}>{'Copiar / enviar error'}</Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
           <TouchableOpacity style={styles.button} onPress={() => this.setState({ hasError: false, error: undefined })} accessibilityLabel={textos.boton}>
             <Text style={styles.buttonText}>{textos.boton}</Text>
           </TouchableOpacity>
@@ -145,12 +176,29 @@ const styles = StyleSheet.create({
     maxWidth: 420,
   },
   errorDetails: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#B91C1C',
-    marginBottom: 20,
-    textAlign: 'center',
+    textAlign: 'left',
     fontFamily: 'monospace',
-    maxWidth: 480,
+  },
+  cajaDetalle: {
+    maxHeight: 280,
+    alignSelf: 'stretch',
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    borderRadius: 8,
+  },
+  cajaDetalleContenido: {
+    padding: 8,
+  },
+  botonSecundario: {
+    borderWidth: 1,
+    borderColor: '#F5B731',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 999,
+    marginBottom: 12,
   },
   button: {
     backgroundColor: MARCA.primario,

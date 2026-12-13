@@ -1,0 +1,47 @@
+/*
+ * km — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'អវតារ',
+  modeFace: 'តែមុខ',
+  modeOff: 'គ្មានតម្រង',
+  modesLabel: 'បែបផែនកាមេរ៉ា',
+  recordStart: 'ថត',
+  recordStop: 'ឈប់',
+  flipCamera: 'ប្ដូរកាមេរ៉ា',
+  close: 'បិទកាមេរ៉ា',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'សូមមើលកាមេរ៉ាដោយបិទមាត់',
+  hintNoFace: 'យើងមើលមិនឃើញអ្នកទេ',
+  simpleAvatarNote: 'អវតាររបស់អ្នកគ្មានមុខដែលអាចស្គាល់បាន៖ វានឹងផ្លាស់ទីទាំងមូល',
+  privacy: 'មុខរបស់អ្នកមិនចេញពីទូរសព្ទរបស់អ្នកទេ',
+  permissionNeeded: 'ដើម្បីថតជាមួយអវតាររបស់អ្នក យើងត្រូវការកាមេរ៉ា និងមីក្រូហ្វូន។',
+  allow: 'អនុញ្ញាត',
+  errPermCamera: 'ត្រូវការកាមេរ៉ាដើម្បីថត។ សូមអនុញ្ញាតវានៅក្នុងការកំណត់ទូរសព្ទ។',
+  errPermMic: 'មីក្រូហ្វូនត្រូវបានបិទ ដូច្នេះវីដេអូនឹងគ្មានសំឡេង។',
+  errCameraBusy: 'កម្មវិធីផ្សេងកំពុងប្រើកាមេរ៉ា។',
+  errDetector: 'ទូរសព្ទនេះមិនអាចតាមដានមុខរបស់អ្នកបានទេ។ សូមថតដោយគ្មានតម្រង។',
+  errAvatar: 'យើងមិនអាចប្រើអវតារនេះបានទេ។ នឹងថតដោយគ្មានតម្រង។',
+  errRecording: 'ការថតបានបរាជ័យ។ សូមព្យាយាមម្ដងទៀត។',
+  errBusy: 'កំពុងថតរួចហើយ។',
+  errUnsupported: 'ទូរសព្ទនេះមិនអាចថតជាមួយអវតារបានទេ។',
+  errGeneric: 'មានបញ្ហាជាមួយកាមេរ៉ា។ សូមព្យាយាមម្ដងទៀត។',
+  testTitle: 'ការសាកល្បងអវតារផ្ទាល់',
+  testOpen: 'បើកកាមេរ៉ាជាមួយអវតារ',
+  testPickPhoto: 'ជ្រើសរើសរូបថតពីវិចិត្រសាល',
+  testPreparing: 'កំពុងរៀបចំអវតាររបស់អ្នក…',
+  testNoAvatar: 'ប្រវត្តិរូបរបស់អ្នកគ្មានរូបភាពអវតារ',
+  testUnavailable: 'ឧបករណ៍នេះគ្មានអវតារផ្ទាល់ទេ',
+  testResult: 'វីដេអូ៖ {{segundos}} វិ',
+  normalCamera: 'ប្រើកាមេរ៉ាធម្មតា',
+  saveToGallery: 'រក្សាទុកក្នុងវិចិត្រសាល',
+  saved: 'បានរក្សាទុកក្នុងវិចិត្រសាល',
+  saveFailed: 'មិនអាចរក្សាទុកវីដេអូបានទេ',
+  share: 'ចែករំលែក',
+  noPhotoTitle: 'ដាក់រូបថតប្រវត្តិរូប Weë របស់អ្នក',
+  noPhotoBody: 'ដើម្បីថតជាមួយអវតាររបស់អ្នក អ្នកត្រូវការរូបថតនៅក្នុងប្រវត្តិរូប Weë របស់អ្នក។ សូមបន្ថែមវា រួចត្រឡប់មកវិញ។ ឥឡូវនេះកាមេរ៉ាធម្មតានឹងបើក។',
+  withAvatar: 'ជាមួយអវតារ',
+};

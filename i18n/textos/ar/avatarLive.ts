@@ -1,0 +1,47 @@
+/*
+ * ar — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'أفاتار',
+  modeFace: 'الوجه فقط',
+  modeOff: 'بدون فلتر',
+  modesLabel: 'تأثير الكاميرا',
+  recordStart: 'تسجيل',
+  recordStop: 'إيقاف',
+  flipCamera: 'تبديل الكاميرا',
+  close: 'إغلاق الكاميرا',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'انظر إلى الكاميرا وفمك مغلق',
+  hintNoFace: 'لا نستطيع رؤيتك',
+  simpleAvatarNote: 'لا يملك الأفاتار وجهًا واضحًا: سيتحرك كله معًا',
+  privacy: 'وجهك لا يغادر هاتفك',
+  permissionNeeded: 'لنسجّل بالأفاتار نحتاج إلى الكاميرا والميكروفون.',
+  allow: 'السماح',
+  errPermCamera: 'التسجيل يحتاج إلى الكاميرا. اسمح بها من إعدادات الهاتف.',
+  errPermMic: 'الميكروفون معطّل، لذلك لن يكون للفيديو صوت.',
+  errCameraBusy: 'تطبيق آخر يستخدم الكاميرا.',
+  errDetector: 'هذا الهاتف لا يستطيع تتبّع وجهك. سجّل بدون فلتر.',
+  errAvatar: 'تعذّر استخدام هذا الأفاتار. سيتم التسجيل بدون فلتر.',
+  errRecording: 'فشل التسجيل. حاول مرة أخرى.',
+  errBusy: 'التسجيل جارٍ بالفعل.',
+  errUnsupported: 'هذا الهاتف لا يستطيع التسجيل بالأفاتار.',
+  errGeneric: 'حدث خطأ في الكاميرا. حاول مرة أخرى.',
+  testTitle: 'تجربة الأفاتار المباشر',
+  testOpen: 'فتح الكاميرا بالأفاتار',
+  testPickPhoto: 'اختيار صورة من المعرض',
+  testPreparing: 'جارٍ تجهيز الأفاتار…',
+  testNoAvatar: 'ليس في ملفك صورة أفاتار',
+  testUnavailable: 'هذا الجهاز لا يدعم الأفاتار المباشر',
+  testResult: 'الفيديو: {{segundos}} ث',
+  normalCamera: 'استخدام الكاميرا العادية',
+  saveToGallery: 'حفظ في المعرض',
+  saved: 'تم الحفظ في المعرض',
+  saveFailed: 'تعذّر حفظ الفيديو',
+  share: 'مشاركة',
+  noPhotoTitle: 'أضف صورة ملف Weë',
+  noPhotoBody: 'لتسجّل بالأفاتار تحتاج إلى صورة في ملف Weë. أضفها وعُد؛ الآن ستُفتح الكاميرا العادية.',
+  withAvatar: 'بالأفاتار',
+};
