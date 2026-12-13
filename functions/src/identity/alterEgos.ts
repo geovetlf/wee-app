@@ -221,7 +221,13 @@ const puertos = (): PuertosDeAlterEgos => {
 
 /* ── Las callables ───────────────────────────────────────────────────────── */
 
-const OPTS = { region: 'us-central1' as const, timeoutSeconds: 540, memory: '512MiB' as const };
+/*
+ * `invoker: 'public'` explícito: firebase-tools solo pone el invocador público a una callable al CREARLA; en
+ * una actualización no toca la política IAM (run 49112373169, crearAlterEgo se quedó en 403). Escrito aquí, lo
+ * aplica en cada despliegue. La puerta de verdad es la sesión (exigirCuentaWeeValida); la cerca de
+ * ops/despliegue/invocadores.json vigila que ninguna privada quede abierta.
+ */
+const OPTS = { region: 'us-central1' as const, timeoutSeconds: 540, memory: '512MiB' as const, invoker: 'public' as const };
 
 const CODIGO: Record<MotivoDePuerta, 'unauthenticated' | 'invalid-argument' | 'failed-precondition' | 'not-found' | 'resource-exhausted' | 'already-exists'> = {
   sinSesion: 'unauthenticated',

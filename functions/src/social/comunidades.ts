@@ -29,7 +29,9 @@ import { createHash } from 'node:crypto';
 import { cuentaDelPerfilLeido } from '../identity/compatibilidad';
 import { decidirIdentidad, esIdentidadDePersona, tipoDeIdentidad, PerfilDeIdentidad, TipoDeIdentidad } from './econtact';
 
-const OPTS = { region: 'us-central1' as const, timeoutSeconds: 30 };
+/* `invoker: 'public'` explícito: firebase-tools solo lo pone al CREAR una callable, no al actualizarla (run 49112373169).
+   La puerta de verdad es la sesión (laCuentaDe); la cerca de ops/despliegue/invocadores.json vigila las privadas. */
+const OPTS = { region: 'us-central1' as const, timeoutSeconds: 30, invoker: 'public' as const };
 
 export const COMUNIDADES = 'communities';
 export const SLUGS = 'communitySlugs';
