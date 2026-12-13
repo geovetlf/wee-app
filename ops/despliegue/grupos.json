@@ -75,6 +75,61 @@
         "3. Anotarla en ops/produccion.json (funciones, con commit, tag y revisión), pasarla a un grupo de las vivas y quitar esta entrada.",
         "4. Lo que falta para usar el Perfil Weë nuevo (ent_…) de punta a punta —guardar su foto en users/{ent_…}, publicar y escribir como él— son las reglas de Firestore de main (esMia con accounts.identidadesWee): un despliegue de firestore:rules aparte, con su propia autorización del dueño."
       ]
+    },
+    {
+      "id": "c1-comunidades-a",
+      "fase": "comunidades-identidad",
+      "paso": 1,
+      "funciones": [
+        "createCommunity",
+        "joinCommunity",
+        "leaveCommunity",
+        "listMyCommunities",
+        "updateCommunity",
+        "claimLegacyCommunity"
+      ],
+      "porque": "Comunidades por identidad (2026-11-05; functions/src/social/comunidades.ts, docs/COMUNIDADES-IDENTIDAD.md): las callables con las que la app nueva crea, se une, sale, lista, edita y reclama comunidades con la cara activa. Sin IA, sin Credits y sin secretos. Son NUEVAS: este es su PRIMER DESPLIEGUE, autorizado por el dueño el 2026-12-13 (opción C: se deja atrás la web antigua de wee-app.web.app y se despliega la versión nueva de main). Van ANTES de firestore:rules de main, que cierran las comunidades al cliente. Al dejar atrás la web antigua no hacen falta las reglas de transición de §9. La otra mitad va en c1-comunidades-b (tope de 6 por despliegue). Desplegadas, pasan a ops/produccion.json y a un grupo de las vivas, y salen de aquí.",
+      "secuencia": [
+        "1. Desplegar este grupo solo (despliegue.yml, objetivo exacto de sus seis funciones), con humo y observación.",
+        "2. Desplegar c1-comunidades-b (setCommunityRole, removeCommunityMember, transferCommunityOwnership).",
+        "3. Desplegar firestore:rules de main, que cierran crear, unirse y salir desde el cliente.",
+        "4. Anotarlas en ops/produccion.json, pasarlas a un grupo de las vivas y quitar estas entradas."
+      ]
+    },
+    {
+      "id": "c1-comunidades-b",
+      "fase": "comunidades-identidad",
+      "paso": 1,
+      "funciones": [
+        "setCommunityRole",
+        "removeCommunityMember",
+        "transferCommunityOwnership"
+      ],
+      "porque": "Comunidades por identidad (2026-11-05; functions/src/social/comunidades.ts): papeles, expulsión y traspaso de propiedad, decididos con el papel de la cara que actúa. Sin IA, sin Credits y sin secretos. NUEVAS: PRIMER DESPLIEGUE, autorizado por el dueño el 2026-12-13 (opción C: se deja atrás la web antigua de wee-app.web.app y se despliega la versión nueva de main). Va después de c1-comunidades-a y antes de firestore:rules de main.",
+      "secuencia": [
+        "1. Desplegado c1-comunidades-a.",
+        "2. Desplegar este grupo solo (despliegue.yml, objetivo exacto de sus tres funciones), con humo y observación.",
+        "3. Desplegar firestore:rules de main.",
+        "4. Anotarlas en ops/produccion.json, pasarlas a un grupo de las vivas y quitar estas entradas."
+      ]
+    },
+    {
+      "id": "c2-contadores",
+      "fase": "auditoria-correctiva-a2",
+      "paso": 1,
+      "funciones": [
+        "alCrearComentario",
+        "alBorrarComentario",
+        "alCrearPublicacion",
+        "alBorrarPublicacion",
+        "agregarVistas"
+      ],
+      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2 y M5; functions/src/social/contadores.ts): los disparadores de comments y posts (comentarios, reposts y la duración del vídeo con el FFmpeg de Weë) y la tarea programada que agrega postViewBatches en posts.views. Sin IA, sin Credits y sin secretos. NUEVAS: PRIMER DESPLIEGUE, autorizado por el dueño el 2026-12-13 (opción C: se deja atrás la web antigua de wee-app.web.app y se despliega la versión nueva de main). Van ANTES de firestore:rules de main, que cierran esos contadores al cliente; la app nueva ya no los escribe. estadisticasDeCredits NO va aquí: solo tiene sentido junto con el redespliegue de todas las Functions que escriben en el Credit Engine, y eso está fuera de esta autorización.",
+      "secuencia": [
+        "1. Desplegar este grupo solo (despliegue.yml, objetivo exacto de sus cinco funciones). Las de eventos y la programada no tienen humo HTTP: se miran en Cloud Run.",
+        "2. Desplegar firestore:rules de main (cierran views, likes, comments, shares y reposts al cliente y abren postViewBatches).",
+        "3. Anotarlas en ops/produccion.json, pasarlas a un grupo de las vivas y quitar esta entrada."
+      ]
     }
   ],
   "no_se_despliegan": [
@@ -107,68 +162,12 @@
       "porque": "«Crear mundo 3D» (Weë Studio → 3D World), misión mundo3d 2026-10-05: la TERCERA puerta del conductor. Está en el código de main y NO en producción: sería una función nueva y de producto, y se despliega solo con decisión del dueño. Desplegada no hace nada: la puerta aiSettings/runtime está CERRADA por defecto (sin la entrada world.generate en porCapacidad, con su lista de cuentas, todo mundo es «no disponible»), no monta la clave de ningún proveedor (sin ella fal no está configurado) y ningún modelo de mundo es elegible hoy (Hunyuan World, DISABLED y en revisión legal). Activarla son tres decisiones del dueño, en este orden: aprobación legal y activación de un modelo, montar su clave en esta función, y abrir la puerta para una cuenta de prueba. Detalle en docs/3D-EXPERIENCIA.md."
     },
     {
-      "funcion": "createCommunity",
-      "porque": "Comunidades por identidad (2026-11-05): crear una comunidad con la cara activa (Perfil Real o Perfil Weë), que queda como dueña; un solo miembro, lo público sin cuentas ni uids, idempotente por requestId. Sin IA ni Credits. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las otras ocho y en el orden de docs/COMUNIDADES-IDENTIDAD.md §9 (Functions → reglas de transición, aún por escribir → app → reglas finales); desplegar las reglas de este árbol antes rompería la app publicada."
-    },
-    {
-      "funcion": "joinCommunity",
-      "porque": "Comunidades por identidad (2026-11-05): unirse a una comunidad con la cara activa; cada cara es una membresía independiente y el contador cuenta perfiles. Sin IA ni Credits. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las otras ocho y en el orden de docs/COMUNIDADES-IDENTIDAD.md §9 (Functions → reglas de transición, aún por escribir → app → reglas finales); desplegar las reglas de este árbol antes rompería la app publicada."
-    },
-    {
-      "funcion": "leaveCommunity",
-      "porque": "Comunidades por identidad (2026-11-05): salir de una comunidad con la cara activa; la cara dueña tiene que transferirla antes. Sin IA ni Credits. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las otras ocho y en el orden de docs/COMUNIDADES-IDENTIDAD.md §9 (Functions → reglas de transición, aún por escribir → app → reglas finales); desplegar las reglas de este árbol antes rompería la app publicada."
-    },
-    {
-      "funcion": "setCommunityRole",
-      "porque": "Comunidades por identidad (2026-11-05): dar o quitar un papel (admin, moderator, member) dentro de una comunidad, decidido con el papel de la cara que actúa. Sin IA ni Credits. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las otras ocho y en el orden de docs/COMUNIDADES-IDENTIDAD.md §9 (Functions → reglas de transición, aún por escribir → app → reglas finales); desplegar las reglas de este árbol antes rompería la app publicada."
-    },
-    {
-      "funcion": "removeCommunityMember",
-      "porque": "Comunidades por identidad (2026-11-05): expulsar a un miembro, solo con un papel superior al suyo y desde la cara que tiene ese papel. Sin IA ni Credits. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las otras ocho y en el orden de docs/COMUNIDADES-IDENTIDAD.md §9 (Functions → reglas de transición, aún por escribir → app → reglas finales); desplegar las reglas de este árbol antes rompería la app publicada."
-    },
-    {
-      "funcion": "transferCommunityOwnership",
-      "porque": "Comunidades por identidad (2026-11-05): transferir la propiedad de una comunidad a otra identidad que ya es miembro. Sin IA ni Credits. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las otras ocho y en el orden de docs/COMUNIDADES-IDENTIDAD.md §9 (Functions → reglas de transición, aún por escribir → app → reglas finales); desplegar las reglas de este árbol antes rompería la app publicada."
-    },
-    {
-      "funcion": "updateCommunity",
-      "porque": "Comunidades por identidad (2026-11-05): editar los datos públicos de una comunidad (nombre, descripción, imagen) desde una cara con papel suficiente. Sin IA ni Credits. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las otras ocho y en el orden de docs/COMUNIDADES-IDENTIDAD.md §9 (Functions → reglas de transición, aún por escribir → app → reglas finales); desplegar las reglas de este árbol antes rompería la app publicada."
-    },
-    {
-      "funcion": "claimLegacyCommunity",
-      "porque": "Comunidades por identidad (2026-11-05): reclamar una comunidad heredada (anterior a la gobernanza por identidad) para una cara de la cuenta que la creó; acto explícito, nunca se inventa la dueña. Sin IA ni Credits. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las otras ocho y en el orden de docs/COMUNIDADES-IDENTIDAD.md §9 (Functions → reglas de transición, aún por escribir → app → reglas finales); desplegar las reglas de este árbol antes rompería la app publicada."
-    },
-    {
-      "funcion": "listMyCommunities",
-      "porque": "Comunidades por identidad (2026-11-05): listar las comunidades de la cara activa (solo esa cara), con lecturas directas y sin collection group. Sin IA ni Credits. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las otras ocho y en el orden de docs/COMUNIDADES-IDENTIDAD.md §9 (Functions → reglas de transición, aún por escribir → app → reglas finales); desplegar las reglas de este árbol antes rompería la app publicada."
-    },
-    {
       "funcion": "witeVerificacion",
       "porque": "WITE con BytePlus empresarial (2026-11-26): página HTTP a la que BytePlus devuelve a la persona tras su prueba de vida (CallbackURL); confirma la verificación con GetVisualValidateResult. Está en el código y NO en producción: es nueva, necesita las llaves AK/SK de BytePlus en Secret Manager y se despliega solo con decisión del dueño."
     },
     {
       "funcion": "motoresDeContenido",
       "porque": "Motores de contenido (2026-11-26): tarea programada que publica titulares con enlace a su fuente como cuentas oficiales de Weë. Está en el código y NO en producción: es nueva, su puerta contentEngine/global está cerrada, necesita las fuentes aprobadas por el dueño y se despliega solo con su decisión."
-    },
-    {
-      "funcion": "alCrearComentario",
-      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2; functions/src/social/contadores.ts): disparador de comments que suma el contador `comments` de la publicación, que la app ya no puede escribir. Sin IA ni Credits. Está en el código y NO en producción: se despliega con las reglas que cierran los contadores al cliente y la app que deja de escribirlos (orden en el informe de la auditoría), solo con decisión del dueño."
-    },
-    {
-      "funcion": "alBorrarComentario",
-      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2): disparador de comments que resta el contador `comments` (sin bajar de cero). Sin IA ni Credits. Está en el código y NO en producción: va con alCrearComentario, las reglas y la app, solo con decisión del dueño."
-    },
-    {
-      "funcion": "alCrearPublicacion",
-      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2 y M5): disparador de posts que suma `reposts` al original de un repost y mide con el FFmpeg de Weë la duración del vídeo publicado desde el Storage de Weë; si pasa de 30 s lo marca `videoFueraDeTope` y lo saca de Weëls. Sin IA ni Credits. Está en el código y NO en producción: va con las reglas y la app, solo con decisión del dueño."
-    },
-    {
-      "funcion": "alBorrarPublicacion",
-      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2): disparador de posts que resta `reposts` al original cuando se borra un repost (sin bajar de cero). Sin IA ni Credits. Está en el código y NO en producción: va con las reglas y la app, solo con decisión del dueño."
-    },
-    {
-      "funcion": "agregarVistas",
-      "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2): tarea programada cada minuto (ronda 2: antes cada 5), una instancia, que recorre `postViewBatches` por 16 particiones de id en paralelo, borra cada lote con precondición y solo entonces suma a `posts.views` (una vista por cuenta y publicación; idempotente); las vistas dejan de ser una escritura por vista sobre el post. Sin IA ni Credits. Está en el código y NO en producción: va con las reglas y la app, solo con decisión del dueño."
     },
     {
       "funcion": "estadisticasDeCredits",
