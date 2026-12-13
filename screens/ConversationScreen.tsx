@@ -31,7 +31,7 @@ import { messagesService, Message, Conversation, ParticipantData, claveDeAvisoGu
 /* Todo al Storage de Weë, a la carpeta privada de la conversación (decisión del dueño, 2026-11-26: sin Cloudinary). */
 import { uploadMessageAudio, uploadMessageImageFromUri, uploadViewOncePhoto } from '../services/storageService';
 import { notify } from '../utils/notify';
-import { cloudinaryThumb } from '../services/cloudinaryService';
+import { miniaturaDeImagen } from '../services/mediaUrl';
 import AvatarDisplay from '../components/avatars/AvatarDisplay';
 import ChatCamera from '../components/ChatCamera';
 import AudioBubble from '../components/AudioBubble';
@@ -516,7 +516,7 @@ const ConversationScreen = () => {
             <View>
               <TouchableOpacity activeOpacity={0.9} onPress={() => setViewOnceImage(item.imageUrl!)}>
                 <Image
-                  source={{ uri: cloudinaryThumb(item.imageUrl, 400) }}
+                  source={{ uri: miniaturaDeImagen(item.imageUrl, 400) }}
                   style={styles.imgStandalone}
                   contentFit="cover"
                   cachePolicy="memory-disk"

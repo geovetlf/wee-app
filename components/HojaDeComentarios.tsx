@@ -215,7 +215,7 @@ const HojaDeComentarios: React.FC<HojaDeComentariosProps> = ({ visible, post, on
               />
               {/*
                 Una sola puerta para adjuntar, y es la de imagen: es lo que Weë
-                sabe subir hoy (`uploadCommentImage`, a Cloudinary). Un clip de
+                sabe subir hoy (`uploadCommentImage`, al Storage de Weë). Un clip de
                 archivo genérico al lado prometería algo que no existe.
               */}
               <TouchableOpacity

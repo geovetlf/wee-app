@@ -7,7 +7,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useT } from '../../contexts/IdiomaContext';
 import { useDireccion } from '../../hooks/useDireccion';
 import { Post } from '../../services/firestoreService';
-import { cloudinaryVideoThumb } from '../../services/cloudinaryService';
+import { fotogramaDeVideo } from '../../services/mediaUrl';
 import { FONT_WEIGHT } from '../../constants/design';
 import { MARCA } from '../../constants/marca';
 
@@ -43,7 +43,7 @@ const FilaDeWeels: React.FC<Props> = ({ weels, onAbrir }) => {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carril} style={dir.contenedor}>
         {weels.slice(0, 8).map((post) => {
           const guardada = post.imageUrlsThumbnails?.[0] || post.imageUrls?.[0];
-          const propuesta = guardada || (post.videoUrl && post.videoUrl.includes('cloudinary.com') ? cloudinaryVideoThumb(post.videoUrl, 300) : null);
+          const propuesta = guardada || fotogramaDeVideo(post.videoUrl, 300) || null;
           const portada = propuesta && !rotas[post.id ?? ''] ? propuesta : null;
           return (
             <TouchableOpacity

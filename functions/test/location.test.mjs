@@ -446,14 +446,18 @@ console.log('\n── G · ninguna foto pública se lleva sus coordenadas ──
 // ════════════════════════════════════════════════════════════════════════════
 console.log('\n── H · una sola puerta, y está vigilada ──');
 {
-  const cloudinary = leer('services/cloudinaryService.ts');
+  /*
+   * Re-anclada 2026-12-13 (fix/subidas-sin-cloudinary): Cloudinary se retiró para siempre y sus dos puertas
+   * desaparecieron con él. La limpieza vive ahora en storageService, que prepara el archivo antes de la única puerta
+   * de subida (`subirMedio`, services/subidaDeMedios.ts).
+   */
   const almacen = leer('services/storageService.ts');
 
-  check('H) las dos subidas de imagen limpian antes de enviar', /resourceType === 'image' \? await blobSinMetadatos\(blob\) : blob/.test(cloudinary) && /const limpio = resourceType === 'image' \? await uriSinMetadatos\(uri\) : uri;/.test(cloudinary));
-  // Desde la Fase 11 (C10) esa segunda puerta pasa también por el límite de tamaño y tipo.
-  check('H) y la de blobs en memoria también', /const limpio = await blobSinMetadatos\(comprobarBlob\(blob, 'image'\)\);/.test(cloudinary) && /readAsDataURL\(limpio\)/.test(cloudinary));
-  check('H) el original ya no se envía nunca', !/formData\.append\('file', blob,/.test(cloudinary) && !/readAsDataURL\(blob\)/.test(cloudinary));
-  check('H) el video no se toca', /resourceType === 'image' \?/.test(cloudinary) && /uploadVideoToCloudinary/.test(cloudinary));
+  check('H) las dos subidas de imagen limpian antes de enviar', /const limpia = await uriSinMetadatos\(imageUri, lado\);/.test(almacen) && /const limpio = await blobSinMetadatos\(blob, lado\);/.test(almacen));
+  // Desde la Fase 11 (C10) la de blobs en memoria pasa también por el límite de tamaño y tipo.
+  check('H) y la de blobs en memoria también', /comprobar\(limpio, MAXIMO_DE_IMAGEN\);\s*const tipo = tipoDeImagen\(limpio\);/.test(almacen));
+  check('H) el original ya no se envía nunca', /subir\(destino, cara, limpio,/.test(almacen) && !/subir\(destino, cara, original,/.test(almacen));
+  check('H) el video no se toca', /export const uploadPostVideoFromUri[\s\S]*?comprobar\(blob, MAXIMO_DE_VIDEO\);/.test(almacen) && !/SinMetadatos\(video/.test(almacen));
   check('H) todo lo público pasa por ahí: perfil, portada, publicación, comunidad, mensaje y comentario', ['uploadProfileImageFromUri', 'uploadBannerImageFromUri', 'uploadPostImage', 'uploadPostImageFromUri', 'uploadCommunityImage', 'uploadMessageImageFromUri', 'uploadCommentImage'].every((f) => almacen.includes(f)) && !/fetch\(`\$\{BASE_URL\}/.test(almacen));
 
   // Weë Creator no se toca: sus fotos son privadas y suyas.

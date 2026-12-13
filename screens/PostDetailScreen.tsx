@@ -25,7 +25,7 @@ import IconoMeGusta from '../components/IconoMeGusta';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { cloudinaryFeed, cloudinaryThumb } from '../services/cloudinaryService';
+import { imagenDeFeed } from '../services/mediaUrl';
 import { useTheme } from '../contexts/ThemeContext';
 import { useIdioma, useT } from '../contexts/IdiomaContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -306,7 +306,7 @@ const PostDetailContent: React.FC = () => {
           ) : (
           <Image
             onError={() => marcarRoto(post.imageUrls![0])}
-            source={{ uri: cloudinaryFeed(post.imageUrls[0]) }}
+            source={{ uri: imagenDeFeed(post.imageUrls[0]) }}
             placeholder={post.imageUrlsThumbnails?.[0] ? { uri: post.imageUrlsThumbnails[0] } : undefined}
             placeholderContentFit="cover"
             style={[
@@ -352,7 +352,7 @@ const PostDetailContent: React.FC = () => {
               ) : (
               <Image
                 onError={() => marcarRoto(imageUrl)}
-                source={{ uri: cloudinaryFeed(imageUrl) }}
+                source={{ uri: imagenDeFeed(imageUrl) }}
                 placeholder={post.imageUrlsThumbnails?.[index] ? { uri: post.imageUrlsThumbnails[index] } : undefined}
                 placeholderContentFit="cover"
                 style={[

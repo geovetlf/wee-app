@@ -6945,7 +6945,6 @@
       "titulos": [
         "063469da39",
         "074c032ea3",
-        "0abac725af",
         "0b7bff1947",
         "0cf6773233",
         "0ebfe70801",
@@ -6989,6 +6988,7 @@
         "8b8184813a",
         "930a1f6540",
         "93322a90bb",
+        "938a8ae603",
         "958d9490f0",
         "9602108f7f",
         "98032995ed",
@@ -7033,6 +7033,7 @@
         "3714b6617e28",
         "373ce2cf9eef",
         "38acb8d4d1e4",
+        "39a94bb47fea",
         "3ee9a32d1832",
         "42939c9ea742",
         "433665085b62",
@@ -7043,7 +7044,6 @@
         "5d4e5a27f315",
         "5e9edc75f2c7",
         "65f211c64e42",
-        "667ce73802b9",
         "694bd61723c7",
         "6fd730810e2b",
         "710c08c12d1f",
@@ -7053,20 +7053,18 @@
         "7d24e35fd867",
         "7e42e31d9b77",
         "8014934691bc",
-        "81ec442d0933",
         "899f63c13f8e",
         "8a7f7f3c3750",
         "908d197eee93",
         "9674ccabe324",
-        "96a30bdbbe40",
         "9c426c321367",
         "9e46a418150c",
         "a11aa9b6018a",
+        "a425e91e2890",
         "a6c920bc42f3",
         "a8da3b368a82",
         "abe8dbffd8bf",
         "b0f734059b82",
-        "b1d833c109e3",
         "b3289ec8e126",
         "b34edd284464",
         "b9327bf2ec35",
@@ -7075,9 +7073,11 @@
         "c61d69ad4c7d",
         "c86371a77667",
         "cb00f3497459",
+        "cbf321631730",
         "cda998d209f5",
         "ce430269fb8b",
         "d0a889dfe223",
+        "d27b2503a8ec",
         "dc47255ebb50",
         "e24ce152a9fd",
         "e359a1f9e94e",
@@ -7684,7 +7684,20 @@
       ]
     },
     {
-      "motivo": "Cierre de users (C1, 2026-12-12, cierre/users-privado): moderation 111 pasa de 46 a 47 índices por el índice nuevo publicProfiles profileType+createdAt que usa Sugerencias para ti al dejar de listar users; sin quitar comprobaciones",
+      "motivo": "Dueño (vinculante): Cloudinary retirado para siempre; las comprobaciones de security sobre services/cloudinaryService.ts se mudan a services/storageService.ts y storage.rules (fix/subidas-sin-cloudinary, 2026-12-13)",
+      "quitado": [
+        "security: 1 comprobación(es) con título guardado ya no están (borradas o con otro título): 0abac725af",
+        "security: 3 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 667ce73802b9, 96a30bdbbe40, b1d833c109e3"
+      ]
+    },
+    {
+      "motivo": "Dueño (vinculante): Cloudinary retirado para siempre; weetalk-view-once 19 lee la puerta de subida (subidaDeMedios) y security admite EXPO_PUBLIC_MEDIA_PROVIDER, nombre de proveedor del Media Cloud (fix/subidas-sin-cloudinary, 2026-12-13)",
+      "quitado": [
+        "security: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 81ec442d0933"
+      ]
+    },
+    {
+      "motivo": "Cierre de users (C1, 2026-12-12, cierre/users-privado), re-registro tras fusionar main: moderation 111 pasa de 46 a 47 índices por el índice publicProfiles profileType+createdAt de Sugerencias para ti; sin quitar comprobaciones",
       "quitado": [
         "moderation: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): bd91f1460f4d"
       ]

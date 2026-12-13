@@ -60,6 +60,21 @@
         "6. Comprobar las tres condiciones por código: ops/despliegue/cierre-users.mjs (motivosContraElCierreDeUsers), que ops/permitido.mjs aplica en despliegue.yml y el Guardian con las reglas del candidato.",
         "7. Solo entonces publicar el cierre: firestore.rules ya lleva ops/despliegue/reglas/users-cierre.fase2.rules en su bloque <lectura-de-users> (cierre/users-privado, 2026-12-12); se despliega como firestore:rules. Vuelta atrás: users-lectura.fase1.rules compuesto con componerFase1."
       ]
+    },
+    {
+      "id": "f4-1-crear-alter-ego",
+      "fase": "alter-egos-f4",
+      "paso": 1,
+      "funciones": [
+        "crearAlterEgo"
+      ],
+      "porque": "Alter egos (F4, 2026-11-23; identity/alterEgos.ts): crear el Perfil Weë de la cuenta por el núcleo de identidad (core/account-identity.ts), en una transacción e idempotente por clave; es como la app nueva crea el Perfil Weë (services/alterEgosService.ts → WeeProfileCreationScreen). Gratis: sin IA, sin Credits y sin secretos. Es NUEVA (no está en ops/produccion.json): este es su PRIMER DESPLIEGUE, autorizado por el dueño el 2026-12-13 («autoriza desplegar storage y crearAlterEgo»). Va SOLA, por despliegue.yml con objetivo functions:crearAlterEgo; permitido.mjs bloquea cualquier objetivo que la mezcle con otra función (retirarAlterEgo incluida, que sigue en no_se_despliegan) o con reglas, índices, Storage o Hosting. Desplegada, pasa a ops/produccion.json y a un grupo de las vivas, y sale de aquí.",
+      "secuencia": [
+        "1. Desplegar crearAlterEgo SOLA: despliegue.yml, objetivo functions:crearAlterEgo (este grupo), después del despliegue de storage autorizado el mismo día.",
+        "2. Verificar: humo del workflow (401/403 sin sesión = viva y cerrada), revisión viva y digest en el tag prod/ del registro, y la observación de 10 minutos sin subida de 5xx.",
+        "3. Anotarla en ops/produccion.json (funciones, con commit, tag y revisión), pasarla a un grupo de las vivas y quitar esta entrada.",
+        "4. Lo que falta para usar el Perfil Weë nuevo (ent_…) de punta a punta —guardar su foto en users/{ent_…}, publicar y escribir como él— son las reglas de Firestore de main (esMia con accounts.identidadesWee): un despliegue de firestore:rules aparte, con su propia autorización del dueño."
+      ]
     }
   ],
   "no_se_despliegan": [
@@ -160,12 +175,8 @@
       "porque": "Estadísticas del Credit Engine en fragmentos (auditoría correctiva ronda 2, C-1, 2026-11-29; functions/src/credits/estadisticas.ts): disparador onDocumentCreated de creditTransactions que suma el statsDelta de cada movimiento a un fragmento al azar de creditStats/global/shards y del día, FUERA de la transacción del saldo e idempotente (statsAplicadas). Quita el techo de ~1 operación por segundo de todo Weë. No cobra ni devuelve nada. Está en el código y NO en producción: se despliega JUNTO con las Functions de Credits que ya no escriben creditStats en su transacción (si no, las estadísticas no avanzan), solo con decisión del dueño."
     },
     {
-      "funcion": "crearAlterEgo",
-      "porque": "Alter egos (F4, 2026-11-23; identity/alterEgos.ts): crear o retirar un Perfil Weë de la cuenta por el núcleo de identidad (core/account-identity.ts), en una transacción e idempotente. Gratis: sin IA ni Credits; retirar apaga antes el pase de autonomía y es inmediato. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño."
-    },
-    {
       "funcion": "retirarAlterEgo",
-      "porque": "Alter egos (F4, 2026-11-23; identity/alterEgos.ts): crear o retirar un Perfil Weë de la cuenta por el núcleo de identidad (core/account-identity.ts), en una transacción e idempotente. Gratis: sin IA ni Credits; retirar apaga antes el pase de autonomía y es inmediato. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño."
+      "porque": "Alter egos (F4, 2026-11-23; identity/alterEgos.ts): retirar un Perfil Weë de la cuenta por el núcleo de identidad (core/account-identity.ts), en una transacción e idempotente; borra en el acto los datos de esa cara. Gratis: sin IA ni Credits; retirar apaga antes el pase de autonomía y es inmediato. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño. Su pareja crearAlterEgo tiene su primer despliegue declarado aparte (primeros_despliegues → f4-1-crear-alter-ego, autorizado por el dueño el 2026-12-13); retirar NO entra en esa autorización."
     },
     {
       "funcion": "autonomiaPersonaje",

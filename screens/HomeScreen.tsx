@@ -23,7 +23,7 @@ import ResponsiveLayout from '../components/ResponsiveLayout';
 import AvatarDisplay from '../components/avatars/AvatarDisplay';
 import { HomeStackParamList } from '../navigation/HomeStackNavigator';
 import { Image } from 'expo-image';
-import { cloudinaryThumb, cloudinaryVideoThumb } from '../services/cloudinaryService';
+import { miniaturaDeImagen, fotogramaDeVideo } from '../services/mediaUrl';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
 import { scale } from '../utils/scale';
@@ -1046,13 +1046,13 @@ const HomeScreen: React.FC = () => {
                           `<Video shouldPlay isLooping>` de 56 px en la cabecera,
                           descargando y decodificando cinco vídeos a la vez antes
                           de que la persona viera un solo post. Un fotograma
-                          basta —y si el vídeo no es de Cloudinary y no hay
+                          basta —y si el almacén aún no generó
                           fotograma, el hueco queda liso, sin descargar nada.
                         */}
                         {post.videoUrl ? (
-                          cloudinaryVideoThumb(post.videoUrl, 120) !== post.videoUrl ? (
+                          fotogramaDeVideo(post.videoUrl, 120) ? (
                             <Image
-                              source={{ uri: cloudinaryVideoThumb(post.videoUrl, 120) }}
+                              source={{ uri: fotogramaDeVideo(post.videoUrl, 120) }}
                               style={styles.highlightThumbMedia}
                               contentFit="cover"
                               cachePolicy="memory-disk"
@@ -1060,7 +1060,7 @@ const HomeScreen: React.FC = () => {
                           ) : null
                         ) : (
                           <Image
-                            source={{ uri: cloudinaryThumb(post.imageUrls![0], 120) }}
+                            source={{ uri: miniaturaDeImagen(post.imageUrls![0], 120) }}
                             style={styles.highlightThumbMedia}
                             contentFit="cover"
                             cachePolicy="memory-disk"

@@ -1,14 +1,17 @@
 /**
- * Storage Service — TODO lo que la app sube va al Storage de Weë (Firebase Storage), nunca a terceros.
+ * Storage Service — prepara lo que la app sube (sin metadatos, lado limitado, tamaño y tipo comprobados) y lo entrega
+ * a la ÚNICA puerta de subida, `subirMedio` (services/subidaDeMedios.ts). Nunca a terceros.
  *
- * Decisión del dueño (2026-11-26): Weë no depende de Cloudinary —su cuenta está deshabilitada y el preset sin firmar no
- * dejaba borrar nada—. Cada subida va a una carpeta con sus reglas en `storage.rules`:
+ * Decisión del dueño (vinculante): Cloudinary queda retirado para siempre —su cuenta está deshabilitada y el preset sin
+ * firmar no dejaba borrar nada—. Weë tiene su propio Media Cloud; su proveedor de arranque es el Storage de Weë
+ * (Firebase Storage), y R2 entra detrás de la misma puerta cuando esté verificado. Hoy cada destino va a una carpeta
+ * con sus reglas en `storage.rules` (las reglas son la frontera; lo de aquí solo avisa antes de gastar la subida):
  *
- *   publicaciones (foto)   images/posts/<cara>/        pública, 5 MB, image/*
+ *   publicaciones (foto)   images/posts/<cara>/        pública, 5 MB, jpeg/png/webp/gif/heic, sin listar
  *   publicaciones (vídeo)  videos/posts/<cara>/        pública, 200 MB, video/mp4 | video/quicktime
- *   perfil y portada       images/profile/<cara>/      pública, 5 MB, image/*
- *   comunidades            images/communities/<cara>/  pública, 5 MB, image/*
- *   comentarios            images/comments/<cara>/     pública, 5 MB, image/*
+ *   perfil y portada       images/profile/<cara>/      pública, 5 MB, jpeg/png/webp/gif/heic, sin listar
+ *   comunidades            images/communities/<cara>/  pública, 5 MB, jpeg/png/webp/gif/heic, sin listar
+ *   comentarios            images/comments/<cara>/     pública, 5 MB, jpeg/png/webp/gif/heic, sin listar
  *   WeeTalk (foto, audio)  users/<cara>/weetalk/<conversación>/  solo los participantes, 10 MB
  *
  * `<cara>` es la identidad que publica (cuenta, Perfil Weë heredado o alter ego): la dirección pública de un alter ego
@@ -20,8 +23,9 @@
  */
 
 import { Platform } from 'react-native';
-import { ref, getDownloadURL, deleteObject, uploadBytes } from 'firebase/storage';
+import { ref, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '../config/firebase';
+import { subirMedio, DestinoDeMedio } from './subidaDeMedios';
 import { uriSinMetadatos, blobSinMetadatos, LADO_MAXIMO_PUBLICO } from '../utils/publicImage';
 
 export type EstadoDeSubida = 'subiendo' | 'terminado';
@@ -44,9 +48,23 @@ export class ArchivoRechazado extends Error {
   }
 }
 
-const nombreUnico = (extension: string) => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+/*
+ * Los tipos de imagen que Weë acepta, los mismos que exige `storage.rules`. Nada de SVG: es un documento con scripts
+ * que el Storage serviría tal cual desde su dominio. Un tipo vacío o genérico (algunos Android dan
+ * `application/octet-stream` al leer un archivo local ya recodificado por la limpieza) se sube como JPEG, como antes;
+ * una imagen de un tipo que no está en la lista se rechaza.
+ */
+const TIPOS_DE_IMAGEN = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 
-const extensionDeImagen = (tipo: string) => (tipo.includes('png') ? 'png' : tipo.includes('webp') ? 'webp' : tipo.includes('gif') ? 'gif' : 'jpg');
+const tipoDeImagen = (blob: Blob): string => {
+  const tipo = (blob.type || '').split(';')[0];
+  if (!tipo.startsWith('image/')) return 'image/jpeg';
+  if (!TIPOS_DE_IMAGEN.includes(tipo)) throw new ArchivoRechazado(`Ese tipo de archivo no vale para una imagen (${tipo}).`);
+  return tipo;
+};
+
+const extensionDeImagen = (tipo: string) =>
+  tipo.includes('png') ? 'png' : tipo.includes('webp') ? 'webp' : tipo.includes('gif') ? 'gif' : tipo.includes('heic') ? 'heic' : tipo.includes('heif') ? 'heif' : 'jpg';
 
 const comprobar = (blob: Blob, maximo: number) => {
   if (blob.size > maximo) {
@@ -54,32 +72,37 @@ const comprobar = (blob: Blob, maximo: number) => {
   }
 };
 
-/** La única escritura al Storage de Weë de este archivo. */
-const subir = async (ruta: string, blob: Blob, contentType: string, onEstado?: AvisoDeSubida, cacheControl?: string): Promise<string> => {
-  if (!storage) throw new Error('storage-sin-inicializar');
+/** La única escritura de este archivo: por la puerta de subida de medios, que decide adónde va. */
+const subir = async (
+  destino: DestinoDeMedio,
+  cara: string,
+  blob: Blob,
+  contentType: string,
+  extension: string,
+  onEstado?: AvisoDeSubida,
+  extra: { conversationId?: string; cacheControl?: string } = {},
+): Promise<string> => {
   onEstado?.('subiendo');
-  const destino = ref(storage, ruta);
-  await uploadBytes(destino, blob, { contentType, ...(cacheControl ? { cacheControl } : {}) });
-  const url = await getDownloadURL(destino);
+  const url = await subirMedio({ destino, cara, archivo: blob, contentType, extension, ...extra });
   onEstado?.('terminado');
   return url;
 };
 
-/** Una imagen pública desde su dirección local: sin metadatos, con el lado limitado, a su carpeta. */
-const subirImagenPublica = async (imageUri: string, carpeta: string, lado: number, onEstado?: AvisoDeSubida): Promise<string> => {
+/** Una imagen pública desde su dirección local: sin metadatos, con el lado limitado, a la carpeta de su cara. */
+const subirImagenPublica = async (imageUri: string, destino: DestinoDeMedio, cara: string, lado: number, onEstado?: AvisoDeSubida): Promise<string> => {
   const limpia = await uriSinMetadatos(imageUri, lado);
   const blob = await (await fetch(limpia)).blob();
   comprobar(blob, MAXIMO_DE_IMAGEN);
-  const tipo = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg';
-  return subir(`${carpeta}/${nombreUnico(extensionDeImagen(tipo))}`, blob, tipo, onEstado, CACHE_LARGA);
+  const tipo = tipoDeImagen(blob);
+  return subir(destino, cara, blob, tipo, extensionDeImagen(tipo), onEstado, { cacheControl: CACHE_LARGA });
 };
 
 /** Lo mismo, cuando la imagen ya está en memoria. */
-const subirBlobPublico = async (blob: Blob, carpeta: string, lado: number, onEstado?: AvisoDeSubida): Promise<string> => {
+const subirBlobPublico = async (blob: Blob, destino: DestinoDeMedio, cara: string, lado: number, onEstado?: AvisoDeSubida): Promise<string> => {
   const limpio = await blobSinMetadatos(blob, lado);
   comprobar(limpio, MAXIMO_DE_IMAGEN);
-  const tipo = limpio.type && limpio.type.startsWith('image/') ? limpio.type : 'image/jpeg';
-  return subir(`${carpeta}/${nombreUnico(extensionDeImagen(tipo))}`, limpio, tipo, onEstado, CACHE_LARGA);
+  const tipo = tipoDeImagen(limpio);
+  return subir(destino, cara, limpio, tipo, extensionDeImagen(tipo), onEstado, { cacheControl: CACHE_LARGA });
 };
 
 const comoBlob = (archivo: Blob | Uint8Array | ArrayBuffer, tipo: string): Blob =>
@@ -96,7 +119,7 @@ export const uploadProfileImageFromUri = async (
   type: 'avatar' | 'cover' = 'avatar',
   onEstado?: AvisoDeSubida,
 ): Promise<{ fullSize: string; thumbnail: string }> =>
-  conMiniatura(await subirImagenPublica(imageUri, `images/profile/${userId}`, type === 'cover' ? LADO_MAXIMO_PUBLICO : LADO_DEL_AVATAR, onEstado));
+  conMiniatura(await subirImagenPublica(imageUri, 'perfil', userId, type === 'cover' ? LADO_MAXIMO_PUBLICO : LADO_DEL_AVATAR, onEstado));
 
 // ─── Banner/Cover image shortcut ────────────────────────────────────
 export const uploadBannerImageFromUri = async (
@@ -114,7 +137,7 @@ export const uploadPostImage = async (
   userId: string,
   onEstado?: AvisoDeSubida,
 ): Promise<{ fullSize: string; thumbnail: string }> =>
-  conMiniatura(await subirBlobPublico(comoBlob(imageFile, 'image/jpeg'), `images/posts/${userId}`, LADO_MAXIMO_PUBLICO, onEstado));
+  conMiniatura(await subirBlobPublico(comoBlob(imageFile, 'image/jpeg'), 'publicacion', userId, LADO_MAXIMO_PUBLICO, onEstado));
 
 // ─── Post image from URI ────────────────────────────────────────────
 
@@ -123,7 +146,7 @@ export const uploadPostImageFromUri = async (
   userId: string,
   onEstado?: AvisoDeSubida,
 ): Promise<{ fullSize: string; thumbnail: string }> =>
-  conMiniatura(await subirImagenPublica(imageUri, `images/posts/${userId}`, LADO_MAXIMO_PUBLICO, onEstado));
+  conMiniatura(await subirImagenPublica(imageUri, 'publicacion', userId, LADO_MAXIMO_PUBLICO, onEstado));
 
 // ─── Community image ────────────────────────────────────────────────
 
@@ -132,7 +155,7 @@ export const uploadCommunityImage = async (
   userId: string,
   onEstado?: AvisoDeSubida,
 ): Promise<{ fullSize: string; thumbnail: string }> =>
-  conMiniatura(await subirImagenPublica(imageUri, `images/communities/${userId}`, LADO_MAXIMO_PUBLICO, onEstado));
+  conMiniatura(await subirImagenPublica(imageUri, 'comunidad', userId, LADO_MAXIMO_PUBLICO, onEstado));
 
 // ─── WeeTalk: foto de una conversación ──────────────────────────────
 /*
@@ -149,8 +172,8 @@ export const uploadMessageImageFromUri = async (
   const original = await (await fetch(limpia)).blob();
   const blob = Platform.OS === 'web' ? await blobSinMetadatos(original) : original;
   comprobar(blob, MAXIMO_DE_FOTO_DE_CONVERSACION);
-  const tipo = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg';
-  return subir(`users/${userId}/weetalk/${conversationId}/${nombreUnico(extensionDeImagen(tipo))}`, blob, tipo, onEstado);
+  const tipo = tipoDeImagen(blob);
+  return subir('conversacion', userId, blob, tipo, extensionDeImagen(tipo), onEstado, { conversationId });
 };
 
 // ─── WeeTalk: nota de voz ───────────────────────────────────────────
@@ -163,9 +186,9 @@ export const uploadMessageAudio = async (
 ): Promise<string> => {
   const blob = await (await fetch(audioUri)).blob();
   comprobar(blob, MAXIMO_DE_AUDIO);
-  const tipo = blob.type && blob.type.startsWith('audio/') ? blob.type : Platform.OS === 'web' ? 'audio/webm' : 'audio/mp4';
+  const tipo = blob.type && blob.type.startsWith('audio/') ? blob.type.split(';')[0] : Platform.OS === 'web' ? 'audio/webm' : 'audio/mp4';
   const extension = tipo.includes('webm') ? 'webm' : tipo.includes('mpeg') ? 'mp3' : 'm4a';
-  return subir(`users/${userId}/weetalk/${conversationId}/${nombreUnico(extension)}`, blob, tipo, onEstado);
+  return subir('conversacion', userId, blob, tipo, extension, onEstado, { conversationId });
 };
 
 // ─── WeeTalk: la foto que se ve una sola vez ────────────────────────
@@ -181,18 +204,13 @@ export const uploadViewOncePhoto = async (
   userId: string,
   conversationId: string,
 ): Promise<string> => {
-  if (!storage) throw new Error('storage-sin-inicializar');
   const limpia = Platform.OS === 'web' ? imageUri : await uriSinMetadatos(imageUri);
   const response = await fetch(limpia);
   const original = await response.blob();
   if (original.size > MAXIMO_DE_FOTO_UNICA) throw new Error('foto-ver-una-vez-demasiado-grande');
   const blob = Platform.OS === 'web' ? await blobSinMetadatos(original) : original;
-  const contentType = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg';
-  const extension = contentType.includes('png') ? 'png' : contentType.includes('webp') ? 'webp' : 'jpg';
-  const path = `users/${userId}/weetalk/${conversationId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
-  const storageRef = ref(storage, path);
-  await uploadBytes(storageRef, blob, { contentType });
-  return getDownloadURL(storageRef);
+  const contentType = tipoDeImagen(blob);
+  return subir('conversacion', userId, blob, contentType, extensionDeImagen(contentType), undefined, { conversationId });
 };
 
 // ─── Comment image ──────────────────────────────────────────────────
@@ -201,7 +219,7 @@ export const uploadCommentImage = async (
   imageBlob: Blob,
   userId: string,
   onEstado?: AvisoDeSubida,
-): Promise<string> => subirBlobPublico(imageBlob, `images/comments/${userId}`, LADO_MAXIMO_PUBLICO, onEstado);
+): Promise<string> => subirBlobPublico(imageBlob, 'comentario', userId, LADO_MAXIMO_PUBLICO, onEstado);
 
 // ─── Legacy: keep uploadProfileImage for any old callers ────────────
 
@@ -209,7 +227,7 @@ export const uploadProfileImage = async (
   imageFile: Blob | Uint8Array | ArrayBuffer,
   userId: string,
   onEstado?: AvisoDeSubida,
-): Promise<string> => subirBlobPublico(comoBlob(imageFile, 'image/jpeg'), `images/profile/${userId}`, LADO_DEL_AVATAR, onEstado);
+): Promise<string> => subirBlobPublico(comoBlob(imageFile, 'image/jpeg'), 'perfil', userId, LADO_DEL_AVATAR, onEstado);
 
 // ─── Video de una publicación (Weëls incluidos) ─────────────────────
 /*
@@ -224,7 +242,7 @@ export const uploadPostVideoFromUri = async (
   const blob = await (await fetch(videoUri)).blob();
   comprobar(blob, MAXIMO_DE_VIDEO);
   const tipo = blob.type === 'video/quicktime' ? 'video/quicktime' : 'video/mp4';
-  return subir(`videos/posts/${userId}/${nombreUnico(tipo === 'video/quicktime' ? 'mov' : 'mp4')}`, blob, tipo, onEstado, CACHE_LARGA);
+  return subir('video', userId, blob, tipo, tipo === 'video/quicktime' ? 'mov' : 'mp4', onEstado, { cacheControl: CACHE_LARGA });
 };
 
 export const uploadPostVideo = async (
@@ -235,7 +253,7 @@ export const uploadPostVideo = async (
   const blob = comoBlob(videoFile, 'video/mp4');
   comprobar(blob, MAXIMO_DE_VIDEO);
   const tipo = blob.type === 'video/quicktime' ? 'video/quicktime' : 'video/mp4';
-  return subir(`videos/posts/${userId}/${nombreUnico(tipo === 'video/quicktime' ? 'mov' : 'mp4')}`, blob, tipo, onEstado, CACHE_LARGA);
+  return subir('video', userId, blob, tipo, tipo === 'video/quicktime' ? 'mov' : 'mp4', onEstado, { cacheControl: CACHE_LARGA });
 };
 
 // ─── Firebase Storage utils ─────────────────────────────────────────
