@@ -351,7 +351,7 @@ console.log('\n── Ronda 2 · L1 · L2 · L4 · L5 · M-3 ──');
   const cs = sinComentarios(leer('functions/src/storage/cupo.ts'));
   check('L4-4 · el disparador comprueba y suma en UNA transacción, es idempotente (apunte por objeto) y borra lo que no cabe',
     /runTransaction/.test(cs) && /if \(a\.exists\) return true;/.test(cs) && /tx\.create\(apunte/.test(cs) && /if \(!cabeEnElCupo\(actual, bytes, cupo\)\) return false;/.test(cs) && /\.file\(ruta\)\.delete\(\{ ignoreNotFound: true \}\)/.test(cs));
-  check('L4-5 · la cara se resuelve LEYENDO (cuentaDeIdentidadLeida), nunca por el prefijo; al borrar se resta', /cuentaDeIdentidadLeida\(db\(\), r\.propietario\)/.test(cs) && /onObjectDeleted/.test(cs) && /increment\(-bytes\)/.test(cs));
+  check('L4-5 · el cupo es de la carpeta (cuenta o cara de la sesión), sin deducir la cuenta del prefijo; al borrar se resta', !/cuentaDeIdentidadLeida|replace\(\/\^hidi_/.test(cs) && /onObjectDeleted/.test(cs) && /increment\(-bytes\)/.test(cs));
 
   /* L5 · el id del trabajo de WITE lleva la cuenta. */
   const WM = lib('wite/modelo.js');
