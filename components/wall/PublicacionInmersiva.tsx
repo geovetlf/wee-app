@@ -11,6 +11,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useComentariosDeLaPublicacion } from '../../contexts/ComentariosContext';
 import { useUserById } from '../../hooks/useUserById';
 import { useVote } from '../../hooks/useVote';
+import { useContadorDePost } from '../../hooks/useContadoresDePost';
+import { yaSumados } from '../../utils/contadoresFragmentados';
 import { useBookmarks } from '../../hooks/useBookmarks';
 import { useCommunityById } from '../../hooks/useCommunityById';
 import { Post, postsService } from '../../services/firestoreService';
@@ -98,7 +100,9 @@ const PublicacionInmersiva: React.FC<Props> = ({ post, activa, alto, ancho, marg
     postId: visible.id!,
     userId: user?.uid,
     initialStats: { agreementCount: visible.agreementCount || 0, disagreementCount: visible.disagreementCount || 0 },
+    contadoresSumados: yaSumados(visible),
   });
+  const totalComentarios = useContadorDePost(visible, 'comments');
   const { isSaved, toggle: alternarGuardado } = useBookmarks();
   const guardada = isSaved(visible.id!);
 
@@ -289,7 +293,7 @@ const PublicacionInmersiva: React.FC<Props> = ({ post, activa, alto, ancho, marg
       {/* ── La columna de acciones ───────────────────────────────────────── */}
       <View style={[s.rail, dir.alFinal(scale(8)), { bottom: margenInferior + scale(30) }]}>
         <BotonDelRail icono="thumbs-up" meGusta activo={stats.userVote === 'agree'} etiqueta={t('wall.agreePost')} cuenta={formatNumber(stats.agreementCount, locale)} onPress={conSesion(() => { void voteAgree(); })} />
-        <BotonDelRail icono="chatbubble-ellipses" etiqueta={t('wall.comment')} cuenta={formatNumber(visible.comments || 0, locale)} onPress={conSesion(() => abrirComentarios(visible))} />
+        <BotonDelRail icono="chatbubble-ellipses" etiqueta={t('wall.comment')} cuenta={formatNumber(totalComentarios, locale)} onPress={conSesion(() => abrirComentarios(visible))} />
         <BotonDelRail icono={guardada ? 'bookmark' : 'bookmark-outline'} etiqueta={guardada ? t('wall.unsave') : t('wall.save')} activo={guardada} onPress={conSesion(() => { void alternarGuardado(visible.id!); })} />
         <BotonDelRail icono="paper-plane" etiqueta={t('wall.sharePost')} onPress={() => { void compartir(); }} />
         {!!visible.videoUrl && !medioRoto && (

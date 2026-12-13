@@ -27,6 +27,7 @@ import { identidadWeeDe } from '../utils/econtactModel';
 import { campoQueResuelve } from '../utils/identidadPublica';
 import { ErrorConClave } from '../i18n/servidor';
 import { vistasService } from './vistasService';
+import { conContadoresEnLista } from './contadoresService';
 
 // Tipos para las colecciones principales
 /*
@@ -635,12 +636,19 @@ export const postsService = {
    * del cursor todavía quedan documentos. Es la diferencia entre una página corta
    * y el final del muro, y confundirlas esconde publicaciones.
    */
-  getMuroGeneralPaginado: async (visiblesQueQueremos = 15, lastDoc?: DocumentSnapshot) =>
-    paginaDelMuroGeneral(
+  /*
+   * Y CON SUS CONTADORES SUMADOS (ronda 2 de la auditoría correctiva, A-5): reacciones, comentarios y reposts viven en
+   * los fragmentos de cada publicación; el muro los suma al cargar la tanda (en paralelo) para que ordenar por
+   * participación y pintar las tarjetas vean el número real. Las tarjetas ven la marca y no los vuelven a leer.
+   */
+  getMuroGeneralPaginado: async (visiblesQueQueremos = 15, lastDoc?: DocumentSnapshot) => {
+    const pagina = await paginaDelMuroGeneral(
       (desde) => postsService.getPublicPostsPaginated(sobreconsulta(visiblesQueQueremos), desde as DocumentSnapshot | undefined),
       visiblesQueQueremos,
       lastDoc
-    ),
+    );
+    return { ...pagina, visibles: await conContadoresEnLista(pagina.visibles) };
+  },
 
   /*
    * No hay método para el muro de una SECCIÓN porque ya no hay muros de
@@ -767,7 +775,8 @@ export const postsService = {
       'createdAt',
       'desc'
     );
-    return result;
+    // Con sus contadores sumados, como el muro general (A-5).
+    return { ...result, documents: await conContadoresEnLista(result.documents) };
   },
 
   // Obtener posts de múltiples comunidades (para feed "Mis comunidades")
@@ -840,7 +849,8 @@ export const postsService = {
     const fusion = fusionarLotes(tandas, cuantos);
     const nuevosCursores = tandas.map((t, i) => (fusion.ultimoConsumido[i] >= 0 ? t.docs[fusion.ultimoConsumido[i]].item.snap : cursores[i]));
     return {
-      visibles: fusion.visibles.map((v) => v.post).filter((p) => visibleParaLosDemas(p as unknown as DocumentData)),
+      // Con sus contadores sumados, como el muro general (A-5).
+      visibles: await conContadoresEnLista(fusion.visibles.map((v) => v.post).filter((p) => visibleParaLosDemas(p as unknown as DocumentData))),
       hayMas: fusion.hayMas,
       estado: { lotes, cursores: nuevosCursores, agotados: fusion.agotado.map((a, i) => a || agotados[i]) },
     };

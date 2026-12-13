@@ -9,7 +9,7 @@ import { crearColaDeVistas } from '../utils/colaDeVistas';
  * Antes cada tarjeta escribía `views: increment(1)` en el documento del post: un post viral recibía miles de
  * escrituras por segundo sobre UN documento (contención, reintentos, latencia) y cualquiera podía sumar vistas en
  * bucle. Ahora la app apunta lo visto en una cola (`utils/colaDeVistas.ts`, una vez por publicación y sesión) y
- * manda UN documento a `postViewBatches` cada 20 s, al llenarse (50) o al irse la app a segundo plano. El servidor
+ * manda UN documento a `postViewBatches` cada 60 s, al llenarse (100) o al irse la app a segundo plano. El servidor
  * (`agregarVistas`, functions/src/social/contadores.ts) los suma a `posts.views` cada minuto y los borra.
  *
  * Sin sesión no se manda nada (la regla lo exige). Si un envío falla, el lote vuelve a la cola y sale en el
@@ -19,8 +19,12 @@ import { crearColaDeVistas } from '../utils/colaDeVistas';
  * que se van turnando. La regla solo deja CREAR esas diez y nunca reescribirlas, así que una cuenta no puede llenar la
  * cola; si la ranura sigue ocupada (el servidor aún no la ha vaciado), se prueba la siguiente y, si tampoco, el lote
  * vuelve a la cola para el próximo envío. El servidor vacía la cola cada minuto.
+ *
+ * Cierre de M-1: lotes más grandes y menos frecuentes (hasta 100 ids, uno por minuto como mucho, antes 50 cada 20 s):
+ * cada documento de la cola lleva más vistas, y la misma pasada del servidor atiende a unas tres veces más personas
+ * (capacidad y cuándo cambiar de modelo: functions/src/social/contadores.ts, «Vistas por lotes»).
  */
-const PLAZO_MS = 20_000;
+const PLAZO_MS = 60_000;
 export const RANURAS_DE_VISTAS = 10;
 /** Cuántas ranuras se prueban en un mismo envío antes de dejarlo para el siguiente. */
 const INTENTOS_POR_ENVIO = 3;

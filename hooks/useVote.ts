@@ -1,10 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import { voteService, VoteType, VoteStats, CONTADOR_DE_VOTO } from '../services/voteService';
+import { leerFragmentos } from '../services/contadoresService';
 
 interface UseVoteOptions {
   postId: string;
   userId?: string;
   initialStats?: Partial<VoteStats>;
+  /**
+   * Si `initialStats` ya incluye los fragmentos de la publicación (`post.contadoresSumados`, lo pone el muro al cargar).
+   * Si no, el hook los lee y los suma (ronda 2 de la auditoría correctiva, A-5: el servidor ya no escribe las
+   * reacciones en el post, sino en `posts/{id}/contadores`).
+   */
+  contadoresSumados?: boolean;
 }
 
 /*
@@ -45,7 +52,7 @@ function conVoto(prev: VoteStats, nuevo: VoteType | null): VoteStats {
   };
 }
 
-export function useVote({ postId, userId, initialStats }: UseVoteOptions): UseVoteReturn {
+export function useVote({ postId, userId, initialStats, contadoresSumados }: UseVoteOptions): UseVoteReturn {
   const [stats, setStats] = useState<VoteStats>({
     agreementCount: initialStats?.agreementCount ?? 0,
     disagreementCount: initialStats?.disagreementCount ?? 0,
@@ -66,6 +73,26 @@ export function useVote({ postId, userId, initialStats }: UseVoteOptions): UseVo
       setStats(prev => ({ ...prev, agreementPercentage: percentage }));
     }
   }, [stats.agreementCount, stats.disagreementCount]);
+
+  // Los fragmentos de la publicación se SUMAN a lo que ya se enseña (también a un voto optimista que se adelantó).
+  useEffect(() => {
+    let vivo = true;
+    if (postId && !contadoresSumados) {
+      leerFragmentos(postId).then((suma) => {
+        if (!vivo || !suma) return;
+        setStats(prev => ({
+          ...prev,
+          agreementCount: Math.max(0, prev.agreementCount + suma.agreementCount),
+          disagreementCount: Math.max(0, prev.disagreementCount + suma.disagreementCount),
+          fireCount: Math.max(0, (prev.fireCount ?? 0) + suma.fireCount),
+          laughCount: Math.max(0, (prev.laughCount ?? 0) + suma.laughCount),
+        }));
+      });
+    }
+    return () => {
+      vivo = false;
+    };
+  }, [postId, contadoresSumados]);
 
   // Cargar voto del usuario al montar. Una lista recicla la tarjeta con OTRA publicación (o cambia la cara activa):
   // la respuesta que llega tarde es de la publicación de antes y no puede marcar el voto de la nueva.

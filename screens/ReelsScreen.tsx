@@ -28,6 +28,8 @@ import { useUserProfile } from '../contexts/UserProfileContext';
 import { useUserById } from '../hooks/useUserById';
 import { referenciaPublicaDe } from '../utils/identidadPublica';
 import { useVote } from '../hooks/useVote';
+import { useContadorDePost } from '../hooks/useContadoresDePost';
+import { yaSumados } from '../utils/contadoresFragmentados';
 import { Post, postsService } from '../services/firestoreService';
 import { MainStackParamList } from '../navigation/MainStackNavigator';
 import { formatNumber, getRelativeTime } from '../utils/formatoCorto';
@@ -143,7 +145,9 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
       agreementCount: post.agreementCount || 0,
       disagreementCount: post.disagreementCount || 0,
     },
+    contadoresSumados: yaSumados(post),
   });
+  const totalComentarios = useContadorDePost(post, 'comments');
 
   const hasSeekedRef = useRef(false);
 
@@ -405,7 +409,7 @@ const ReelItem: React.FC<ReelItemProps> = React.memo(({ post, isActive, precarga
             <TouchableOpacity style={styles.sidebarBtn} onPress={() => onComment(post.id!)}>
               <Ionicons name="chatbubble-outline" size={scale(26)} color="white" />
               <Text style={styles.sidebarCount}>
-                {formatNumber(post.comments, locale)}
+                {formatNumber(totalComentarios, locale)}
               </Text>
             </TouchableOpacity>
 
