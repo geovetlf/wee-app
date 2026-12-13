@@ -76,3 +76,10 @@ test('B-6: la vista escucha el estado térmico y la política vive en PoliticaTe
   assert.match(v, /PoliticaTermica\.de\(/);
   assert.match(v, /deteccionSuspendida\) img\.close\(\)/);
 });
+
+test('cada uso de FRAG_MALLA fija u_tinte (si no, GLSL lo deja en 0 y la máscara del retoque y las piezas salen negras)', () => {
+  const m = leer(KT + 'MotorGL.kt');
+  const usos = [...m.matchAll(/glUseProgram\(mal\.id\)([\s\S]{0,400})/g)];
+  assert.ok(usos.length >= 4, `usos de mal: ${usos.length}`);
+  for (const u of usos) assert.match(u[1].split(/\n\s*(?:for|if \(plan == PLAN_MALLA\) \{)/)[0], /glUniform3f\(mal\.tinte,/, u[1].slice(0, 120));
+});

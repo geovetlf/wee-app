@@ -1183,6 +1183,7 @@ class MotorGL : MotorDeAvatar {
     GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
     GLES20.glDisable(GLES20.GL_BLEND)
     GLES20.glUseProgram(mal.id)
+    GLES20.glUniform3f(mal.tinte, 1f, 1f, 1f) // FRAG_MALLA lleva el tinte del avatar (092b4f01): aquí, sin cambio de color
     GLES20.glUniform2f(mal.res, lw.toFloat(), lh.toFloat())
     GLES20.glUniform1f(mal.espejo, 1f)
     GLES20.glUniform1i(mal.tex, 0)
@@ -1252,6 +1253,7 @@ class MotorGL : MotorDeAvatar {
     val U = e.puntos ?: return
     if (e.sinCara > 8) return
     GLES20.glUseProgram(mal.id)
+    GLES20.glUniform3f(mal.tinte, 1f, 1f, 1f) // FRAG_MALLA lleva el tinte del avatar (092b4f01): aquí, sin cambio de color
     GLES20.glUniform2f(mal.res, lw.toFloat(), lh.toFloat())
     GLES20.glUniform1f(mal.espejo, 1f)
     GLES20.glUniform1i(mal.tex, 0)
@@ -1269,6 +1271,7 @@ class MotorGL : MotorDeAvatar {
     if (piezasGl.none { it.p.tipo != TipoDePieza.CARA }) return
     val mal = pMalla ?: return
     GLES20.glUseProgram(mal.id)
+    GLES20.glUniform3f(mal.tinte, 1f, 1f, 1f) // FRAG_MALLA lleva el tinte del avatar (092b4f01): aquí, sin cambio de color
     GLES20.glUniform2f(mal.res, lw.toFloat(), lh.toFloat())
     GLES20.glUniform1f(mal.espejo, 1f)
     GLES20.glUniform1i(mal.tex, 0)
