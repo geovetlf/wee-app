@@ -31,7 +31,7 @@ import { execSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { REVISION_POSTAUDITORIA, REVISION_CIERRE, REVISION_F06, REVISION_GRAN_MOTOR } from './_bloques-autorizados.mjs';
+import { REVISION_POSTAUDITORIA, REVISION_CIERRE, REVISION_F06, REVISION_GRAN_MOTOR, REVISION_RONDA_2 } from './_bloques-autorizados.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(here, '../../');
@@ -424,10 +424,17 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
    * reembolso, ni ningún otro servicio se mueven.
    */
   const DE_LA_MISION_FAL = ['functions/src/core/router.ts', 'functions/src/credits/creditCosts.ts'];
+  /*
+   * Y LA AUDITORÍA RONDA 2 (C-1, 2026-11-29, encargo del dueño): las estadísticas de Credits salen de la transacción
+   * del saldo a contadores fragmentados. Eso es UN archivo nuevo —`estadisticas.ts`, el disparador que aplica el
+   * `statsDelta` de cada movimiento— y nada del gasto, del cobro ni del reembolso se mueve: lo que cambia en el motor
+   * lo dice 63p, línea a línea.
+   */
+  const DE_LA_RONDA_2 = ['functions/src/credits/estadisticas.ts'];
   /* Un archivo nuevo también es tocar lo cerrado, aunque aún no esté en git: `git diff` no lo ve y esto sí. */
   const sinSeguir = execSync('git ls-files --others --exclude-standard -- functions/src/core/router.ts functions/src/core/financial functions/src/credits', { cwd: RAIZ, encoding: 'utf8' }).trim();
   const fueraDelPermiso = [...tocados.split('\n'), ...sinSeguir.split('\n')].map((l) => l.trim())
-    .filter((l) => l && l !== AI_PRICING && l !== CALLABLES_DE_CREDITS && !DE_LA_IDENTIDAD.includes(l) && !DE_LA_MISION_FAL.includes(l));
+    .filter((l) => l && l !== AI_PRICING && l !== CALLABLES_DE_CREDITS && !DE_LA_IDENTIDAD.includes(l) && !DE_LA_MISION_FAL.includes(l) && !DE_LA_RONDA_2.includes(l));
   check('63) CONTRATOS CERRADOS SIN TOCAR: Router, Financial y el resto de Credits son los del commit desplegado', fueraDelPermiso.length === 0, fueraDelPermiso.join(' '));
   {
     const lineas = (archivo) => {
@@ -522,6 +529,16 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
       'wee_avatar: 54,          // Precio FIJO: Nano Banana Pro, dos llamadas = USD 0.268 → el doble, 53.6',
       "ai_brain: { pricingMode: 'real' },",
     ];
+    /*
+     * Y LA AUDITORÍA RONDA 2 (M-2, 2026-11-29): el margen nunca baja de 1 —la regla del doble impuesta en código, venga
+     * lo que venga de aiSettings o de creditCosts—. Tres líneas nuevas y una cambiada, exactas.
+     */
+    const QUITADAS_DE_COSTES_POR_LA_RONDA_2 = ['return valor === undefined ? fallback : valor;'];
+    const NUEVAS_DE_COSTES_POR_LA_RONDA_2 = [
+      'export const MARGEN_MINIMO = 1;',
+      'export const margenEfectivo = (margen: number): number => (Number.isFinite(margen) ? Math.max(MARGEN_MINIMO, margen) : MARGEN_MINIMO);',
+      'return margenEfectivo(valor === undefined ? fallback : valor);',
+    ];
     check('63fal) y de la misión fal, exacto: el Router del Core solo gana la modalidad 3d (lista y guardia) y creditCosts solo el servicio ai_world; más la compra por importe: sin paquetes y WELCOME_CREDITS = 0',
       JSON.stringify(delRouter.quitadas) === JSON.stringify([
         "const MODALIDADES = ['text', 'vision', 'image', 'video', 'voice', 'music', 'doc'] as const;",
@@ -529,7 +546,8 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
       ]) && JSON.stringify(delRouter.nuevas) === JSON.stringify([
         "const MODALIDADES = ['text', 'vision', 'image', 'video', 'voice', 'music', 'doc', '3d'] as const;",
         "const MODALIDADES_COMPLETAS: Record<Modality, true> = { text: true, vision: true, image: true, video: true, voice: true, music: true, doc: true, '3d': true };",
-      ]) && JSON.stringify(deCostes.quitadas) === JSON.stringify([...QUITADAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE, ...QUITADAS_DE_COSTES_POR_IMPORTE])
+      ]) && JSON.stringify(deCostes.quitadas) === JSON.stringify([...QUITADAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE, ...QUITADAS_DE_COSTES_POR_IMPORTE, ...QUITADAS_DE_COSTES_POR_LA_RONDA_2])
+      && JSON.stringify(deCostes.nuevas.filter((l) => NUEVAS_DE_COSTES_POR_LA_RONDA_2.includes(l))) === JSON.stringify(NUEVAS_DE_COSTES_POR_LA_RONDA_2)
       && JSON.stringify(deCostes.nuevas.filter((l) => NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE.includes(l))) === JSON.stringify(NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE)
       /*
        * Y EL PASE DE AUTONOMÍA DEL PERSONAJE (autorización expresa del dueño, 2026-11-22): el catálogo gana
@@ -551,7 +569,7 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
         "ai_identity_full: 'Transformar identidad · completa',",
         "ai_identity_animate: 'Animar foto',",
       ])
-      && JSON.stringify(deCostes.nuevas.filter((l) => !l.startsWith('wee_autonomy_pass:') && !l.startsWith('ai_identity_') && !NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE.includes(l))) === JSON.stringify([
+      && JSON.stringify(deCostes.nuevas.filter((l) => !l.startsWith('wee_autonomy_pass:') && !l.startsWith('ai_identity_') && !NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE.includes(l) && !NUEVAS_DE_COSTES_POR_LA_RONDA_2.includes(l))) === JSON.stringify([
         'ai_world: 60,', "ai_world: 'Generación de mundo 3D',", 'export const WELCOME_CREDITS = 0;', "case 'world.generate':", "return 'ai_world';",
       ]), JSON.stringify({ delRouter, deCostes }));
   }
@@ -582,6 +600,12 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
       "import { allCreditCosts, CREDIT_PACKAGES, invalidateCostOverrides, isCreditService, loadCostOverrides } from './creditCosts';",
       "import { assertRequestId, cleanText, toHttpsError } from './creditValidation';",
       "    return { costs, packages: CREDIT_PACKAGES };",
+      /* Ronda 2, C-1 (2026-11-29): `stats` deja de leer los documentos padre y suma padre + fragmentos (credits/estadisticas.ts). */
+      "        const [global, daily] = await Promise.all([",
+      "          db.collection('creditStats').doc('global').get(),",
+      "          db.collection('creditStats').orderBy('updatedAt', 'desc').limit(31).get(),",
+      "        ]);",
+      "        return { global: global.data() || {}, daily: daily.docs.filter((d) => d.id.startsWith('daily_')).map((d) => ({ id: d.id, ...d.data() })) };",
       "        return creditEngine.getBalance(String(data.userId || ''));",
       "        const snap = await db.collection('creditTransactions').where('status', '==', 'REFUNDED').orderBy('createdAt', 'desc').limit(Number(data.limit) || 50).get();",
       "        return { costs: allCreditCosts(), packages: CREDIT_PACKAGES };",
@@ -601,6 +625,9 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
       "import { toEngineHttpsError } from '../engine/errors';",
       "import { configuracionDeCompra } from '../payments/compraPorImporte';",
       "import { testPurchasesEnabled } from '../payments/providers/test';",
+      /* + Ronda 2, C-1 (2026-11-29): el lector de estadísticas fragmentadas y la exportación de su disparador. */
+      "import { BaseDeEstadisticas, leerEstadisticas } from './estadisticas';",
+      "export { estadisticasDeCredits } from './estadisticas';",
       "const guardarCuenta = (auth: unknown): void => {",
       "try {",
       "exigirCuentaAutenticada(auth as Parameters<typeof exigirCuentaAutenticada>[0]);",
@@ -616,6 +643,7 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
       "assertAdmin(request.auth as any);",
       "guardarCuenta(request.auth);",
       "guardarCuenta(request.auth);",
+      "return leerEstadisticas(db as unknown as BaseDeEstadisticas, 31);",
       "return creditEngine.readBalance(String(data.userId || ''));",
       "const snap = await db.collection('creditTransactions').where('status', '==', 'REFUNDED').orderBy('createdAt', 'desc').limit(assertLimit(data.limit)).get();",
       "return { costs: allCreditCosts(), compra: await configuracionDeCompra(testPurchasesEnabled) };",
@@ -764,7 +792,7 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
   const conLaRevision = (p, { anclas, texto }) => {
     let t = texto;
     let ok = anclas;
-    for (const b of [...(REVISION_POSTAUDITORIA[p] ?? []), ...(REVISION_CIERRE[p] ?? []), ...(REVISION_F06[p] ?? []), ...(REVISION_GRAN_MOTOR[p] ?? [])]) {
+    for (const b of [...(REVISION_POSTAUDITORIA[p] ?? []), ...(REVISION_CIERRE[p] ?? []), ...(REVISION_F06[p] ?? []), ...(REVISION_GRAN_MOTOR[p] ?? []), ...(REVISION_RONDA_2[p] ?? [])]) {
       const era = b.eran.join('\n');
       const veces = t.split(era).length - 1;
       ok = ok && veces === 1;

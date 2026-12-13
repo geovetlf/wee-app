@@ -1587,7 +1587,7 @@
       ]
     },
     "credits": {
-      "llamadas": 252,
+      "llamadas": 255,
       "titulos": [
         "006b37670d",
         "006c02e069",
@@ -1603,6 +1603,7 @@
         "08ba4b0382",
         "09046817b2",
         "091331c8c1",
+        "0a80c979b1",
         "0bc521007f",
         "0ccbd901ee",
         "0f28d51a7a",
@@ -1673,6 +1674,7 @@
         "5244a11fda",
         "538719f751",
         "54632768e6",
+        "568bcf2b99",
         "57c32be972",
         "58334446c3",
         "590b0632c6",
@@ -1835,6 +1837,7 @@
         "f76475f1eb",
         "f79a46f347",
         "fa86cf9095",
+        "fa955b3e95",
         "fb6fa0da8c",
         "fe1ec0517b",
         "ff8e3298bb",
@@ -1855,6 +1858,7 @@
         "0d45aa4b9503",
         "0e099db50ec6",
         "0e1715560d1e",
+        "0e3313881b79",
         "0ed539983da4",
         "103c42dcef29",
         "10f347157989",
@@ -1881,6 +1885,7 @@
         "28547260a30f",
         "28b6131afae9",
         "2929a0e7bdfe",
+        "2b47a9aba898",
         "2ca5c6be6e67",
         "2d24f9632fdf",
         "2dfbff0e4324",
@@ -2040,6 +2045,7 @@
         "cbbe922aa9ec",
         "cc97d2afa779",
         "cd8b9154da3d",
+        "cdbbc7b93d5e",
         "ce52f75f6f0a",
         "d0b8360348c2",
         "d14bc58f23dd",
@@ -2208,6 +2214,7 @@
         "64468f1482a0",
         "7b111c271547",
         "7feb10a8f4f1",
+        "886c0f5876e8",
         "8cac0aa54c73",
         "9236c9d59004",
         "932b9d723be0",
@@ -2227,7 +2234,6 @@
         "e1aad693ad82",
         "e654759072d5",
         "eb5670a6c672",
-        "ed7c80ba5500",
         "f8852b942f93",
         "faedf9b12e5d"
       ]
@@ -4206,6 +4212,7 @@
         "4f31f963ce0a",
         "5232107b2a9a",
         "52d8e7d8675a",
+        "55df25967667",
         "5826c2e79864",
         "5b3186c9213a",
         "5be6f055aa45",
@@ -4247,7 +4254,6 @@
         "babb0349c482",
         "c3b989e857f8",
         "c5131d3ab929",
-        "c960c981f03f",
         "d338ec48e76a",
         "d433ed4b4e1d",
         "d5d7b288aa36",
@@ -5859,9 +5865,10 @@
       ]
     },
     "pricing-mode": {
-      "llamadas": 22,
+      "llamadas": 24,
       "titulos": [
         "143b47641a",
+        "1ed2f8d5be",
         "21d12b3ef5",
         "31677405a3",
         "3efa89d0d0",
@@ -5869,13 +5876,14 @@
         "4dcfa5b810",
         "56ee7524b2",
         "58e33f19c4",
-        "68c157699f",
         "79e813a69e",
         "87a8a97d8a",
         "8844d028dc",
         "9fc2e57931",
         "a7352144db",
         "ae5919eb9c",
+        "b6311816c4",
+        "d1d71f6c19",
         "d5c5bda8fc",
         "e3a2e789b9",
         "fe9549507a"
@@ -5884,25 +5892,27 @@
         "091b15f74d95",
         "0a0a2f0ef48a",
         "1bfb518d489d",
-        "3925b876e27a",
         "3c1ccc1a569d",
         "43b15bd0b862",
+        "46e53b458b4b",
         "550dc79c41fe",
         "5fe973106942",
         "61b07b28a349",
         "64b2803d15c5",
         "6bdd54b2b78d",
         "7eabac9d6ede",
+        "a0eecaae8027",
         "a1e1aa20c3bd",
         "a21de1ed3b9f",
         "a757e92aa3dd",
+        "b0ba3760f076",
         "bc5506e8c22f",
         "be1c436ee423",
         "c1372dd7f32a",
         "c4a8ef8f8c29",
         "d07b5e0f884f",
-        "f0b684dba3e1",
-        "f33028d8ca9c"
+        "f33028d8ca9c",
+        "fa5007c21a16"
       ]
     },
     "privacidad-identidad": {
@@ -7379,6 +7389,7 @@
         "2f4808d630",
         "2feb466948",
         "367186b2c1",
+        "37e77433ef",
         "3b681e2a68",
         "40326d4fcf",
         "42b5e21e76",
@@ -7386,7 +7397,6 @@
         "4c22d92f71",
         "51c357d131",
         "572fa2298a",
-        "59878d377c",
         "754139fa96",
         "76766d005c",
         "7ade6ed885",
@@ -7445,13 +7455,13 @@
         "4c912e315da7",
         "52dac5a42862",
         "583e772f29bc",
-        "5a08d6b23c9e",
         "5b626726272c",
         "5b88bc9cc79d",
         "5e8f30ae02eb",
         "5fa5ffc887ab",
         "61a8fbdcb7c2",
         "63c97903745f",
+        "64f031896f53",
         "697d25c7a15e",
         "6bc692427c7d",
         "713b9e985ba1",
@@ -7654,6 +7664,17 @@
         "brain-demo-no-cobra: 3 comprobación(es) con título guardado ya no están (borradas o con otro título): 2675eb6815, 435ce2110c, e979918db2",
         "brain-demo-no-cobra: 3 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 0352a9be521c, dfefe0261294, f93e80dc6cfd",
         "brain-operacion: 9 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 37279adb829e, 4295194b68b9, 47acb1affe7f, 4f42ed779061, 9104466c4bd4…"
+      ]
+    },
+    {
+      "motivo": "Auditoría correctiva ronda 2 (2026-11-29, encargo del dueño vía coordinador): C-1 estadísticas de Credits fragmentadas fuera de la transacción (job-queue 63/63k/63p, credits-saldo-privado), M-2 margen mínimo 1 en código (pricing-mode, job-queue 63fal), L6 vídeo sin URL devuelve la reserva (video-asincrono H1/A13/H2)",
+      "quitado": [
+        "credits-saldo-privado: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): ed7c80ba5500",
+        "job-queue: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): c960c981f03f",
+        "pricing-mode: 1 comprobación(es) con título guardado ya no están (borradas o con otro título): 68c157699f",
+        "pricing-mode: 2 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 3925b876e27a, f0b684dba3e1",
+        "video-asincrono: 1 comprobación(es) con título guardado ya no están (borradas o con otro título): 59878d377c",
+        "video-asincrono: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 5a08d6b23c9e"
       ]
     }
   ]

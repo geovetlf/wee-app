@@ -603,7 +603,8 @@ console.log('\n── E · La regla del dinero y el proveedor, intactas ──')
        *   · REGLA DEL DOBLE (decisión del dueño, 2026-11-28, autorización expresa; docs/CREDITS.md § 6b): registry.ts
        *     51/2 → 53/3, `margin: 1` por defecto (el precio es el doble del coste del proveedor). Ni cadena ni proveedor.
        */
-      === '14\t4\tfunctions/src/engine/admin.ts|29\t0\tfunctions/src/engine/capacidadesDeVideo.ts|36\t1\tfunctions/src/engine/config.ts|26\t0\tfunctions/src/engine/derechos.ts|240\t0\tfunctions/src/engine/elegibilidad.ts|189\t0\tfunctions/src/engine/embeddings.ts|96\t3\tfunctions/src/engine/errors.ts|63\t17\tfunctions/src/engine/gateway.ts|270\t24\tfunctions/src/engine/http.ts|8\t5\tfunctions/src/engine/imageMeta.ts|3\t1\tfunctions/src/engine/index.ts|62\t0\tfunctions/src/engine/jurisdiccion.ts|188\t29\tfunctions/src/engine/ledger.ts|169\t14\tfunctions/src/engine/limits.ts|12\t0\tfunctions/src/engine/mundo.ts|69\t0\tfunctions/src/engine/preferenciasDeModelo.ts|18\t3\tfunctions/src/engine/pricing.ts|21\t0\tfunctions/src/engine/promptLanguage.ts|154\t0\tfunctions/src/engine/providers/byteplusActivos.ts|137\t0\tfunctions/src/engine/providers/byteplusEmbedding.ts|215\t0\tfunctions/src/engine/providers/byteplusText.ts|3\t2\tfunctions/src/engine/providers/claude.ts|109\t3\tfunctions/src/engine/providers/deepseek.ts|152\t0\tfunctions/src/engine/providers/fal-modelos.ts|486\t0\tfunctions/src/engine/providers/fal.ts|4\t2\tfunctions/src/engine/providers/gemini.ts|3\t2\tfunctions/src/engine/providers/openai.ts|105\t0\tfunctions/src/engine/providers/seedance-capacidades.ts|316\t49\tfunctions/src/engine/providers/seedance.ts|16\t9\tfunctions/src/engine/providers/seedream.ts|169\t0\tfunctions/src/engine/providers/wavespeed.ts|53\t3\tfunctions/src/engine/registry.ts|160\t26\tfunctions/src/engine/router.ts|31\t5\tfunctions/src/engine/sanitize.ts|239\t3\tfunctions/src/engine/types.ts|32\t0\tfunctions/src/engine/verification.ts|60\t6\tfunctions/src/engine/video.ts|38\t14\tfunctions/src/engine/webhooks.ts'
+       /* + AUDITORÍA RONDA 2, M-2 (2026-11-29): admin.ts 14/4 → 20/9, validateSettings rechaza un margen por debajo de MARGEN_MINIMO (1). */
+      === '20\t9\tfunctions/src/engine/admin.ts|29\t0\tfunctions/src/engine/capacidadesDeVideo.ts|36\t1\tfunctions/src/engine/config.ts|26\t0\tfunctions/src/engine/derechos.ts|240\t0\tfunctions/src/engine/elegibilidad.ts|189\t0\tfunctions/src/engine/embeddings.ts|96\t3\tfunctions/src/engine/errors.ts|63\t17\tfunctions/src/engine/gateway.ts|270\t24\tfunctions/src/engine/http.ts|8\t5\tfunctions/src/engine/imageMeta.ts|3\t1\tfunctions/src/engine/index.ts|62\t0\tfunctions/src/engine/jurisdiccion.ts|188\t29\tfunctions/src/engine/ledger.ts|169\t14\tfunctions/src/engine/limits.ts|12\t0\tfunctions/src/engine/mundo.ts|69\t0\tfunctions/src/engine/preferenciasDeModelo.ts|18\t3\tfunctions/src/engine/pricing.ts|21\t0\tfunctions/src/engine/promptLanguage.ts|154\t0\tfunctions/src/engine/providers/byteplusActivos.ts|137\t0\tfunctions/src/engine/providers/byteplusEmbedding.ts|215\t0\tfunctions/src/engine/providers/byteplusText.ts|3\t2\tfunctions/src/engine/providers/claude.ts|109\t3\tfunctions/src/engine/providers/deepseek.ts|152\t0\tfunctions/src/engine/providers/fal-modelos.ts|486\t0\tfunctions/src/engine/providers/fal.ts|4\t2\tfunctions/src/engine/providers/gemini.ts|3\t2\tfunctions/src/engine/providers/openai.ts|105\t0\tfunctions/src/engine/providers/seedance-capacidades.ts|316\t49\tfunctions/src/engine/providers/seedance.ts|16\t9\tfunctions/src/engine/providers/seedream.ts|169\t0\tfunctions/src/engine/providers/wavespeed.ts|53\t3\tfunctions/src/engine/registry.ts|160\t26\tfunctions/src/engine/router.ts|31\t5\tfunctions/src/engine/sanitize.ts|239\t3\tfunctions/src/engine/types.ts|32\t0\tfunctions/src/engine/verification.ts|60\t6\tfunctions/src/engine/video.ts|38\t14\tfunctions/src/engine/webhooks.ts'
     && Object.keys(DEFAULT_ROUTING).filter((c) => (DEFAULT_ROUTING[c]?.chain ?? []).some((e) => e.provider === 'fal')).join() === 'world.generate');
 }
 
@@ -820,6 +821,10 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
     /* Auditoría correctiva 2026-11-29 (A2 y M5): módulo NUEVO; los contadores de las publicaciones (comentarios, reposts y vistas por
        lotes) los escribe el servidor y la duración del vídeo publicado se mide al publicar. Sin IA ni Credits; 5 funciones sin desplegar. */
     'functions/src/social/contadores.ts',
+    /* Auditoría correctiva ronda 2 (2026-11-29, encargo del dueño): C-1, el disparador que agrega las estadísticas de Credits en
+       fragmentos, fuera de la transacción del saldo; M3, el barrido de las reservas de WITE que aplica C-05 (retener y reconciliar,
+       nunca devolver por temporizador). Ni cobra ni devuelve nada por su cuenta. */
+    'functions/src/credits/estadisticas.ts', 'functions/src/wite/barrido.ts',
   ];
   check('F1) en el código solo se tocan la puerta, el ejecutor, la composición del runtime y la identidad del material — y los archivos nominales de F1-D, del Harness, de la integración i18n da-DK, de los evals (F2-C1), de la misión fal, de la misión mundo3d, del ciclo de vida 3D, de la gobernanza del mundo 3D, de la revisión de las direcciones del Storage y del coste de lo aceptado',
     JSON.stringify(tocados) === JSON.stringify([...DEL_HARNESS, ...DE_I18N_DA, ...DE_LA_REVISION, ...DEL_CIERRE, ...DE_LOS_EVALS, ...DE_LA_MISION_FAL, ...DE_LA_MISION_MUNDO3D,
@@ -875,7 +880,8 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
      con nombre público; no hay un segundo cálculo de precios. */
   /* + REGLA DEL DOBLE (2026-11-28, autorización expresa): aiPricing.ts +37 −11 (77/20 → 114/31; +15 el 2026-11-29: `creditosDelBloqueDeBrain`, Brain también por la regla), el suelo del modo prueba y el de
      la imagen son la regla (`usdToCredits`, el doble del coste); la fórmula y su redondeo, intactos. */
-  const CREDITS_DE_LA_CORRECCION_P0 = '114\t31\tfunctions/src/credits/aiPricing.ts';
+  /* + AUDITORÍA RONDA 2 (2026-11-29, encargo del dueño): aiPricing.ts +6 −3 (114/31 → 120/34; M-2: `usdToCredits` aplica `margenEfectivo`). */
+  const CREDITS_DE_LA_CORRECCION_P0 = '120\t34\tfunctions/src/credits/aiPricing.ts';
   /* El número de cuenta de doce dígitos (2026-11-28) NO toca core/financial/account.ts: su comentario se revirtió al del commit desplegado (job-queue 63) y la explicación vive en docs/IDENTITY.md § 3. */
   /*
    * + Consolidación W0 (2026-11-06, candidato/desplegable): la compra por importe (creditCosts 18/26 con la misión fal;
@@ -887,7 +893,9 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
      creditValidation e index, sin tocar (index solo reescribe un comentario: «sin bono», mismas cifras). */
   /* + REGLA DEL DOBLE (2026-11-28, autorización expresa): creditCosts.ts +53 −34 (35/26 → 88/60; el 2026-11-29 `ai_brain` 1 → 9, el precio del bloque de doce), el catálogo vale el doble del
      coste MÍNIMO de cada servicio y Weë Brain pierde su margen propio; líneas exactas en job-queue 63fal. */
-  const CREDITS_CON_LA_COMPRA_POR_IMPORTE = '2\t2\tfunctions/src/core/router.ts\n88\t60\tfunctions/src/credits/creditCosts.ts\n252\t59\tfunctions/src/credits/creditEngine.ts\n10\t2\tfunctions/src/credits/creditValidation.ts\n51\t6\tfunctions/src/credits/index.ts';
+  /* + AUDITORÍA RONDA 2 (2026-11-29, encargo del dueño): C-1 —creditEngine.ts 252/59 → 269/73 (REVISION_RONDA_2 en job-queue 63p),
+     credits/index.ts 51/6 → 56/11 (exacto en 63k) y estadisticas.ts nuevo (130/0)— y M-2 —creditCosts.ts 88/60 → 98/61 (exacto en 63fal)—. */
+  const CREDITS_CON_LA_COMPRA_POR_IMPORTE = '2\t2\tfunctions/src/core/router.ts\n98\t61\tfunctions/src/credits/creditCosts.ts\n269\t73\tfunctions/src/credits/creditEngine.ts\n10\t2\tfunctions/src/credits/creditValidation.ts\n130\t0\tfunctions/src/credits/estadisticas.ts\n56\t11\tfunctions/src/credits/index.ts';
   const ordenadas = (x) => x.split('\n').sort().join('\n');
   check('F2) el Credit Engine, el Financial Core, el Router y creditCosts: sin tocar; credits/index, solo el cierre de spendCredits del Harness (b878068), la compra por importe y el Guest AI Gate; creditEngine, solo F-06 y Gran Motor; el Router y creditCosts, solo la misión fal y la compra por importe; aiPricing, solo la corrección P0 de Seedance; del tamaño exacto',
     ordenadas(git(`diff --numstat ${CREDITS} -- functions/src/credits functions/src/core/financial functions/src/core/router.ts`).trim().replace(/\r/g, ''))
@@ -1005,8 +1013,10 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
        * solo llegan elegidas). Nada de creatorRun, del reclamo ni del cobro. */
       '64\t19\tfunctions/src/creator/credits.ts|352\t94\tfunctions/src/creator/index.ts|155\t17\tfunctions/src/generateAvatar.ts'
     && legacy(leer('functions/src/creator/video.ts')).length > 500 && legacy(leer('functions/src/creator/video.ts')).split(LEGACY_P_NUEVA).length === 2
-    /* La rama legacy: la de antes salvo la devolución del demo (B4-03), el registro saneado (Gran Motor P) y el `normalizado` con el que se cotizó (P0 Seedance). */
-    && sinWite(((t) => t.replace(/      if \(result\.demo\) \{[\s\S]*?\n      \}\n/, ''))(legacy(leer('functions/src/creator/video.ts')))).replace(LEGACY_P_NUEVA, LEGACY_P_ANTES)
+    /* La rama legacy: la de antes salvo la devolución del demo (B4-03), el registro saneado (Gran Motor P), el `normalizado` con el que se cotizó (P0 Seedance)
+       y la devolución entera de un vídeo SIN URL (auditoría ronda 2, L6, 2026-11-29: dos líneas exactas, una vez; video-asincrono H1). */
+    && legacy(leer('functions/src/creator/video.ts')).split('      /* Sin URL no hay vídeo que entregar: la reserva se devuelve ENTERA (lo hace el catch de abajo) y nada se cobra (auditoría ronda 2, L6). */\n      if (!result.output.url) throw new EngineError(\'GENERATION_FAILED\', undefined, { reason: \'sin_url\' });\n').length === 2
+    && sinWite(((t) => t.replace(/      if \(result\.demo\) \{[\s\S]*?\n      \}\n/, ''))(legacy(leer('functions/src/creator/video.ts')).replace('      /* Sin URL no hay vídeo que entregar: la reserva se devuelve ENTERA (lo hace el catch de abajo) y nada se cobra (auditoría ronda 2, L6). */\n      if (!result.output.url) throw new EngineError(\'GENERATION_FAILED\', undefined, { reason: \'sin_url\' });\n', ''))).replace(LEGACY_P_NUEVA, LEGACY_P_ANTES)
       .replace('requestId, service, normalizado, creditTransactionId', 'requestId, service, creditTransactionId') === legacy(git(`show ${RUTA}:functions/src/creator/video.ts`)));
 }
 

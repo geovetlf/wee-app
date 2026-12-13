@@ -73,6 +73,9 @@ class Ref {
     const data = this.db.read(this.path);
     return { exists: data !== undefined, id: this.id, ref: this, data: () => data };
   }
+  collection(sub) {
+    return new Coll(this.db, `${this.path}/${sub}`);
+  }
 }
 class Coll {
   constructor(db, p, filters = [], order = null, max = null) {
@@ -262,7 +265,26 @@ check('cada entrada tiene fecha, concepto, monto y saldo resultante', history.ev
 check('el historial de una cuenta no mezcla otras cuentas', history.every((t) => t.userId === 'dan'));
 
 console.log('\n── Acumulados para administración ──');
-const stats = db.read('creditStats/global');
+/*
+ * C-1 DE LA AUDITORÍA RONDA 2 (2026-11-29): las estadísticas ya NO se escriben dentro de la transacción del saldo. Cada
+ * movimiento lleva su `statsDelta` y lo suma, fuera, el disparador `estadisticasDeCredits` (credits/estadisticas.ts) en un
+ * fragmento al azar de `creditStats/global/shards/*` y del día. Aquí se simula el disparador sobre cada movimiento —DOS
+ * veces, porque Firestore entrega «al menos una vez»— y se lee como el panel: padre + fragmentos.
+ */
+const EST = lib('estadisticas.js');
+check('C-1) ningún movimiento toca creditStats dentro de su transacción', [...db.docs.keys()].every((k) => !k.startsWith('creditStats/')));
+/* La migración y la bienvenida de una cuenta comparten UN delta (el de antes era uno por transacción): lo lleva la bienvenida. */
+check('C-1) cada movimiento que mueve Credits lleva su delta (la migración lo comparte con su bienvenida)', [...db.docs.entries()].filter(([k]) => k.startsWith('creditTransactions/') && !k.startsWith('creditTransactions/migration_')).every(([, d]) => d.statsDelta && typeof d.statsDelta === 'object'));
+const herr = { increment: (n) => ({ [INC]: n }), now: () => ++clock, fragmentos: 20 };
+let azar = 0;
+const movs = [...db.docs.keys()].filter((k) => k.startsWith('creditTransactions/'));
+let aplicadas = 0;
+for (const k of movs) if (await EST.aplicarEstadisticaDelMovimiento(db, db.collection('creditTransactions').doc(k.split('/').pop()), { ...herr, azar: () => (azar = (azar + 0.37) % 1) })) aplicadas++;
+let repetidas = 0;
+for (const k of movs) if (await EST.aplicarEstadisticaDelMovimiento(db, db.collection('creditTransactions').doc(k.split('/').pop()), herr)) repetidas++;
+const fragmentosUsados = [...db.docs.keys()].filter((k) => k.startsWith('creditStats/global/shards/'));
+check('C-1) el disparador suma cada movimiento UNA vez (repetirlo no vuelve a contar) y reparte en varios fragmentos', aplicadas > 0 && repetidas === 0 && fragmentosUsados.length > 1 && fragmentosUsados.every((k) => Number(k.split('/').pop()) < 20), `${aplicadas} aplicadas · ${repetidas} repetidas · ${fragmentosUsados.length} fragmentos`);
+const stats = await EST.leerContador(db, 'global');
 check('creditStats/global suma gastos, reembolsos y compras', stats && stats.totalSpent > 0 && stats.totalRefunded > 0 && stats.totalPurchased === 40 && stats.byService?.ai_video?.count === 3, JSON.stringify(stats));
 check('circulante = otorgado + comprado − gastado + reembolsado', stats.circulating === stats.totalGranted + stats.totalPurchased - stats.totalSpent + stats.totalRefunded);
 const totalBalances = ['ana', 'bea', 'cai', 'dan'].reduce((sum, u) => sum + balanceOf(u), 0);

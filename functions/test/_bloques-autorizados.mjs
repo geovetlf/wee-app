@@ -905,3 +905,125 @@ export const REVISION_GRAN_MOTOR = {
     }
   ]
 };
+
+/*
+ * AUDITORÍA CORRECTIVA RONDA 2 · C-1 (2026-11-29, encargo del dueño) · lo autorizado DESPUÉS del Gran Motor en
+ * `creditEngine.ts`, aplicado el último. Solo datos. Las estadísticas de Credits salen de la transacción del saldo:
+ * `writeStats` ya no escribe `creditStats/global` ni el documento del día (los dos documentos que serializaban TODAS
+ * las transacciones de Credits de Weë), sino el `statsDelta` en el propio movimiento, y lo agrega fuera el disparador
+ * fragmentado de `credits/estadisticas.ts`. Se van tres imports y la colección `stats`, y cada llamada pasa el id de su
+ * movimiento. Ni gasto, ni cobro, ni reembolso, ni estados, ni idempotencia cambian. Bloques exactos, cada uno único.
+ */
+export const REVISION_RONDA_2 = {
+  "functions/src/credits/creditEngine.ts": [
+    {
+      "eran": [
+        "  dailyStatsId,",
+        "  grantTransactionId,",
+        "  migrationTransactionId,",
+        "  purchaseTransactionId,",
+        "  refundTransactionId,",
+        "  STATS_DOC,",
+        "  StatsDelta,",
+        "  statsUpdate,"
+      ],
+      "quedan": [
+        "  grantTransactionId,",
+        "  migrationTransactionId,",
+        "  purchaseTransactionId,",
+        "  refundTransactionId,",
+        "  StatsDelta,"
+      ]
+    },
+    {
+      "eran": [
+        "  const { increment, now } = deps;",
+        "  const db = () => deps.db();",
+        "  const welcome = deps.welcomeCredits ?? WELCOME_CREDITS;",
+        "  const loadCosts = deps.loadCosts ?? loadCostOverrides;",
+        "  const fase: FaseSaldo = deps.faseSaldo ?? faseSaldoDelEntorno();",
+        "",
+        "  const users = () => db().collection('users');",
+        "  const saldos = () => db().collection(COLECCION_SALDO);",
+        "  const transactions = () => db().collection('creditTransactions');",
+        "  const stats = () => db().collection('creditStats');"
+      ],
+      "quedan": [
+        "  const { now } = deps;",
+        "  const db = () => deps.db();",
+        "  const welcome = deps.welcomeCredits ?? WELCOME_CREDITS;",
+        "  const loadCosts = deps.loadCosts ?? loadCostOverrides;",
+        "  const fase: FaseSaldo = deps.faseSaldo ?? faseSaldoDelEntorno();",
+        "",
+        "  const users = () => db().collection('users');",
+        "  const saldos = () => db().collection(COLECCION_SALDO);",
+        "  const transactions = () => db().collection('creditTransactions');"
+      ]
+    },
+    {
+      "eran": [
+        "  const writeStats = (tx: CreditTx, delta: StatsDelta) => {",
+        "    const update = statsUpdate(delta, increment, now);",
+        "    tx.set(stats().doc(STATS_DOC), update, { merge: true });",
+        "    tx.set(stats().doc(dailyStatsId()), update, { merge: true });"
+      ],
+      "quedan": [
+        "  /*",
+        "   * LAS ESTADÍSTICAS YA NO VAN DENTRO DE LA TRANSACCIÓN DEL SALDO (auditoría correctiva ronda 2, C-1, 2026-11-29).",
+        "   *",
+        "   * Antes cada movimiento escribía `creditStats/global` y el documento del día DENTRO de su transacción: todas las",
+        "   * transacciones de Credits de Weë tocaban los mismos dos documentos y Firestore las serializaba (~1 operación por",
+        "   * segundo en total). Ahora el delta viaja en el PROPIO movimiento (`statsDelta`, un documento que solo toca esta",
+        "   * operación) y lo agrega fuera, en fragmentos y de forma idempotente, el disparador de `credits/estadisticas.ts`.",
+        "   * Una estadística que falla no puede tumbar un cobro; un cobro sí deja siempre su estadística pendiente de aplicar.",
+        "   */",
+        "  const writeStats = (tx: CreditTx, delta: StatsDelta, movimientoId: string) => {",
+        "    tx.set(transactions().doc(movimientoId), { statsDelta: strip(delta) }, { merge: true });"
+      ]
+    },
+    {
+      "eran": [
+        "      if (granted > 0) writeStats(tx, { totalGranted: granted, circulating: granted, transactions: { grant: grantCount } });"
+      ],
+      "quedan": [
+        "      if (granted > 0) writeStats(tx, { totalGranted: granted, circulating: granted, transactions: { grant: grantCount } }, welcomeGranted ? welcomeTransactionId(userId) : migrationTransactionId(userId));"
+      ]
+    },
+    {
+      "eran": [
+        "      writeStats(tx, { totalSpent: amount, circulating: -amount, byService: { [service]: { spent: amount, count: 1 } }, transactions: { usage: 1 } });"
+      ],
+      "quedan": [
+        "      writeStats(tx, { totalSpent: amount, circulating: -amount, byService: { [service]: { spent: amount, count: 1 } }, transactions: { usage: 1 } }, id);"
+      ]
+    },
+    {
+      "eran": [
+        "        writeStats(tx, { totalRefunded: diff, circulating: diff, byService: data.service ? { [data.service as CreditService]: { refunded: diff } } : undefined, transactions: { refund: 1 } });"
+      ],
+      "quedan": [
+        "        writeStats(tx, { totalRefunded: diff, circulating: diff, byService: data.service ? { [data.service as CreditService]: { refunded: diff } } : undefined, transactions: { refund: 1 } }, adjustmentTransactionId(requestId));"
+      ]
+    },
+    {
+      "eran": [
+        "      writeStats(tx, { totalRefunded: amount, circulating: amount, failed: 1, byService: data.service ? { [data.service as CreditService]: { refunded: amount } } : undefined, transactions: { refund: 1 } });"
+      ],
+      "quedan": [
+        "      writeStats(tx, { totalRefunded: amount, circulating: amount, failed: 1, byService: data.service ? { [data.service as CreditService]: { refunded: amount } } : undefined, transactions: { refund: 1 } }, refundId);"
+      ]
+    },
+    {
+      "eran": [
+        "        transactions: { [type]: 1 },",
+        "      });",
+        "      return { transactionId: id, amount, balanceAfter, duplicate: false };"
+      ],
+      "quedan": [
+        "        transactions: { [type]: 1 },",
+        "      }, id);",
+        "      return { transactionId: id, amount, balanceAfter, duplicate: false };"
+      ]
+    }
+  ]
+};

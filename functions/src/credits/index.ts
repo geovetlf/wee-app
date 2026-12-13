@@ -9,6 +9,9 @@ import { toEngineHttpsError } from '../engine/errors';
 import { PaymentProvider, restorePurchases, validatePurchase } from '../payments/purchaseValidation';
 import { configuracionDeCompra } from '../payments/compraPorImporte';
 import { testPurchasesEnabled } from '../payments/providers/test';
+import { BaseDeEstadisticas, leerEstadisticas } from './estadisticas';
+/* El disparador que suma las estadísticas fuera de la transacción del saldo (C-1, 2026-11-29). */
+export { estadisticasDeCredits } from './estadisticas';
 
 /**
  * Cloud Functions del Credit Engine (docs/CREDITS.md §10).
@@ -198,11 +201,8 @@ export const creditsAdmin = onCall(OPTS, async (request) =>
     const db = getFirestore();
     switch (String(data.action || 'stats')) {
       case 'stats': {
-        const [global, daily] = await Promise.all([
-          db.collection('creditStats').doc('global').get(),
-          db.collection('creditStats').orderBy('updatedAt', 'desc').limit(31).get(),
-        ]);
-        return { global: global.data() || {}, daily: daily.docs.filter((d) => d.id.startsWith('daily_')).map((d) => ({ id: d.id, ...d.data() })) };
+        /* Padre (lo acumulado antes de la ronda 2) + fragmentos (C-1, 2026-11-29): credits/estadisticas.ts. */
+        return leerEstadisticas(db as unknown as BaseDeEstadisticas, 31);
       }
       case 'userHistory':
         return { items: await creditEngine.getCreditHistory(String(data.userId || ''), data.limit) };

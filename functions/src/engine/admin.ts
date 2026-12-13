@@ -7,6 +7,7 @@ import { ADAPTERS, DEFAULT_PROVIDERS, DEFAULT_ROUTING, DEFAULT_SETTINGS } from '
 import { invalidateConfig } from './config';
 import { ChainLink, RoutingPolicy } from './types';
 import { assertAdmin } from '../shared/admin';
+import { MARGEN_MINIMO } from '../credits/creditCosts';
 
 /**
  * Administración del engine sin tocar código (Firestore):
@@ -38,17 +39,17 @@ const validateChain = (chain: unknown): ChainLink[] => {
  * se RECHAZA en vez de corregirse solo: nadie debe descubrir el error mirando una
  * factura. Por eso no hay conversión silenciosa ni valores por defecto de rescate.
  *
- * `margin` negativo dejaría el precio del modo real por debajo del coste del
- * proveedor en texto y vídeo, donde el suelo no está escrito de forma explícita
- * sino que descansa en que (1 + margin) nunca baje de 1.
+ * `margin` por debajo de 1 rompería la regla del doble (precio = coste × 2, decisión del
+ * dueño 2026-11-28): se rechaza. Y aunque llegara a Firestore por otro camino, el precio
+ * lo ignora (`margenEfectivo` en credits/creditCosts.ts, M-2 de la auditoría ronda 2).
  */
 export const validateSettings = (data: Record<string, unknown>): void => {
   const esNumero = (v: unknown) => typeof v !== 'boolean' && v !== null && v !== '' && Number.isFinite(Number(v));
   if (data.pricingMode !== undefined && data.pricingMode !== 'simulated' && data.pricingMode !== 'real') {
     throw new HttpsError('invalid-argument', `pricingMode inválido: ${String(data.pricingMode)}. Solo "simulated" o "real"`);
   }
-  if (data.margin !== undefined && (!esNumero(data.margin) || Number(data.margin) < 0)) {
-    throw new HttpsError('invalid-argument', 'margin no puede ser negativo: vendería por debajo del coste del proveedor');
+  if (data.margin !== undefined && (!esNumero(data.margin) || Number(data.margin) < MARGEN_MINIMO)) {
+    throw new HttpsError('invalid-argument', `margin no puede bajar de ${MARGEN_MINIMO}: el precio es como poco el doble del coste del proveedor`);
   }
   if (data.creditsPerUsd !== undefined && (!esNumero(data.creditsPerUsd) || Number(data.creditsPerUsd) <= 0)) {
     throw new HttpsError('invalid-argument', 'creditsPerUsd debe ser mayor que cero');
