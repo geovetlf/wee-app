@@ -72,6 +72,7 @@ import { weebiz } from './weebiz';
 import { moderation } from './moderation';
 import { filmmaker } from './filmmaker';
 import { avatarLive } from './avatarLive';
+import { weelCamera } from './weelCamera';
 import { FormaDelDiccionario } from '../es';
 
 export const da: FormaDelDiccionario = {
@@ -113,4 +114,5 @@ export const da: FormaDelDiccionario = {
   moderation,
   filmmaker,
   avatarLive,
+  weelCamera,
 };

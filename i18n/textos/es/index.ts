@@ -49,6 +49,7 @@ import { weebiz } from './weebiz';
 import { moderation } from './moderation';
 import { filmmaker } from './filmmaker';
 import { avatarLive } from './avatarLive';
+import { weelCamera } from './weelCamera';
 export const es = {
   common,
   help,
@@ -88,6 +89,7 @@ export const es = {
   moderation,
   filmmaker,
   avatarLive,
+  weelCamera,
 };
 
 /**
