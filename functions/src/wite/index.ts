@@ -36,7 +36,7 @@ import { escenaPorId, figuraPorId } from './escenas';
 import { sanitizeForLog } from '../engine/sanitize';
 import {
   BYTES_MAXIMOS, BYTES_MAXIMOS_DE_FOTO, COLECCION_WITE, FORMATO_DE_FOTO, SEGUNDOS_DE_ANIMACION, TIPOS_ANIMABLES, validarEscena, DOC_DE_LA_PUERTA, ETAPAS_DE_WITE, EstadoDeWite, MODOS_POR_PROVEEDOR, ModeloDeEdicion, PeticionDeWite, ProveedorDeWite, duracionValida, esRutaDeOriginal,
-  activoParaElOriginal, proveedorDelModeloDeFoto, esTerminal, idDelOriginal, idDelTrabajo, leerPuertaDeWite, puedePasar, puertaAbiertaPara, requestIdDelVideo, revisarResultado, validarPeticion,
+  activoParaElOriginal, proveedorDelModeloDeFoto, esTerminal, FORMA_DE_JOB_ID, huellaDeCuentaWite, idDelOriginal, idDelTrabajo, leerPuertaDeWite, puedePasar, puertaAbiertaPara, requestIdDelVideo, revisarResultado, validarPeticion,
   DURACION_MAXIMA_SEEDANCE_20_SEC, modeloDeEdicionPara,
 } from './modelo';
 import { DecisionDeCalidad, RasgosDelVideo, decidirResolucion } from './calidad';
@@ -336,7 +336,7 @@ const analizarOriginal = async (objectKey: string): Promise<string | null> => {
 };
 
 /** El material del resultado final: determinista, como el del original (repetir nunca crea dos fichas). */
-export const idDelResultado = (requestId: string): string => `asset_wite_out_${requestId.replace(/[^A-Za-z0-9]/g, '').slice(0, 64)}`;
+export const idDelResultado = (accountId: string, requestId: string): string => `asset_wite_out_${huellaDeCuentaWite(accountId)}_${requestId.replace(/[^A-Za-z0-9]/g, '').slice(0, 64)}`;
 
 const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite): Promise<Respuesta> => {
   const medios = ctx.medios ?? mediosDeWee();
@@ -346,7 +346,7 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
   /* Se ejecuta por lo que se enseñó: si el precio cambió, no se reserva nada y se vuelve a cotizar. */
   if (Number((crudo as Respuesta).creditosCotizados) !== credits) return rechazo('price_changed', { credits });
 
-  const jobId = idDelTrabajo(peticion.requestId);
+  const jobId = idDelTrabajo(accountId, peticion.requestId);
   const ref = trabajos().doc(jobId);
   const at = Date.now();
   const creado = await getFirestore().runTransaction(async (tx) => {
@@ -419,7 +419,7 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
   }
   const original = await crearMaterialDesdeUrl({
     ownerAccountId: accountId,
-    assetId: idDelOriginal(peticion.requestId),
+    assetId: idDelOriginal(accountId, peticion.requestId),
     url: peticion.sourceUrl,
     kind: 'video',
     durationSec: duracionSec,
@@ -495,7 +495,7 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
         const url = await saveGeneratedFile(accountId, bytes, 'video/mp4', `wite-${peticion.requestId.slice(-24)}`);
         const final = await crearMaterialDesdeUrl({
           ownerAccountId: accountId,
-          assetId: idDelResultado(peticion.requestId),
+          assetId: idDelResultado(accountId, peticion.requestId),
           url,
           kind: 'video',
           ...(sondaDelResultado?.duracionSec !== undefined ? { durationSec: sondaDelResultado.duracionSec } : {}),
@@ -668,7 +668,7 @@ const ejecutarImagen = async (accountId: string, plan: PlanDeImagen, cotizados: 
   const { requestId: req, credits, usd, service, modelId, personaje } = plan;
   if (Number(cotizados) !== credits) return rechazo('price_changed', { credits });
 
-  const jobId = idDelTrabajo(req);
+  const jobId = idDelTrabajo(accountId, req);
   const ref = trabajos().doc(jobId);
   const at = Date.now();
   const creado = await getFirestore().runTransaction(async (tx) => {
@@ -701,7 +701,7 @@ const ejecutarImagen = async (accountId: string, plan: PlanDeImagen, cotizados: 
     return { status: 'FAILED', jobId, reason: defecto };
   }
   const original = await crearMaterialDesdeUrl({
-    ownerAccountId: accountId, assetId: idDelOriginal(req), url: plan.sourceUrl, kind: 'image',
+    ownerAccountId: accountId, assetId: idDelOriginal(accountId, req), url: plan.sourceUrl, kind: 'image',
     ...(tipo ? { mimeType: tipo } : {}),
     provenance: { createdAt: at }, metadata: { experiencia: 'weels', wite: 'original', tipo: plan.tipo },
   }).catch((e) => { console.error('WITE imagen: no se pudo crear la ficha del original', jobId, sanitizeForLog(e, 200)); return null; });
@@ -740,7 +740,7 @@ const ejecutarImagen = async (accountId: string, plan: PlanDeImagen, cotizados: 
         /* Ronda 2 (L6): sin URL no hay entrega, así que no se cobra: el catch de abajo devuelve la reserva entera. */
         if (!url) throw new EngineError('GENERATION_FAILED');
         const final = url ? await crearMaterialDesdeUrl({
-          ownerAccountId: accountId, assetId: idDelResultado(req), url, kind: 'image',
+          ownerAccountId: accountId, assetId: idDelResultado(accountId, req), url, kind: 'image',
           provenance: { createdAt: Date.now(), jobId, requestId, generationId: result.generationId, provider: result.provider, model: result.modelId, capability: 'image.edit', sourceAssetIds: [original.assetId] },
           metadata: { experiencia: 'weels', sintetico: true, tipo: plan.tipo, ...plan.metadata },
         }).catch((e) => { console.error('WITE imagen: no se pudo crear la ficha del resultado', jobId, sanitizeForLog(e, 200)); return null; }) : null;
@@ -800,7 +800,7 @@ const prepararAnimacion = async (accountId: string, d: Respuesta): Promise<{ ok:
   const puerta = await leerPuerta();
   if (!puertaAbiertaPara(puerta, accountId)) return { ok: false, r: rechazo('not_available') };
   if (typeof d.requestId !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(d.requestId)) return { ok: false, r: rechazo('bad_request') };
-  if (typeof d.jobId !== 'string' || !/^wite_[A-Za-z0-9_-]{8,128}$/.test(d.jobId)) return { ok: false, r: rechazo('bad_request') };
+  if (typeof d.jobId !== 'string' || !FORMA_DE_JOB_ID.test(d.jobId)) return { ok: false, r: rechazo('bad_request') };
   const snap = await trabajos().doc(d.jobId).get();
   const fuente = snap.data() as Respuesta | undefined;
   if (!fuente || fuente.accountId !== accountId) return { ok: false, r: rechazo('not_found') };
@@ -826,7 +826,7 @@ export const SERVICIO_DE_ANIMACION: CreditService = 'ai_identity_animate';
 const ejecutarAnimacion = async (accountId: string, plan: PlanDeAnimacion, cotizados: unknown): Promise<Respuesta> => {
   const { requestId: req, fuente, credits, usd } = plan;
   if (Number(cotizados) !== credits) return rechazo('price_changed', { credits });
-  const jobId = idDelTrabajo(req);
+  const jobId = idDelTrabajo(accountId, req);
   const ref = trabajos().doc(jobId);
   const at = Date.now();
   const conFigura = !!(fuente.transformacion as Record<string, unknown> | undefined)?.figuraId;
@@ -885,7 +885,7 @@ const ejecutarAnimacion = async (accountId: string, plan: PlanDeAnimacion, cotiz
         /* Ronda 2 (L6): sin URL no hay entrega, así que no se cobra: el catch de abajo devuelve la reserva entera. */
         if (!url) throw new EngineError('GENERATION_FAILED');
         const final = url ? await crearMaterialDesdeUrl({
-          ownerAccountId: accountId, assetId: idDelResultado(req), url, kind: 'video', durationSec: result.output.durationSec ?? SEGUNDOS_DE_ANIMACION,
+          ownerAccountId: accountId, assetId: idDelResultado(accountId, req), url, kind: 'video', durationSec: result.output.durationSec ?? SEGUNDOS_DE_ANIMACION,
           provenance: { createdAt: Date.now(), jobId, requestId, generationId: result.generationId, provider: result.provider, model: result.modelId, capability: 'video.image_to_video', ...(fuente.outputAssetId ? { sourceAssetIds: [fuente.outputAssetId as string] } : {}) },
           metadata: { experiencia: 'weels', sintetico: true, tipo: 'animacion', de: String(fuente.tipo) },
         }).catch((e) => { console.error('WITE animar: no se pudo crear la ficha', jobId, sanitizeForLog(e, 200)); return null; }) : null;
@@ -915,7 +915,7 @@ const ejecutarAnimacion = async (accountId: string, plan: PlanDeAnimacion, cotiz
 };
 
 const cancelar = async (accountId: string, jobId: unknown): Promise<Respuesta> => {
-  if (typeof jobId !== 'string' || !/^wite_[A-Za-z0-9_-]{8,128}$/.test(jobId)) return rechazo('bad_request');
+  if (typeof jobId !== 'string' || !FORMA_DE_JOB_ID.test(jobId)) return rechazo('bad_request');
   const ref = trabajos().doc(jobId);
   const r = await getFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -930,7 +930,7 @@ const cancelar = async (accountId: string, jobId: unknown): Promise<Respuesta> =
 };
 
 const decidir = async (accountId: string, jobId: unknown, decision: unknown): Promise<Respuesta> => {
-  if (typeof jobId !== 'string' || !/^wite_[A-Za-z0-9_-]{8,128}$/.test(jobId)) return rechazo('bad_request');
+  if (typeof jobId !== 'string' || !FORMA_DE_JOB_ID.test(jobId)) return rechazo('bad_request');
   if (decision !== 'aceptado' && decision !== 'descartado') return rechazo('bad_request');
   const ref = trabajos().doc(jobId);
   const r = await getFirestore().runTransaction(async (tx) => {
