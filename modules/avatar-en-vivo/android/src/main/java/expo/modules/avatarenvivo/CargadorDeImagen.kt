@@ -1,8 +1,8 @@
 package expo.modules.avatarenvivo
 
 /*
- * Carga la imagen del AVATAR (nunca la cara de la persona) desde file://, content://, una ruta o https:// (el Storage
- * de Weë). Se reduce al decodificar para no gastar memoria: el avatar se pinta como mucho a pantalla completa.
+ * Carga la imagen del AVATAR (nunca la cara de la persona) y las PIEZAS de la cámara (efectos, stickers, marcos) desde
+ * file://, content://, una ruta o https:// (solo el Storage/R2 de Weë: HostsDeWee, auditoría B-7). Se reduce al decodificar para no gastar memoria: el avatar se pinta como mucho a pantalla completa.
  * Pieza 0 (coordinador).
  */
 
@@ -22,7 +22,7 @@ object CargadorDeImagen {
   private const val LADO_MAX = 1536
   private const val BYTES_MAX = 20 * 1024 * 1024
 
-  fun cargar(context: Context, uri: String): Bitmap {
+  fun cargar(context: Context, uri: String, ladoMax: Int = LADO_MAX): Bitmap {
     val bytes = leerBytes(context, uri)
     val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, limites)
@@ -30,7 +30,7 @@ object CargadorDeImagen {
     var muestra = 1
     // Auditoría ronda 2: el bucle anterior paraba con el lado mayor entre 1536 y 3071 px (una foto de 12 MP quedaba en
     // ~3000 px, ~27 MB en ARGB, el doble al enderezarla). Ahora sube hasta que el lado mayor cabe en LADO_MAX.
-    while (maxOf(limites.outWidth, limites.outHeight) / muestra > LADO_MAX) muestra *= 2
+    while (maxOf(limites.outWidth, limites.outHeight) / muestra > ladoMax) muestra *= 2
     val opciones = BitmapFactory.Options().apply {
       inSampleSize = muestra
       inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -70,22 +70,51 @@ object CargadorDeImagen {
       "https" -> desdeRed(uri)
       "content", "file", "android.resource" -> context.contentResolver.openInputStream(u)?.use { leerAcotado(it) }
         ?: throw ErrorAvatar(CodigoError.AVATAR_INVALIDO, "cannot open uri")
-      null, "" -> java.io.File(uri).inputStream().use { leerAcotado(it) }
+      // Imagen empaquetada en la app (require() de RN en un build release: nombre de recurso, p. ej. las piezas de
+      // assets/filtros-weel). Solo nombres de recurso, nunca rutas.
+      null, "" -> if (RECURSO.matches(uri)) desdeRecurso(context, uri)
+        else java.io.File(uri).inputStream().use { leerAcotado(it) }
       else -> throw ErrorAvatar(CodigoError.AVATAR_INVALIDO, "unsupported uri scheme")
     }
   }
 
-  private fun desdeRed(url: String): ByteArray {
-    val c = URL(url).openConnection() as HttpURLConnection
-    try {
-      c.connectTimeout = 15_000
-      c.readTimeout = 20_000
-      c.instanceFollowRedirects = true
-      if (c.responseCode !in 200..299) throw ErrorAvatar(CodigoError.AVATAR_INVALIDO, "http ${c.responseCode}")
-      return c.inputStream.use { leerAcotado(it) }
-    } finally {
-      c.disconnect()
+  /**
+   * B-7 (auditoría correctiva, ronda 2): solo el Storage/R2 de Weë (HostsDeWee), y las redirecciones se siguen A MANO,
+   * cada salto comprobado con la misma guarda: una redirección a otro host se rechaza.
+   */
+  private fun desdeRed(inicial: String): ByteArray {
+    if (!HostsDeWee.permitida(inicial)) throw ErrorAvatar(CodigoError.AVATAR_INVALIDO, "host not allowed")
+    var url = inicial
+    for (salto in 0..HostsDeWee.MAX_REDIRECCIONES) {
+      val c = URL(url).openConnection() as HttpURLConnection
+      try {
+        c.connectTimeout = 15_000
+        c.readTimeout = 20_000
+        c.instanceFollowRedirects = false
+        val codigo = c.responseCode
+        if (codigo in 300..399) {
+          url = HostsDeWee.siguiente(url, c.getHeaderField("Location"))
+            ?: throw ErrorAvatar(CodigoError.AVATAR_INVALIDO, "redirect not allowed")
+          continue
+        }
+        if (codigo !in 200..299) throw ErrorAvatar(CodigoError.AVATAR_INVALIDO, "http $codigo")
+        return c.inputStream.use { leerAcotado(it) }
+      } finally {
+        c.disconnect()
+      }
     }
+    throw ErrorAvatar(CodigoError.AVATAR_INVALIDO, "too many redirects")
+  }
+
+  private val RECURSO = Regex("^[a-z][a-z0-9_]{0,199}$")
+
+  private fun desdeRecurso(context: Context, nombre: String): ByteArray {
+    val res = context.resources
+    @Suppress("DiscouragedApi")
+    val id = res.getIdentifier(nombre, "drawable", context.packageName).takeIf { it != 0 }
+      ?: res.getIdentifier(nombre, "raw", context.packageName).takeIf { it != 0 }
+      ?: throw ErrorAvatar(CodigoError.AVATAR_INVALIDO, "resource not found")
+    return res.openRawResource(id).use { leerAcotado(it) }
   }
 
   private fun leerAcotado(i: InputStream): ByteArray {
