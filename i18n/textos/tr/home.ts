@@ -117,4 +117,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Keşfedilecek evrenler',
   mosaicTitle: 'Şu an yaratılanlar',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Sana önerilenler',
+  notInterestedIn: 'İlgilenmiyorum: {{nombre}}',
+  suggestionPopularIn: '{{comunidad}} topluluğunda popüler',
+  suggestionNewOnWee: 'Weë\'de yeni',
+  suggestionPage: 'Sayfa',
+  suggestionView: 'Gör',
+  contactsEmptyTitle: '{{lista}} listendekilerden henüz gönderi yok',
+  contactsEmptyHint: '{{lista}} listendekiler paylaşım yaptığında burada göreceksin.',
+  communitiesEmptyTitle: 'Topluluklarından henüz gönderi yok',
+  communitiesEmptyHint: 'Paylaştıklarını burada görmek için topluluklara katıl.',
 };

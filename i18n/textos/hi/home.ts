@@ -124,4 +124,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'खोजने के लिए ब्रह्मांड',
   mosaicTitle: 'अभी बन रहा है',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'आपके लिए सुझाव',
+  notInterestedIn: 'दिलचस्पी नहीं: {{nombre}}',
+  suggestionPopularIn: '{{comunidad}} में लोकप्रिय',
+  suggestionNewOnWee: 'Weë पर नया',
+  suggestionPage: 'पेज',
+  suggestionView: 'देखें',
+  contactsEmptyTitle: 'आपके {{lista}} की अभी कोई पोस्ट नहीं है',
+  contactsEmptyHint: 'जब आपके {{lista}} पोस्ट करेंगे, तो आप उसे यहाँ देखेंगे.',
+  communitiesEmptyTitle: 'आपकी कम्यूनिटी की अभी कोई पोस्ट नहीं है',
+  communitiesEmptyHint: 'कम्यूनिटी से जुड़ें और देखें कि वे यहाँ क्या शेयर करती हैं.',
 };

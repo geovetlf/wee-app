@@ -159,12 +159,13 @@ check('34) hoja Crear: seis tarjetas de trazo (IconoWee) sin Ionicons ni círcul
     return !c.includes('Ionicons') && c.includes('IconoWee') && c.includes("'#1A1D24'") && c.includes('#FFC21A') && c.includes("color: '#0A0A0A'")
       && (c.match(/<RellenoDeMarca/g) || []).length === 1 && c.includes("accessibilityRole=\"button\"") && c.includes('onPress={onOpenCreator}');
   })());
-check('35) la tarjeta de comunidad abre Community con su id y «Unirse» sigue aparte; barra del Home sin raya ni ajuste de fuente, columnas iguales con icono encima',
+/* Re-anclada por el cabezal A (decisión del dueño, 2026-11-29: pestañas Para ti · ËContacts/ẄContacts · Comunidades que filtran el muro; revoca las cuatro columnas del 2026-11-15/16). Las pestañas son ahora texto con raya de marca bajo la puesta: columnas iguales, sin ajuste de fuente. */
+check('35) la tarjeta de comunidad abre Community con su id y «Unirse» sigue aparte; pestañas del Home en columnas iguales, sin ajuste de fuente, con raya de marca bajo la puesta',
   (() => {
     const c = leer('screens/CommunitiesManagementScreen.tsx');
     const p = sinComentarios(leer('components/inicio/PestanasDeInicio.tsx'));
     return c.includes("navigate('Community', { communityId: item.id })") && c.includes('onPress={() => handleToggleCommunity(item)}') && c.includes('flexShrink: 0')
-      && !/adjustsFontSizeToFit|raya|RellenoDeDegradado|borderBottom/.test(p) && /atajo: \{[^}]*flex: 1/.test(p) && !/atajo: \{[^}]*flexDirection: 'row'/.test(p);
+      && !/adjustsFontSizeToFit|RellenoDeDegradado/.test(p) && /pestana: \{[^}]*flex: 1/.test(p) && /<RellenoDeMarca radio=\{2\} \/>/.test(p);
   })());
 
 check('36) la pestaña WeëAI lleva SIEMPRE a la portada: abrirPortadaDeWeeAi usa popTo (no navigate, que apilaba portada→Brain→portada); la pestaña, la hoja Crear y el ☰ la usan',

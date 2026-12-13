@@ -29,7 +29,9 @@ import PromotedSlot from '../components/boost/PromotedSlot';
 import Header from '../components/Header';
 import DrawerMenu from '../components/DrawerMenu';
 import WeelsRow from '../components/WeelsRow';
-import PestanasDeInicio, { AtajoDeInicio } from '../components/inicio/PestanasDeInicio';
+import PestanasDeInicio, { FiltroDeInicio } from '../components/inicio/PestanasDeInicio';
+import { useIdentidadActiva } from '../hooks/useEContact';
+import { useMuroDeFiltro } from '../hooks/useMuroDeFiltro';
 import FranjaAhoraEnWee, { autoresDeLaFranja, MINIMO_DE_CARAS } from '../components/inicio/FranjaAhoraEnWee';
 import TelonDeObra from '../components/inicio/TelonDeObra';
 import BienvenidaDeInvitado from '../components/inicio/BienvenidaDeInvitado';
@@ -52,6 +54,10 @@ const HomeImpactoScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
 
   const [posts, setPosts] = useState<Post[]>([]);
+  /* Cabezal A (2026-11-29): las mismas pestañas que filtran el muro en la portada. */
+  const [filtro, setFiltro] = useState<FiltroDeInicio>('paraTi');
+  const { identidad, nombrePlural } = useIdentidadActiva();
+  const muroDeFiltro = useMuroDeFiltro(filtro, identidad, Array.isArray(userProfile?.joinedCommunities) ? userProfile!.joinedCommunities : []);
   const [weels, setWeels] = useState<Post[]>([]);
   const [cargando, setCargando] = useState(true);
   const [refrescando, setRefrescando] = useState(false);
@@ -121,12 +127,13 @@ const HomeImpactoScreen: React.FC = () => {
   /* Lo que se pinta: las publicaciones, con una fila de Weëls tras la 8 y la 22 (si hay Weëls). */
   const elementos = useMemo<Elemento[]>(() => {
     const salida: Elemento[] = [];
+    if (filtro !== 'paraTi') return muroDeFiltro.posts.map((post) => ({ tipo: 'post' as const, post }));
     posts.forEach((post, i) => {
       salida.push({ tipo: 'post', post });
       if (weels.length > 0 && FILAS_DE_WEELS.has(i + 1)) salida.push({ tipo: 'weels', clave: `weels-${i + 1}` });
     });
     return salida;
-  }, [posts, weels.length]);
+  }, [posts, weels.length, filtro, muroDeFiltro.posts]);
 
   const postsRef = useRef(posts);
   postsRef.current = posts;
@@ -153,11 +160,7 @@ const HomeImpactoScreen: React.FC = () => {
 
   const irABuscar = () => (navigation.getParent() ?? navigation).navigate('Search');
 
-  const atajo = (a: AtajoDeInicio) => {
-    if (a === 'weels') return abrirWeels();
-    if (a === 'explore') return irABuscar();
-    if (a === 'communities') return navigation.navigate('ExploreCommunities');
-  };
+  const atajo = (f: FiltroDeInicio) => setFiltro(f);
 
   const yo = user && userProfile ? {
     foto: typeof userProfile.photoURL === 'string' ? userProfile.photoURL : undefined,
@@ -212,12 +215,11 @@ const HomeImpactoScreen: React.FC = () => {
           portada
           onSearchPress={irABuscar}
           onNotificationsPress={() => navigation.navigate('Notifications')}
-          onProfilePress={() => navigation.navigate('Profile')}
         />
         {conFranja ? (
           <FranjaAhoraEnWee posts={posts} propias={propias} yo={yo} onPost={abrirPost} onCrear={() => raiz().navigate('Create', { kind: 'post' })} />
         ) : (
-          <PestanasDeInicio puesto="wall" onSelect={atajo} />
+          <PestanasDeInicio puesto={filtro} onSelect={atajo} nombreDeContactos={nombrePlural} />
         )}
       </View>
       <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />

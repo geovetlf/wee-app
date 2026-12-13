@@ -5,14 +5,11 @@ import { cuentaDeIdentidad, PerfilDeIdentidad } from '../social/econtact';
 import {
   adjustmentTransactionId,
   CreditTransaction,
-  dailyStatsId,
   grantTransactionId,
   migrationTransactionId,
   purchaseTransactionId,
   refundTransactionId,
-  STATS_DOC,
   StatsDelta,
-  statsUpdate,
   TransactionStatus,
   usageTransactionId,
   welcomeTransactionId,
@@ -268,7 +265,7 @@ export const perfilQueGuardaElSaldo = <T extends { data(): Record<string, any> |
 };
 
 export function createCreditEngine(deps: CreditEngineDeps) {
-  const { increment, now } = deps;
+  const { now } = deps;
   const db = () => deps.db();
   const welcome = deps.welcomeCredits ?? WELCOME_CREDITS;
   const loadCosts = deps.loadCosts ?? loadCostOverrides;
@@ -277,7 +274,6 @@ export function createCreditEngine(deps: CreditEngineDeps) {
   const users = () => db().collection('users');
   const saldos = () => db().collection(COLECCION_SALDO);
   const transactions = () => db().collection('creditTransactions');
-  const stats = () => db().collection('creditStats');
 
   const num = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
@@ -394,10 +390,17 @@ export function createCreditEngine(deps: CreditEngineDeps) {
 
   const sinTransaccion: Lector = { get: ((target: CreditDocRef | CreditQuery) => target.get()) as CreditTx['get'] };
 
-  const writeStats = (tx: CreditTx, delta: StatsDelta) => {
-    const update = statsUpdate(delta, increment, now);
-    tx.set(stats().doc(STATS_DOC), update, { merge: true });
-    tx.set(stats().doc(dailyStatsId()), update, { merge: true });
+  /*
+   * LAS ESTADÍSTICAS YA NO VAN DENTRO DE LA TRANSACCIÓN DEL SALDO (auditoría correctiva ronda 2, C-1, 2026-11-29).
+   *
+   * Antes cada movimiento escribía `creditStats/global` y el documento del día DENTRO de su transacción: todas las
+   * transacciones de Credits de Weë tocaban los mismos dos documentos y Firestore las serializaba (~1 operación por
+   * segundo en total). Ahora el delta viaja en el PROPIO movimiento (`statsDelta`, un documento que solo toca esta
+   * operación) y lo agrega fuera, en fragmentos y de forma idempotente, el disparador de `credits/estadisticas.ts`.
+   * Una estadística que falla no puede tumbar un cobro; un cobro sí deja siempre su estadística pendiente de aplicar.
+   */
+  const writeStats = (tx: CreditTx, delta: StatsDelta, movimientoId: string) => {
+    tx.set(transactions().doc(movimientoId), { statsDelta: strip(delta) }, { merge: true });
   };
 
   const record = (tx: CreditTx, id: string, data: Omit<CreditTransaction, 'id' | 'createdAt' | 'updatedAt' | 'statusHistory'> & { statusHistory?: TransactionStatus[] }) => {
@@ -478,7 +481,7 @@ export function createCreditEngine(deps: CreditEngineDeps) {
       }
 
       // Un solo incremento de acumulados por transacción (migración + bienvenida)
-      if (granted > 0) writeStats(tx, { totalGranted: granted, circulating: granted, transactions: { grant: grantCount } });
+      if (granted > 0) writeStats(tx, { totalGranted: granted, circulating: granted, transactions: { grant: grantCount } }, welcomeGranted ? welcomeTransactionId(userId) : migrationTransactionId(userId));
       if (!initialized || welcomeGranted) {
         escribirSaldo(tx, cuenta, { balance, earned, spent, initializedAt });
       } else {
@@ -619,7 +622,7 @@ export function createCreditEngine(deps: CreditEngineDeps) {
         meta: strip(input.meta),
       });
       escribirSaldo(tx, cuenta, { balance: balanceAfter, earned: current.lifetimeEarned, spent: current.lifetimeSpent + amount });
-      writeStats(tx, { totalSpent: amount, circulating: -amount, byService: { [service]: { spent: amount, count: 1 } }, transactions: { usage: 1 } });
+      writeStats(tx, { totalSpent: amount, circulating: -amount, byService: { [service]: { spent: amount, count: 1 } }, transactions: { usage: 1 } }, id);
       return { transactionId: id, status: 'AUTHORIZED', amount, balanceBefore: current.balance, balanceAfter, duplicate: false };
     });
   };
@@ -671,7 +674,7 @@ export function createCreditEngine(deps: CreditEngineDeps) {
           refundOf: id,
         });
         escribirSaldo(tx, cuenta, { balance: balanceAfter, earned: current.lifetimeEarned, spent: Math.max(0, current.lifetimeSpent - diff) });
-        writeStats(tx, { totalRefunded: diff, circulating: diff, byService: data.service ? { [data.service as CreditService]: { refunded: diff } } : undefined, transactions: { refund: 1 } });
+        writeStats(tx, { totalRefunded: diff, circulating: diff, byService: data.service ? { [data.service as CreditService]: { refunded: diff } } : undefined, transactions: { refund: 1 } }, adjustmentTransactionId(requestId));
       } else {
         sincronizarSiHaceFalta(tx, cuenta);
       }
@@ -731,7 +734,7 @@ export function createCreditEngine(deps: CreditEngineDeps) {
       } else {
         sincronizarSiHaceFalta(tx, cuenta);
       }
-      writeStats(tx, { totalRefunded: amount, circulating: amount, failed: 1, byService: data.service ? { [data.service as CreditService]: { refunded: amount } } : undefined, transactions: { refund: 1 } });
+      writeStats(tx, { totalRefunded: amount, circulating: amount, failed: 1, byService: data.service ? { [data.service as CreditService]: { refunded: amount } } : undefined, transactions: { refund: 1 } }, refundId);
       return { transactionId: refundId, amount, balanceAfter, duplicate: false };
     });
   };
@@ -777,7 +780,7 @@ export function createCreditEngine(deps: CreditEngineDeps) {
         circulating: amount,
         revenueUsd: type === 'purchase' && input.priceUsd ? Number(input.priceUsd) : 0,
         transactions: { [type]: 1 },
-      });
+      }, id);
       return { transactionId: id, amount, balanceAfter, duplicate: false };
     });
   };

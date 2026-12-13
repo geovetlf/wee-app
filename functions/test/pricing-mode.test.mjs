@@ -41,8 +41,10 @@ console.log('\n── F2 · setSettings no acepta valores que romperían el suel
 
   rechaza('margin = -1 se rechaza', () => validateSettings({ margin: -1 }));
   rechaza('margin = -0.0001 también', () => validateSettings({ margin: -0.0001 }));
-  acepta('margin = 0 se acepta (vender exactamente al coste)', () => validateSettings({ margin: 0 }));
-  acepta('margin = 0.3, el de antes, se acepta', () => validateSettings({ margin: 0.3 }));
+  /* M-2 de la auditoría ronda 2 (2026-11-29): la regla del doble va IMPUESTA en código; por debajo de 1 se rechaza. */
+  rechaza('margin = 0 se rechaza (vendería al coste, por debajo del doble)', () => validateSettings({ margin: 0 }));
+  rechaza('margin = 0.3, el de antes, se rechaza', () => validateSettings({ margin: 0.3 }));
+  rechaza('margin = 0.9999 también', () => validateSettings({ margin: 0.9999 }));
   acepta('margin = 1, el actual (el doble, decisión del dueño 2026-11-28), se acepta', () => validateSettings({ margin: 1 }));
   rechaza('margin no numérico se rechaza', () => validateSettings({ margin: 'mucho' }));
 
@@ -61,7 +63,7 @@ console.log('\n── F2 · setSettings no acepta valores que romperían el suel
   acepta('y un patch vacío también', () => validateSettings({}));
 
   // Se rechaza ANTES de escribir: la función no devuelve nada corregido.
-  check('no hay corrección silenciosa: validar no devuelve valores', validateSettings({ margin: 0.3 }) === undefined);
+  check('no hay corrección silenciosa: validar no devuelve valores', validateSettings({ margin: 1.5 }) === undefined);
 }
 
 // ─── El suelo aguanta con cualquier margin admitido ────────────────────────────
@@ -82,9 +84,20 @@ console.log('\n── El precio nunca queda por debajo del coste protegido ─�
   }
   check('con margin >= 0 el precio real nunca baja del suelo', bajoElSuelo.length === 0, bajoElSuelo.join(' · '));
 
-  // Y con un margen negativo sí bajaría: por eso la validación lo rechaza.
-  const negativo = { ...DEFAULT_SETTINGS, pricingMode: 'real', margin: -0.5 };
-  check('un margen negativo SÍ bajaría del suelo, y por eso no se admite', P.usdToCredits(0.5, negativo) < Math.ceil(0.5 * negativo.creditsPerUsd), String(P.usdToCredits(0.5, negativo)));
+  /*
+   * M-2 (auditoría ronda 2, 2026-11-29): aunque un margen por debajo de 1 llegara a la fórmula —un `aiSettings/global`
+   * escrito a mano, un `creditCosts/{servicio}.margin`, una política del código—, el precio NO baja del doble del coste:
+   * `margenEfectivo` lo sube a 1. Antes un margen negativo sí bajaba del coste.
+   */
+  const { margenEfectivo, MARGEN_MINIMO, getCreditMargin } = lib('credits/creditCosts.js');
+  const doble = (usd) => Math.ceil(usd * 100 * 2);
+  check('M-2) ni 0, ni 0.3, ni un margen negativo bajan el precio del doble del coste: el código impone 1',
+    MARGEN_MINIMO === 1 && [-0.5, 0, 0.3, 0.99].every((margin) => [0.0001, 0.015, 0.5, 2, 17.5].every((usd) => P.usdToCredits(usd, { ...DEFAULT_SETTINGS, margin }) === P.usdToCredits(usd, DEFAULT_SETTINGS)))
+    && P.usdToCredits(0.5, { ...DEFAULT_SETTINGS, margin: -0.5 }) === doble(0.5));
+  check('M-2) el margen por servicio también se sube a 1 (y uno mayor se respeta)', getCreditMargin('ai_video', 0.3) === 1 && getCreditMargin('ai_video', 1.5) === 1.5 && margenEfectivo(Number.NaN) === 1);
+  check('M-2) con margin 0 el precio de una imagen y el de un texto siguen siendo el doble',
+    P.priceImage({ capability: 'image.generate', quality: 'standard', count: 1, aspectRatio: '1:1', available: (x) => x === 'flux' }, { ...DEFAULT_SETTINGS, pricingMode: 'real', margin: 0 }).credits === doble(0.015)
+    && P.priceOperation('text.search', { prompt: 'x' }, 'ai_search', { ...DEFAULT_SETTINGS, pricingMode: 'real', margin: 0 }).credits === P.priceOperation('text.search', { prompt: 'x' }, 'ai_search', { ...DEFAULT_SETTINGS, pricingMode: 'real' }).credits);
 
   // En imágenes el suelo además está escrito de forma explícita.
   const soloFlux = (x) => x === 'flux';

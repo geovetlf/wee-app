@@ -672,10 +672,17 @@ console.log('\n── H · Legacy, F1-A y productions: intactos ──');
     ['credits: spend.duplicate ? 0 : cobrado, ...(cobrado !== spend.amount ? { reserved: spend.amount } : {}), demo: result.demo', 'credits: spend.duplicate ? 0 : spend.amount, demo: result.demo'],
   ];
   const sinWite = (t) => LEGACY_WITE.every(([nueva]) => t.split(nueva).length === 2) ? LEGACY_WITE.reduce((s, [nueva, antes]) => s.replace(nueva, antes), t) : `${t}\n(WITE: falta una sustitución)`;
+  /*
+   * + auditoría ronda 2, L6 (2026-11-29, autorizado por el coordinador): un vídeo SIN URL no se cobra; la reserva se
+   *   devuelve entera por el catch de siempre. Son exactamente estas dos líneas, una vez, tras el bloque del demo; se quitan
+   *   y el resto sigue comparándose byte a byte (igual en puente F4).
+   */
+  const LEGACY_SIN_URL = '      /* Sin URL no hay vídeo que entregar: la reserva se devuelve ENTERA (lo hace el catch de abajo) y nada se cobra (auditoría ronda 2, L6). */\n      if (!result.output.url) throw new EngineError(\'GENERATION_FAILED\', undefined, { reason: \'sin_url\' });\n';
+  const sinUrl = (t) => (t.split(LEGACY_SIN_URL).length === 2 ? t.replace(LEGACY_SIN_URL, '') : `${t}\n(L6: falta la devolución sin URL)`);
   /* + corrección P0 Seedance (2026-10-07): el motor recibe el `normalizado` con el que se cotizó; es la única diferencia admitida. */
-  check('H1) la rama legacy de generateVideo es byte a byte la de antes (salvo la devolución del demo, B4-03, el registro saneado de Gran Motor P y el `normalizado` de la corrección P0)', bloque(VIDEO_SRC).length > 500 && bloque(VIDEO_SRC) !== bloque(antes)
+  check('H1) la rama legacy de generateVideo es byte a byte la de antes (salvo la devolución del demo, B4-03, el registro saneado de Gran Motor P, el `normalizado` de la corrección P0 y la devolución sin URL de L6)', bloque(VIDEO_SRC).length > 500 && bloque(VIDEO_SRC) !== bloque(antes)
     && bloque(VIDEO_SRC).split(LEGACY_P_NUEVA).length === 2
-    && sinWite(sinDemo(bloque(VIDEO_SRC))).replace(LEGACY_P_NUEVA, LEGACY_P_ANTES).replace('requestId, service, normalizado, creditTransactionId', 'requestId, service, creditTransactionId') === bloque(antes));
+    && sinUrl(sinWite(sinDemo(bloque(VIDEO_SRC)))).replace(LEGACY_P_NUEVA, LEGACY_P_ANTES).replace('requestId, service, normalizado, creditTransactionId', 'requestId, service, creditTransactionId') === bloque(antes));
   /*
    * F1-D mueve DOS piezas del motor, con autorización y solo esas: el cupo cuenta
    * una operación repetida UNA vez (`limits.ts`, decisión 14) y el adaptador de

@@ -277,6 +277,7 @@ export {
   validatePurchaseCallable as validatePurchase,
   restorePurchaseCallable as restorePurchase,
   creditsAdmin,
+  estadisticasDeCredits,
 } from './credits';
 
 // Verificar si es un token válido de Expo

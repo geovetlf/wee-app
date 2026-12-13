@@ -356,6 +356,8 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
       jobId,
       accountId,
       requestId: peticion.requestId,
+      /* M3 (ronda 2): el requestId de su reserva, para que el barrido sepa qué dinero retiene este trabajo (wite/barrido.ts). */
+      creditRequestId: requestIdDelVideo(peticion.requestId),
       experiencia: 'weels',
       sourceUrl: peticion.sourceUrl,
       sourceDurationSec: duracionSec,
@@ -673,7 +675,7 @@ const ejecutarImagen = async (accountId: string, plan: PlanDeImagen, cotizados: 
     const snap = await tx.get(ref);
     if (snap.exists) return snap.data() as Respuesta;
     tx.create(ref, {
-      jobId, accountId, requestId: req, experiencia: 'weels', tipo: plan.tipo,
+      jobId, accountId, requestId: req, creditRequestId: requestIdDelVideo(req), experiencia: 'weels', tipo: plan.tipo,
       sourceUrl: plan.sourceUrl, sourceDurationSec: 0, sourceAssetId: null,
       characterId: personaje?.characterId ?? null, characterOwnerId: personaje?.ownerAccountId ?? null, characterVersion: personaje?.version ?? null,
       provider: 'motor', model: modelId, modelVersion: modelId,
@@ -832,7 +834,7 @@ const ejecutarAnimacion = async (accountId: string, plan: PlanDeAnimacion, cotiz
     const snap = await tx.get(ref);
     if (snap.exists) return snap.data() as Respuesta;
     tx.create(ref, {
-      jobId, accountId, requestId: req, experiencia: 'weels', tipo: 'animacion', fuenteJobId: plan.fuenteJobId,
+      jobId, accountId, requestId: req, creditRequestId: requestIdDelVideo(req), experiencia: 'weels', tipo: 'animacion', fuenteJobId: plan.fuenteJobId,
       sourceUrl: fuente.outputUrl, sourceDurationSec: 0, sourceAssetId: fuente.outputAssetId ?? null,
       characterId: fuente.characterId ?? null, characterOwnerId: fuente.characterOwnerId ?? null, characterVersion: fuente.characterVersion ?? null,
       provider: plan.proveedor, model: plan.modelId, modelVersion: plan.modelId,

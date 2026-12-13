@@ -112,4 +112,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Alam untuk diterokai',
   mosaicTitle: 'Sedang dicipta sekarang',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Cadangan untuk anda',
+  notInterestedIn: 'Tidak berminat: {{nombre}}',
+  suggestionPopularIn: 'Popular dalam {{comunidad}}',
+  suggestionNewOnWee: 'Baharu di Weë',
+  suggestionPage: 'Halaman',
+  suggestionView: 'Lihat',
+  contactsEmptyTitle: 'Belum ada siaran daripada {{lista}} anda',
+  contactsEmptyHint: 'Apabila {{lista}} anda membuat siaran, anda akan melihatnya di sini.',
+  communitiesEmptyTitle: 'Belum ada siaran daripada komuniti anda',
+  communitiesEmptyHint: 'Sertai komuniti untuk melihat apa yang mereka kongsi di sini.',
 };

@@ -111,4 +111,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: '발견할 세계관',
   mosaicTitle: '지금 만들어지는 작품',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: '추천',
+  notInterestedIn: '관심 없음: {{nombre}}',
+  suggestionPopularIn: '{{comunidad}}에서 인기',
+  suggestionNewOnWee: 'Weë 신규',
+  suggestionPage: '페이지',
+  suggestionView: '보기',
+  contactsEmptyTitle: '아직 {{lista}}의 게시물이 없어요',
+  contactsEmptyHint: '{{lista}}이(가) 게시하면 여기에 표시돼요.',
+  communitiesEmptyTitle: '아직 커뮤니티 게시물이 없어요',
+  communitiesEmptyHint: '커뮤니티에 가입하면 공유되는 게시물을 여기서 볼 수 있어요.',
 };

@@ -1005,8 +1005,10 @@ console.log('\n── F · Lo que este puente toca, y lo que no ──');
        * solo llegan elegidas). Nada de creatorRun, del reclamo ni del cobro. */
       '64\t19\tfunctions/src/creator/credits.ts|352\t94\tfunctions/src/creator/index.ts|155\t17\tfunctions/src/generateAvatar.ts'
     && legacy(leer('functions/src/creator/video.ts')).length > 500 && legacy(leer('functions/src/creator/video.ts')).split(LEGACY_P_NUEVA).length === 2
-    /* La rama legacy: la de antes salvo la devolución del demo (B4-03), el registro saneado (Gran Motor P) y el `normalizado` con el que se cotizó (P0 Seedance). */
-    && sinWite(((t) => t.replace(/      if \(result\.demo\) \{[\s\S]*?\n      \}\n/, ''))(legacy(leer('functions/src/creator/video.ts')))).replace(LEGACY_P_NUEVA, LEGACY_P_ANTES)
+    /* La rama legacy: la de antes salvo la devolución del demo (B4-03), el registro saneado (Gran Motor P), el `normalizado` con el que se cotizó (P0 Seedance)
+       y la devolución entera de un vídeo SIN URL (auditoría ronda 2, L6, 2026-11-29: dos líneas exactas, una vez; video-asincrono H1). */
+    && legacy(leer('functions/src/creator/video.ts')).split('      /* Sin URL no hay vídeo que entregar: la reserva se devuelve ENTERA (lo hace el catch de abajo) y nada se cobra (auditoría ronda 2, L6). */\n      if (!result.output.url) throw new EngineError(\'GENERATION_FAILED\', undefined, { reason: \'sin_url\' });\n').length === 2
+    && sinWite(((t) => t.replace(/      if \(result\.demo\) \{[\s\S]*?\n      \}\n/, ''))(legacy(leer('functions/src/creator/video.ts')).replace('      /* Sin URL no hay vídeo que entregar: la reserva se devuelve ENTERA (lo hace el catch de abajo) y nada se cobra (auditoría ronda 2, L6). */\n      if (!result.output.url) throw new EngineError(\'GENERATION_FAILED\', undefined, { reason: \'sin_url\' });\n', ''))).replace(LEGACY_P_NUEVA, LEGACY_P_ANTES)
       .replace('requestId, service, normalizado, creditTransactionId', 'requestId, service, creditTransactionId') === legacy(git(`show ${RUTA}:functions/src/creator/video.ts`)));
 }
 

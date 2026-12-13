@@ -58,6 +58,9 @@ const resolve = (value, existing, deep) => {
   }
   return value;
 };
+/* C-1 (auditoría ronda 2, 2026-11-29): el motor ya no escribe creditStats en la transacción; cada movimiento lleva su
+   `statsDelta`, que el disparador `estadisticasDeCredits` suma después. El circulante es la suma de esos deltas. */
+const estadisticaDeLosMovimientos = (base) => ({ circulating: [...base.docs.entries()].filter(([k]) => k.startsWith('creditTransactions/')).reduce((s, [, d]) => s + (Number(d?.statsDelta?.circulating) || 0), 0) });
 class FakeDb {
   constructor() { this.docs = new Map(); this.queue = Promise.resolve(); this.escrituras = []; this.filtro = null; }
   collection(p) { return new Coll(this, p); }
@@ -171,7 +174,7 @@ console.log('\n── C · cuenta (P4): una cuenta antigua se migra en la misma 
   await viejo.ensureAccount('beto');
   db.docs.delete(`${COLECCION_SALDO}/beto`); // como si se hubiera inicializado antes de P2
   const antes = db.read('users/doc_beto');
-  const stats0 = clone(db.read('creditStats/global'));
+  const stats0 = estadisticaDeLosMovimientos(db);
   const libro0 = libro(db, 'beto').length;
   const m = motor(db, 'cuenta');
   const leido = await m.readBalance('beto');
@@ -185,7 +188,7 @@ console.log('\n── C · cuenta (P4): una cuenta antigua se migra en la misma 
   check('C4) el espejo del perfil queda igual que el privado', iguales(db, 'beto'));
   check('C5) migrar no crea bienvenida ni migration_ otra vez (solo el cobro nuevo en el libro)', libro(db, 'beto').length === libro0 + 1
     && libro(db, 'beto').filter((t) => t.source === 'welcome').length === 1 && libro(db, 'beto').filter((t) => t.id === 'migration_beto').length === 1);
-  const stats1 = db.read('creditStats/global');
+  const stats1 = estadisticaDeLosMovimientos(db);
   check('C6) migrar no toca el circulante: solo baja lo cobrado', stats1.circulating === stats0.circulating - 9);
   check('C7) el documento privado dice que vino del perfil', p.creadoDesde === 'perfil' && p.profileRef === 'doc_beto');
   const otra = await m.ensureAccount('beto');
@@ -261,9 +264,11 @@ console.log('\n── F · contrato (P6, solo preparado): el perfil deja de escr
   perfil(db, 'gil');
   await cuenta.ensureAccount('gil');
   const espejo = db.read('users/doc_gil').creditsBalance;
+  /* Las escrituras de ESE cobro (desde C-1 de la ronda 2 son tres —el asiento, el saldo y su delta—, ya no cuatro). */
+  const escriturasAntes = db.escrituras.length;
   await contrato.spendCredits({ userId: 'gil', service: 'ai_image', requestId: 'k_img', source: 'test' });
   check('F1) en contrato se cobra del privado y el perfil NO se toca', privado(db, 'gil').creditsBalance === 231 && db.read('users/doc_gil').creditsBalance === espejo
-    && !db.escrituras.slice(-4).includes('users/doc_gil'));
+    && db.escrituras.length > escriturasAntes && !db.escrituras.slice(escriturasAntes).includes('users/doc_gil'));
   /* El script de P6 borra los campos del perfil: el motor sigue igual. */
   for (const c of [...CAMPOS, 'creditsInitializedAt']) delete db.docs.get('users/doc_gil')[c];
   const tras = await contrato.getBalance('gil');

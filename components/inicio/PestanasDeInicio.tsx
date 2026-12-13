@@ -1,146 +1,129 @@
 import React from 'react';
 import { Platform, Text, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { IconoWee } from '../icons/IconoWee';
-import { NombreDeIcono } from '../icons/trazosDeWee';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useT } from '../../contexts/IdiomaContext';
 import { useDireccion } from '../../hooks/useDireccion';
-import { useResponsive } from '../../hooks/useResponsive';
-import { SPACING, FONT_WEIGHT, BORDER_RADIUS } from '../../constants/design';
+import { FONT_WEIGHT } from '../../constants/design';
 import { RellenoDeMarca } from '../GradienteDeMarca';
-import { MARCA } from '../../constants/marca';
-import { scale } from '../../utils/scale';
 
 /**
- * LA NAVEGACIÓN SECUNDARIA DEL HOME: Ẅall · Weëls · Explorar · Comunidades.
+ * LAS PESTAÑAS DEL HOME: Para ti · ËContacts/ẄContacts · Comunidades (cabezal A, decisión del dueño del 2026-11-29).
  *
- * Cuatro ATAJOS a pantallas que ya existen, no cuatro páginas dentro del Home.
- * «Ẅall» es donde estás —la portada—; las otras tres abren la pantalla de
- * siempre: el feed de Weëls, la búsqueda (que aquí se llama Explorar) y el
- * explorador de comunidades. Por eso para un lector de pantalla no son pestañas
- * (no cambian un panel): son botones de navegación, y el puesto se anuncia como
- * la sección actual.
+ * Son PESTAÑAS DE VERDAD: cambian lo que enseña el muro y no sacan de la pantalla. Antes eran cuatro atajos con dibujo
+ * de control segmentado (Ẅall · Weëls · Explorar · Comunidades) que navegaban a otras pantallas donde la cápsula ya no
+ * existía, y la puesta estaba fija en `wall`: al tocar una, «desaparecían». Como ahora nunca se sale del Home, la puesta
+ * se ve SIEMPRE, también en escritorio (queda revocada la decisión de las cuatro columnas del 2026-11-15/16).
  *
- * No es la antigua píldora Ẅall ↔ Weëls: aquella partía el Home en dos páginas
- * con gesto de lado. Esto no cambia de página ni mueve el muro: navega.
+ *  · «Para ti»: el muro general, como siempre.
+ *  · La pestaña del medio es la agenda de la CARA PUESTA: con el Perfil Real se llama ËContacts y enseña lo de tus
+ *    ËContacts; con el Perfil Weë, ẄContacts y lo de tus ẄContacts. Es marca y no se traduce: el nombre llega de quien
+ *    conoce la cara (`useIdentidadActiva().nombrePlural`), igual que en el perfil y en el ☰.
+ *  · «Comunidades»: lo de las comunidades de la cara puesta.
  *
- * Ẅall y Weëls son marca y se escriben igual en todos los idiomas; aun así
- * salen de su clave, como todo lo que se pinta.
+ * Weëls y Explorar salieron de aquí porque ya tenían su puerta (la barra inferior y la lupa): cada puerta, una vez.
+ * Tocar la pestaña puesta sube al principio del muro (`onSelect` con la misma).
  */
-export type AtajoDeInicio = 'wall' | 'weels' | 'explore' | 'communities';
+export type FiltroDeInicio = 'paraTi' | 'contactos' | 'comunidades';
 
-/** El catálogo guarda claves, no frases. */
-export const ATAJOS_DE_INICIO: { id: AtajoDeInicio; clave: string; icono: NombreDeIcono }[] = [
-  /* Ẅall = casita (dueño, 2026-11-27): `capas` es de MyWeës; un icono por concepto (ley de similitud). */
-  { id: 'wall', clave: 'home.tabWall', icono: 'casa' },
-  { id: 'weels', clave: 'menu.weels', icono: 'weels' },
-  { id: 'explore', clave: 'menu.explore', icono: 'brujula' },
-  { id: 'communities', clave: 'menu.communities', icono: 'comunidades' },
+/** El catálogo guarda claves, no frases. La pestaña de contactos no tiene clave: su nombre es marca y depende de la cara. */
+export const FILTROS_DE_INICIO: { id: FiltroDeInicio; clave: string | null }[] = [
+  { id: 'paraTi', clave: 'home.feedForYou' },
+  { id: 'contactos', clave: null },
+  { id: 'comunidades', clave: 'menu.communities' },
 ];
 
+/** El alto de la banda de pestañas: lo que queda arriba cuando el cabezal se recoge al bajar. */
+export const ALTO_DE_LAS_PESTANAS = 44;
+
 interface Props {
-  /** El que está puesto. En el Home, siempre `wall`. */
-  puesto?: AtajoDeInicio;
-  onSelect: (id: AtajoDeInicio) => void;
+  puesto: FiltroDeInicio;
+  onSelect: (id: FiltroDeInicio) => void;
+  /** «ËContacts» o «ẄContacts», según la cara puesta. */
+  nombreDeContactos: string;
+  /** Lo que va al final de la banda (en escritorio, la campana: allí no hay cabezal encima). */
+  alFinal?: React.ReactNode;
 }
 
-const PestanasDeInicio: React.FC<Props> = ({ puesto = 'wall', onSelect }) => {
+const PestanasDeInicio: React.FC<Props> = ({ puesto, onSelect, nombreDeContactos, alFinal }) => {
   const { theme } = useTheme();
   const t = useT();
   const dir = useDireccion();
-  /*
-   * EN ESCRITORIO NO SE PINTA (coordinación UX, 2026-11-28). A partir de 1024 la barra lateral fija ya tiene Inicio ·
-   * Weëls · Explorar · Comunidades · Mensajes, una debajo de otra: estas cuatro serían la misma puerta dos veces en la
-   * misma pantalla (carga cognitiva). En el móvil, donde no hay barra lateral, son la navegación del Home.
-   */
-  const { isDesktop } = useResponsive();
-  if (isDesktop) return null;
+  const esWeb = Platform.OS === 'web';
   return (
     <View
-      style={[styles.banda, dir.contenedor, { backgroundColor: theme.colors.background }]}
-      /* `navigation` es un rol de la web; Android no lo conoce y falla al crear la vista. Mismo patrón que BarraInferior. */
-      accessibilityRole={Platform.OS === 'web' ? ('navigation' as never) : undefined}
+      style={[styles.banda, dir.contenedor, { backgroundColor: theme.colors.background, borderBottomColor: theme.colors.border }]}
+      /* `tablist` en la web; en nativo el rol de cada pestaña basta (Android no conoce el de la lista y falla al crearla). */
+      {...(esWeb ? ({ role: 'tablist' } as object) : {})}
       accessibilityLabel={t('home.sectionsNav')}
     >
-      {/*
-        CONTROL SEGMENTADO (coordinación UX, decisión del dueño 2026-11-28, sobre su referencia de cabecera).
-        Antes el puesto se decía solo con tinta y «apenas se distinguía». Ahora las cuatro columnas idénticas (fija y
-        simétrica, como decidió el dueño el 2026-11-15/16) viven en UNA cápsula de superficie con sombra muy ligera, y
-        la puesta es una píldora con el degradado de marca y el texto OSCURO de siempre (#1F2937): blanco sobre naranja
-        no llega a AA. Mismo tamaño de letra en las cuatro y «…» si un idioma no cabe; 44 de alto por segmento (toque).
-      */}
-      <View
-        style={[
-          styles.capsula,
-          { backgroundColor: theme.dark ? theme.colors.surface : theme.colors.card, borderColor: theme.colors.border },
-          !theme.dark && styles.sombra,
-        ]}
-      >
-        {ATAJOS_DE_INICIO.map((p) => {
-          const activo = p.id === puesto;
-          const color = activo ? MARCA.sobrePrimario : theme.colors.textSecondary;
-          return (
-            <TouchableOpacity
-              key={p.id}
-              onPress={() => onSelect(p.id)}
-              style={styles.atajo}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityState={{ selected: activo }}
-              aria-current={activo ? 'page' : undefined}
-              accessibilityLabel={activo ? `${t(p.clave)}, ${t('nav.current')}` : t(p.clave)}
+      {FILTROS_DE_INICIO.map((f) => {
+        const activo = f.id === puesto;
+        const etiqueta = f.clave ? t(f.clave) : nombreDeContactos;
+        return (
+          <TouchableOpacity
+            key={f.id}
+            onPress={() => onSelect(f.id)}
+            style={styles.pestana}
+            activeOpacity={0.7}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activo }}
+            aria-selected={activo}
+            accessibilityLabel={etiqueta}
+          >
+            <Text
+              style={[styles.texto, dir.texto, { color: activo ? theme.colors.text : theme.colors.textSecondary, fontWeight: activo ? FONT_WEIGHT.semibold : FONT_WEIGHT.medium }]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
             >
-              {activo ? <RellenoDeMarca radio={BORDER_RADIUS.full} /> : null}
-              <IconoWee name={p.icono} size={scale(17)} color={color} />
-              <Text style={[styles.texto, dir.texto, { color, fontWeight: activo ? FONT_WEIGHT.semibold : FONT_WEIGHT.medium }]} numberOfLines={1} ellipsizeMode="tail">
-                {t(p.clave)}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+              {etiqueta}
+            </Text>
+            {/* La puesta: una raya de 3 con el degradado de marca. No depende del color del texto para leerse. */}
+            {activo ? (
+              <View style={styles.raya}>
+                <RellenoDeMarca radio={2} />
+              </View>
+            ) : null}
+          </TouchableOpacity>
+        );
+      })}
+      {alFinal ? <View style={styles.alFinal}>{alFinal}</View> : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  /* La banda que sostiene la cápsula: 8 a los lados (medido: «Comunidades» pide 73 px y a 320 cada columna da 75) y poco arriba/abajo. */
   banda: {
-    paddingHorizontal: SPACING.sm,
-    paddingTop: SPACING.xs,
-    paddingBottom: SPACING.sm,
-  },
-  capsula: {
     flexDirection: 'row',
-    padding: 2,
-    borderRadius: BORDER_RADIUS.full,
-    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'stretch',
+    height: ALTO_DE_LAS_PESTANAS,
+    paddingHorizontal: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  /* Sombra MUY ligera (CLAUDE.md: sombras ligeras, mucho blanco). Solo en claro: en oscuro la separa la superficie. */
-  sombra: {
-    shadowColor: '#1F2937',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
-  },
-  /* Cuatro columnas idénticas (flex 1): icono arriba, palabra debajo, centrado. La píldora puesta llena su columna. */
-  atajo: {
+  /* Tres columnas iguales; 44 de alto, que es el tamaño de toque. */
+  pestana: {
     flex: 1,
     minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: scale(2),
-    minHeight: 44,
-    borderRadius: BORDER_RADIUS.full,
+    paddingHorizontal: 4,
+  },
+  /* 15 en las tres: legibles las apagadas también (antes, 11 en gris parecían deshabilitadas). */
+  texto: {
+    fontSize: 15,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  raya: {
+    position: 'absolute',
+    bottom: 0,
+    width: 44,
+    height: 3,
+    borderRadius: 2,
     overflow: 'hidden',
   },
-  /* El MISMO tamaño en las cuatro; 11 deja entrar «Comunidades» en 320 sin reducir ninguna. */
-  texto: {
-    fontSize: 11,
-    lineHeight: 14,
-    textAlign: 'center',
-    alignSelf: 'stretch',
+  alFinal: {
+    justifyContent: 'center',
+    paddingStart: 4,
   },
 });
 

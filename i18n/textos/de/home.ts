@@ -105,4 +105,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Welten zum Entdecken',
   mosaicTitle: 'Gerade entstanden',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Vorschläge für dich',
+  notInterestedIn: 'Kein Interesse: {{nombre}}',
+  suggestionPopularIn: 'Beliebt in {{comunidad}}',
+  suggestionNewOnWee: 'Neu auf Weë',
+  suggestionPage: 'Seite',
+  suggestionView: 'Ansehen',
+  contactsEmptyTitle: 'Noch keine Beiträge von deinen {{lista}}',
+  contactsEmptyHint: 'Wenn deine {{lista}} etwas posten, siehst du es hier.',
+  communitiesEmptyTitle: 'Noch keine Beiträge aus deinen Communitys',
+  communitiesEmptyHint: 'Tritt Communitys bei, um hier zu sehen, was sie teilen.',
 };

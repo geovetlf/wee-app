@@ -925,6 +925,8 @@ const atenderVideo = async (request: CallableRequest<unknown>, crudas?: unknown)
           .catch((error) => console.error('Weë Studio: no se pudo liquidar el libro', requestId, error));
         return { generationId: result.generationId, assetId: null, url: result.output.url, durationSec: result.output.durationSec ?? null, credits: 0, demo: true, status: 'COMPLETED', duplicate: false };
       }
+      /* Sin URL no hay vídeo que entregar: la reserva se devuelve ENTERA (lo hace el catch de abajo) y nada se cobra (auditoría ronda 2, L6). */
+      if (!result.output.url) throw new EngineError('GENERATION_FAILED', undefined, { reason: 'sin_url' });
       await getFirestore().collection('aiGenerations').doc(result.generationId).set({ videoUrl: result.output.url }, { merge: true });
       /*
        * EL VÍDEO PASA A SER MATERIAL DE LA CUENTA. Antes, un vídeo de Weë Studio

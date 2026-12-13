@@ -5,7 +5,7 @@ import { MAX_PROPUESTAS_POR_PASO } from '../core/contracts';
 import { ImageSize, chooseImageModel, imageModelOf, isEditCapability, usdFor, volumeFactor } from '../engine/imageModels';
 import { resolveForModel } from '../engine/resolutionPolicy';
 import { PeticionEfectivaDeSeedance, SEEDANCE_MODEL_IDS, SeedanceResolution, peticionEfectivaDeSeedance, specOf } from '../engine/providers/seedance';
-import { CreditService, getCreditCost, getCreditMargin, getCreditPricingMode } from './creditCosts';
+import { CreditService, getCreditCost, getCreditMargin, getCreditPricingMode, margenEfectivo } from './creditCosts';
 
 /**
  * PRECIOS DE IA — punto único (docs/CREDITS.md).
@@ -43,10 +43,13 @@ export interface OperationPrice {
   detail: Record<string, unknown>;
 }
 
-/** USD → Credits, con el margen del motor. Redondea siempre hacia arriba. */
+/**
+ * USD → Credits, con el margen del motor. Redondea siempre hacia arriba. El margen pasa por `margenEfectivo`: nunca
+ * menos de 1 (la regla del doble impuesta en código, M-2 de la ronda 2), venga de donde venga.
+ */
 export function usdToCredits(usd: number, settings: Pick<EngineSettings, 'creditsPerUsd' | 'margin'>): number {
   if (usd <= 0) return 0;
-  return Math.max(1, Math.ceil(usd * settings.creditsPerUsd * (1 + settings.margin)));
+  return Math.max(1, Math.ceil(usd * settings.creditsPerUsd * (1 + margenEfectivo(settings.margin))));
 }
 
 /**

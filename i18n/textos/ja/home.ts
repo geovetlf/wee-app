@@ -107,4 +107,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: '見つけたい世界',
   mosaicTitle: 'いま生まれている作品',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'おすすめ',
+  notInterestedIn: '興味なし：{{nombre}}',
+  suggestionPopularIn: '{{comunidad}}で人気',
+  suggestionNewOnWee: 'Weëの新メンバー',
+  suggestionPage: 'ページ',
+  suggestionView: '見る',
+  contactsEmptyTitle: '{{lista}}の投稿はまだありません',
+  contactsEmptyHint: '{{lista}}が投稿すると、ここに表示されます。',
+  communitiesEmptyTitle: 'コミュニティの投稿はまだありません',
+  communitiesEmptyHint: 'コミュニティに参加すると、共有された投稿がここに表示されます。',
 };

@@ -105,4 +105,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Σύμπαντα για να ανακαλύψεις',
   mosaicTitle: 'Δημιουργείται τώρα',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Προτάσεις για σένα',
+  notInterestedIn: 'Δεν με ενδιαφέρει: {{nombre}}',
+  suggestionPopularIn: 'Δημοφιλές στο {{comunidad}}',
+  suggestionNewOnWee: 'Νέο στο Weë',
+  suggestionPage: 'Σελίδα',
+  suggestionView: 'Προβολή',
+  contactsEmptyTitle: 'Δεν υπάρχουν ακόμη δημοσιεύσεις από τους {{lista}} σου',
+  contactsEmptyHint: 'Όταν οι {{lista}} σου δημοσιεύσουν, θα το δεις εδώ.',
+  communitiesEmptyTitle: 'Δεν υπάρχουν ακόμη δημοσιεύσεις από τις κοινότητές σου',
+  communitiesEmptyHint: 'Γίνε μέλος σε κοινότητες για να βλέπεις εδώ τι μοιράζονται.',
 };

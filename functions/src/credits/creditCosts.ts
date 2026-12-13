@@ -133,6 +133,15 @@ export const CREDIT_SERVICES = Object.keys(CREDIT_COSTS) as CreditService[];
  * catálogo. Son cosas distintas —uno es dinero entero, el otro una proporción—
  * y redondear 0.20 lo dejaría en cero.
  */
+/**
+ * EL MARGEN NUNCA BAJA DE 1 (auditoría correctiva ronda 2, M-2, 2026-11-29): la regla del doble está IMPUESTA en código,
+ * no es solo un valor por defecto. Da igual lo que digan `aiSettings/global.margin`, `creditCosts/{servicio}.margin` o
+ * `CREDIT_POLICY`: el margen efectivo es como poco 1 (precio ≥ coste × 2). No hay excepciones; añadir una exige cambiar
+ * este código con una decisión del dueño escrita aquí y en docs/CREDITS.md § 6b.
+ */
+export const MARGEN_MINIMO = 1;
+export const margenEfectivo = (margen: number): number => (Number.isFinite(margen) ? Math.max(MARGEN_MINIMO, margen) : MARGEN_MINIMO);
+
 export interface PoliticaDeServicio {
   /** Margen sobre el coste (0.2 = 20 %). Sin esto, el margen global. */
   margin?: number;
@@ -309,7 +318,7 @@ export function getCreditCost(service: CreditService): number {
  */
 export function getCreditMargin(service: CreditService, fallback: number): number {
   const valor = overrides?.policies[service]?.margin ?? CREDIT_POLICY[service]?.margin;
-  return valor === undefined ? fallback : valor;
+  return margenEfectivo(valor === undefined ? fallback : valor);
 }
 
 /** Cómo se le pone precio a un servicio: lo suyo si lo tiene, y si no lo del motor. */

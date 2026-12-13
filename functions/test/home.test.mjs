@@ -294,8 +294,9 @@ console.log('\n── F · Ẅall y Ẅells ──');
     /<Text style=\{\[styles\.title[^>]*>Weëls<\/Text>/.test(leer('components/WeelsRow.tsx'))
     && !/>Ẅells</.test(leer('components/WeelsRow.tsx')));
   /* Ẅells es una puerta a WeëlsScreen, no una página del Home: la fila abre el visor de siempre. */
-  check('33) y sigue abriendo WeëlsScreen, en la web: ahora desde el atajo «Weëls» de arriba', /<PestanasDeInicio puesto="wall" onSelect=\{handleAtajo\} \/>/.test(web) && /if \(atajo === 'weels'\) return handleOpenWeels\(\);/.test(web));
-  check('33) y en el móvil', /<PestanasDeInicio puesto="wall" onSelect=\{handleAtajo\} \/>/.test(nativo) && /if \(atajo === 'weels'\) return abrirElVisor\(\);/.test(nativo));
+  /* Re-anclada por el cabezal A (decisión del dueño, 2026-11-29: pestañas Para ti · ËContacts/ẄContacts · Comunidades que filtran el muro; revoca las cuatro columnas del 2026-11-15/16). Weëls ya no es un atajo de arriba: tiene la pestaña de la barra inferior y su fila de portadas en el muro, que abre el visor de siempre. */
+  check('33) y sigue abriendo WeëlsScreen, en la web: desde la fila de Weëls del muro', /<FilaDeWeels weels=\{weels\} onAbrir=\{abrirWeel\} \/>/.test(web) && /if \(!desde\) return handleOpenWeels\(\);/.test(web));
+  check('33) y en el móvil', /<FilaDeWeels weels=\{videoPosts\} onAbrir=\{abrirElVisor\} \/>/.test(nativo));
 }
 
 console.log('\n── F2 · El Home es un solo muro ──');
@@ -321,7 +322,7 @@ console.log('\n── F2 · El Home es un solo muro ──');
   const arbolNativo = nativo.slice(nativo.indexOf('{/* Content area wrapper */}'), nativo.indexOf('<DrawerMenu'));
   const cabecera = nativo.slice(nativo.indexOf('const listHeader = useMemo'), nativo.indexOf('const renderPostItem'));
   check('33a) el Home nativo es una sola lista vertical',
-    /<FlatList\s*\n\s*ref=\{flatListRef\}/.test(arbolNativo) && /data=\{filteredFeedPosts\}/.test(arbolNativo)
+    /<FlatList\s*\n\s*ref=\{flatListRef\}/.test(arbolNativo) && /data=\{piezasDelMuro\}/.test(arbolNativo)
     && /ListHeaderComponent=\{listHeader\}/.test(arbolNativo) && (arbolNativo.match(/<FlatList/g) || []).length === 1);
   /* Ningún `horizontal` como prop en el árbol del Home: el único ScrollView horizontal es el carrusel, en la cabecera. */
   check('33a) y nada se mueve de lado', !/pagingEnabled|\n\s+horizontal\s*\n|Animated\.FlatList|translateX|onMomentumScrollEnd/.test(arbolNativo));
@@ -357,12 +358,12 @@ console.log('\n── F2 · El Home es un solo muro ──');
   check('33c) y el muro sale entero, «Para ti», por la lógica de siempre (feedFilters) más «Tus secciones»',
     /const \[feedFilter, setFeedFilter\] = useState<HomeFeedId>\('paraTi'\);/.test(nativo)
     && /const filteredFeedPosts = useMemo\(\(\) => aplicarPreferencias\(filterBySections\(feedPosts, seccionesDelFeed\(feedFilter\)\), prefsDeSecciones, paisDeTitulares, idiomaDeTitulares\)/.test(nativo)
-    && /data=\{filteredFeedPosts\}/.test(arbolNativo)
+    && /data=\{piezasDelMuro\}/.test(arbolNativo) && /intercalarMuro\(filteredFeedPosts, \{/.test(nativo)
     && /\{ id: 'paraTi', clave: 'home\.feedForYou', secciones: \[\] \}/.test(leer('utils/feedFilters.ts')));
   check('33c) en la web, lo mismo',
     /const \[feedFilter, setFeedFilter\] = useState<HomeFeedId>\('paraTi'\);/.test(web)
     && /const filteredPosts = useMemo\(\(\) => aplicarPreferencias\(filterBySections\(posts, seccionesDelFeed\(feedFilter\)\), prefsDeSecciones, paisDeTitulares, idiomaDeTitulares\)/.test(web)
-    && /filteredPosts\.map\(\(post\) =>/.test(web));
+    && /intercalarMuro\(filteredPosts, \{/.test(web));
   /* Control: la lógica de selección está en un solo sitio; las pantallas no la duplican. */
   check('33c) control: las pantallas no reimplementan la selección',
     !/feedFilter\.includes|feedFilter === f\.id|feedFilter\.filter\(/.test(nativo) && !/feedFilter\.includes|feedFilter === f\.id|feedFilter\.filter\(/.test(web)
@@ -370,7 +371,7 @@ console.log('\n── F2 · El Home es un solo muro ──');
   /* Control: entre los atajos y el muro solo va la publicación promocionada (Boost); ni WeëAI, ni pastillas, y la fila de Weëls no sabe nada del filtro. */
   check('33c) control: entre los atajos y el muro solo va la publicación promocionada',
     !/renderWeeAi|<TarjetaWeeAi/.test(cabecera) && /<PromotedSlot /.test(cabecera)
-    && web.indexOf('<PestanasDeInicio ') < web.indexOf('<PromotedSlot ') && web.indexOf('<PromotedSlot ') < web.indexOf('filteredPosts.map((post) =>')
+    && web.indexOf('<PestanasDeInicio') < web.indexOf('<PromotedSlot ') && web.indexOf('<PromotedSlot ') < web.indexOf('intercalarMuro(filteredPosts, {')
     && !/feedFilter|HOME_SECTION_FILTERS/.test(fila));
   check('33c) la publicación ya no pinta la etiqueta de la experiencia (WeëStudio…), pero conserva el WeeTag de comunidad y de lugar',
     /import WeeTag from '\.\/WeeTag';/.test(publicacion) && !/seccionDe\(post\)/.test(publicacion)
@@ -378,15 +379,15 @@ console.log('\n── F2 · El Home es un solo muro ──');
   /* El orden del Home: saludo · compositor · fila de Weëls · carrusel de secciones, y debajo el Wäll. */
   /* Home 0+ (2026-11-24) sobre la portada v2 (2026-11-17): cabecera y atajos fijos arriba; en la lista, la promocionada y el Ẅall. */
   check('33d) el Home nativo: cabecera y atajos fijos arriba; en la lista, la promocionada, y debajo el Ẅall',
-    nativo.indexOf('<Header') > 0 && nativo.indexOf('<Header') < nativo.indexOf('<PestanasDeInicio ')
+    nativo.indexOf('<Header') > 0 && nativo.indexOf('<Header') < nativo.indexOf('<PestanasDeInicio')
     && /<PromotedSlot /.test(cabecera)
     && !/renderHero|renderComposer|renderWeelsRow|renderWeeAi|renderFeedFilters/.test(cabecera)
-    && !/renderTabBar/.test(cabecera) && /renderItem=\{renderPostItem\}/.test(nativo));
+    && !/renderTabBar/.test(cabecera) && /renderItem=\{renderPieza\}/.test(nativo));
   check('33d) y en la web lo mismo: cabecera · atajos · promocionada · muro, y nada más entre los atajos y el muro',
-    web.indexOf('<Header') > 0 && web.indexOf('<Header') < web.indexOf('<PestanasDeInicio ')
-    && web.indexOf('<PestanasDeInicio ') < web.indexOf('<PromotedSlot ') && web.indexOf('<PromotedSlot ') < web.indexOf('filteredPosts.map((post) =>')
+    web.indexOf('<Header') > 0 && web.indexOf('<Header') < web.indexOf('<PestanasDeInicio')
+    && web.indexOf('<PestanasDeInicio') < web.indexOf('<PromotedSlot ') && web.indexOf('<PromotedSlot ') < web.indexOf('intercalarMuro(filteredPosts, {')
     && !/<HomeGreeting|<ComposerEntry|<WeelsRow|<TarjetaWeeAi|<PastillasDelFeed/.test(web)
-    && !/selectorZona|role="tab"|estiloDePagina/.test(web.slice(web.indexOf('<PestanasDeInicio '), web.indexOf('filteredPosts.map((post) =>'))));
+    && !/selectorZona|role="tab"|estiloDePagina/.test(web.slice(web.indexOf('<PromotedSlot '), web.indexOf('intercalarMuro(filteredPosts, {'))));
   /* Las dos puertas de la fila: cualquier tarjeta y "Ver todos →" abren WeëlsScreen. */
   check('33e) en la fila, las tarjetas y "Ver todos →" llaman a la misma puerta',
     (fila.match(/onPress=\{onOpenWeels\}/g) || []).length >= 3 && /accessibilityLabel=\{t\('weels\.seeAll'\)\}/.test(fila));
@@ -395,11 +396,11 @@ console.log('\n── F2 · El Home es un solo muro ──');
    * el feed —que pide los suyos y dice si no hay— y NUNCA el compositor; antes saltaba a `crearWeel()`. Lo ejecuta
    * `weels-feed.test.mjs`.
    */
-  check('33e) y el atajo «Weëls» abre WeëlsScreen en el móvil, también sin Weëls cargados (nunca el compositor)',
-    /if \(atajo === 'weels'\) return abrirElVisor\(\);/.test(nativo) && !/crearWeel/.test(nativo)
+  check('33e) y la fila de Weëls abre WeëlsScreen en el móvil, también sin Weëls cargados (nunca el compositor)',
+    /onAbrir=\{abrirElVisor\}/.test(nativo) && !/crearWeel/.test(nativo)
     && /const abrirElVisor = useCallback\(\(desde\?: Post\) => \{(?![\s\S]{0,300}crearWeel\(\))[\s\S]{0,200}navigate\('Reels', videoPosts\.length > 0\s*\?\s*\{ initialPost: desde \|\| videoPosts\[0\], initialVideoPosts: videoPosts \}\s*:\s*undefined\)/.test(nativo));
   check('33e) y en la web',
-    /if \(atajo === 'weels'\) return handleOpenWeels\(\);/.test(web)
+    /if \(!desde\) return handleOpenWeels\(\);/.test(web)
     && /const handleOpenWeels = \(\) => \{\s*navigation\.navigate\('Reels', weels\.length > 0 \? \{ initialPost: weels\[0\], initialVideoPosts: weels \} : undefined\);/.test(web));
   check('33e) "Explora → Weëls" del menú también abre WeëlsScreen, sin página intermedia',
     /if \(!openWeelsParam \|\| videosLoading\) return;[\s\S]{0,160}abrirElVisor\(\);/.test(nativo)
@@ -1399,7 +1400,7 @@ console.log('\n── M · La marca en el centro del Home ──');
     /paddingTop: insets\.top,/.test(cabecera) && /const insets = useSafeAreaInsets\(\);/.test(cabecera)
       && !/top: -|translateY|marginTop: -/.test(capasDelEncabezado), capasDelEncabezado.match(/top: -[^,]*|translateY[^,]*/g)?.join(' · ') || '');
   check('104b) y la capa se mide desde dentro del área segura, no desde la pantalla',
-    /<View style=\{conMarca \? styles\.banda : undefined\}>\s*<View style=\{\[styles\.content, conMarca && styles\.contentConMarca\]\}/.test(cabecera)
+    /<View style=\{conMarca \? styles\.banda : undefined\}>\s*<View style=\{\[styles\.content, conMarca && styles\.contentConMarca, portada && styles\.filaDePortada\]\}/.test(cabecera)
       && /banda: \{\s*position: 'relative',\s*\}/.test(cabecera));
 
   check('104b) a la altura del logo, no del bloque entero',
@@ -1411,7 +1412,8 @@ console.log('\n── M · La marca en el centro del Home ──');
    * no se come los toques del ☰ ni del selector. Sin esto, la capa que quede
    * encima dejaría muerta a la otra.
    */
-  check('104b) el dedo llega a las dos capas', (cabecera.match(/pointerEvents="box-none"/g) || []).length === 2);
+  /* Re-anclada por el cabezal A (decisión del dueño, 2026-11-29: pestañas Para ti · ËContacts/ẄContacts · Comunidades que filtran el muro; revoca las cuatro columnas del 2026-11-15/16). La portada suma una tercera capa, la del logo centrado, también `box-none`. */
+  check('104b) el dedo llega a las dos capas (y a la del logo centrado de la portada)', (cabecera.match(/pointerEvents="box-none"/g) || []).length === 3);
   /* Control: fuera del Home la fila sigue siendo una fila normal, con su alto. */
   check('104b) control: sin marca, el encabezado no se estira sobre nada', /content: \{\s*flexDirection: 'row',[\s\S]{0,200}paddingVertical: SPACING\.md,/.test(cabecera) && !/content: \{[\s\S]{0,200}position: 'absolute'/.test(cabecera));
 
@@ -1420,8 +1422,9 @@ console.log('\n── M · La marca en el centro del Home ──');
    * `conMarca`. Si los dos pudieran salir a la vez habría dos logos.
    */
   /* Coordinación UX (2026-11-28): en la portada de escritorio la barra lateral ya lleva el logo, así que la fila tampoco lo pinta. */
-  check('105) el logo no se duplica', /\{!conMarca && (?:!portadaDeEscritorio && )?\(/.test(cabecera) && /\{conMarca && \(/.test(cabecera));
-  check('106) y hace lo de siempre al tocarlo', (cabecera.match(/onPress=\{handleLogoPress\}/g) || []).length === 2);
+  /* Re-anclada por el cabezal A (decisión del dueño, 2026-11-29: pestañas Para ti · ËContacts/ẄContacts · Comunidades que filtran el muro; revoca las cuatro columnas del 2026-11-15/16). En la portada el logo va centrado en su propia capa; la fila no lo pinta. */
+  check('105) el logo no se duplica', /\{!conMarca && !portada && \(/.test(cabecera) && /\{conMarca && \(/.test(cabecera) && /\{portada && !portadaDeEscritorio \? \(/.test(cabecera));
+  check('106) y hace lo de siempre al tocarlo', (cabecera.match(/onPress=\{handleLogoPress\}/g) || []).length === 3);
 
   /*
    * ─── Y TODO CABE EN EL TELÉFONO ─────────────────────────────────────────
@@ -1486,7 +1489,7 @@ console.log('\n── M · La marca en el centro del Home ──');
    * sesión el botón de entrar. Ni icono, ni contador, ni el hueco de ninguno.
    */
   check('106c) la campana vuelve al encabezado SOLO en la variante de portada, sin contador ni punto de no leídas',
-    /\{portada && \(/.test(cabecera) && /onPress=\{onNotificationsPress\}/.test(cabecera) && /name="notifications-outline"/.test(cabecera) && !/unreadCount/.test(cabecera));
+    /\{portada && \(/.test(cabecera) && /<CampanaDePortada onPress=\{onNotificationsPress\} \/>/.test(cabecera) && /name="notifications-outline"/.test(leer('components/inicio/CampanaDePortada.tsx')) && !/unreadCount/.test(cabecera));
   check('106c) y con ella se fue su contador, sin tocar el servicio',
     !/notificationService/.test(cabecera) && /subscribeToUnreadCount/.test(leer('services/notificationService.ts')));
   check('106c) los márgenes de la fila también', /content: \{[\s\S]{0,160}paddingHorizontal: SPACING\.md,/.test(cabecera) && /marca: \{[\s\S]{0,160}paddingHorizontal: SPACING\.md,/.test(cabecera));
@@ -1508,9 +1511,10 @@ console.log('\n── M · La marca en el centro del Home ──');
     && (web.match(/\n\s*portada\n/g) || []).length === 1
     && !/conMarca/.test(nativo) && !/conMarca/.test(web));
   /* Decisión del dueño (2026-11-15): el eslogan vuelve, debajo del logo de la portada y del logo del cajón, de la misma clave. */
-  check('109b) y la portada pinta el eslogan debajo del logo, en una línea y de la clave de siempre',
-    /\{portada \? \(\s*<Text\s+style=\{\[styles\.lema,[^\]]*\]\}\s+numberOfLines=\{1\}[\s\S]{0,200}\{t\('nav\.brandSlogan'\)\}/.test(cabecera)
-    && /logoDePortada: \{[^}]*flexDirection: 'column'/.test(cabecera));
+  /* Re-anclada por el cabezal A (decisión del dueño, 2026-11-29: pestañas Para ti · ËContacts/ẄContacts · Comunidades que filtran el muro; revoca las cuatro columnas del 2026-11-15/16). El cabezal A lleva el logo centrado y SIN eslogan (el eslogan se queda en la landing, en el ☰ y en el título de la pestaña). */
+  check('109b) la portada pinta el logo centrado, sin eslogan; el lema sigue en la marca centrada (conMarca) y en el cajón',
+    /styles\.logoDePortadaCentrado/.test(cabecera) && !/logoDePortada:/.test(cabecera)
+    && !/\{portada \? \(\s*<Text\s+style=\{\[styles\.lema/.test(cabecera) && /\{t\('nav\.brandSlogan'\)\}/.test(cabecera));
   check('109c) y el cajón también, bajo su logo',
     /styles\.eslogan[^>]*numberOfLines=\{1\}>\{t\('nav\.brandSlogan'\)\}/.test(leer('components/DrawerMenu.tsx')));
   /*
@@ -1527,8 +1531,8 @@ console.log('\n── M · La marca en el centro del Home ──');
    * la que no pueden correr el logo.
    */
   check('111) control: los controles siguen en su fila, encima de la marca',
-    /<View style=\{\[styles\.content, conMarca && styles\.contentConMarca\]\}[^>]*>[\s\S]*?accessibilityLabel=\{t\('home\.openMenu'\)\}/.test(cabecera)
-      && /<View style=\{\[styles\.content, conMarca && styles\.contentConMarca\]\}[^>]*>[\s\S]*?styles\.selector,/.test(cabecera));
+    /<View style=\{\[styles\.content, conMarca && styles\.contentConMarca, portada && styles\.filaDePortada\]\}[^>]*>[\s\S]*?accessibilityLabel=\{t\('home\.openMenu'\)\}/.test(cabecera)
+      && /<View style=\{\[styles\.content, conMarca && styles\.contentConMarca, portada && styles\.filaDePortada\]\}[^>]*>[\s\S]*?styles\.selector,/.test(cabecera));
 }
 
 console.log('\n── N · Inter, la tipografía de Weë ──');
@@ -2013,7 +2017,7 @@ console.log('\n── Q · El Home va directo a "Crear publicación" ──');
   check('180) el Home mantiene su orden: la promocionada, y debajo el muro',
     /<PromotedSlot /.test(cabeceraDelHome)
     && !/renderTabBar|renderHero|renderComposer|renderWeelsRow|renderWeeAi|renderFeedFilters/.test(cabeceraDelHome));
-  check('180) y el muro va después, como contenido de la lista', /ListHeaderComponent=\{listHeader\}/.test(nativo) && /renderItem=\{renderPostItem\}/.test(nativo));
+  check('180) y el muro va después, como contenido de la lista (piezas: publicaciones, fila de Weëls y sugerencias)', /ListHeaderComponent=\{listHeader\}/.test(nativo) && /renderItem=\{renderPieza\}/.test(nativo));
 
   check('178) la barra cerrada del Home es el "+" y la pregunta, sin chevron',
     /variante === 'home' \? \([\s\S]{0,600}accessibilityLabel=\{t\('composer\.createPost'\)\}/.test(puerta) &&

@@ -11,7 +11,7 @@
  * desde el menú; buscar, desde la lupa y desde Explorar. Una publicación que es
  * un Weël sigue saliendo en el muro: el muro no filtra por tipo.
  */
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../contexts/ThemeContext';
@@ -23,7 +23,19 @@ import PostCard from '../components/PostCard';
 import Header from '../components/Header';
 import DrawerMenu from '../components/DrawerMenu';
 import PromotedSlot from '../components/boost/PromotedSlot';
-import PestanasDeInicio, { AtajoDeInicio } from '../components/inicio/PestanasDeInicio';
+import PestanasDeInicio, { FiltroDeInicio } from '../components/inicio/PestanasDeInicio';
+import CampanaDePortada from '../components/inicio/CampanaDePortada';
+import FilaDeWeels from '../components/inicio/FilaDeWeels';
+import CarruselDeSugerencias from '../components/inicio/CarruselDeSugerencias';
+import MuroVacioDeFiltro from '../components/inicio/MuroVacioDeFiltro';
+import { useUserProfile } from '../contexts/UserProfileContext';
+import { useScroll } from '../contexts/ScrollContext';
+import { useIdentidadActiva } from '../hooks/useEContact';
+import { useMuroDeFiltro } from '../hooks/useMuroDeFiltro';
+import { useSugerencias } from '../hooks/useSugerencias';
+import { useResponsive } from '../hooks/useResponsive';
+import { intercalarMuro } from '../utils/intercalarMuro';
+import type { Sugerencia } from '../utils/sugerencias';
 import { HomeFeedId, filterBySections, seccionesDelFeed } from '../utils/feedFilters';
 import { aplicarPreferencias } from '../utils/preferenciasDeContenido';
 import { usePreferenciasDeContenido } from '../hooks/usePreferenciasDeContenido';
@@ -53,6 +65,22 @@ const WebLandingScreen: React.FC = () => {
    * móvil.
    */
   const [feedFilter, setFeedFilter] = useState<HomeFeedId>('paraTi');
+  /*
+   * CABEZAL A (decisión del dueño, 2026-11-29): la pestaña puesta. Filtra ESTE muro; no se navega a ninguna parte, así
+   * que la puesta se ve siempre. La del medio es la agenda de la cara puesta (ËContacts con el Real, ẄContacts con el Weë).
+   */
+  const [filtro, setFiltro] = useState<FiltroDeInicio>('paraTi');
+  const { userProfile } = useUserProfile();
+  const { identidad, nombrePlural } = useIdentidadActiva();
+  const comunidadesDeLaCara: string[] = Array.isArray(userProfile?.joinedCommunities) ? userProfile!.joinedCommunities : [];
+  const muroDeFiltro = useMuroDeFiltro(filtro, identidad, comunidadesDeLaCara);
+  const { sugerencias, nombresDeComunidades, descartar } = useSugerencias(!!user);
+  const { isDesktop } = useResponsive();
+  /* Al bajar, el cabezal se recoge y quedan las pestañas (96 → 44); al subir, vuelve. El mismo gesto que aparta la barra de abajo. */
+  const { isScrollingDown } = useScroll();
+  const [altoDelCabezal, setAltoDelCabezal] = useState(0);
+  const recogido = !isDesktop && isScrollingDown;
+  const muroRef = useRef<HTMLDivElement | null>(null);
   /*
    * La portada web no paginaba: enseñaba la primera tanda y ahí se acababa. Con
    * el filtro de secciones eso puede dejar fuera publicaciones perfectamente
@@ -165,16 +193,20 @@ const WebLandingScreen: React.FC = () => {
   }, [route.params?.openWeels]);
 
   /*
-   * LOS ATAJOS DE ARRIBA. «Ẅall» es esta pantalla: tocarlo estando aquí no
-   * navega. Los otros tres abren lo de siempre: el feed de Weëls, la búsqueda
-   * —que se llama Explorar— y el explorador de comunidades, que vive en la
-   * pila del Home.
+   * LAS PESTAÑAS DE ARRIBA (cabezal A, 2026-11-29). Filtran el muro: Para ti ·
+   * ËContacts/ẄContacts · Comunidades. Tocar la puesta sube al principio.
+   * Weëls tiene su pestaña abajo y su fila en el muro; Explorar es la lupa.
    */
-  const handleAtajo = (atajo: AtajoDeInicio) => {
-    if (atajo === 'weels') return handleOpenWeels();
-    if (atajo === 'explore') return navigation.navigate('Search');
-    if (atajo === 'communities') return navigation.navigate('ExploreCommunities');
+  const elegirFiltro = (f: FiltroDeInicio) => {
+    if (f !== filtro) setFiltro(f);
+    muroRef.current?.scrollTo?.({ top: 0, behavior: f === filtro ? 'smooth' : 'auto' });
   };
+  /* El visor de siempre, empezando por el Weël tocado en la fila del muro. */
+  const abrirWeel = (desde?: Post) => {
+    if (!desde) return handleOpenWeels();
+    navigation.navigate('Reels', { initialPost: desde, initialVideoPosts: weels });
+  };
+  const abrirSugerencia = (s: Sugerencia) => (s.clase === 'pagina' ? navigation.navigate('WeePage', { pageId: s.id }) : navigation.navigate('UserProfile', { userId: s.id }));
 
   /* Weë Brain no tiene ruta propia: se entra por `Specialist { id: 'brain' }`, como desde el centro creativo. Sin texto ni adjuntos. */
 
@@ -202,20 +234,34 @@ const WebLandingScreen: React.FC = () => {
    */
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: theme.colors.background, overflow: 'hidden' }}>
-      {/* Cabecera fija: ☰ · logo · buscar · notificaciones · avatar. Los Credits y el selector Real/Weë viven en el ☰. */}
-      <div style={{ flexShrink: 0, zIndex: 100 }}>
-        <Header
-          onMenuPress={() => setDrawerVisible(true)}
-          portada
-          onSearchPress={() => navigation.navigate('Search')}
-          onNotificationsPress={() => navigation.navigate('Notifications')}
-          onProfilePress={() => navigation.navigate('Profile')}
+      {/*
+        CABEZAL A: tu cara (abre el ☰) · logo centrado · lupa · campana, y debajo las pestañas. Al bajar el cabezal se
+        recoge y las pestañas quedan arriba. En escritorio no hay cabezal: la barra lateral ya es el menú y lleva el logo y
+        tu cara; la campana va al final de la banda de pestañas.
+      */}
+      <div style={{ flexShrink: 0, zIndex: 100, overflow: 'hidden' }}>
+        {!isDesktop && (
+          <div style={{ marginTop: recogido ? -altoDelCabezal : 0, transition: 'margin-top 200ms ease' }}>
+            <View onLayout={(e) => setAltoDelCabezal(e.nativeEvent.layout.height)}>
+              <Header
+                onMenuPress={() => setDrawerVisible(true)}
+                portada
+                onSearchPress={() => navigation.navigate('Search')}
+                onNotificationsPress={() => navigation.navigate('Notifications')}
+              />
+            </View>
+          </div>
+        )}
+        <PestanasDeInicio
+          puesto={filtro}
+          onSelect={elegirFiltro}
+          nombreDeContactos={nombrePlural}
+          alFinal={isDesktop && user ? <CampanaDePortada onPress={() => navigation.navigate('Notifications')} /> : null}
         />
-        <PestanasDeInicio puesto="wall" onSelect={handleAtajo} />
       </div>
 
       {/* Al bajar, la barra de navegación se aparta; al subir, vuelve. */}
-      <div onScroll={reportarScroll} style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', WebkitOverflowScrolling: 'touch' }}>
+      <div ref={muroRef} onScroll={reportarScroll} style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', WebkitOverflowScrolling: 'touch' }}>
         {/* WeëAI ya no ocupa la portada (propuesta de Home 0+, 2026-11-23): vive en el +, en el ☰ y en «Recrear este estilo». */}
         {/* Creado por la comunidad: el Ẅall, el centro del Home. */}
         <div style={{ padding: '4px 16px 100px' }}>
@@ -228,7 +274,48 @@ const WebLandingScreen: React.FC = () => {
             así haber publicaciones un poco más abajo. Decir "todavía no hay
             publicaciones" ahí sería mentir.
           */}
-          {loading ? (
+          {filtro !== 'paraTi' ? (
+            /* «ËContacts/ẄContacts» y «Comunidades»: el mismo muro, acotado a la cara puesta. */
+            <>
+              {filtro === 'comunidades' && comunidadesDeLaCara.length > 0 && (
+                <TouchableOpacity onPress={() => navigation.navigate('ExploreCommunities')} style={styles.puertaComunidades} accessibilityRole="button" accessibilityLabel={t('home.exploreCommunities')}>
+                  <Text style={[styles.puertaComunidadesTexto, { color: theme.dark ? theme.colors.interaction : theme.colors.text }]}>{t('home.exploreCommunities')} →</Text>
+                </TouchableOpacity>
+              )}
+              {muroDeFiltro.cargando ? (
+                <View style={styles.loadingContainer} accessibilityRole="progressbar" accessibilityLabel={t('common.loading')}>
+                  <ActivityIndicator size="large" color={theme.colors.accent} />
+                </View>
+              ) : muroDeFiltro.posts.length === 0 ? (
+                <>
+                  <MuroVacioDeFiltro filtro={filtro} nombreDeContactos={nombrePlural} onExplorarComunidades={() => navigation.navigate('ExploreCommunities')} />
+                  {filtro === 'contactos' && (
+                    <div style={{ margin: '12px -16px 0' }}>
+                      <CarruselDeSugerencias sugerencias={sugerencias} nombresDeComunidades={nombresDeComunidades} onAbrir={abrirSugerencia} onDescartar={(s) => descartar(s.id)} />
+                    </div>
+                  )}
+                </>
+              ) : (
+                aplicarPreferencias(muroDeFiltro.posts, prefsDeSecciones, paisDeTitulares, idiomaDeTitulares).map((post) => (
+                  <div key={post.id} style={{ marginBottom: 16 }}>
+                    <PostCard post={post} onPress={() => handlePostPress(post)} onComment={handleComment} onPrivateMessage={handlePrivateMessage} isVisible={true} variante="muro" />
+                  </div>
+                ))
+              )}
+              {muroDeFiltro.hayMas && muroDeFiltro.posts.length > 0 && (
+                <TouchableOpacity
+                  onPress={muroDeFiltro.cargarMas}
+                  disabled={muroDeFiltro.cargandoMas}
+                  style={[styles.cargarMas, { borderColor: theme.colors.border, backgroundColor: theme.colors.card, opacity: muroDeFiltro.cargandoMas ? 0.6 : 1 }]}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.loadMore')}
+                >
+                  {muroDeFiltro.cargandoMas ? <ActivityIndicator size="small" color={theme.colors.accent} /> : <Text style={[styles.cargarMasTexto, { color: theme.colors.text }]}>{t('common.loadMore')}</Text>}
+                </TouchableOpacity>
+              )}
+            </>
+          ) : loading ? (
             <View style={styles.loadingContainer} accessibilityRole="progressbar" accessibilityLabel={t('common.loading')}>
               <ActivityIndicator size="large" color={theme.colors.accent} />
             </View>
@@ -245,11 +332,30 @@ const WebLandingScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
           ) : (
-            filteredPosts.map((post) => (
-              <div key={post.id} style={{ marginBottom: 16 }}>
-                {/* El Ẅall es un muro: sin tarjeta alrededor de cada publicación, y cada una con su WeeTag. */}
-                <PostCard post={post} onPress={() => handlePostPress(post)} onComment={handleComment} onPrivateMessage={handlePrivateMessage} isVisible={true} variante="muro" />
-              </div>
+            /*
+              «Para ti»: el Ẅall con la fila de Weëls cada ~10 publicaciones y «Sugerencias para ti» cada ~15 (máx. 2),
+              nunca pegados a un titular (utils/intercalarMuro.ts).
+            */
+            intercalarMuro(filteredPosts, {
+              esTitular: (p) => !!p.motor,
+              idDe: (p) => p.id || '',
+              conWeels: weels.length > 0,
+              conSugerencias: sugerencias.length > 0,
+            }).map((pieza) => (
+              pieza.tipo === 'weels' ? (
+                <div key={pieza.clave} style={{ margin: '0 -16px 8px' }}>
+                  <FilaDeWeels weels={weels} onAbrir={abrirWeel} />
+                </div>
+              ) : pieza.tipo === 'sugerencias' ? (
+                <div key={pieza.clave} style={{ margin: '0 -16px 8px' }}>
+                  <CarruselDeSugerencias sugerencias={sugerencias} nombresDeComunidades={nombresDeComunidades} onAbrir={abrirSugerencia} onDescartar={(s) => descartar(s.id)} />
+                </div>
+              ) : (
+                <div key={pieza.clave} style={{ marginBottom: 16 }}>
+                  {/* El Ẅall es un muro: sin tarjeta alrededor de cada publicación, y cada una con su WeeTag. */}
+                  <PostCard post={pieza.post} onPress={() => handlePostPress(pieza.post)} onComment={handleComment} onPrivateMessage={handlePrivateMessage} isVisible={true} variante="muro" />
+                </div>
+              )
             ))
           )}
 
@@ -258,7 +364,7 @@ const WebLandingScreen: React.FC = () => {
             cuando se acaba de verdad: no hay scroll infinito en la web, así que
             sin este botón la portada se quedaba en la primera tanda.
           */}
-          {hayMas && posts.length > 0 && (
+          {filtro === 'paraTi' && hayMas && posts.length > 0 && (
             <TouchableOpacity
               onPress={cargarMas}
               disabled={loadingMore}
@@ -288,6 +394,16 @@ const styles = StyleSheet.create({
     minHeight: scale(220),
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  /* La puerta al explorador de comunidades, arriba de la pestaña «Comunidades» (antes era un atajo del cabezal). */
+  puertaComunidades: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  puertaComunidadesTexto: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: FONT_WEIGHT.semibold,
   },
   /* El botón de seguir leyendo: ancho entero, discreto, y con sitio para tocar. */
   cargarMas: {

@@ -156,6 +156,10 @@
       "porque": "Contadores del servidor (auditoría correctiva 2026-11-29, A2): tarea programada cada minuto (ronda 2: antes cada 5), una instancia, que recorre `postViewBatches` por 16 particiones de id en paralelo, borra cada lote con precondición y solo entonces suma a `posts.views` (una vista por cuenta y publicación; idempotente); las vistas dejan de ser una escritura por vista sobre el post. Sin IA ni Credits. Está en el código y NO en producción: va con las reglas y la app, solo con decisión del dueño."
     },
     {
+      "funcion": "estadisticasDeCredits",
+      "porque": "Estadísticas del Credit Engine en fragmentos (auditoría correctiva ronda 2, C-1, 2026-11-29; functions/src/credits/estadisticas.ts): disparador onDocumentCreated de creditTransactions que suma el statsDelta de cada movimiento a un fragmento al azar de creditStats/global/shards y del día, FUERA de la transacción del saldo e idempotente (statsAplicadas). Quita el techo de ~1 operación por segundo de todo Weë. No cobra ni devuelve nada. Está en el código y NO en producción: se despliega JUNTO con las Functions de Credits que ya no escriben creditStats en su transacción (si no, las estadísticas no avanzan), solo con decisión del dueño."
+    },
+    {
       "funcion": "crearAlterEgo",
       "porque": "Alter egos (F4, 2026-11-23; identity/alterEgos.ts): crear o retirar un Perfil Weë de la cuenta por el núcleo de identidad (core/account-identity.ts), en una transacción e idempotente. Gratis: sin IA ni Credits; retirar apaga antes el pase de autonomía y es inmediato. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño."
     },

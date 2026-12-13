@@ -114,4 +114,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: '等你發現的宇宙',
   mosaicTitle: '此刻的創作',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: '推薦給你',
+  notInterestedIn: '不感興趣：{{nombre}}',
+  suggestionPopularIn: '在{{comunidad}}很受歡迎',
+  suggestionNewOnWee: 'Weë 新成員',
+  suggestionPage: '專頁',
+  suggestionView: '查看',
+  contactsEmptyTitle: '你的 {{lista}} 還沒有發布內容',
+  contactsEmptyHint: '你的 {{lista}} 發布後，會顯示在這裡。',
+  communitiesEmptyTitle: '你的社群還沒有發布內容',
+  communitiesEmptyHint: '加入社群，在這裡查看大家分享的內容。',
 };

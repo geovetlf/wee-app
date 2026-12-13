@@ -103,4 +103,15 @@ export const home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Universos para descubrir',
   mosaicTitle: 'Lo que se crea ahora',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Sugerencias para ti',
+  notInterestedIn: 'No me interesa: {{nombre}}',
+  suggestionPopularIn: 'Popular en {{comunidad}}',
+  suggestionNewOnWee: 'Nuevo en Weë',
+  suggestionPage: 'Página',
+  suggestionView: 'Ver',
+  contactsEmptyTitle: 'Todavía no hay publicaciones de tus {{lista}}',
+  contactsEmptyHint: 'Cuando tus {{lista}} publiquen, lo verás aquí.',
+  communitiesEmptyTitle: 'Todavía no hay publicaciones de tus comunidades',
+  communitiesEmptyHint: 'Únete a comunidades para ver aquí lo que comparten.',
 };

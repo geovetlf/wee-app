@@ -57,6 +57,9 @@ const resolve = (value, existing, deep) => {
   return value;
 };
 
+/* C-1 (auditoría ronda 2, 2026-11-29): el motor ya no escribe creditStats en la transacción; cada movimiento lleva su
+   `statsDelta`, que el disparador `estadisticasDeCredits` suma después. El circulante es la suma de esos deltas. */
+const estadisticaDeLosMovimientos = (base) => ({ circulating: [...base.docs.entries()].filter(([k]) => k.startsWith('creditTransactions/')).reduce((s, [, d]) => s + (Number(d?.statsDelta?.circulating) || 0), 0) });
 class FakeDb {
   constructor() {
     this.docs = new Map();
@@ -320,7 +323,7 @@ for (const orden of ['completar-primero', 'reembolsar-primero']) {
   check('F3 un reembolso total solo existe sobre una reserva REFUNDED, y nunca dos', reemb.every((t) => e.db.read(`creditTransactions/${t.refundOf}`)?.status === 'REFUNDED') && new Set(reemb.map((t) => t.refundOf)).size === reemb.length);
   const cobrado = (t) => (t.status === 'COMPLETED' ? (typeof t.finalAmount === 'number' ? t.finalAmount : Math.abs(t.amount)) : t.status === 'AUTHORIZED' ? Math.abs(t.amount) : 0);
   check('F4 lo gastado acumulado de cada cuenta = lo cobrado + lo retenido de sus reservas', usuarios.every((u) => e.db.read(`creditAccounts/${u}`).creditsLifetimeSpent === e.asientos(u).filter((t) => t.type === 'usage').reduce((s, t) => s + cobrado(t), 0)));
-  const stats = e.db.read('creditStats/global');
+  const stats = estadisticaDeLosMovimientos(e.db);
   check('F5 el circulante de las estadísticas = suma de saldos', stats.circulating === usuarios.reduce((s, u) => s + e.saldo(u), 0), `${stats.circulating} vs ${usuarios.reduce((s, u) => s + e.saldo(u), 0)}`);
 }
 

@@ -125,4 +125,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Mga uniberso na matutuklasan',
   mosaicTitle: 'Ginagawa ngayon',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Mga mungkahi para sa iyo',
+  notInterestedIn: 'Hindi interesado: {{nombre}}',
+  suggestionPopularIn: 'Sikat sa {{comunidad}}',
+  suggestionNewOnWee: 'Bago sa Weë',
+  suggestionPage: 'Page',
+  suggestionView: 'Tingnan',
+  contactsEmptyTitle: 'Wala pang post mula sa iyong mga {{lista}}',
+  contactsEmptyHint: 'Kapag nag-post ang iyong mga {{lista}}, makikita mo ito rito.',
+  communitiesEmptyTitle: 'Wala pang post mula sa iyong mga komunidad',
+  communitiesEmptyHint: 'Sumali sa mga komunidad para makita rito ang ibinabahagi nila.',
 };

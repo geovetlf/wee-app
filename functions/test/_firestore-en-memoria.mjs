@@ -69,14 +69,15 @@ class Consulta {
   constructor(base, p, filtros = [], tope = null) { Object.assign(this, { base, path: p, filtros, tope }); }
   doc(id) { return new Ref(this.base, `${this.path}/${id ?? `auto_${++this.base.auto}`}`); }
   where(campo, op, valor) {
-    if (op !== '==') throw new Error(`esta base de prueba solo sabe «==»: ${op}`);
-    return new Consulta(this.base, this.path, [...this.filtros, [campo, valor]], this.tope);
+    /* «==» y, para el barrido de WITE (ronda 2, M3), «in» con una lista. */
+    if (op !== '==' && !(op === 'in' && Array.isArray(valor))) throw new Error(`esta base de prueba solo sabe «==» e «in»: ${op}`);
+    return new Consulta(this.base, this.path, [...this.filtros, [campo, valor, op]], this.tope);
   }
   orderBy() { return this; }
   limit(tope) { return new Consulta(this.base, this.path, this.filtros, tope); }
   async get() {
     let filas = [...this.base.docs.entries()].filter(([p]) => p.startsWith(`${this.path}/`) && !p.slice(this.path.length + 1).includes('/'));
-    filas = filas.filter(([, d]) => this.filtros.every(([f, v]) => leerCampo(d, f) === v));
+    filas = filas.filter(([, d]) => this.filtros.every(([f, v, op]) => (op === 'in' ? v.includes(leerCampo(d, f)) : leerCampo(d, f) === v)));
     if (this.tope) filas = filas.slice(0, this.tope);
     const docs = filas.map(([p, d]) => instantanea(new Ref(this.base, p), copia(d)));
     return { docs, empty: !docs.length, size: docs.length, forEach: (fn) => docs.forEach(fn) };

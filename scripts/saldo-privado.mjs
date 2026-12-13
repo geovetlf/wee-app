@@ -47,6 +47,8 @@ import path from 'node:path';
 
 const require = createRequire(new URL('../functions/package.json', import.meta.url));
 const motor = require('./lib/credits/creditEngine.js');
+/* El circulante = padre + fragmentos de creditStats/global (auditoría ronda 2, C-1, 2026-11-29: credits/estadisticas.ts). */
+const estadisticas = require('./lib/credits/estadisticas.js');
 
 export const COLECCION_SALDO = motor.COLECCION_SALDO;
 export const CAMPOS_DE_SALDO = Object.freeze(['creditsBalance', 'creditsLifetimeEarned', 'creditsLifetimeSpent', 'creditsInitializedAt']);
@@ -152,8 +154,8 @@ export async function verificar(db, admin, { modo = 'espejo', tam = TAM_PAGINA }
       else if (!mismoSaldo(c.privado, c.enPerfil)) r.difieren++;
     }
   }
-  const global = await db.collection('creditStats').doc('global').get();
-  r.circulante = global.exists && typeof global.data().circulating === 'number' ? global.data().circulating : null;
+  const global = await estadisticas.leerContador(db, 'global');
+  r.circulante = typeof global.circulating === 'number' ? global.circulating : null;
   r.cuadraCirculante = r.circulante === null ? r.sumaPrivados === 0 : r.circulante === r.sumaPrivados;
   r.ok = r.faltan === 0 && r.difieren === 0 && r.cuadraCirculante && (modo !== 'contraido' || r.cuentasConSaldoEnPerfil === 0);
   return r;

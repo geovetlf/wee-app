@@ -71,7 +71,7 @@ requestId, authorizedAmount?, fingerprint?, finalAmount?, refundOf?, meta?, crea
 completedAt?, refundedAt?
 ```
 
-**`creditStats/global`** y **`creditStats/daily_YYYY-MM-DD`** — acumulados para administración (`totalPurchased`, `totalGranted`, `totalSpent`, `totalRefunded`, `circulating`, `revenueUsd`, `failed`, `byService.{servicio}.{spent,count,refunded}`, `transactions.{tipo}`).
+**`creditStats/global`** y **`creditStats/daily_YYYY-MM-DD`** (+ sus fragmentos **`…/shards/{0..N-1}`**, N = `CREDIT_STATS_SHARDS`, 20 por defecto; desde la auditoría ronda 2, C-1, 2026-11-29: el movimiento lleva su `statsDelta` y el disparador `estadisticasDeCredits` lo suma FUERA de la transacción del saldo, a un fragmento al azar e idempotente con `statsAplicadas`; el total = documento padre —lo acumulado antes— + fragmentos, `leerEstadisticas` en `credits/estadisticas.ts`) — acumulados para administración (`totalPurchased`, `totalGranted`, `totalSpent`, `totalRefunded`, `circulating`, `revenueUsd`, `failed`, `byService.{servicio}.{spent,count,refunded}`, `transactions.{tipo}`).
 
 **`creditCosts/{servicio}`** — `{ credits }` sobreescribe el catálogo sin desplegar (administración).
 
@@ -102,6 +102,8 @@ Cada movimiento ocurre dentro de `db.runTransaction`: lee el documento de la ope
 ---
 
 ## 5. Flujo de uso de IA
+
+> **Auditoría correctiva ronda 2 (2026-11-29).** **L6:** un vídeo de `generateVideo` (también el de WITE con Seedance) que vuelve SIN URL no se cobra: la reserva se devuelve entera por el `catch` de siempre. **M3:** los trabajos de WITE (`identityTransformJobs`) guardan su `creditRequestId` (`wite-<requestId>`) y `barridoDeLiquidacion` los revisa (`wite/barrido.ts`) con la política C-05: una reserva retenida de un trabajo atascado se **retiene y queda `pendiente_de_intervencion`** —nunca se devuelve por temporizador—; un trabajo atascado sin reserva se cierra FAILED y uno con el dinero ya cerrado solo se anota.
 
 ```
 REQUEST ─► PENDING ─► AUTHORIZED ─► (ejecutar IA) ─► COMPLETED
@@ -177,6 +179,10 @@ Credits = techo( coste_USD × creditsPerUsd × (1 + margen) )      creditsPerUsd
 **Ejemplos con la regla**: una imagen sencilla (FLUX klein, USD 0.015) = **3 Credits**; una imagen con texto (Nano Banana 2 a 1K, USD 0.067) = **14**; una de máxima precisión (USD 0.134) = **27**; un vídeo de 10 s a 720p con Seedance 2.0 fast (USD 1.21) = **242**; 10 s con 2.5 a 720p (USD 2.31) = **463**; un bloque de 12 respuestas de Weë Brain (≈ USD 0.043) = **9**; una búsqueda con fuentes (≈ USD 0.020) = **5**.
 
 **Weë Brain también va por la regla (decisión del dueño, 2026-11-29).** Se sigue cobrando por bloques de 12 respuestas y en enteros (`creator/brainUsage.ts`, sin µCredits), pero el bloque ya no vale 1 Credit fijo: vale la regla sobre lo que cuestan esas doce respuestas —el coste estimado de la respuesta que cierra el bloque × 12 × 2, con el redondeo de `usdToCredits`—, con el catálogo de `ai_brain` (9) como suelo configurable (`creditosDelBloqueDeBrain` en `credits/aiPricing.ts`). La búsqueda con fuentes sigue cobrándose por mensaje (`ai_search`). La app no cambia de texto: ya enseña «te quedan N de 12 respuestas» y el precio que le da el servidor.
+
+**Margen impuesto en código (auditoría ronda 2, M-2, 2026-11-29).** El margen efectivo nunca baja de 1: `margenEfectivo` (`credits/creditCosts.ts`, `MARGEN_MINIMO = 1`) lo aplican `usdToCredits` y `getCreditMargin`, así que da igual lo que digan `aiSettings/global.margin`, `creditCosts/{servicio}.margin` o `CREDIT_POLICY`; y `engineAdmin` rechaza guardar un `margin` < 1. No hay excepciones: añadir una exige cambiar ese código con una decisión del dueño escrita allí y aquí.
+
+**Dato para el dueño: el 2× en Credits no es 2× en caja.** Con la comisión de la tienda (Google Play / Apple, hasta ~30 %; Mercado Pago, menos) y el IVA/IGV que se paga sobre la venta (18 % en Perú), de cada dólar que la persona paga por Credits llega a Weë bastante menos: con los valores más altos, el precio «doble» del coste del proveedor se queda en **≈ 1,16× en caja** (2 ÷ 1,18 de IGV × 0,70 tras la tienda × ~0,98 de conversión y cobro ≈ 1,16). No se cambian precios por esto: es la cuenta que hay que tener delante al decidir el margen.
 
 **Producción: el orden.** Firestore manda sobre el código, así que un `aiSettings/global.margin` antiguo o un margen por servicio seguirían ganando:
 
