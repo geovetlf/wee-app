@@ -101,4 +101,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Felfedezendő univerzumok',
   mosaicTitle: 'Most készül',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Javaslatok neked',
+  notInterestedIn: 'Nem érdekel: {{nombre}}',
+  suggestionPopularIn: 'Népszerű itt: {{comunidad}}',
+  suggestionNewOnWee: 'Új a Weë-n',
+  suggestionPage: 'Oldal',
+  suggestionView: 'Megnézem',
+  contactsEmptyTitle: 'A {{lista}} kapcsolataidtól még nincs bejegyzés',
+  contactsEmptyHint: 'Amikor a {{lista}} kapcsolataid posztolnak, itt látod majd.',
+  communitiesEmptyTitle: 'Még nincs bejegyzés a közösségeidből',
+  communitiesEmptyHint: 'Csatlakozz közösségekhez, hogy itt lásd, mit osztanak meg.',
 };

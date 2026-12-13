@@ -109,4 +109,15 @@ export const home: ConPlurales<typeof import('../es/home').home> = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Универзуми за откривање',
   mosaicTitle: 'Ствара се управо сада',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Предлози за тебе',
+  notInterestedIn: 'Не занима ме: {{nombre}}',
+  suggestionPopularIn: 'Популарно у {{comunidad}}',
+  suggestionNewOnWee: 'Ново на Weë',
+  suggestionPage: 'Страница',
+  suggestionView: 'Погледај',
+  contactsEmptyTitle: 'Још нема објава твојих {{lista}}',
+  contactsEmptyHint: 'Кад твоји {{lista}} нешто објаве, видећеш то овде.',
+  communitiesEmptyTitle: 'Још нема објава из твојих заједница',
+  communitiesEmptyHint: 'Придружи се заједницама да овде видиш шта деле.',
 };

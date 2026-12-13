@@ -110,4 +110,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: '等你发现的宇宙',
   mosaicTitle: '此刻的创作',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: '推荐给你',
+  notInterestedIn: '不感兴趣：{{nombre}}',
+  suggestionPopularIn: '在 {{comunidad}} 很受欢迎',
+  suggestionNewOnWee: 'Weë 新人',
+  suggestionPage: '主页',
+  suggestionView: '查看',
+  contactsEmptyTitle: '你的 {{lista}} 还没有发布内容',
+  contactsEmptyHint: '你的 {{lista}} 发布后，会显示在这里。',
+  communitiesEmptyTitle: '你的社区还没有发布内容',
+  communitiesEmptyHint: '加入社区，在这里查看大家分享的内容。',
 };

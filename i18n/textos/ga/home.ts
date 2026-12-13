@@ -118,4 +118,15 @@ export const home: ConPlurales<typeof import('../es/home').home> = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Cruinneanna le fáil amach',
   mosaicTitle: 'Á chruthú anois',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Moltaí duitse',
+  notInterestedIn: 'Níl suim agam: {{nombre}}',
+  suggestionPopularIn: 'Coitianta in {{comunidad}}',
+  suggestionNewOnWee: 'Nua ar Weë',
+  suggestionPage: 'Leathanach',
+  suggestionView: 'Féach',
+  contactsEmptyTitle: 'Níl aon phostáil ó do {{lista}} fós',
+  contactsEmptyHint: 'Nuair a phostálann do {{lista}}, feicfidh tú anseo é.',
+  communitiesEmptyTitle: 'Níl aon phostáil ó do phobail fós',
+  communitiesEmptyHint: 'Bí i do bhall de phobail chun a bhfuil á roinnt acu a fheiceáil anseo.',
 };

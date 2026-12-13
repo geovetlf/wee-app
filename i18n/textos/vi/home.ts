@@ -102,4 +102,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Vũ trụ để khám phá',
   mosaicTitle: 'Đang được sáng tạo',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Gợi ý cho bạn',
+  notInterestedIn: 'Không quan tâm: {{nombre}}',
+  suggestionPopularIn: 'Phổ biến trong {{comunidad}}',
+  suggestionNewOnWee: 'Mới trên Weë',
+  suggestionPage: 'Trang',
+  suggestionView: 'Xem',
+  contactsEmptyTitle: 'Chưa có bài đăng nào từ {{lista}} của bạn',
+  contactsEmptyHint: 'Khi {{lista}} của bạn đăng bài, bạn sẽ thấy ở đây.',
+  communitiesEmptyTitle: 'Chưa có bài đăng nào từ cộng đồng của bạn',
+  communitiesEmptyHint: 'Tham gia cộng đồng để xem những gì họ chia sẻ ở đây.',
 };

@@ -122,8 +122,11 @@ console.log('\n── E · La campanita del dueño ──');
   check('el disparador escucha la bandeja del personaje y escribe en una transacción', /document: 'users\/\{perfilId\}\/characterInbox\/\{avisoId\}'/.test(camp) && /runTransaction/.test(camp));
   check('la campanita no gasta: ni IA ni Credits', !/engine|spendCredits|generate\(/.test(camp));
   check('se exporta desde el índice', /export \{ campanitaDelPersonaje \} from '\.\/personajes\/campanita';/.test(leer('functions/src/index.ts')));
+  // Re-anclada por el cabezal A (dueño, 2026-11-29): la campana salió de Header.tsx a una pieza propia,
+  // CampanaDePortada, que pintan el cabezal del móvil y la banda de pestañas del escritorio. Misma campanita, mismo punto, mismo texto.
   const header = sinComentarios(leer('components/Header.tsx'));
-  check('la campana enciende el punto rojo y lo dice al lector de pantalla', /useCampanita\(\)/.test(header) && /campanitaEncendida \? <View style=\{\[styles\.puntoDeCampanita/.test(header) && /campanitaEncendida \? t\('nav\.notificationsUnread'\)/.test(header));
+  const campana = sinComentarios(leer('components/inicio/CampanaDePortada.tsx'));
+  check('la campana enciende el punto rojo y lo dice al lector de pantalla', /<CampanaDePortada /.test(header) && /useCampanita\(\)/.test(campana) && /encendida \? <View style=\{\[styles\.punto/.test(campana) && /encendida \? t\('nav\.notificationsUnread'\)/.test(campana));
   const lista = sinComentarios(leer('screens/NotificationsScreen.tsx'));
   check('tocar el aviso del personaje abre su ficha', /notification\.type === 'character_notice'\) \{\s*nav\.navigate\('CharacterSheet'\)/.test(lista) && /case 'character_notice': return 'notifications\.characterNotice'/.test(lista));
   check('con el Perfil Real puesto, el aviso del personaje propio también se ve y cuenta', /useAvisoDelPersonaje\(\)/.test(lista) && /subscribeToCharacterNotice\(perfilWee/.test(sinComentarios(leer('hooks/useCampanita.ts'))));

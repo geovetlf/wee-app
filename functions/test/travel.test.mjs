@@ -1131,7 +1131,9 @@ console.log('\n── V · Un post, varios sitios donde se lee ──');
   check('120b) y Home ya no apaga el scroll porque una tanda venga vacía', !/\}\s*else\s*\{\s*setHasMore\(false\);\s*\}/.test(home));
   check('120b) la portada guarda el cursor fuera del if', /if \(newPosts\.length > 0\) setFeedPosts/.test(portada) && /setLastDoc\(\(pagina\.lastDoc as any\) \|\| null\);\s*setHasMore\(pagina\.hayMas\)/.test(portada));
   check('120b) la portada web pagina de verdad', /const cargarMas = useCallback/.test(portadaWeb) && /Cargar más/.test(leer('screens/WebLandingScreen.tsx')));
-  check('120b) y su botón desaparece cuando se acaba el muro', /\{hayMas && posts\.length > 0 && \(/.test(portadaWeb));
+  // Re-anclada por el cabezal A (dueño, 2026-11-29): el botón del Ẅall es el de «Para ti»; ËContacts/ẄContacts y
+  // Comunidades tienen el suyo (useMuroDeFiltro.hayMas). La regla es la misma: desaparece cuando se acaba el muro.
+  check('120b) y su botón desaparece cuando se acaba el muro', /\{filtro === 'paraTi' && hayMas && posts\.length > 0 && \(/.test(portadaWeb) && /muroDeFiltro\.hayMas/.test(portadaWeb));
 
   /*
    * El muro de una sección tampoco puede quedarse en la primera tanda: de una

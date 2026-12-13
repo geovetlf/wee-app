@@ -122,4 +122,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Universer at opdage',
   mosaicTitle: 'Skabt lige nu',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Forslag til dig',
+  notInterestedIn: 'Ikke interesseret: {{nombre}}',
+  suggestionPopularIn: 'Populær i {{comunidad}}',
+  suggestionNewOnWee: 'Ny på Weë',
+  suggestionPage: 'Side',
+  suggestionView: 'Se',
+  contactsEmptyTitle: 'Ingen opslag fra dine {{lista}} endnu',
+  contactsEmptyHint: 'Når dine {{lista}} slår noget op, ser du det her.',
+  communitiesEmptyTitle: 'Ingen opslag fra dine fællesskaber endnu',
+  communitiesEmptyHint: 'Bliv medlem af fællesskaber for at se, hvad de deler her.',
 };

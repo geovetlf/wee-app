@@ -2157,8 +2157,9 @@ console.log('\n── El menú ☰, igual en la app y en la web ──');
     && /name="Notifications"/.test(leer3('navigation/HomeStackNavigator.tsx'))
     /* Rediseño del 2026-11-15: la puerta es la campana de la cabecera del Home, ya no un destino de la barra. */
     /* Rediseño Home/☰ (88dd9ec0): la campana dice si hay avisos sin leer (`nav.notificationsUnread`) o no (`nav.notifications`). */
-    && /onPress=\{onNotificationsPress\}/.test(leer3('components/Header.tsx'))
-    && /accessibilityLabel=\{(?:t\('nav\.notifications'\)|campanitaEncendida \? t\('nav\.notificationsUnread'\) : t\('nav\.notifications'\))\}/.test(leer3('components/Header.tsx'))
+    /* Cabezal A (decisión del dueño, 2026-11-29): la campana es una pieza propia (CampanaDePortada) que pintan el cabezal del móvil y la banda de pestañas del escritorio; mismo texto y misma puerta. */
+    && /<CampanaDePortada onPress=\{onNotificationsPress\} \/>/.test(leer3('components/Header.tsx'))
+    && /accessibilityLabel=\{encendida \? t\('nav\.notificationsUnread'\) : t\('nav\.notifications'\)\}/.test(leer3('components/inicio/CampanaDePortada.tsx'))
     && /navigate\('Notifications'\)/.test(leer3('screens/WebLandingScreen.tsx')) && /navigate\('Notifications'\)/.test(leer3('screens/LandingScreen.tsx')));
 
   /*

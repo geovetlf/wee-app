@@ -249,9 +249,9 @@ console.log('\n── D · El Home, después del cambio ──');
    * es cabecera · atajos · muro. Se fija que ninguna de esas piezas vuelva, y que publicar siga siendo el + de la barra.
    */
   check('15) el Home ya no trae la puerta ni la fila de Weëls, ni la tarjeta de WeëAI ni las pastillas (Home 0+, 2026-11-24)',
-    !/<ComposerEntry|<WeelsRow|<TarjetaWeeAi|<PastillasDelFeed|renderWeeAi\(\)|renderFeedFilters\(\)/.test(soloCodigo(home)) && soloCodigo(home).indexOf('<PestanasDeInicio ') > 0);
+    !/<ComposerEntry|<WeelsRow|<TarjetaWeeAi|<PastillasDelFeed|renderWeeAi\(\)|renderFeedFilters\(\)/.test(soloCodigo(home)) && soloCodigo(home).indexOf('<PestanasDeInicio') > 0);
   check('15) y en la portada web también',
-    !/<ComposerEntry|<WeelsRow|<TarjetaWeeAi|<PastillasDelFeed/.test(soloCodigo(homeWeb)) && soloCodigo(homeWeb).indexOf('<PestanasDeInicio ') > 0);
+    !/<ComposerEntry|<WeelsRow|<TarjetaWeeAi|<PastillasDelFeed/.test(soloCodigo(homeWeb)) && soloCodigo(homeWeb).indexOf('<PestanasDeInicio') > 0);
 }
 
 console.log('\n── E · Lo que NO se ha roto ──');

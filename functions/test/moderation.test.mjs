@@ -498,7 +498,9 @@ console.log('\n── E · Estructura: lo que hay, y lo que a propósito no hay 
     /* 43: +1 de identidad (2026-11-28): entities por ownerAccountId + entitySequence (las caras y páginas de una cuenta, en orden). */
     /* 44: +1 de la auditoría correctiva (2026-11-29, M12): posts por userId + createdAt ASCENDENTE. `publicadasHoy` de los motores
        (userId == wee_motores, createdAt >= hoy, sin orderBy) ordena implícitamente ascendente y el (userId, createdAt DESC) no la sirve. */
-    && indices.length === 44,
+    /* 46: +2 del cabezal A (2026-11-29, re-anclada: «Sugerencias para ti» lee personas de LA MISMA cara): users por
+       profileType + joinedCommunities (CONTAINS) y users por profileType + createdAt DESC. Ver docs/MURO-FILTROS.md. */
+    && indices.length === 46,
     `${deReportes.length} de reports, ${indices.length} en total`);
   check('112) el contrato de contenido ya tenía la costura: `moderationStatus` y `moderationCaseId` siguen ahí, sin tocar',
     /export type ModerationStatus = 'clear' \| 'pending' \| 'restricted' \| 'removed';/.test(leer('functions/src/core/content/content.ts')));

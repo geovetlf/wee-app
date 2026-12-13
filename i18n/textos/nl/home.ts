@@ -104,4 +104,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Universums om te ontdekken',
   mosaicTitle: 'Nu gemaakt',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Suggesties voor jou',
+  notInterestedIn: 'Niet geïnteresseerd: {{nombre}}',
+  suggestionPopularIn: 'Populair in {{comunidad}}',
+  suggestionNewOnWee: 'Nieuw op Weë',
+  suggestionPage: 'Pagina',
+  suggestionView: 'Bekijken',
+  contactsEmptyTitle: 'Nog geen posts van je {{lista}}',
+  contactsEmptyHint: 'Als je {{lista}} iets posten, zie je het hier.',
+  communitiesEmptyTitle: 'Nog geen posts uit je community\'s',
+  communitiesEmptyHint: 'Word lid van community\'s om hier te zien wat ze delen.',
 };

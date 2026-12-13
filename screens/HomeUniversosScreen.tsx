@@ -193,7 +193,7 @@ const HomeUniversosScreen: React.FC = () => {
   return (
     <View style={[s.pantalla, { backgroundColor: theme.colors.background }, isWeb && ({ height: '100vh', maxHeight: '100vh' } as any)]}>
       <View style={s.cabecera} onLayout={(e) => setAltoCabecera(e.nativeEvent.layout.height)}>
-        <Header onMenuPress={() => setMenu(true)} portada onSearchPress={irABuscar} onNotificationsPress={() => navigation.navigate('Notifications')} onProfilePress={() => navigation.navigate('Profile')} />
+        <Header onMenuPress={() => setMenu(true)} portada onSearchPress={irABuscar} onNotificationsPress={() => navigation.navigate('Notifications')} />
         {comunidades.length > 0 ? (
           <View style={[s.franja, { backgroundColor: theme.colors.background, borderBottomColor: theme.colors.border }]}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.pastillas}>

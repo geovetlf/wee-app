@@ -21,8 +21,9 @@ import { RellenoDeMarca } from './GradienteDeMarca';
 import AvatarDisplay from './avatars/AvatarDisplay';
 import { MARCA } from '../constants/marca';
 import { useResponsive } from '../hooks/useResponsive';
-import { useCampanita, useAvisosDeLosPersonajes, avisoSinLeer } from '../hooks/useCampanita';
+import { useAvisosDeLosPersonajes, avisoSinLeer } from '../hooks/useCampanita';
 import HojaDeAlterEgos from './HojaDeAlterEgos';
+import CampanaDePortada from './inicio/CampanaDePortada';
 
 const isWeb = Platform.OS === 'web';
 
@@ -120,10 +121,9 @@ interface HeaderProps {
   portada?: boolean;
   onSearchPress?: () => void;
   onNotificationsPress?: () => void;
-  onProfilePress?: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, conMarca, portada, onSearchPress, onNotificationsPress, onProfilePress }) => {
+const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, conMarca, portada, onSearchPress, onNotificationsPress }) => {
   const { theme, setThemeMode } = useTheme();
   const t = useT();
   const { user } = useAuth();
@@ -136,8 +136,6 @@ const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, 
   const [hojaDeCaras, setHojaDeCaras] = useState(false);
   const avisosDeLosPersonajes = useAvisosDeLosPersonajes();
   const otraCaraConAvisos = Object.entries(avisosDeLosPersonajes).some(([id, aviso]) => id !== userProfile?.uid && avisoSinLeer(aviso));
-  /* El punto rojo de la campanita (decisión del dueño, 2026-11-23). */
-  const campanitaEncendida = useCampanita();
   /*
    * ESCRITORIO SIN DUPLICADOS (coordinación UX, 2026-11-28; propuesta C5, captura d1440-02). A partir de 1024 la barra
    * lateral ya es el menú, lleva el logo y tu cara, y la columna derecha lleva el buscador: en la portada la cabecera
@@ -410,10 +408,49 @@ const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, 
         en un teléfono y no en otro.
       */}
       <View style={conMarca ? styles.banda : undefined}>
-        <View style={[styles.content, conMarca && styles.contentConMarca]} pointerEvents="box-none">
+        <View style={[styles.content, conMarca && styles.contentConMarca, portada && styles.filaDePortada]} pointerEvents="box-none">
+          {/*
+            CABEZAL A (decisión del dueño, 2026-11-29): en la portada el logo va CENTRADO de verdad, en su propia capa a
+            todo lo ancho, para que la cara de la izquierda y la lupa y la campana de la derecha no puedan correrlo. Sin
+            eslogan (el eslogan se queda en la landing y en el título de la pestaña). Tocarlo sube al principio.
+          */}
+          {portada && !portadaDeEscritorio ? (
+            <View style={styles.capaDelLogo} pointerEvents="box-none">
+              <TouchableOpacity onPress={handleLogoPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('home.logoHome')}>
+                <Image
+                  source={(transparent || activeProfileType === 'hidi') ? require('../assets/images/weelogo-dark.png') : require('../assets/images/weelogo.png')}
+                  style={styles.logoDePortadaCentrado}
+                  contentFit="contain"
+                  priority="high"
+                  cachePolicy="memory-disk"
+                />
+              </TouchableOpacity>
+            </View>
+          ) : null}
           <View style={[styles.leftSection, portada && styles.izquierdaDePortada]}>
             {/* Back or hamburger menu */}
-            {onBackPress ? (
+            {portada && user && onMenuPress && !portadaDeEscritorio ? (
+              /*
+                TU CARA ABRE EL ☰ (cabezal A, 2026-11-29). Es el único menú, y empieza por tu cara y «Cambiar a…»: la foto
+                dice quién eres ahora mismo (círculo = Perfil Real, cuadrado = Perfil Weë) y la insignia ☰ dice que se
+                toca para abrir el menú. Sin sesión no hay cara: queda el ☰ de siempre.
+              */
+              <TouchableOpacity onPress={onMenuPress} activeOpacity={0.7} style={styles.caraDelMenu} accessibilityRole="button" accessibilityLabel={t('home.openMenu')}>
+                <View style={[styles.aroDelAvatar, activeProfileType === 'hidi' && styles.aroCuadrado, { borderColor: MARCA.primario }]}>
+                  <AvatarDisplay
+                    size={scale(30)}
+                    avatarType={userProfile?.avatarType || 'predefined'}
+                    avatarId={userProfile?.avatarId || 'male'}
+                    photoURL={typeof userProfile?.photoURL === 'string' ? userProfile.photoURL : undefined}
+                    photoURLThumbnail={typeof userProfile?.photoURLThumbnail === 'string' ? userProfile.photoURLThumbnail : undefined}
+                    backgroundColor={theme.colors.accent}
+                  />
+                </View>
+                <View style={[styles.insigniaDelMenu, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+                  <Ionicons name="menu" size={scale(11)} color={textColor} />
+                </View>
+              </TouchableOpacity>
+            ) : onBackPress ? (
               <TouchableOpacity onPress={onBackPress} activeOpacity={0.7} style={styles.menuButton} accessibilityRole="button" accessibilityLabel={t('common.back')}>
                 {isWeb ? (
                   <Text style={[{ fontSize: 20, color: textColor }, dir.espejo]}>←</Text>
@@ -435,8 +472,8 @@ const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, 
             {isWeb && <SelectorDeVersion puesta="app" corta />}
 
             {/* Logo, cuando comparte línea con los controles (todo menos el Home) */}
-            {!conMarca && !portadaDeEscritorio && (
-              <TouchableOpacity onPress={handleLogoPress} activeOpacity={0.7} style={[styles.logoContainer, portada && styles.logoDePortada]} accessibilityRole="button" accessibilityLabel={t('home.logoHome')}>
+            {!conMarca && !portada && (
+              <TouchableOpacity onPress={handleLogoPress} activeOpacity={0.7} style={styles.logoContainer} accessibilityRole="button" accessibilityLabel={t('home.logoHome')}>
                 <Image
                   source={(transparent || activeProfileType === 'hidi') ? require('../assets/images/weelogo-dark.png') : require('../assets/images/weelogo.png')}
                   style={styles.weeLogo}
@@ -444,16 +481,6 @@ const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, 
                   priority="high"
                   cachePolicy="memory-disk"
                 />
-                {/* En la portada, el eslogan va debajo del logo, en la lengua de la interfaz (decisión del dueño, 2026-11-15). Una línea: si no cabe, se corta limpio. */}
-                {portada ? (
-                  <Text
-                    style={[styles.lema, { color: transparent ? 'rgba(255,255,255,0.65)' : theme.colors.textSecondary }]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit={!isWeb}
-                  >
-                    {t('nav.brandSlogan')}
-                  </Text>
-                ) : null}
               </TouchableOpacity>
             )}
           </View>
@@ -481,28 +508,8 @@ const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, 
                   <Ionicons name="search-outline" size={scale(22)} color={textColor} />
                 </TouchableOpacity>
                 )}
-                {user && (
-                  <TouchableOpacity onPress={onNotificationsPress} activeOpacity={0.7} style={styles.botonDePortada} accessibilityRole="button" accessibilityLabel={campanitaEncendida ? t('nav.notificationsUnread') : t('nav.notifications')}>
-                    <Ionicons name="notifications-outline" size={scale(22)} color={textColor} />
-                    {/* El punto de no leídas, en el violeta de interacción (dueño, 2026-11-28: referencia de cabecera). */}
-                    {campanitaEncendida ? <View style={[styles.puntoDeCampanita, { borderColor: theme.colors.background, backgroundColor: theme.colors.interaction }]} /> : null}
-                  </TouchableOpacity>
-                )}
-                {user && !portadaDeEscritorio && (
-                  <TouchableOpacity onPress={onProfilePress} activeOpacity={0.7} style={styles.botonDePortada} accessibilityRole="button" accessibilityLabel={t('nav.myProfile')}>
-                    {/* Tú, con el aro dorado de la marca (dueño, 2026-11-28): se distingue de la lupa y la campana sin rellenarlas. */}
-                    <View style={[styles.aroDelAvatar, { borderColor: MARCA.primario }]}>
-                    <AvatarDisplay
-                      size={scale(28)}
-                      avatarType={userProfile?.avatarType || 'predefined'}
-                      avatarId={userProfile?.avatarId || 'male'}
-                      photoURL={typeof userProfile?.photoURL === 'string' ? userProfile.photoURL : undefined}
-                      photoURLThumbnail={typeof userProfile?.photoURLThumbnail === 'string' ? userProfile.photoURLThumbnail : undefined}
-                      backgroundColor={theme.colors.accent}
-                    />
-                    </View>
-                  </TouchableOpacity>
-                )}
+                {/* La campana, la misma pieza que la banda de pestañas pinta en escritorio. Tu cara ya no va aquí: abre el ☰ a la izquierda. */}
+                {user && <CampanaDePortada onPress={onNotificationsPress} />}
               </>
             )}
             {user && hasWeeProfile && !portada && (
@@ -752,15 +759,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.sm,
   },
-  /* En la portada el logo comparte fila con tres botones: se deja encoger en un teléfono estrecho (`contain` conserva la proporción). */
-  logoDePortada: {
-    flexShrink: 1,
-    minWidth: 0,
-    /* El logo arriba y el eslogan debajo, alineados por el principio de la línea. */
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: 0,
-  },
   /* Lupa, campana y avatar: 40 de lado, que con la separación de la fila da sitio de sobra al dedo. */
   botonDePortada: {
     width: scale(40),
@@ -771,19 +769,44 @@ const styles = StyleSheet.create({
   },
   aroDelAvatar: {
     borderWidth: 2,
-    borderRadius: scale(17),
+    borderRadius: scale(19),
     padding: 1,
+    overflow: 'hidden',
   },
-  /* El punto rojo: arriba a la derecha de la campana, con un aro del color del fondo para que se lea en los dos temas. */
-  puntoDeCampanita: {
+  /* El Perfil Weë se reconoce por la forma: su cara va en cuadrado redondeado, como en el ☰. */
+  aroCuadrado: {
+    borderRadius: scale(11),
+  },
+  /* CABEZAL A: la fila de la portada mide 52 (40 de botón + 6 arriba y abajo); con las pestañas, 96 → 44 al recogerse. */
+  filaDePortada: {
+    paddingVertical: scale(6),
+  },
+  capaDelLogo: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoDePortadaCentrado: {
+    height: scale(28),
+    width: scale(96),
+  },
+  /* Tu cara (abre el ☰): 40 de toque, con la insignia ☰ abajo a la derecha. */
+  caraDelMenu: {
+    width: scale(40),
+    height: scale(40),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  insigniaDelMenu: {
     position: 'absolute',
-    top: scale(8),
-    right: scale(9),
-    width: scale(10),
-    height: scale(10),
-    borderRadius: scale(5),
-    backgroundColor: '#EF4444',
-    borderWidth: 2,
+    end: -1,
+    bottom: 1,
+    width: scale(17),
+    height: scale(17),
+    borderRadius: scale(9),
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   logo: {
     height: scale(32),

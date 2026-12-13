@@ -111,4 +111,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'សកលលោកដើម្បីស្វែងរក',
   mosaicTitle: 'កំពុងបង្កើតឥឡូវ',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'ការណែនាំសម្រាប់អ្នក',
+  notInterestedIn: 'មិនចាប់អារម្មណ៍៖ {{nombre}}',
+  suggestionPopularIn: 'ពេញនិយមក្នុង {{comunidad}}',
+  suggestionNewOnWee: 'ថ្មីនៅលើ Weë',
+  suggestionPage: 'ទំព័រ',
+  suggestionView: 'មើល',
+  contactsEmptyTitle: 'មិនទាន់មានការបង្ហោះពី {{lista}} របស់អ្នកនៅឡើយទេ',
+  contactsEmptyHint: 'ពេល {{lista}} របស់អ្នកបង្ហោះ អ្នកនឹងឃើញវានៅទីនេះ។',
+  communitiesEmptyTitle: 'មិនទាន់មានការបង្ហោះពីសហគមន៍របស់អ្នកនៅឡើយទេ',
+  communitiesEmptyHint: 'ចូលរួមសហគមន៍ ដើម្បីមើលអ្វីដែលពួកគេចែករំលែកនៅទីនេះ។',
 };

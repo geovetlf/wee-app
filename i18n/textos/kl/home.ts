@@ -110,4 +110,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Silarsuit nassaarineqarsinnaasut',
   mosaicTitle: 'Maanna pilersinneqartut',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Siunnersuutit illinnut',
+  notInterestedIn: 'Soqutiginngilara: {{nombre}}',
+  suggestionPopularIn: 'Tusaamasaq: {{comunidad}}',
+  suggestionNewOnWee: 'Weë-mi nutaaq',
+  suggestionPage: 'Quppersagaq',
+  suggestionView: 'Takuuk',
+  contactsEmptyTitle: 'Suli saqqummiussaqanngilaq: {{lista}}',
+  contactsEmptyHint: 'Saqqummiussaqarpata ({{lista}}) maani takussavat.',
+  communitiesEmptyTitle: 'Peqatigiiffinnit suli saqqummiussaqanngilaq',
+  communitiesEmptyHint: 'Peqatigiiffinnut ilaasortanngorit, maani takujumallugit siammarterisaat.',
 };

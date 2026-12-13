@@ -100,4 +100,15 @@ export const home: typeof import('../es/home').home = {
   /* Prueba aparte «Universos» (2026-11-24, screens/HomeUniversosScreen.tsx). Sin revisión nativa. */
   universesTitle: 'Нээх ертөнцүүд',
   mosaicTitle: 'Одоо бүтээгдэж буй',
+  /* Cabezal A (2026-11-29): pestañas ËContacts/ẄContacts y Comunidades, y «Sugerencias para ti». ËContacts/ẄContacts y Weë son marca. Sin revisión nativa. */
+  suggestionsTitle: 'Танд санал болгох',
+  notInterestedIn: 'Сонирхолгүй: {{nombre}}',
+  suggestionPopularIn: '{{comunidad}} нийгэмлэгт алдартай',
+  suggestionNewOnWee: 'Weë-д шинэ',
+  suggestionPage: 'Хуудас',
+  suggestionView: 'Үзэх',
+  contactsEmptyTitle: 'Таны {{lista}} жагсаалтаас одоогоор нийтлэл алга',
+  contactsEmptyHint: 'Таны {{lista}} жагсаалтынхан нийтлэл оруулахад энд харагдана.',
+  communitiesEmptyTitle: 'Таны нийгэмлэгүүдээс одоогоор нийтлэл алга',
+  communitiesEmptyHint: 'Нийгэмлэгт нэгдэж, тэдний хуваалцсаныг эндээс үзээрэй.',
 };
