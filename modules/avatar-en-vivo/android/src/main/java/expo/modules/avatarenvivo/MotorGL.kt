@@ -104,6 +104,8 @@ class MotorGL : MotorDeAvatar {
   private var texOes = 0
   private var stCam: SurfaceTexture? = null
   private var surfCam: Surface? = null
+  /** Superficies de cámaras anteriores que CameraX aún no ha devuelto (cambio de cámara): se sueltan al devolverlas. */
+  private val retiradas = ArrayList<Triple<Surface, SurfaceTexture, Int>>()
   private var bufAncho = 0
   private var bufAlto = 0
   private val matSt = FloatArray(16)
@@ -221,7 +223,7 @@ class MotorGL : MotorDeAvatar {
     enGL {
       if (!glListo) throw ErrorAvatar(CodigoError.NO_SOPORTADO, "gl context not ready")
       asegurarContexto()
-      liberarCamara()
+      retirarCamara()
       val t = IntArray(1)
       GLES20.glGenTextures(1, t, 0)
       GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, t[0])
@@ -241,8 +243,34 @@ class MotorGL : MotorDeAvatar {
     }
   }
 
-  override fun superficieLiberada() {
-    enGL { liberarCamara() }
+  override fun superficieLiberada(superficie: Surface) {
+    enGL {
+      if (superficie === surfCam) {
+        liberarCamara()
+      } else {
+        val i = retiradas.indexOfFirst { it.first === superficie }
+        if (i >= 0) soltarRetirada(retiradas.removeAt(i))
+      }
+    }
+  }
+
+  /** La cámara actual deja de pintarse, pero su superficie sigue viva hasta que CameraX la devuelva. */
+  private fun retirarCamara() {
+    val s = surfCam; val st = stCam
+    if (s != null && st != null) {
+      st.setOnFrameAvailableListener(null)
+      retiradas.add(Triple(s, st, texOes))
+      surfCam = null; stCam = null; texOes = 0
+    } else {
+      liberarCamara()
+    }
+  }
+
+  private fun soltarRetirada(r: Triple<Surface, SurfaceTexture, Int>) {
+    asegurarContexto()
+    try { r.first.release() } catch (_: Throwable) {}
+    try { r.second.release() } catch (_: Throwable) {}
+    borrarTextura(r.third)
   }
 
   // ---------------------------------------------------------------- MotorDeAvatar: avatar
@@ -477,6 +505,7 @@ class MotorGL : MotorDeAvatar {
   }
 
   private fun liberarCamara() {
+    if (retiradas.isNotEmpty()) { val copia = ArrayList(retiradas); retiradas.clear(); copia.forEach { soltarRetirada(it) } }
     if (texOes != 0 || stCam != null) asegurarContexto()
     stCam?.setOnFrameAvailableListener(null)
     surfCam?.release(); surfCam = null
@@ -545,6 +574,8 @@ class MotorGL : MotorDeAvatar {
       } catch (_: Throwable) {}
     } else {
       stCam?.release(); surfCam?.release()
+      retiradas.forEach { try { it.first.release(); it.second.release() } catch (_: Throwable) {} }
+      retiradas.clear()
     }
     stCam = null; surfCam = null
     pOes = null; pMalla = null; glListo = false

@@ -207,7 +207,7 @@ class CamaraCameraX(private val context: Context) : CamaraDeAvatar {
         dest.pedirSuperficie(request.resolution.width, request.resolution.height) { superficie ->
           request.provideSurface(superficie, principal) { _ ->
             // CameraX ya no usa la superficie (parada, cambio de cámara o nueva petición).
-            dest.superficieLiberada()
+            dest.superficieLiberada(superficie)
           }
         }
         // Rotación para ver el buffer derecho (puede cambiar en caliente).

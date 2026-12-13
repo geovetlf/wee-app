@@ -59,8 +59,12 @@ interface DestinoDeVistaPrevia {
    * Sale de SurfaceRequest.TransformationInfo.rotationDegrees. Puede cambiar en caliente (girar el teléfono).
    */
   fun fijarOrientacion(rotacionGrados: Int, frontal: Boolean)
-  /** CameraX ya no usa la superficie (al parar o cambiar de cámara): el motor puede soltarla. */
-  fun superficieLiberada()
+  /**
+   * CameraX ya no usa ESTA superficie (al parar o cambiar de cámara): el motor suelta exactamente esa.
+   * Al cambiar de cámara el aviso de la vieja puede llegar DESPUÉS de haber creado la nueva: nunca se suelta
+   * la actual por un aviso de otra (eso dejaba la cámara nueva con «Surface was abandoned»).
+   */
+  fun superficieLiberada(superficie: Surface)
 }
 
 /** Lo implementa el DETECTOR (pieza 2). Debe cerrar `imagen` (imagen.close()) SIEMPRE, también si falla. */
