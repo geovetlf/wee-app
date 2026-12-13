@@ -5665,7 +5665,6 @@
         "b704b240cb8b",
         "bb981106efd2",
         "bc9fab9f1a1e",
-        "bd91f1460f4d",
         "bdd658a9af02",
         "bdfaaa9c7555",
         "bfeed7478696",
@@ -5702,6 +5701,7 @@
         "e7813ea2bfc3",
         "e8350435bde5",
         "ea127e6b7a9e",
+        "ebf8f74ea11e",
         "f0d0c3763d6e",
         "f11573dcfef7",
         "f8fb47551700",
@@ -7694,6 +7694,12 @@
       "motivo": "Dueño (vinculante): Cloudinary retirado para siempre; weetalk-view-once 19 lee la puerta de subida (subidaDeMedios) y security admite EXPO_PUBLIC_MEDIA_PROVIDER, nombre de proveedor del Media Cloud (fix/subidas-sin-cloudinary, 2026-12-13)",
       "quitado": [
         "security: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 81ec442d0933"
+      ]
+    },
+    {
+      "motivo": "Cierre de users (C1, 2026-12-12, cierre/users-privado): moderation 111 pasa de 46 a 47 índices por el índice nuevo publicProfiles profileType+createdAt que usa Sugerencias para ti al dejar de listar users; sin quitar comprobaciones",
+      "quitado": [
+        "moderation: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): bd91f1460f4d"
       ]
     }
   ]
