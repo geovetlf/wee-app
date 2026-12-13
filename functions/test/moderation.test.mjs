@@ -500,7 +500,9 @@ console.log('\n── E · Estructura: lo que hay, y lo que a propósito no hay 
        (userId == wee_motores, createdAt >= hoy, sin orderBy) ordena implícitamente ascendente y el (userId, createdAt DESC) no la sirve. */
     /* 46: +2 del cabezal A (2026-11-29, re-anclada: «Sugerencias para ti» lee personas de LA MISMA cara): users por
        profileType + joinedCommunities (CONTAINS) y users por profileType + createdAt DESC. Ver docs/MURO-FILTROS.md. */
-    && indices.length === 46,
+    /* 47: +1 del cierre de users (2026-12-12, re-anclada: hallazgo C1): «Sugerencias para ti» deja de listar users y lee
+       publicProfiles por profileType + createdAt DESC. Los dos de users del cabezal A quedan sin uso y sin desplegar. */
+    && indices.length === 47,
     `${deReportes.length} de reports, ${indices.length} en total`);
   check('112) el contrato de contenido ya tenía la costura: `moderationStatus` y `moderationCaseId` siguen ahí, sin tocar',
     /export type ModerationStatus = 'clear' \| 'pending' \| 'restricted' \| 'removed';/.test(leer('functions/src/core/content/content.ts')));

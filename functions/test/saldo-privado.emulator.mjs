@@ -294,15 +294,18 @@ await vaciar();
     const r = await fetch(`http://${host}/v1/projects/${PROY}/databases/(default)/documents/${ruta}`);
     return { status: r.status, campos: r.status === 200 ? Object.keys((await r.json()).fields || {}) : [] };
   };
+  /* Re-anclada el 2026-12-12 (cierre de users, hallazgo C1): desde la fase 2 un extraño ya no lee `users` (403); la deuda
+     de P5/P6 se comprueba en los datos (Admin) y lo que ve el muro, en `publicProfiles` (el espejo lo copia con lista blanca). */
   const antes = await sinSesion('users/doc_ana');
-  check('C1) ANTES de P5/P6 el perfil público aún lleva saldo y email (la deuda que se cierra)', antes.status === 200 && antes.campos.includes('creditsBalance') && antes.campos.includes('email'));
+  const antesDatos = Object.keys((await leer('users/doc_ana')) || {});
+  check('C1) ANTES de P5/P6 el perfil aún lleva saldo y email (la deuda que se cierra), pero un extraño ya no lo lee', antes.status === 403 && antesDatos.includes('creditsBalance') && antesDatos.includes('email'), `HTTP ${antes.status}`);
   await S.contraer(db, admin, { ejecutar: true });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'f06-copia-'));
   await L.limpiar(db, { ejecutar: true, copia: path.join(dir, 'pii.jsonl') });
   fs.rmSync(dir, { recursive: true, force: true });
-  const tras = await sinSesion('users/doc_ana');
+  const tras = { status: (await sinSesion('users/doc_ana')).status, campos: Object.keys((await leer('users/doc_ana')) || {}) };
   const PRIV = ['creditsBalance', 'creditsLifetimeEarned', 'creditsLifetimeSpent', 'creditsInitializedAt', 'email', 'realName', 'birthDate', 'gender', 'pushToken'];
-  check('C2) sin sesión, el muro sigue leyendo nombre y foto', tras.status === 200 && tras.campos.includes('displayName') && tras.campos.includes('photoURL'));
+  check('C2) el perfil conserva nombre y foto (el muro los lee de publicProfiles) y users sigue cerrado a un extraño', tras.status === 403 && tras.campos.includes('displayName') && tras.campos.includes('photoURL'));
   check('C3) …y ya no hay saldo ni datos de cuenta en el perfil público', !PRIV.some((c) => tras.campos.includes(c)), tras.campos.join(','));
   const privado = await sinSesion(`${COLECCION_SALDO}/ana`);
   check('C4) el saldo privado no lo lee nadie sin sesión', privado.status === 403, `HTTP ${privado.status}`);
