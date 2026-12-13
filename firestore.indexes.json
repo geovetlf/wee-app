@@ -739,6 +739,62 @@
       "collectionGroup": "postViewBatches",
       "fieldPath": "postIds",
       "indexes": []
+    },
+    {
+      "collectionGroup": "contadoresAplicados",
+      "fieldPath": "caducaEn",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "contadoresAplicados",
+      "fieldPath": "postId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "contadoresAplicados",
+      "fieldPath": "origen",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "repostsUnicos",
+      "fieldPath": "caras",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "repostsUnicos",
+      "fieldPath": "originalPostId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "contadores",
+      "fieldPath": "agreementCount",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "contadores",
+      "fieldPath": "disagreementCount",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "contadores",
+      "fieldPath": "fireCount",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "contadores",
+      "fieldPath": "laughCount",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "contadores",
+      "fieldPath": "comments",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "contadores",
+      "fieldPath": "reposts",
+      "indexes": []
     }
   ]
 }
