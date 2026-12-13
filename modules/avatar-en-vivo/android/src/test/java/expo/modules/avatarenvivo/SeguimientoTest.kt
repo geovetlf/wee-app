@@ -25,6 +25,7 @@ class SeguimientoTest {
 
     val seguimiento = Seguimiento()
     seguimiento.suavizado = f.getDouble("suavizado").toFloat()
+    seguimiento.parpadeoRapido = false // paridad con la PoC v2
 
     for (i in 0 until fotogramas.length()) {
       val fr = fotogramas.getJSONObject(i)
@@ -108,6 +109,7 @@ class SeguimientoTest {
     val fotogramas = f.getJSONArray("fotogramas")
     val seguimiento = Seguimiento()
     seguimiento.suavizado = f.getDouble("suavizado").toFloat()
+    seguimiento.parpadeoRapido = false // paridad con la PoC v2
     for (i in 0 until fotogramas.length()) {
       val fr = fotogramas.getJSONObject(i)
       if (fr.optString("tipo") != "cara") continue

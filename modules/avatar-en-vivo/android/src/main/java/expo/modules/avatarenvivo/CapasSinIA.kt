@@ -99,24 +99,58 @@ object CapasSinIA {
   }
 
   /**
-   * Cavidad de la boca (v2, 128×64): SOLO fondo oscuro degradado y la lengua. Los dientes ya no se dibujan: si la
-   * foto los enseña en reposo, salen de la propia foto (bandas pegadas a cada labio). v=0 labio superior, v=1 inferior.
-   * Port de texturaBoca() de capas.js.
+   * Cavidad de la boca (2026-12-13, tras la prueba del dueño: «agujero oscuro plano»). 128×64; v=0 labio superior,
+   * v=1 inferior. Capas, todas sintéticas y sutiles: fondo con degradado (más claro al centro, oscuro en las
+   * comisuras y bajo cada labio = sombra interior que suaviza el borde), una franja de dientes superiores apenas
+   * marcada bajo el labio de arriba y la lengua abajo. Coste 0, sin IA.
    */
   fun boca(): Bitmap {
+    val w = 128f; val h = 64f
     val bmp = Bitmap.createBitmap(128, 64, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    // Degradado radial del canvas: centro (64,30), radio interior 4 (color 0) y exterior 72 (color 1).
-    val c0 = Color.parseColor("#2a0b0e")
-    val c1 = Color.parseColor("#120405")
-    p.shader = RadialGradient(64f, 30f, 72f, intArrayOf(c0, c0, c1), floatArrayOf(0f, 4f / 72f, 1f), Shader.TileMode.CLAMP)
-    c.drawRect(0f, 0f, 128f, 64f, p)
-    // lengua, al fondo y abajo, poco saturada: degradado centro (64,70), radios 4 → 44
-    val l0 = Color.parseColor("#8a3a41")
-    val l1 = Color.parseColor("#4a1a1e")
-    p.shader = RadialGradient(64f, 70f, 44f, intArrayOf(l0, l0, l1), floatArrayOf(0f, 4f / 44f, 1f), Shader.TileMode.CLAMP)
-    c.drawOval(RectF(64f - 42f, 70f - 22f, 64f + 42f, 70f + 22f), p)
+    // 1) fondo: interior cálido al centro, casi negro hacia el fondo de la garganta y las comisuras
+    p.shader = RadialGradient(64f, 34f, 70f,
+      intArrayOf(Color.parseColor("#4a1a1c"), Color.parseColor("#2c0d0f"), Color.parseColor("#120405")),
+      floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+    c.drawRect(0f, 0f, w, h, p)
+    // 2) lengua: abajo, rosada y apagada, con un brillo central muy leve
+    p.shader = RadialGradient(64f, 66f, 46f,
+      intArrayOf(Color.parseColor("#b0545b"), Color.parseColor("#8a3a41"), Color.parseColor("#4a1a1e")),
+      floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+    c.drawOval(RectF(64f - 46f, 66f - 24f, 64f + 46f, 66f + 24f), p)
+    // 3) dientes superiores: franja marfil suave bajo el labio de arriba que se apaga hacia abajo y hacia las comisuras
+    val dientes = Bitmap.createBitmap(128, 64, Bitmap.Config.ARGB_8888)
+    val cd = Canvas(dientes)
+    val pd = Paint(Paint.ANTI_ALIAS_FLAG)
+    pd.shader = LinearGradient(0f, 0f, 0f, 16f,
+      intArrayOf(Color.argb(alfa(0.72), 226, 219, 206), Color.argb(alfa(0.55), 214, 205, 190), Color.argb(0, 214, 205, 190)),
+      floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+    cd.drawRoundRect(RectF(22f, -6f, 106f, 16f), 8f, 8f, pd)
+    // separaciones entre dientes, muy tenues
+    val sep = Paint(Paint.ANTI_ALIAS_FLAG)
+    sep.color = Color.argb(alfa(0.18), 90, 70, 60)
+    sep.strokeWidth = 1.2f
+    for (x in floatArrayOf(40f, 52f, 64f, 76f, 88f)) cd.drawLine(x, 0f, x, 10f, sep)
+    // las comisuras se comen los dientes de los lados
+    val lados = Paint(Paint.ANTI_ALIAS_FLAG)
+    lados.shader = LinearGradient(0f, 0f, w, 0f,
+      intArrayOf(Color.argb(255, 0, 0, 0), Color.argb(0, 0, 0, 0), Color.argb(0, 0, 0, 0), Color.argb(255, 0, 0, 0)),
+      floatArrayOf(0.12f, 0.32f, 0.68f, 0.88f), Shader.TileMode.CLAMP)
+    lados.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+    cd.drawRect(0f, 0f, w, h, lados)
+    c.drawBitmap(dientes, 0f, 0f, null)
+    dientes.recycle()
+    // 4) sombra interior: bajo cada labio y en las comisuras (borde suave, sin línea dura)
+    val sombra = Paint(Paint.ANTI_ALIAS_FLAG)
+    sombra.shader = LinearGradient(0f, 0f, 0f, h,
+      intArrayOf(Color.argb(alfa(0.55), 10, 2, 3), Color.argb(0, 10, 2, 3), Color.argb(0, 10, 2, 3), Color.argb(alfa(0.5), 10, 2, 3)),
+      floatArrayOf(0f, 0.12f, 0.86f, 1f), Shader.TileMode.CLAMP)
+    c.drawRect(0f, 0f, w, h, sombra)
+    sombra.shader = LinearGradient(0f, 0f, w, 0f,
+      intArrayOf(Color.argb(alfa(0.7), 10, 2, 3), Color.argb(0, 10, 2, 3), Color.argb(0, 10, 2, 3), Color.argb(alfa(0.7), 10, 2, 3)),
+      floatArrayOf(0f, 0.18f, 0.82f, 1f), Shader.TileMode.CLAMP)
+    c.drawRect(0f, 0f, w, h, sombra)
     return bmp
   }
 }

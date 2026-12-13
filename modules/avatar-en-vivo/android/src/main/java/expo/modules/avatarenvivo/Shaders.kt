@@ -27,6 +27,7 @@ uniform sampler2D u_tex;
 uniform float u_alfa;
 uniform float u_ovalo;
 uniform vec2 u_texPx;
+uniform vec3 u_tinte;   // color/luz de la escena (Composicion.tinte); (1,1,1) = sin cambio
 varying vec2 v_uv;
 varying float v_alfa;
 void main() {
@@ -36,7 +37,9 @@ void main() {
     float d = length((v_uv - 0.5) * u_texPx) / m;
     a *= 1.0 - smoothstep(0.32, 0.5, d);
   }
-  gl_FragColor = texture2D(u_tex, v_uv) * a;
+  vec4 c = texture2D(u_tex, v_uv);
+  c.rgb *= u_tinte;
+  gl_FragColor = c * a;
 }
 """
 

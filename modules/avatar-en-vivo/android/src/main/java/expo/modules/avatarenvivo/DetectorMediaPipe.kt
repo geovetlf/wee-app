@@ -240,7 +240,17 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
           alabeoPrev = (Math.atan2(m[1].toDouble(), m[0].toDouble()) * 180.0 / Math.PI).toFloat()
         }
 
-        construido = ResultadoDeCara(tiempoNs, ancho, alto, puntos, gestos, guinadaPrev, cabeceoPrev, alabeoPrev, ms, profundidad)
+        // Color de la piel en el mismo fotograma (el bitmap sigue siendo este: no se prepara otro hasta liberar enCurso).
+        val color = puntos?.let { p ->
+          synchronized(candado) {
+            bitmapDerecho?.takeIf { !it.isRecycled && it.width == ancho && it.height == alto }?.let { b ->
+              Composicion.colorMedio(p, ancho, alto) { x, y -> b.getPixel(x, y) }
+            }
+          }
+        }
+        construido = ResultadoDeCara(
+          tiempoNs, ancho, alto, puntos, gestos, guinadaPrev, cabeceoPrev, alabeoPrev, ms, profundidad, color,
+        )
       }
     } catch (e: Throwable) {
       Log.w(ETIQUETA, "Resultado ilegible: ${e.message}")

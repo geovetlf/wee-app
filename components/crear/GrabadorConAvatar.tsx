@@ -267,7 +267,8 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
           </View>
 
           <View style={s.abajo}>
-            <Text style={s.privacidad}>{t('avatarLive.privacy')}</Text>
+            {/* «Tu cara no sale del teléfono» solo es verdad con filtro: en «Sin filtro» se graba la cámara tal cual. */}
+            {modo !== 'off' ? <Text style={s.privacidad}>{t('avatarLive.privacy')}</Text> : null}
             <View style={s.modos} accessibilityRole="radiogroup" accessibilityLabel={t('avatarLive.modesLabel')}>
               {MODOS.map((m) => {
                 const activo = modo === m.id;

@@ -1,0 +1,173 @@
+package expo.modules.avatarenvivo
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+
+/*
+ * Prueba del dueño en su teléfono y su corrección (2026-12-13): en «Avatar» la escena real se ve COMPLETA y nítida y
+ * solo cambia la cara («si estoy en la Torre Eiffel… solamente cambia mi rostro por el de mi avatar»); la cara real
+ * no aparece nunca; con la mano delante, el avatar no se deforma con puntos basura y vuelve suave.
+ */
+class ComposicionYOclusionTest {
+
+  private fun malla(): AvatarPreparadoNativo.Malla {
+    val caso = Fixtures.leer("avatar-preparado-caso1.json")
+    return LectorDeAvatar.leer(Fixtures.aMapa(caso.getJSONObject("salidaEsperada"))) as AvatarPreparadoNativo.Malla
+  }
+
+  // ------------------------------------------------------------ composición: solo la cara, sin arrastrar el fondo
+
+  @Test
+  fun enAvatarSoloSePintaLaCaraConBordeSuave() {
+    val m = malla()
+    val vv = m.vertices.size / 2
+    val alfa = Composicion.alfaAvatar(vv)
+    for (k in 0 until Geometria.N_CARA) assertEquals("cara opaca $k", 1f, alfa[k], 0f)
+    for (j in 0 until Geometria.N_OVALO) {
+      assertEquals("anillo 0 opaco", 1f, alfa[Geometria.N_CARA + j], 0f)
+      assertEquals("anillo 1 transparente (fundido)", 0f, alfa[Geometria.N_CARA + Geometria.N_OVALO + j], 0f)
+    }
+    // los anillos 2 y 3 (hasta 2,4 radios: el fondo de la foto, la «nubosidad») no se pintan
+    val tri = Composicion.anillosDeAvatar(m.triCabeza, m.nTriCara)
+    assertTrue("quedan triángulos de fundido", tri.isNotEmpty())
+    val limite = Geometria.N_CARA + Composicion.ANILLOS_AVATAR * Geometria.N_OVALO
+    val ultimo = Geometria.N_CARA + Geometria.N_ANILLOS * Geometria.N_OVALO
+    for (i in tri) assertFalse("vértice de un anillo lejano: $i", i.toInt() in limite until ultimo)
+    assertEquals("son triángulos", 0, tri.size % 3)
+  }
+
+  @Test
+  fun elColorDeLaFotoSeIgualaALaEscenaSinPasarse() {
+    val neutro = Composicion.tinte(null, floatArrayOf(0.5f, 0.5f, 0.5f))
+    for (c in neutro) assertEquals(1f, c, 0f)
+    val igual = Composicion.tinte(floatArrayOf(0.6f, 0.5f, 0.4f), floatArrayOf(0.6f, 0.5f, 0.4f))
+    for (c in igual) assertEquals(1f, c, 1e-6f)
+    // escena oscura y cálida: la foto baja y se calienta, pero acotado
+    val noche = Composicion.tinte(floatArrayOf(0.25f, 0.15f, 0.05f), floatArrayOf(0.7f, 0.55f, 0.45f))
+    for (c in noche) assertTrue("acotado: $c", c >= 1f + (Composicion.TINTE_MIN - 1f) * Composicion.FUERZA_TINTE - 1e-6f && c < 1f)
+    assertTrue("más rojo que azul", noche[0] >= noche[2])
+  }
+
+  @Test
+  fun colorMedioLeeLaPielEnLosPuntos() {
+    val p = FloatArray(2 * 468) { 5f }
+    val c = Composicion.colorMedio(p, 10, 10) { _, _ -> 0xff336699.toInt() }!!
+    assertEquals(0x33 / 255f, c[0], 1e-6f); assertEquals(0x66 / 255f, c[1], 1e-6f); assertEquals(0x99 / 255f, c[2], 1e-6f)
+    assertNull("fuera del cuadro", Composicion.colorMedio(FloatArray(2 * 468) { -1f }, 10, 10) { _, _ -> 0 })
+  }
+
+  // ------------------------------------------------------------ nunca la cara real
+
+  @Test
+  fun alPerderLaCaraElAvatarLaSigueTapandoYLuegoLaGrabacionVaEnNegro() {
+    for (n in 0..Composicion.MARGEN_SIN_CARA) {
+      assertTrue("sigue cubierta con $n sin cara", Composicion.caraCubierta(n))
+      assertFalse(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = Composicion.caraCubierta(n), modo = ModoAvatar.AVATAR))
+    }
+    val n = Composicion.MARGEN_SIN_CARA + 1
+    assertFalse(Composicion.caraCubierta(n))
+    assertTrue("pasado el margen, negro (nunca la cara real)",
+      MotorGL.soloNegroEnGrabacion(hayAvatarPintado = Composicion.caraCubierta(n), modo = ModoAvatar.AVATAR))
+    assertTrue(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = false, modo = ModoAvatar.CARA))
+  }
+
+  // ------------------------------------------------------------ (B) oclusión (mano delante)
+
+  private fun neutra(): Pair<FloatArray, FloatArray> {
+    val c = Fixtures.leer("pose-casos.json").getJSONArray("casos").getJSONObject(0).getJSONObject("entrada")
+    return Fixtures.floats(c.getJSONArray("Nu")) to Fixtures.floats(c.getJSONArray("NuZ"))
+  }
+
+  private fun ancho(p: FloatArray) = hypot((p[2 * 234] - p[2 * 454]).toDouble(), (p[2 * 234 + 1] - p[2 * 454 + 1]).toDouble())
+
+  private fun similitud(p: FloatArray, esc: Double, ang: Double, tx: Double, ty: Double) = FloatArray(p.size).also { o ->
+    val c = esc * cos(ang); val s = esc * sin(ang)
+    for (k in 0 until p.size / 2) {
+      o[2 * k] = (c * p[2 * k] - s * p[2 * k + 1] + tx).toFloat()
+      o[2 * k + 1] = (s * p[2 * k] + c * p[2 * k + 1] + ty).toFloat()
+    }
+  }
+
+  private fun resultado(p: FloatArray, z: FloatArray, bs: Map<String, Float> = emptyMap()) = ResultadoDeCara(
+    tiempoNs = 0L, ancho = 720, alto = 1280, puntos = p, blendshapes = bs,
+    guinada = 0f, cabeceo = 0f, alabeo = 0f, msDeteccion = 0f, profundidad = z,
+  )
+
+  @Test
+  fun caraNormalGiradaOConLaBocaAbiertaNoEsOclusion() {
+    val (nu, nuZ) = neutra()
+    val s = Seguimiento()
+    assertFalse("la propia neutra", s.esOclusion(nu, nuZ, nu))
+    assertFalse("más cerca, inclinada y desplazada", s.esOclusion(nu, nuZ, similitud(nu, 1.25, 0.2, 40.0, -30.0)))
+    val girada = FloatArray(nu.size)
+    girar(nu, nuZ, 468, null, centroRigido(nu, nuZ), 0.45, 0.2, girada, null)
+    assertFalse("girada 26° y cabeceo 11°", s.esOclusion(nu, nuZ, girada))
+    // boca muy abierta: barbilla y labio inferior bajan un 30 % del ancho de la cara
+    val w = ancho(nu)
+    val boca = nu.copyOf()
+    for (k in intArrayOf(152, 148, 176, 149, 150, 377, 400, 378, 379, 17, 84, 314, 14, 87, 317, 178, 402)) boca[2 * k + 1] += (0.3 * w).toFloat()
+    assertFalse("boca muy abierta", s.esOclusion(nu, nuZ, boca))
+  }
+
+  @Test
+  fun puntosBasuraPorUnaManoSonOclusion() {
+    val (nu, nuZ) = neutra()
+    val s = Seguimiento()
+    val w = ancho(nu)
+    val rnd = java.util.Random(7)
+    // mano delante de los ojos: los rígidos saltan
+    val ojos = nu.copyOf()
+    for (k in intArrayOf(33, 133, 362, 263, 168, 6, 197, 195, 10, 151, 9)) {
+      ojos[2 * k] += ((rnd.nextDouble() - 0.5) * 0.4 * w).toFloat()
+      ojos[2 * k + 1] += ((rnd.nextDouble() - 0.5) * 0.4 * w).toFloat()
+    }
+    assertTrue("rígidos rotos", s.esOclusion(nu, nuZ, ojos))
+    // mano delante de la boca: la parte de abajo de la cara se desparrama
+    val boca = nu.copyOf()
+    val yNariz = nu[2 * 1 + 1]
+    for (k in 0 until 468) if (nu[2 * k + 1] > yNariz) {
+      boca[2 * k] += ((rnd.nextDouble() - 0.5) * 1.6 * w).toFloat()
+      boca[2 * k + 1] += ((rnd.nextDouble() - 0.5) * 1.6 * w).toFloat()
+    }
+    assertTrue("mitad de abajo desparramada", s.esOclusion(nu, nuZ, boca))
+  }
+
+  @Test
+  fun conOclusionElAvatarSeCongelaYVuelveSuave() {
+    val (nu, nuZ) = neutra()
+    val s = Seguimiento()
+    repeat(20) { s.procesar(resultado(nu, nuZ)) } // calibra (15) y estabiliza
+    val antes = s.ultimo!!.puntos!!.copyOf()
+    // fotograma con la mano: se descarta, los puntos no cambian
+    val basura = nu.copyOf().also { b -> for (k in intArrayOf(33, 133, 362, 263, 168, 6, 10, 151)) b[2 * k] += (0.5 * ancho(nu)).toFloat() }
+    val e = s.procesar(resultado(basura, nuZ))
+    assertTrue(s.ultimoOcluido)
+    assertEquals("sigue habiendo cara (el avatar no desaparece)", 0, e.sinCara)
+    for (i in antes.indices) assertEquals("U congelado [$i]", antes[i].toDouble(), e.puntos!![i].toDouble(), 1e-6)
+    // vuelve la cara, 30 px más allá: el primer paso es suave (≤ 20 %), no un salto
+    val vuelta = similitud(nu, 1.0, 0.0, 30.0, 0.0)
+    val e2 = s.procesar(resultado(vuelta, nuZ))
+    assertFalse(s.ultimoOcluido)
+    val paso = e2.puntos!![2 * 168] - antes[2 * 168]
+    assertTrue("paso suave tras la oclusión ($paso)", paso > 0f && paso <= 30f * 0.2f + 1e-3f)
+  }
+
+  @Test
+  fun elParpadeoSeVe() {
+    // Con eyeBlink 0,45 (un parpadeo real que el suavizado dejaba a medias) el ojo queda cerrado del todo.
+    assertEquals(1f, cierreDeOjoVivo(0.45f), 1e-6f)
+    assertEquals(0f, cierreDeOjoVivo(0.05f), 1e-6f)
+    // y el blendshape del parpadeo sube de golpe (no 0,4·previo + 0,6·nuevo)
+    val (nu, nuZ) = neutra()
+    val s = Seguimiento()
+    s.procesar(resultado(nu, nuZ, mapOf("eyeBlinkLeft" to 0f)))
+    val e = s.procesar(resultado(nu, nuZ, mapOf("eyeBlinkLeft" to 0.7f)))
+    assertEquals(0.7f, e.blendshapes["eyeBlinkLeft"]!!, 1e-6f)
+  }
+}

@@ -96,6 +96,7 @@ class MotorGL : MotorDeAvatar {
     val ovalo = GLES20.glGetUniformLocation(id, "u_ovalo")
     val texPx = GLES20.glGetUniformLocation(id, "u_texPx")
     val matTex = GLES20.glGetUniformLocation(id, "u_matTex")
+    val tinte = GLES20.glGetUniformLocation(id, "u_tinte")
   }
   private var pMalla: Prog? = null
   private var pOes: Prog? = null
@@ -146,6 +147,13 @@ class MotorGL : MotorDeAvatar {
   private var nAnilloDeCara = 0
   private var nFaceDeCabeza = 0
   private var nAnilloDeCabeza = 0
+  // Modo «Avatar» (2026-12-13): cámara real completa + SOLO la cara de la foto con borde suave (Composicion).
+  private var bAlfaAvatar: FloatBuffer? = null
+  private var bAnilloDeAvatar: ShortBuffer? = null
+  private var nAnilloDeAvatar = 0
+  private var colorFoto: FloatArray? = null
+  private val tinteAct = floatArrayOf(1f, 1f, 1f)
+  private val giroVivo = DoubleArray(2)
 
   // T0 (avatar → neutro) cacheado
   private var generacion = Int.MIN_VALUE
@@ -519,6 +527,7 @@ class MotorGL : MotorDeAvatar {
     def = null; bP = null; bUv = null; bAlfaCara = null; bAlfaCabeza = null; bZn = null
     bUvParpDer = null; bUvParpIzq = null; bUvDientesSup = null; bUvDientesInf = null; bTriBoca = null
     bFaceDeCara = null; bAnilloDeCara = null; bFaceDeCabeza = null; bAnilloDeCabeza = null
+    bAlfaAvatar = null; bAnilloDeAvatar = null; nAnilloDeAvatar = 0; colorFoto = null
     av = null; t0Base = null; t0Esc = null; plan = PLAN_NADA
   }
 
@@ -528,6 +537,10 @@ class MotorGL : MotorDeAvatar {
     liberarAvatarGl()
     if (avatar == null || bmp == null) { bmp?.recycle(); return }
     texW = bmp.width; texH = bmp.height
+    colorFoto = (avatar as? AvatarPreparadoNativo.Malla)?.let { m ->
+      Composicion.colorMedio(m.vertices, bmp.width, bmp.height) { x, y -> bmp.getPixel(x, y) }
+    }
+    tinteAct[0] = 1f; tinteAct[1] = 1f; tinteAct[2] = 1f
     texAv = subirTextura(bmp)
     if (texBoca == 0) texBoca = subirTextura(CapasSinIA.boca())
     when (avatar) {
@@ -552,6 +565,10 @@ class MotorGL : MotorDeAvatar {
         bAnilloDeCabeza = bufS(avatar.triCabeza.size - nc).also { it.cargar(avatar.triCabeza.copyOfRange(nc, avatar.triCabeza.size)) }
         nFaceDeCara = nc; nAnilloDeCara = avatar.triCara.size - nc
         nFaceDeCabeza = nc; nAnilloDeCabeza = avatar.triCabeza.size - nc
+        bAlfaAvatar = bufF(vv).also { it.cargar(Composicion.alfaAvatar(vv)) }
+        val anillosAv = Composicion.anillosDeAvatar(avatar.triCabeza, nc)
+        bAnilloDeAvatar = bufS(anillosAv.size).also { it.cargar(anillosAv) }
+        nAnilloDeAvatar = anillosAv.size
         texParp = subirTextura(CapasSinIA.texturaSombraParpado(avatar.piel, avatar.pestana))
       }
       is AvatarPreparadoNativo.Simple -> {}
@@ -722,7 +739,9 @@ class MotorGL : MotorDeAvatar {
     if (texAv == 0) return
     val e = estado.get() ?: return
     val U = e.puntos ?: return
-    if (e.sinCara > 8 || modo == ModoAvatar.OFF) return
+    // Cara perdida (mano, giro brusco, fuera de cuadro): el avatar SIGUE en la última postura durante el margen de
+    // Composicion.caraCubierta, para que la cara real no asome; el seguimiento conserva U y gestos mientras tanto.
+    if (!Composicion.caraCubierta(e.sinCara) || modo == ModoAvatar.OFF) return
     if (e.generacion != generacion) { generacion = e.generacion; t0Base = null; t0Esc = null }
     planCara = modo == ModoAvatar.CARA
     val bs = e.blendshapes
@@ -743,11 +762,17 @@ class MotorGL : MotorDeAvatar {
           t0 = escalarAlrededor(base, esc.toDouble(), cx, cy)
           t0Esc = t0; t0Escala = esc
         }
+        // Giro efectivo más bajo que el de la v2: a partir de ahí la cara se estiraba en lugar de girar.
+        giroVivo[0] = limiteSuave(e.poseGuinada.toDouble(), GIRO_VIVO_GUINADA)
+        giroVivo[1] = limiteSuave(e.poseCabeceo.toDouble(), GIRO_VIVO_CABECEO)
         d.deformar(
           U, Nu, NuZ, t0,
-          cierreDeOjo(bs["eyeBlinkRight"] ?: 0f), cierreDeOjo(bs["eyeBlinkLeft"] ?: 0f),
-          intensidad, e.poseGuinada.toDouble(), e.poseCabeceo.toDouble(),
+          cierreDeOjoVivo(bs["eyeBlinkRight"] ?: 0f), cierreDeOjoVivo(bs["eyeBlinkLeft"] ?: 0f),
+          intensidad, e.poseGuinada.toDouble(), e.poseCabeceo.toDouble(), giroVivo,
         )
+        // Luz y color de la escena, con suavizado (sin saltos de un fotograma a otro).
+        val obj = Composicion.tinte(e.colorCara, colorFoto)
+        for (i in 0..2) tinteAct[i] = tinteAct[i] * 0.9f + obj[i] * 0.1f
         bp.cargar(d.P)
         bZn?.cargar(d.Zn)
         bDientesSup.cargar(d.dientesSup)
@@ -827,6 +852,9 @@ class MotorGL : MotorDeAvatar {
     GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
     val signo = if (espejo) -1f else 1f
 
+    // 2026-12-13 (dueño): en «Avatar» y «Solo cara» la escena real se ve completa y nítida; lo único que se cambia es
+    // la cara. Lo que NUNCA sale es la cara real: mientras se pinta avatar (también en la última postura, durante el
+    // margen de Composicion.caraCubierta) la cubre; fuera de eso la grabación va en negro.
     // PRIVACIDAD (auditoría correctiva, ronda 2): si no hay avatar que pintar —antes de la primera detección, cara
     // perdida más de 8 fotogramas, avatar sin cargar o inválido— la GRABACIÓN no lleva la cámara cruda: el fotograma
     // queda en negro. Si no, el MP4 de un Weël del Perfil Weë enseñaría la cara real de la persona en cuanto girara la
@@ -851,6 +879,8 @@ class MotorGL : MotorDeAvatar {
     GLES20.glUniform1f(mal.espejo, signo)
     GLES20.glUniform1i(mal.tex, 0)
     GLES20.glUniform2f(mal.texPx, texW.toFloat(), texH.toFloat())
+    if (plan == PLAN_MALLA) GLES20.glUniform3f(mal.tinte, tinteAct[0], tinteAct[1], tinteAct[2])
+    else GLES20.glUniform3f(mal.tinte, 1f, 1f, 1f)
     if (plan == PLAN_MALLA) {
       val d = def ?: return
       // 2) cavidad de la boca (fondo oscuro con lengua): abanico y, además, los triángulos del hueco (por si el
@@ -870,8 +900,10 @@ class MotorGL : MotorDeAvatar {
         capa(texAv, bP!!, bUv!!, bAlfaCara!!, bFaceDeCara!!, nFaceDeCara, 1f, false, zn)
         capa(texAv, bP!!, bUv!!, bAlfaCara!!, bAnilloDeCara!!, nAnilloDeCara, 1f, false, zn)
       } else {
-        capa(texAv, bP!!, bUv!!, bAlfaCabeza!!, bFaceDeCabeza!!, nFaceDeCabeza, 1f, false, zn)
-        capa(texAv, bP!!, bUv!!, bAlfaCabeza!!, bAnilloDeCabeza!!, nAnilloDeCabeza, 1f, false, zn)
+        // «Avatar»: la cara de la foto con un poco de frente, pelo cercano y mandíbula, opaca hasta 1,1 radios y
+        // fundida hasta 1,45 sobre la cámara real (Composicion). Ya no se arrastra el fondo de la foto.
+        capa(texAv, bP!!, bUv!!, bAlfaAvatar!!, bFaceDeCabeza!!, nFaceDeCabeza, 1f, false, zn)
+        capa(texAv, bP!!, bUv!!, bAlfaAvatar!!, bAnilloDeAvatar!!, nAnilloDeAvatar, 1f, false, zn)
       }
       // 6) se quita la profundidad
       GLES20.glDisable(GLES20.GL_DEPTH_TEST)
