@@ -205,7 +205,7 @@ await espera('ni con isWeel que no es booleano', 'DENIEGA', suelta(A, crearEn('/
 await espera('ni con un vídeo de fuera (píxel de rastreo)', 'DENIEGA', suelta(A, crearEn('/posts/w7', pub({ isWeel: true, videoUrl: 'https://atacante.tld/v.mp4' }))));
 await espera('ni con la forma del Storage en otro host', 'DENIEGA', suelta(A, crearEn('/posts/w8', pub({ isWeel: true, videoUrl: `https://atacante.tld/v0/b/demo-wee.firebasestorage.app/o/videos%2Fposts%2F${A}%2F1.mp4` }))));
 await espera('ni con su carpeta en el cubo de OTRO proyecto (el servidor no lo mediría)', 'DENIEGA', suelta(A, crearEn('/posts/w8b', pub({ isWeel: true, videoUrl: `https://firebasestorage.googleapis.com/v0/b/atacante.appspot.com/o/videos%2Fposts%2F${A}%2F1.mp4?alt=media` }))));
-await espera('ni el emulador (http) con un cubo que no es demo-*', 'DENIEGA', suelta(A, crearEn('/posts/w8c', pub({ isWeel: true, videoUrl: `http://192.168.1.1/v0/b/get-wee.appspot.com/o/videos%2Fposts%2F${A}%2F1.mp4` }))));
+await espera('ni el emulador (http) con un cubo que no es demo-*', 'DENIEGA', suelta(A, crearEn('/posts/w8c', pub({ isWeel: true, videoUrl: `http://192.168.1.1/v0/b/otro-proyecto.appspot.com/o/videos%2Fposts%2F${A}%2F1.mp4` }))));
 await espera('ni con el vídeo de la carpeta de OTRA persona', 'DENIEGA', suelta(A, crearEn('/posts/w9', pub({ isWeel: true, videoUrl: `${PROD}/videos%2Fposts%2F${B}%2F1.mp4` }))));
 await espera('ni con el material de OTRA cuenta', 'DENIEGA', suelta(A, crearEn('/posts/w10', pub({ videoUrl: `${PROD}/users%2F${B}%2Fai-generations%2F1.mp4` }))));
 await espera('ni un vídeo «normal» (sin isWeel) de fuera: la sección Weëls enseña cualquier vídeo', 'DENIEGA', suelta(A, crearEn('/posts/w11', pub({ videoUrl: 'https://cdn.otro.tld/v.mp4' }))));

@@ -21,6 +21,10 @@ const check = (name, cond, extra = '') => {
 const leer = (p) => comoSeLee(fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8'));
 /* Para EJECUTAR se compila el fuente original: el traductor va dentro. */
 const leerCrudo = (p) => (fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8'));
+/* Re-anclada (auditoría correctiva ronda 2, parche 01): la regla del vídeo del Weël fija el CUBO de Weë por nombre,
+   y el id del proyecto de desarrollo («wee-dev-ge·o·vet») contiene «geo». Es un nombre de proyecto, no ubicación:
+   se quitan SOLO los ids de proyecto de Weë antes de buscar palabras de ubicación en las reglas. Nada más cambia. */
+const leerReglas = () => leer('firestore.rules').replace(/wee-dev-geovet|get-wee/g, '');
 
 /** El cuerpo del catálogo mundial, tal cual lo recibe la aplicación. */
 const catalogoMundial = () => {
@@ -310,7 +314,7 @@ console.log('\n── D · seguimiento, coordenadas guardadas y consultas geogr�
 console.log('\n── E · el User público sigue sin saber dónde vives ──');
 {
   const tipos = leer('services/firestoreService.ts');
-  const reglas = leer('firestore.rules');
+  const reglas = leerReglas();
   const campos = /latitude|longitude|geohash|locationCell|cityFromLocation|regionFromLocation/i;
   const perfil = tipos.slice(tipos.indexOf('export interface UserProfile'), tipos.indexOf('}', tipos.indexOf('export interface UserProfile')));
   check('E) el perfil público no tiene coordenadas', perfil.length > 100 && !campos.test(perfil));
@@ -807,7 +811,7 @@ console.log('\n── S · el muro no pide ubicación ni inventa cercanía ─�
 
   // La capa de ubicación sigue donde estaba, intacta y sin consumidores nuevos.
   check('S) expo-location sigue viviendo en un solo archivo', /from 'expo-location'/.test(leer('services/locationService.ts')));
-  check('S) y Firestore sigue sin reglas ni índices geográficos', !/location|geo|latitude/i.test(leer('firestore.rules')) && !/location|geo|latitude/i.test(leer('firestore.indexes.json')));
+  check('S) y Firestore sigue sin reglas ni índices geográficos', !/location|geo|latitude/i.test(leerReglas()) && !/location|geo|latitude/i.test(leer('firestore.indexes.json')));
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -959,7 +963,7 @@ console.log('\n── V · ninguna coordenada, ningún permiso de más ──');
   check('V) expo-location sigue en un solo archivo', !/from 'expo-location'/.test(todo));
 
   // Firestore: dos campos opcionales no necesitan reglas ni índices nuevos.
-  const reglas = leer('firestore.rules');
+  const reglas = leerReglas();
   check('V) las reglas de posts validan quién eres, no qué campos traes', /match \/posts\/\{postId\}/.test(reglas) && /request\.resource\.data\.userId == request\.auth\.uid/.test(reglas));
   check('V) sin reglas nuevas de ubicación', !/placeLabel|sourceSection|location|geo/i.test(reglas));
   check('V) sin índices nuevos', !/placeLabel|sourceSection/.test(leer('firestore.indexes.json')));
