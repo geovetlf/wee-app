@@ -73,6 +73,13 @@ fun remap(v: Double, a: Double, b: Double): Double = minOf(1.0, maxOf(0.0, (v - 
 /** Cierre del párpado (0..1) a partir del blendshape eyeBlink*. */
 fun cierreDeOjo(blink: Float): Float = remap(blink.toDouble(), 0.12, 0.6).toFloat()
 
+/**
+ * Cierre del párpado EN VIVO (2026-12-13: en el teléfono del dueño el parpadeo no se distinguía). Umbrales más bajos
+ * que la v2 ([cierreDeOjo] se queda igual: la usan las pruebas de paridad con la PoC); con eyeBlink ≈ 0,45 el ojo ya
+ * está cerrado del todo y entra la piel del párpado.
+ */
+fun cierreDeOjoVivo(blink: Float): Float = remap(blink.toDouble(), 0.06, 0.42).toFloat()
+
 // ---------------------------------------------------------------- pose pseudo-3D (v2)
 
 /** Guiñada y cabeceo en RADIANES. */
@@ -80,6 +87,10 @@ data class Pose(val guinada: Double, val cabeceo: Double)
 
 private fun axT(t: DoubleArray, x: Double, y: Double) = t[0] * x - t[1] * y + t[2]
 private fun ayT(t: DoubleArray, x: Double, y: Double) = t[1] * x + t[0] * y + t[3]
+
+/** Giro efectivo del avatar (más bajo que la v2: a partir de ahí la cara se estiraba en lugar de girar). */
+const val GIRO_VIVO_GUINADA = 22.0 * kotlin.math.PI / 180.0
+const val GIRO_VIVO_CABECEO = 15.0 * kotlin.math.PI / 180.0
 
 /** Centro (x, y, z) de los puntos rígidos, alrededor del cual se gira. Escribe en `out` (3 posiciones). */
 fun centroRigidoEn(P: FloatArray, Z: FloatArray, out: DoubleArray) {

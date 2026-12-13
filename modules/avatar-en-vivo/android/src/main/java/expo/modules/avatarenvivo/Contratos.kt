@@ -107,6 +107,8 @@ class ResultadoDeCara(
   val msDeteccion: Float,
   /** v2: z de MediaPipe de los 468 puntos, en px (z × ancho del fotograma derecho). null = no disponible. */
   val profundidad: FloatArray? = null,
+  /** Color medio de la piel de la cara en este fotograma (r, g, b en 0..1; Composicion.colorMedio). null = sin dato. */
+  val colorCara: FloatArray? = null,
 )
 
 /**
@@ -133,6 +135,8 @@ class EstadoDeCara(
   val poseGuinada: Float = 0f,
   /** v2: cabeceo de la persona respecto a su neutra, en RADIANES. */
   val poseCabeceo: Float = 0f,
+  /** Color medio de la piel de la persona, suavizado (r, g, b en 0..1), para igualar la luz del avatar. */
+  val colorCara: FloatArray? = null,
 )
 
 /** Pieza 2. Port EXACTO de detectar() de app.js (suavizado adaptativo + calibración). Kotlin puro, sin Android. */

@@ -329,7 +329,8 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
           </View>
 
           <View style={s.abajo}>
-            <Text style={s.privacidad}>{t('avatarLive.privacy')}</Text>
+            {/* «Tu cara no sale del teléfono» solo es verdad con filtro: en «Sin filtro» (o sin avatar) se graba la cámara tal cual. */}
+            {modoEfectivo !== 'off' ? <Text style={s.privacidad}>{t('avatarLive.privacy')}</Text> : null}
             {panel === 'filtros' ? (
               <ScrollView
                 horizontal
