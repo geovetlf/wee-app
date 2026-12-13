@@ -149,8 +149,17 @@ console.log('\n── D · El cliente: a dónde va la foto y cuándo se quema �
   const servicio = leer('services/messagesService.ts');
   const reglas = leer('storage.rules');
 
+  /*
+   * Re-anclada 2026-12-13 (fix/subidas-sin-cloudinary): storageService ya no compone rutas; sube por la única puerta
+   * (`subirMedio`, services/subidaDeMedios.ts), que deriva la carpeta de la conversación de la intención.
+   */
+  const puerta = leer('services/subidaDeMedios.ts');
+  const vistaUnica = almacen.slice(almacen.indexOf('export const uploadViewOncePhoto'), almacen.indexOf('// ─── Comment image'));
   check('19) la foto única sube al Storage de Weë, a la ruta de la conversación',
-    /export const uploadViewOncePhoto/.test(almacen) && /users\/\$\{userId\}\/weetalk\/\$\{conversationId\}\//.test(almacen) && /uploadBytes\(storageRef, blob, \{ contentType \}\)/.test(almacen));
+    /export const uploadViewOncePhoto/.test(almacen)
+    && /subir\('conversacion', userId, blob, contentType, extensionDeImagen\(contentType\), undefined, \{ conversationId \}\)/.test(vistaUnica)
+    && /case 'conversacion': return `users\/\$\{cara\}\/weetalk\/\$\{segmentoSeguro\(intento\.conversationId\)\}`;/.test(puerta)
+    && /await uploadBytes\(destino, intento\.archivo, \{/.test(puerta));
   check('19) y no a Cloudinary', !/uploadImageToCloudinary|uploadBlobToCloudinary/.test(almacen.slice(almacen.indexOf('export const uploadViewOncePhoto'), almacen.indexOf('// ─── Comment image'))));
   check('20) sin metadatos, como todo lo que sale de la app', /uriSinMetadatos\(imageUri\)/.test(almacen) && /blobSinMetadatos\(original\)/.test(almacen));
   /*

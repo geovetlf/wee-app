@@ -7033,6 +7033,7 @@
         "3714b6617e28",
         "373ce2cf9eef",
         "38acb8d4d1e4",
+        "39a94bb47fea",
         "3ee9a32d1832",
         "42939c9ea742",
         "433665085b62",
@@ -7052,7 +7053,6 @@
         "7d24e35fd867",
         "7e42e31d9b77",
         "8014934691bc",
-        "81ec442d0933",
         "899f63c13f8e",
         "8a7f7f3c3750",
         "908d197eee93",
@@ -7688,6 +7688,12 @@
       "quitado": [
         "security: 1 comprobación(es) con título guardado ya no están (borradas o con otro título): 0abac725af",
         "security: 3 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 667ce73802b9, 96a30bdbbe40, b1d833c109e3"
+      ]
+    },
+    {
+      "motivo": "Dueño (vinculante): Cloudinary retirado para siempre; weetalk-view-once 19 lee la puerta de subida (subidaDeMedios) y security admite EXPO_PUBLIC_MEDIA_PROVIDER, nombre de proveedor del Media Cloud (fix/subidas-sin-cloudinary, 2026-12-13)",
+      "quitado": [
+        "security: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 81ec442d0933"
       ]
     }
   ]

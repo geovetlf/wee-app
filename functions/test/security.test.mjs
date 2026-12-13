@@ -74,8 +74,12 @@ check('ninguna clave de proveedor aparece en el código del cliente', leaked.len
  *
  * EXPO_PUBLIC_PRUEBA_RTL: el modo de prueba de dirección (solo `ar`), que contexts/IdiomaContext.tsx lee solo con
  * __DEV__; no es un secreto ni cambia nada en una compilación de producción. Por nombre exacto.
+ *
+ * EXPO_PUBLIC_MEDIA_PROVIDER (fix/subidas-sin-cloudinary, 2026-12-13): qué proveedor del Media Cloud usa la puerta de
+ * subida (services/subidaDeMedios.ts). Es un NOMBRE de proveedor —«firebase» hoy—, no una credencial; uno desconocido
+ * cae en el de arranque. Por nombre exacto.
  */
-check('el cliente solo usa identificadores públicos (Firebase, emuladores, client id de Google, interruptores de preview, la clave de sitio de App Check)', clientFiles.every((f) => (f.text.match(/EXPO_PUBLIC_[A-Z_]+/g) || []).every((v) => /FIREBASE|EMULATOR|GOOGLE_CLIENT_ID|WALL_PREVIEW/.test(v) || ['EXPO_PUBLIC_APP_CHECK_SITE_KEY', 'EXPO_PUBLIC_DEMO_MEDIOS', 'EXPO_PUBLIC_DEMO_UID', 'EXPO_PUBLIC_PRUEBA_RTL', 'EXPO_PUBLIC_REACCIONES_NUEVAS', 'EXPO_PUBLIC_WEEMUSIC_UI'].includes(v))));
+check('el cliente solo usa identificadores públicos (Firebase, emuladores, client id de Google, interruptores de preview, la clave de sitio de App Check)', clientFiles.every((f) => (f.text.match(/EXPO_PUBLIC_[A-Z_]+/g) || []).every((v) => /FIREBASE|EMULATOR|GOOGLE_CLIENT_ID|WALL_PREVIEW/.test(v) || ['EXPO_PUBLIC_APP_CHECK_SITE_KEY', 'EXPO_PUBLIC_DEMO_MEDIOS', 'EXPO_PUBLIC_DEMO_UID', 'EXPO_PUBLIC_PRUEBA_RTL', 'EXPO_PUBLIC_MEDIA_PROVIDER', 'EXPO_PUBLIC_REACCIONES_NUEVAS', 'EXPO_PUBLIC_WEEMUSIC_UI'].includes(v))));
 /* Ningún nombre de credencial entra en el cliente, aunque alguien lo añada a la lista de arriba: «…_SITE_KEY» es pública por diseño. */
 const credencialesEnElCliente = clientFiles.flatMap((f) => (f.text.match(/EXPO_PUBLIC_[A-Z_]+/g) || []).filter((v) => /(CLAVE|PASSWORD|CONTRASE|SECRET|TOKEN|PRIVATE)/.test(v)).map((v) => `${f.file}: ${v}`));
 check('ninguna variable EXPO_PUBLIC del cliente lleva nombre de credencial (CLAVE, PASSWORD, SECRET, TOKEN, PRIVATE): una variable EXPO_PUBLIC no es un secreto', credencialesEnElCliente.length === 0, credencialesEnElCliente.join(', '));
