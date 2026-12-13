@@ -201,12 +201,36 @@ const prepararParaWaveSpeed = async (
     : { resolucion: '480p', preferidaPorElProducto: '480p', motivos: ['la_mas_barata_del_modelo'], siguiente: null };
   await loadCostOverrides();
   const modelId = MODELO_DE_WAVESPEED[peticion.modo];
-  const usd = costeDeWaveSpeed(modelId, duracionSec, decision.resolucion === 'fuente' ? '480p' : decision.resolucion);
+  /* M-3: se reserva con HOLGURA_DE_MEDIDA_SEC de margen sobre lo medido (lo que sobre se devuelve al cerrar), para poder cobrar siempre 2× lo real. */
+  const usd = costeDeWaveSpeed(modelId, duracionSec + HOLGURA_DE_MEDIDA_SEC, decision.resolucion === 'fuente' ? '480p' : decision.resolucion);
   const service = SERVICIO_POR_MODO[peticion.modo];
   return {
     ok: true,
     p: { peticion, personaje, objectKey, credits: creditosDeUnCoste(service, usd, settings), usd, service, proveedor: 'wavespeed', modelId, modelo, decision, sonda, rasgos, duracionSec, activo: null },
   };
+};
+
+/*
+ * M-3 (auditoría ronda 1 M2 y ronda 2 M-3): WAVESPEED SE COBRA POR LO REAL Y NUNCA POR DEBAJO DE 2× SU COSTE.
+ *   · La duración que vale es la MEDIDA por FFmpeg: la del original (sin ella no se cotiza: NOT_MEASURED) y, al terminar,
+ *     la del resultado. Se factura la mayor de las dos (WaveSpeed cobra por segundo, redondeado hacia arriba, mínimo 3 s).
+ *   · El coste real es el mayor entre lo que dice el adaptador y lo que sale de la duración medida.
+ *   · Para poder cobrar 2× lo real sin pasarse de lo reservado (el Credit Engine nunca cobra más de lo apartado), la
+ *     reserva lleva HOLGURA_DE_MEDIDA_SEC de margen sobre lo medido; lo que sobre se devuelve en el mismo cierre.
+ *   · Si aun así lo real pidiera más que lo reservado, se cobra lo reservado (no se puede más sin otra cotización) y
+ *     queda ALERTA en el registro y en el trabajo (`alertaDeCoste`), para revisarlo: nunca en silencio.
+ */
+export const HOLGURA_DE_MEDIDA_SEC = 1;
+/** Los segundos que factura WaveSpeed: la mayor duración medida (original o resultado). Pura. */
+export const segundosFacturables = (medidaOriginal: number, medidaResultado: number | null | undefined): number =>
+  Math.max(medidaOriginal, typeof medidaResultado === 'number' && Number.isFinite(medidaResultado) && medidaResultado > 0 ? medidaResultado : 0);
+/** Lo que se cobra de una reserva: 2× lo real (la fórmula de Credits), nunca más de lo reservado; y si no cabe, se dice. Pura. */
+export const cobroDeLaReserva = (reservado: number, creditosReales: number): { cobrado: number; insuficiente: boolean } =>
+  ({ cobrado: Math.min(reservado, creditosReales), insuficiente: creditosReales > reservado });
+const alertarCoste = (jobId: string, requestId: string, reservado: number, creditosReales: number, costUSD: number) => {
+  console.error('WITE: ALERTA de coste — lo real pide más Credits que la reserva', JSON.stringify({ jobId, requestId, reservado, creditosReales, costUSD }));
+  return trabajos().doc(jobId).set({ alertaDeCoste: { reservado, creditosReales, costUSD, en: Date.now() } }, { merge: true })
+    .catch((e) => console.error('WITE: no se pudo anotar la alerta de coste', jobId, sanitizeForLog(e, 200)));
 };
 
 /**
@@ -215,7 +239,7 @@ const prepararParaWaveSpeed = async (
  * patrón que la puerta del vídeo, sin duplicar el Credit Engine: solo lo llama. Devuelve la misma forma que
  * `porVideo`, así que el resto de WITE (audio original, material, calidad) no distingue de dónde vino.
  */
-const transformarPorWaveSpeed = async (accountId: string, p: Preparada, jobId: string, sourceAssetId: string): Promise<Respuesta> => {
+const transformarPorWaveSpeed = async (accountId: string, p: Preparada, jobId: string, sourceAssetId: string, medios: MediosDeWite): Promise<Respuesta> => {
   const { settings } = await loadConfig();
   const requestId = requestIdDelVideo(p.peticion.requestId);
   await limiter.reserve(accountId, { video: 1 }, settings.limits, requestId);
@@ -259,8 +283,13 @@ const transformarPorWaveSpeed = async (accountId: string, p: Preparada, jobId: s
       provenance: { createdAt: Date.now(), generationId: result.generationId, requestId, jobId, provider: result.provider, model: result.modelId, capability: 'video.reference', sourceAssetIds: [sourceAssetId] },
       metadata: { experiencia: 'weels', wite: 'intermedio' },
     }).catch((e) => { console.error('WITE: no se pudo crear la ficha del resultado', jobId, sanitizeForLog(e, 200)); return null; });
-    const cobrado = Math.min(spend.amount, creditosDeUnCoste(p.service as CreditService, result.costUSD, settings));
-    await creditEngine.completeCredits({ userId: accountId, requestId, ...(cobrado !== spend.amount ? { finalAmount: cobrado } : {}), meta: { generationId: result.generationId, videoUrl: result.output.url } });
+    /* M-3: la duración REAL del resultado, medida; se factura la mayor medida, y el coste real es el mayor de los dos cálculos. */
+    const medidaDelResultado = await medios.sondear(result.output.url).then((s) => s?.duracionSec ?? null).catch(() => null);
+    const facturables = segundosFacturables(p.duracionSec, medidaDelResultado);
+    const costeReal = Math.max(Number(result.costUSD) || 0, costeDeWaveSpeed(p.modelId, facturables, p.decision.resolucion === 'fuente' ? '480p' : p.decision.resolucion));
+    const { cobrado, insuficiente } = cobroDeLaReserva(spend.amount, creditosDeUnCoste(p.service as CreditService, costeReal, settings));
+    if (insuficiente) await alertarCoste(jobId, requestId, spend.amount, creditosDeUnCoste(p.service as CreditService, costeReal, settings), costeReal);
+    await creditEngine.completeCredits({ userId: accountId, requestId, ...(cobrado !== spend.amount ? { finalAmount: cobrado } : {}), meta: { generationId: result.generationId, videoUrl: result.output.url, costeRealUsd: costeReal, segundosFacturados: facturables, medidaDelResultadoSec: medidaDelResultado } });
     await firestoreLedger.settle({ creditTransactionId: usageTransactionId(requestId), finalAmount: cobrado })
       .catch((e) => console.error('WITE: no se pudo liquidar el libro', requestId, sanitizeForLog(e, 200)));
     return {
@@ -458,7 +487,7 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
   const activosAutorizados = [activoDelVideo, referencia].filter((a): a is string => typeof a === 'string' && a.startsWith('asset://'));
   let resultado: Respuesta;
   try {
-    resultado = proveedor === 'wavespeed' ? await transformarPorWaveSpeed(accountId, prep.p, jobId, original.assetId) : (await ctx.porVideo({
+    resultado = proveedor === 'wavespeed' ? await transformarPorWaveSpeed(accountId, prep.p, jobId, original.assetId, medios) : (await ctx.porVideo({
       prompt: video.prompt,
       requestId: requestIdDelVideo(peticion.requestId),
       references: { images: video.references?.images, videos: video.references?.videos },
@@ -651,7 +680,10 @@ const analizarFoto = async (objectKey: string): Promise<{ defecto: string | null
 /** Cobrar lo real (nunca más de lo reservado) o devolverlo todo: el mismo cierre para imagen y animación. */
 const cerrarDinero = async (accountId: string, requestId: string, service: string, spend: { amount: number }, costUSD: number, meta: Record<string, unknown>) => {
   const { settings } = await loadConfig();
-  const cobrado = Math.min(spend.amount, creditosDeUnCoste(service as CreditService, costUSD, settings));
+  const reales = creditosDeUnCoste(service as CreditService, costUSD, settings);
+  const { cobrado, insuficiente } = cobroDeLaReserva(spend.amount, reales);
+  /* M-3: si lo real no cabe en lo reservado, se cobra lo reservado y queda la alerta (nunca en silencio). */
+  if (insuficiente) console.error('WITE: ALERTA de coste — lo real pide más Credits que la reserva', JSON.stringify({ requestId, reservado: spend.amount, creditosReales: reales, costUSD }));
   await creditEngine.completeCredits({ userId: accountId, requestId, ...(cobrado !== spend.amount ? { finalAmount: cobrado } : {}), meta });
   await firestoreLedger.settle({ creditTransactionId: usageTransactionId(requestId), finalAmount: cobrado })
     .catch((e) => console.error('WITE: no se pudo liquidar el libro', requestId, sanitizeForLog(e, 200)));
