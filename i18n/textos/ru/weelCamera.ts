@@ -19,7 +19,7 @@ export const weelCamera: typeof import('../es/weelCamera').weelCamera = {
   retouchLabel: 'Гладкая кожа',
   retouchOff: 'Выкл.',
   retouchA11y: 'Гладкая кожа: {{valor}}',
-  retouchHint: 'Сглаживает кожу на твоём лице. С включённым аватаром не применяется.',
+  retouchHint: 'Сглаживает кожу на вашем лице. С включённым аватаром не применяется.',
   effectsLabel: 'Эффекты',
   effectsNone: 'Нет',
   pieceTestFace: 'Тест: лицо',
