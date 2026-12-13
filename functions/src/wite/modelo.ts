@@ -7,6 +7,7 @@
  * del motor con su estado REAL (qué hace hoy cada una y qué le falta), la lectura de la puerta y la validación de lo
  * que manda la app. Nada de aquí llama a un proveedor, reserva Credits ni escribe.
  */
+import { createHash } from 'node:crypto';
 import type { SujetoDeWite } from '../creator/prompts';
 
 /* ── El trabajo ───────────────────────────────────────────────────────────── */
@@ -300,9 +301,22 @@ export const duracionValida = (segundos: number): MotivoDeRechazo | null =>
 export const esRutaDeOriginal = (objectKey: string, accountId: string): boolean =>
   objectKey.startsWith(`users/${accountId}/${CARPETA_DE_ORIGINALES}/`) && !objectKey.includes('..');
 
-/** Identidades deterministas: repetir la misma petición nunca crea un segundo trabajo, original ni cobro. */
-export const idDelTrabajo = (requestId: string): string => `wite_${requestId}`;
-export const idDelOriginal = (requestId: string): string => `asset_wite_src_${requestId.replace(/[^A-Za-z0-9]/g, '').slice(0, 64)}`;
+/**
+ * Identidades deterministas: repetir la misma petición nunca crea un segundo trabajo, original ni cobro.
+ *
+ * LIGADAS A LA CUENTA (auditoría L5, ronda 1 y 2): antes el id salía solo del `requestId`, que elige el cliente, así que
+ * dos cuentas con el mismo `requestId` apuntaban al MISMO documento (la segunda chocaba con el trabajo de la primera, y
+ * el camino del duplicado podía tocarlo). Ahora el id lleva una huella de la cuenta: el mismo `requestId` en otra cuenta
+ * es OTRO trabajo, y un trabajo ajeno no se puede ni nombrar desde una petición. La huella es corta y no revela el uid.
+ */
+export const huellaDeCuentaWite = (accountId: string): string => createHash('sha256').update(`wite|${accountId}`, 'utf8').digest('hex').slice(0, 16);
+export const idDelTrabajo = (accountId: string, requestId: string): string => `wite_${huellaDeCuentaWite(accountId)}_${requestId}`;
+export const idDelOriginal = (accountId: string, requestId: string): string => `asset_wite_src_${huellaDeCuentaWite(accountId)}_${requestId.replace(/[^A-Za-z0-9]/g, '').slice(0, 64)}`;
+/**
+ * La forma de un jobId de WITE que llega de la app (cancelar, decidir, animar): el de ahora (`wite_<huella>_<requestId>`)
+ * o el de antes (`wite_<requestId>`). Solo filtra la forma: de quién es lo dice SIEMPRE `accountId` del trabajo leído.
+ */
+export const FORMA_DE_JOB_ID = /^wite_(?:[0-9a-f]{16}_)?[A-Za-z0-9_-]{8,128}$/;
 /** El requestId que va al Credit Engine y al proveedor: el de WITE, con su espacio propio. */
 export const requestIdDelVideo = (requestId: string): string => `wite-${requestId}`;
 
