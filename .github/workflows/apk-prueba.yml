@@ -16,7 +16,6 @@ on:
     branches:
       - feat/avatar-en-vivo-nativo
       - feat/filtros-weel
-      - ci/apk-prueba # TEMPORAL: solo para probar el workflow; se quita antes de integrar
   workflow_dispatch:
 
 permissions:
