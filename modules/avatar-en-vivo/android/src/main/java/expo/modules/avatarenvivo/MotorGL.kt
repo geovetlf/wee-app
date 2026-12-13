@@ -60,6 +60,10 @@ class MotorGL : MotorDeAvatar {
   @Volatile private var rotacion = 0
   @Volatile private var frontal = false
   @Volatile private var fpsMedido = 0f
+  // Filtros gratis del Weël
+  @Volatile private var retoque = 0f
+  @Volatile private var fpsMaximo = FPS_SALIDA
+  @Volatile private var conCalor = false
 
   override val fps: Float get() = fpsMedido
 
@@ -96,9 +100,48 @@ class MotorGL : MotorDeAvatar {
     val ovalo = GLES20.glGetUniformLocation(id, "u_ovalo")
     val texPx = GLES20.glGetUniformLocation(id, "u_texPx")
     val matTex = GLES20.glGetUniformLocation(id, "u_matTex")
+    // retoque (FRAG_OES_PIEL) y pase final (FRAG_POST); -1 en los programas que no los tienen (glUniform los ignora)
+    val mascara = GLES20.glGetUniformLocation(id, "u_mascara")
+    val retoque = GLES20.glGetUniformLocation(id, "u_retoque")
+    val paso = GLES20.glGetUniformLocation(id, "u_paso")
+    val rango = GLES20.glGetUniformLocation(id, "u_rango")
+    val lut = GLES20.glGetUniformLocation(id, "u_lut")
+    val lutN = GLES20.glGetUniformLocation(id, "u_lutN")
+    val grano = GLES20.glGetUniformLocation(id, "u_grano")
+    val vineta = GLES20.glGetUniformLocation(id, "u_vineta")
+    val tiempo = GLES20.glGetUniformLocation(id, "u_tiempo")
   }
   private var pMalla: Prog? = null
   private var pOes: Prog? = null
+  private var pOesPiel: Prog? = null
+  private var pPost: Prog? = null
+
+  /*
+   * Filtros (2026-12). La escena (cámara + retoque + avatar + efectos en la cara) se pinta UNA vez por fotograma en
+   * un FBO del tamaño lógico, sin espejo; después, el pase final (filtro de color, viñeta, grano) la lleva a cada
+   * superficie —vista previa y codificador— con su recorte y su espejo, y encima van marco y stickers. Así lo que se
+   * ve es lo que se graba, y el avatar se pinta una vez aunque se grabe.
+   */
+  private var fbo = 0
+  private var texEscena = 0
+  private var rbProf = 0
+  private var fboAncho = 0
+  private var fboAlto = 0
+  private var fboMasc = 0
+  private var texMasc = 0
+  private var mascAncho = 0
+  private var mascAlto = 0
+  private var texLut = 0
+  private var lutActiva = false
+  private var granoFiltro = 0f
+  private var vinetaFiltro = 0f
+  private var texBlanco = 0
+  private var texNegro = 0
+  private var anchoCaraRetoque = 0f
+  private var tUltimoPintado = 0L
+  private val t0 = System.nanoTime()
+  private class PiezaGl(val p: PiezaNativa, val tex: Int, val aspecto: Float)
+  private var piezasGl: List<PiezaGl> = emptyList()
 
   // Cámara
   private var texOes = 0
@@ -175,6 +218,25 @@ class MotorGL : MotorDeAvatar {
   private val bQuadUv = bufF(8).also { it.cargar(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)) }
   private val bQuadIdx = bufS(6).also { it.cargar(shortArrayOf(0, 1, 2, 2, 1, 3)) }
   private val bFondo = bufF(8)
+  /** uv del FBO de la escena: su fila de arriba (y lógica 0) está en t = 1. */
+  private val bQuadUvFbo = bufF(8).also { it.cargar(floatArrayOf(0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f)) }
+  private val qPieza = FloatArray(8)
+  private val bPieza = bufF(8)
+  // Máscara de la cara para el retoque: el óvalo en blanco y, encima, ojos, cejas y boca en negro (abanicos).
+  private val mascBlanco = arrayOf(Geometria.OVALO)
+  private val mascNegro: Array<IntArray> = arrayOf(
+    Geometria.CONTORNO_DER, Geometria.CONTORNO_IZQ,
+    Geometria.CEJAS.copyOfRange(0, 10), Geometria.CEJAS.copyOfRange(10, 20),
+    Geometria.LABIO_EXT.copyOfRange(0, 11) + Geometria.LABIO_EXT.copyOfRange(11, 20).reversedArray(),
+  )
+  /** Cuánto se agranda cada zona negra alrededor de su centro (pestañas, pelo de la ceja, borde del labio). */
+  private val mascNegroEscala = floatArrayOf(1.35f, 1.35f, 1.2f, 1.2f, 1.08f)
+  private val mascArr = FloatArray(2 * (Geometria.OVALO.size + 1))
+  private val bMasc = bufF(2 * (Geometria.OVALO.size + 1))
+  /** uv de la máscara (textura 1×1: da igual cuál) y alfa 1, con sitio para el abanico más grande. */
+  private val bUvMasc = bufF(2 * (Geometria.OVALO.size + 1))
+  private val bAlfaMasc = bufF(Geometria.OVALO.size + 1).also { b -> b.cargar(FloatArray(Geometria.OVALO.size + 1) { 1f }) }
+  private val idxMasc = HashMap<Int, ShortBuffer>()
   // modo simple
   private val qBoca = FloatArray(8)
   private val qSup = FloatArray(8)
@@ -205,6 +267,29 @@ class MotorGL : MotorDeAvatar {
   override fun fijarOrientacion(rotacionGrados: Int, frontal: Boolean) {
     this.rotacion = rotacionGrados
     this.frontal = frontal
+  }
+
+  // ---------------------------------------------------------------- MotorDeAvatar: filtros gratis (cualquier hilo)
+
+  override fun fijarFiltro(id: String?) {
+    val a = FiltrosDeColor.de(id)
+    // La tabla se hornea fuera del hilo GL (32³ colores, unos ms) y se sube en él.
+    val lut = if (a.esIdentidad) null else FiltrosDeColor.hornearLut(a)
+    enGL { aplicarFiltro(a, lut) }
+  }
+
+  override fun fijarRetoque(intensidad: Float) { retoque = intensidad.coerceIn(0f, 1f) }
+
+  override fun cargarPiezas(piezas: List<Pair<PiezaNativa, Bitmap>>) {
+    val copias = piezas.mapNotNull { (p, bmp) ->
+      try { bmp.copy(Bitmap.Config.ARGB_8888, false)?.let { p to it } } catch (_: Throwable) { null }
+    }
+    enGL { aplicarPiezas(copias) }
+  }
+
+  override fun fijarPoliticaTermica(politica: PoliticaTermica.Politica) {
+    fpsMaximo = politica.fpsMaximo
+    conCalor = politica.caliente
   }
 
   // ---------------------------------------------------------------- MotorDeAvatar: superficies
@@ -343,6 +428,10 @@ class MotorGL : MotorDeAvatar {
 
     pOes = crearPrograma(Shaders.FRAG_OES)
     pMalla = crearPrograma(Shaders.FRAG_MALLA)
+    pOesPiel = crearPrograma(Shaders.FRAG_OES_PIEL)
+    pPost = crearPrograma(Shaders.FRAG_POST)
+    texBlanco = texturaDeColor(-1)
+    texNegro = texturaDeColor(0xFF000000.toInt())
     GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
     GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
     GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
@@ -569,8 +658,17 @@ class MotorGL : MotorDeAvatar {
         liberarCamara()
         liberarAvatarGl()
         borrarTextura(texBoca); texBoca = 0
+        borrarFbo()
+        if (fboMasc != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(fboMasc), 0)
+        fboMasc = 0
+        for (t in intArrayOf(texMasc, texLut, texBlanco, texNegro)) borrarTextura(t)
+        texMasc = 0; texLut = 0; texBlanco = 0; texNegro = 0
+        piezasGl.forEach { borrarTextura(it.tex) }
+        piezasGl = emptyList()
         pOes?.let { GLES20.glDeleteProgram(it.id) }
         pMalla?.let { GLES20.glDeleteProgram(it.id) }
+        pOesPiel?.let { GLES20.glDeleteProgram(it.id) }
+        pPost?.let { GLES20.glDeleteProgram(it.id) }
       } catch (_: Throwable) {}
     } else {
       stCam?.release(); surfCam?.release()
@@ -578,7 +676,7 @@ class MotorGL : MotorDeAvatar {
       retiradas.clear()
     }
     stCam = null; surfCam = null
-    pOes = null; pMalla = null; glListo = false
+    pOes = null; pMalla = null; pOesPiel = null; pPost = null; glListo = false
     if (dpy != EGL14.EGL_NO_DISPLAY) {
       EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
       actual = null
@@ -601,21 +699,27 @@ class MotorGL : MotorDeAvatar {
       asegurarContexto()
       st.updateTexImage()
       st.getTransformMatrix(matSt)
+      // B-6: con calor se pinta a 15 fps (el fotograma se consume igual con updateTexImage).
+      val ahora = System.nanoTime()
+      if (!PoliticaTermica.tocaPintar(ahora, tUltimoPintado, fpsMaximo)) return
+      tUltimoPintado = ahora
       calcularLogico()
       calcularMatriz()
       calcularPlan()
+      asegurarFbo(lw, lh)
+      pintarEscena()
 
       if (sPrev != EGL14.EGL_NO_SURFACE && hacerActual(sPrev)) {
         var w = consultar(sPrev, EGL14.EGL_WIDTH); var hh = consultar(sPrev, EGL14.EGL_HEIGHT)
         if (w <= 0) w = prevAncho
         if (hh <= 0) hh = prevAlto
         if (w > 0 && hh > 0) {
-          dibujarEscena(w, hh, frontal)
+          componer(w, hh, frontal)
           if (!EGL14.eglSwapBuffers(dpy, sPrev)) soltarSiMuerta(true)
         }
       }
       if (sRec != EGL14.EGL_NO_SURFACE && hacerActual(sRec)) {
-        dibujarEscena(ANCHO_SALIDA, ALTO_SALIDA, recEspejar, grabando = true)
+        componer(ANCHO_SALIDA, ALTO_SALIDA, recEspejar, grabando = true)
         val pts = System.nanoTime()
         EGLExt.eglPresentationTimeANDROID(dpy, sRec, pts)
         if (EGL14.eglSwapBuffers(dpy, sRec)) alPintar?.invoke(pts) else soltarSiMuerta(false)
@@ -812,43 +916,100 @@ class MotorGL : MotorDeAvatar {
 
   // ---------------------------------------------------------------- dibujo
 
-  /** Pinta la escena (fondo + avatar) en la superficie actual de tamaño vw×vh con center-crop del cuadro lógico. */
-  private fun dibujarEscena(vw: Int, vh: Int, espejo: Boolean, grabando: Boolean = false) {
-    val oes = pOes ?: return
-    val mal = pMalla ?: return
-    val esc = max(vw.toFloat() / lw, vh.toFloat() / lh)
-    val pw = (lw * esc).roundToInt()
-    val ph = (lh * esc).roundToInt()
-    GLES20.glViewport((vw - pw) / 2, (vh - ph) / 2, pw, ph)
+  /**
+   * La ESCENA en el FBO (tamaño lógico, sin espejo): cámara (con retoque de piel si toca), avatar y efectos en la cara.
+   * Se pinta una vez por fotograma y la reparten `componer` a la vista previa y al codificador.
+   */
+  private fun pintarEscena() {
+    val oes0 = pOes ?: return
+    // ¿Retoque? Solo sobre la cara REAL de la cámara: con el avatar encima no se ve, y con calor la detección está
+    // suspendida (la máscara estaría vieja). La máscara se pinta antes, en su propio FBO.
+    val retocar = retoque > 0.004f && !conCalor && plan == PLAN_NADA && pintarMascara()
+    val oes = if (retocar) (pOesPiel ?: oes0) else oes0
+
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo)
+    GLES20.glViewport(0, 0, fboAncho, fboAlto)
     GLES20.glClearColor(0f, 0f, 0f, 1f)
     GLES20.glClearDepthf(1f)
     GLES20.glDepthMask(true) // sin esto el glClear no borraría la profundidad
     GLES20.glDisable(GLES20.GL_DEPTH_TEST)
     GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-    val signo = if (espejo) -1f else 1f
+
+    // 1) fondo: cámara
+    GLES20.glUseProgram(oes.id)
+    GLES20.glUniform2f(oes.res, lw.toFloat(), lh.toFloat())
+    GLES20.glUniform1f(oes.espejo, 1f)
+    GLES20.glUniform1i(oes.tex, 0)
+    GLES20.glUniformMatrix4fv(oes.matTex, 1, false, matTex, 0)
+    if (retocar) {
+      val r = (anchoCaraRetoque * 0.014f).coerceIn(1.5f, 8f)
+      val sigma = 0.05f + 0.07f * retoque
+      GLES20.glUniform2f(oes.paso, r / lw, r / lh)
+      GLES20.glUniform1f(oes.rango, 1f / (2f * sigma * sigma))
+      GLES20.glUniform1f(oes.retoque, retoque)
+      GLES20.glUniform1i(oes.mascara, 1)
+      GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texMasc)
+      GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+    }
+    GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texOes)
+    trazar(bFondo, bQuadUv, bUnos, bQuadIdx, 6)
+
+    // 2) avatar y 3) efectos en la cara
+    if (plan != PLAN_NADA) dibujarAvatar()
+    dibujarPiezasDeCara()
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+  }
+
+  /**
+   * Lleva la escena a la superficie actual (vw×vh, center-crop del cuadro lógico) con el filtro de color, y encima el
+   * marco y los stickers (sin espejo: son de la pantalla, no de la cara).
+   */
+  private fun componer(vw: Int, vh: Int, espejo: Boolean, grabando: Boolean = false) {
+    val post = pPost ?: return
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+    val esc = max(vw.toFloat() / lw, vh.toFloat() / lh)
+    val pw = (lw * esc).roundToInt()
+    val ph = (lh * esc).roundToInt()
+    GLES20.glViewport((vw - pw) / 2, (vh - ph) / 2, pw, ph)
+    GLES20.glClearColor(0f, 0f, 0f, 1f)
+    GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
     // PRIVACIDAD (auditoría correctiva, ronda 2): si no hay avatar que pintar —antes de la primera detección, cara
     // perdida más de 8 fotogramas, avatar sin cargar o inválido— la GRABACIÓN no lleva la cámara cruda: el fotograma
     // queda en negro. Si no, el MP4 de un Weël del Perfil Weë enseñaría la cara real de la persona en cuanto girara la
     // cabeza o tapara la cara. La vista previa sí sigue viendo la cámara (la persona se ve a sí misma); lo que sale
-    // del teléfono, no. Única excepción: «Sin filtro» elegido a mano (ver soloNegroEnGrabacion).
+    // del teléfono, no. Única excepción: «Sin filtro» elegido a mano (ver soloNegroEnGrabacion). Ni filtro, ni
+    // marco, ni stickers: negro.
     if (grabando && soloNegroEnGrabacion(plan != PLAN_NADA, modo)) return
 
-    // 1) fondo: cámara
-    GLES20.glUseProgram(oes.id)
-    GLES20.glUniform2f(oes.res, lw.toFloat(), lh.toFloat())
-    GLES20.glUniform1f(oes.espejo, signo)
-    GLES20.glUniform1i(oes.tex, 0)
-    GLES20.glUniformMatrix4fv(oes.matTex, 1, false, matTex, 0)
-    GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texOes)
-    trazar(bFondo, bQuadUv, bUnos, bQuadIdx, 6)
+    GLES20.glUseProgram(post.id)
+    GLES20.glUniform2f(post.res, lw.toFloat(), lh.toFloat())
+    GLES20.glUniform1f(post.espejo, if (espejo) -1f else 1f)
+    GLES20.glUniform1i(post.tex, 0)
+    GLES20.glUniform1f(post.lutN, if (lutActiva) FiltrosDeColor.N_LUT.toFloat() else 0f)
+    GLES20.glUniform1f(post.grano, granoFiltro)
+    GLES20.glUniform1f(post.vineta, vinetaFiltro)
+    GLES20.glUniform1f(post.tiempo, ((System.nanoTime() - t0) / 1e9 % 100.0).toFloat())
+    if (lutActiva) {
+      GLES20.glUniform1i(post.lut, 1)
+      GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texLut)
+      GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+    }
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texEscena)
+    trazar(bFondo, bQuadUvFbo, bUnos, bQuadIdx, 6)
 
-    if (plan == PLAN_NADA) return
+    dibujarPiezasDePantalla()
+  }
 
-    // 2) avatar
+  /** El avatar en la escena (FBO, sin espejo). Port de pintarAvatar/pintarSimple de app.js. */
+  private fun dibujarAvatar() {
+    val mal = pMalla ?: return
     GLES20.glUseProgram(mal.id)
     GLES20.glUniform2f(mal.res, lw.toFloat(), lh.toFloat())
-    GLES20.glUniform1f(mal.espejo, signo)
+    GLES20.glUniform1f(mal.espejo, 1f)
     GLES20.glUniform1i(mal.tex, 0)
     GLES20.glUniform2f(mal.texPx, texW.toFloat(), texH.toFloat())
     if (plan == PLAN_MALLA) {
@@ -887,6 +1048,206 @@ class MotorGL : MotorDeAvatar {
       if (planBoca) capa(texBoca, bQBoca, bQuadUv, bUnos, bQuadIdx, 6, 1f, false)
       capa(texAv, bQSup, bUvSup, bUnos, bQuadIdx, 6, 1f, planOvalo)
       capa(texAv, bQInf, bUvInf, bUnos, bQuadIdx, 6, 1f, planOvalo)
+    }
+  }
+
+  // ---------------------------------------------------------------- filtros gratis: FBO, máscara, LUT, piezas
+
+  /** FBO de la escena del tamaño lógico, con profundidad (giro pseudo-3D del avatar). Se rehace si cambia el tamaño. */
+  private fun asegurarFbo(w: Int, h: Int) {
+    if (fbo != 0 && w == fboAncho && h == fboAlto) return
+    borrarFbo()
+    val ids = IntArray(1)
+    GLES20.glGenTextures(1, ids, 0); texEscena = ids[0]
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texEscena)
+    parametrosDeTextura()
+    GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+    GLES20.glGenFramebuffers(1, ids, 0); fbo = ids[0]
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo)
+    GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, texEscena, 0)
+    GLES20.glGenRenderbuffers(1, ids, 0); rbProf = ids[0]
+    GLES20.glBindRenderbuffer(GLES20.GL_RENDERBUFFER, rbProf)
+    GLES20.glRenderbufferStorage(GLES20.GL_RENDERBUFFER, GLES20.GL_DEPTH_COMPONENT16, w, h)
+    GLES20.glFramebufferRenderbuffer(GLES20.GL_FRAMEBUFFER, GLES20.GL_DEPTH_ATTACHMENT, GLES20.GL_RENDERBUFFER, rbProf)
+    hayProfundidad = true
+    if (GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) != GLES20.GL_FRAMEBUFFER_COMPLETE) {
+      // Sin profundidad: el avatar se pinta sin test de profundidad (como con una config EGL sin profundidad).
+      GLES20.glFramebufferRenderbuffer(GLES20.GL_FRAMEBUFFER, GLES20.GL_DEPTH_ATTACHMENT, GLES20.GL_RENDERBUFFER, 0)
+      GLES20.glDeleteRenderbuffers(1, intArrayOf(rbProf), 0); rbProf = 0
+      hayProfundidad = false
+      Log.w(TAG, "scene fbo without depth")
+    }
+    val estadoFbo = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER)
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+    if (estadoFbo != GLES20.GL_FRAMEBUFFER_COMPLETE) {
+      borrarFbo()
+      throw ErrorAvatar(CodigoError.NO_SOPORTADO, "scene fbo incomplete: 0x${Integer.toHexString(estadoFbo)}")
+    }
+    fboAncho = w; fboAlto = h
+  }
+
+  private fun borrarFbo() {
+    if (fbo != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(fbo), 0)
+    if (rbProf != 0) GLES20.glDeleteRenderbuffers(1, intArrayOf(rbProf), 0)
+    borrarTextura(texEscena)
+    fbo = 0; rbProf = 0; texEscena = 0; fboAncho = 0; fboAlto = 0
+  }
+
+  private fun parametrosDeTextura() {
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+  }
+
+  /** Textura 1×1 de un color ARGB (para pintar la máscara con el programa de la malla). */
+  private fun texturaDeColor(argb: Int): Int {
+    val ids = IntArray(1)
+    GLES20.glGenTextures(1, ids, 0)
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0])
+    parametrosDeTextura()
+    val px = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+    px.put((argb shr 16 and 255).toByte()).put((argb shr 8 and 255).toByte()).put((argb and 255).toByte()).put((argb ushr 24).toByte())
+    px.position(0)
+    GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, 1, 1, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, px)
+    return ids[0]
+  }
+
+  /**
+   * Máscara de la cara para el retoque, a un cuarto de resolución (el filtrado lineal al leerla difumina el borde):
+   * óvalo en blanco y ojos, cejas y boca en negro. false si ahora no hay cara.
+   */
+  private fun pintarMascara(): Boolean {
+    val mal = pMalla ?: return false
+    val e = estado.get() ?: return false
+    val U = e.puntos ?: return false
+    if (e.sinCara > 8 || U.size < 2 * Geometria.N_CARA) return false
+    anchoCaraRetoque = hypot((U[2 * 454] - U[2 * 234]).toDouble(), (U[2 * 454 + 1] - U[2 * 234 + 1]).toDouble()).toFloat()
+    val mw = max(64, lw / 4); val mh = max(64, lh / 4)
+    if (fboMasc == 0 || mw != mascAncho || mh != mascAlto) {
+      if (fboMasc != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(fboMasc), 0)
+      borrarTextura(texMasc)
+      val ids = IntArray(1)
+      GLES20.glGenTextures(1, ids, 0); texMasc = ids[0]
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texMasc)
+      parametrosDeTextura()
+      GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, mw, mh, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+      GLES20.glGenFramebuffers(1, ids, 0); fboMasc = ids[0]
+      GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboMasc)
+      GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, texMasc, 0)
+      val ok = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) == GLES20.GL_FRAMEBUFFER_COMPLETE
+      GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+      if (!ok) {
+        GLES20.glDeleteFramebuffers(1, intArrayOf(fboMasc), 0); borrarTextura(texMasc)
+        fboMasc = 0; texMasc = 0
+        return false
+      }
+      mascAncho = mw; mascAlto = mh
+    }
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboMasc)
+    GLES20.glViewport(0, 0, mascAncho, mascAlto)
+    GLES20.glClearColor(0f, 0f, 0f, 1f)
+    GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+    GLES20.glDisable(GLES20.GL_BLEND)
+    GLES20.glUseProgram(mal.id)
+    GLES20.glUniform2f(mal.res, lw.toFloat(), lh.toFloat())
+    GLES20.glUniform1f(mal.espejo, 1f)
+    GLES20.glUniform1i(mal.tex, 0)
+    GLES20.glUniform1f(mal.alfa, 1f)
+    GLES20.glUniform1f(mal.ovalo, 0f)
+    for (c in mascBlanco) abanicoDeMascara(U, c, 1f, texBlanco)
+    for (i in mascNegro.indices) abanicoDeMascara(U, mascNegro[i], mascNegroEscala[i], texNegro)
+    GLES20.glEnable(GLES20.GL_BLEND)
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+    return true
+  }
+
+  /** Abanico desde el centro de un contorno, agrandado `escala` veces alrededor de ese centro. */
+  private fun abanicoDeMascara(U: FloatArray, contorno: IntArray, escala: Float, tex: Int) {
+    val n = contorno.size
+    var cx = 0f; var cy = 0f
+    for (k in contorno) { cx += U[2 * k]; cy += U[2 * k + 1] }
+    cx /= n; cy /= n
+    for (i in 0 until n) {
+      val k = contorno[i]
+      mascArr[2 * i] = cx + (U[2 * k] - cx) * escala
+      mascArr[2 * i + 1] = cy + (U[2 * k + 1] - cy) * escala
+    }
+    mascArr[2 * n] = cx; mascArr[2 * n + 1] = cy
+    bMasc.clear(); bMasc.put(mascArr, 0, 2 * (n + 1)); bMasc.position(0)
+    val idx = idxMasc.getOrPut(n) { bufS(3 * n).also { it.cargar(CapasSinIA.abanico(n)) } }
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex)
+    trazar(bMasc, bUvMasc, bAlfaMasc, idx, 3 * n)
+  }
+
+  /** En el hilo GL: el filtro elegido (la tabla ya horneada; null = sin tabla). */
+  private fun aplicarFiltro(a: AjusteDeColor, lut: ByteArray?) {
+    if (!glListo) return
+    asegurarContexto()
+    granoFiltro = a.grano
+    vinetaFiltro = a.vineta
+    if (lut == null) { lutActiva = false; return }
+    if (texLut == 0) {
+      val ids = IntArray(1)
+      GLES20.glGenTextures(1, ids, 0); texLut = ids[0]
+    }
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texLut)
+    parametrosDeTextura()
+    val n = FiltrosDeColor.N_LUT
+    val buf = ByteBuffer.allocateDirect(lut.size).order(ByteOrder.nativeOrder())
+    buf.put(lut).position(0)
+    GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, n * n, n, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buf)
+    lutActiva = true
+  }
+
+  /** En el hilo GL: cambia las piezas (borra las texturas viejas y sube las nuevas; los bitmaps se reciclan). */
+  private fun aplicarPiezas(nuevas: List<Pair<PiezaNativa, Bitmap>>) {
+    if (!glListo) { nuevas.forEach { it.second.recycle() }; return }
+    asegurarContexto()
+    piezasGl.forEach { borrarTextura(it.tex) }
+    piezasGl = nuevas.map { (p, bmp) ->
+      val aspecto = bmp.height.toFloat() / max(1, bmp.width)
+      PiezaGl(p, subirTextura(bmp), aspecto)
+    }
+  }
+
+  /** Efectos en la cara: en la escena (siguen a la cara y se espejan con ella). */
+  private fun dibujarPiezasDeCara() {
+    if (piezasGl.none { it.p.tipo == TipoDePieza.CARA }) return
+    val mal = pMalla ?: return
+    val e = estado.get() ?: return
+    val U = e.puntos ?: return
+    if (e.sinCara > 8) return
+    GLES20.glUseProgram(mal.id)
+    GLES20.glUniform2f(mal.res, lw.toFloat(), lh.toFloat())
+    GLES20.glUniform1f(mal.espejo, 1f)
+    GLES20.glUniform1i(mal.tex, 0)
+    GLES20.glUniform1f(mal.ovalo, 0f)
+    for (pg in piezasGl) {
+      if (pg.p.tipo != TipoDePieza.CARA) continue
+      if (!ColocacionDePiezas.cara(U, pg.p, pg.aspecto, e.guinada, qPieza)) continue
+      bPieza.cargar(qPieza)
+      capa(pg.tex, bPieza, bQuadUv, bUnos, bQuadIdx, 6, pg.p.opacidad, false)
+    }
+  }
+
+  /** Marco y stickers: encima del filtro, sin espejo, en el cuadro lógico (el recorte de cada superficie los ajusta). */
+  private fun dibujarPiezasDePantalla() {
+    if (piezasGl.none { it.p.tipo != TipoDePieza.CARA }) return
+    val mal = pMalla ?: return
+    GLES20.glUseProgram(mal.id)
+    GLES20.glUniform2f(mal.res, lw.toFloat(), lh.toFloat())
+    GLES20.glUniform1f(mal.espejo, 1f)
+    GLES20.glUniform1i(mal.tex, 0)
+    GLES20.glUniform1f(mal.ovalo, 0f)
+    // primero el marco, luego los stickers (que pueden ir encima del marco)
+    for (tipo in arrayOf(TipoDePieza.MARCO, TipoDePieza.STICKER)) for (pg in piezasGl) {
+      if (pg.p.tipo != tipo) continue
+      if (tipo == TipoDePieza.MARCO) ColocacionDePiezas.marco(lw, lh, qPieza)
+      else ColocacionDePiezas.sticker(pg.p, pg.aspecto, lw, lh, qPieza)
+      bPieza.cargar(qPieza)
+      capa(pg.tex, bPieza, bQuadUv, bUnos, bQuadIdx, 6, pg.p.opacidad, false)
     }
   }
 

@@ -33,6 +33,8 @@ enum class CodigoError(val js: String) {
   YA_GRABANDO("ya-grabando"),
   NO_GRABANDO("no-grabando"),
   NO_SOPORTADO("no-soportado"),
+  /** Una pieza (efecto, sticker, marco) no se pudo cargar. No para la cámara: las demás siguen. */
+  PIEZA_INVALIDA("pieza-invalida"),
 }
 
 class ErrorAvatar(val codigo: CodigoError, detalle: String? = null, causa: Throwable? = null) :
@@ -189,6 +191,17 @@ interface MotorDeAvatar : DestinoDeVistaPrevia {
   /** fps de pintado del último segundo. */
   val fps: Float
   fun liberar()
+
+  // ---- Filtros gratis del Weël (2026-12): todo en la GPU, en la vista previa y en el MP4 por igual.
+
+  /** Filtro de color por id de FiltrosDeColor.CATALOGO. null o desconocido = «original». */
+  fun fijarFiltro(id: String?)
+  /** Retoque de piel 0..1 (0 = apagado). Solo sobre la cara de la cámara (máscara de MediaPipe), nunca sobre el avatar. */
+  fun fijarRetoque(intensidad: Float)
+  /** Piezas (efectos en la cara, stickers, marco) con su imagen ya decodificada. Lista vacía = ninguna. */
+  fun cargarPiezas(piezas: List<Pair<PiezaNativa, Bitmap>>)
+  /** B-6: tope de fps y si hay calor (sin retoque). Lo decide PoliticaTermica. */
+  fun fijarPoliticaTermica(politica: PoliticaTermica.Politica)
 }
 
 /** Pieza 3. El formato «avatar preparado» leído del JSON (ver AvatarPreparado en TS). */
