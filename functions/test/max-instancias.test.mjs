@@ -37,7 +37,14 @@ const TECHO_GLOBAL = 20;
 /* barridoDeLiquidacion = 1 (H0 #18): una pasada a la vez; ver su comprobación abajo. */
 /* motoresDeContenido = 1: programada cada 30 min (titulares por país); dos pasadas a la vez duplicarían titulares. */
 /* agregarVistas = 1 (auditoría correctiva 2026-11-29, A2): suma los lotes de vistas y los borra; dos pasadas a la vez contarían dos veces. */
-const EXCEPCIONES = { publicPostPage: 10, barridoDeLiquidacion: 1, motoresDeContenido: 1, agregarVistas: 1 };
+/*
+ * Disparadores sociales (ronda 2 de la auditoría correctiva, B-2 y B-3; encargo del dueño de cerrar esos hallazgos): los
+ * contadores (votos, comentarios, reposts) tienen techo PROPIO de 50 con 40 eventos por instancia —son idempotentes por
+ * event.id y reintentan—, y la medición del Weël con FFmpeg el suyo, 10 de una en una: así una ráfaga de Weëls ya no compite
+ * con los comentarios ni los votos por el techo global de 20.
+ */
+const CONTADORES = { alEscribirVoto: 50, alCrearComentario: 50, alBorrarComentario: 50, alCrearPublicacion: 50, alBorrarPublicacion: 50, medirVideoPublicado: 10 };
+const EXCEPCIONES = { publicPostPage: 10, barridoDeLiquidacion: 1, motoresDeContenido: 1, agregarVistas: 1, ...CONTADORES };
 
 /* ── A. El orden importa ────────────────────────────────────────────────── */
 const indice = fs.readFileSync(path.join(LIB, 'index.js'), 'utf8');
@@ -71,6 +78,12 @@ check('5b) el barrido, una pasada a la vez (H0 #18): una instancia y una petici�
 const SEIS = ['burnViewOnce', 'deleteAsset', 'moderationAdmin', 'reportContent'];
 check('6) las que en producción no tenían techo lo tendrán en su próximo despliegue',
   SEIS.every((k) => exportado[k] && exportado[k].__endpoint.maxInstances === TECHO_GLOBAL), SEIS.join(', '));
+
+const conc = (k) => exportado[k]?.__endpoint;
+check('7) los contadores atienden 40 eventos por instancia (1 vCPU) y la medición de FFmpeg uno (512 MiB)',
+  ['alEscribirVoto', 'alCrearComentario', 'alBorrarComentario', 'alCrearPublicacion', 'alBorrarPublicacion'].every((k) => conc(k)?.concurrency === 40)
+  && conc('medirVideoPublicado')?.concurrency === 1 && conc('medirVideoPublicado')?.availableMemoryMb === 512,
+  ['alEscribirVoto', 'medirVideoPublicado'].map((k) => `${k}=${conc(k)?.concurrency}/${conc(k)?.availableMemoryMb}`).join(', '));
 
 console.log(failures ? `\n✘ ${failures} fallo(s)` : '\n✔ todo bien');
 process.exit(failures ? 1 : 0);

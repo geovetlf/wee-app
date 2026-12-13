@@ -366,6 +366,8 @@ console.log('\n── F · Limpieza: nada programado borra activos ──');
    *   · personajes/ciclo.ts — `cicloDeAutonomia` (docs/AUTONOMIA.md): el pase del Perfil Weë; puerta cerrada.
    *   · social/contadores.ts — `agregarVistas` (auditoría correctiva 2026-11-29, A2): suma a `posts.views` los lotes de
    *     `postViewBatches` y borra esos lotes; no lee ni escribe `assets` ni `ai-generations`.
+   *     Ronda 2 (A-5, M-5): el mismo archivo tiene los disparadores de contadores; borran fragmentos de una publicación
+   *     borrada y un repost duplicado (por lote, nunca `assets` ni `ai-generations`).
    */
   const indiceDeFunctions = sinComentarios(fs.readFileSync(path.join(SRC, 'index.ts'), 'utf8'));
   check('F1) las únicas Functions programadas son la liquidación, Boost y las cinco revisadas (render archivado, cuentas vencidas, motores, autonomía, vistas) — si aparece otra, hay que revisar si toca activos',
