@@ -39,12 +39,13 @@ const publicadasHoy = async (ahora: number): Promise<Map<string, number>> => {
 };
 
 /** La página de una noticia, solo para leer su imagen de vista previa: corta y con plazo breve. */
-const descargarPagina = (url: string): Promise<string> => fetchText(url, { provider: 'motores', timeoutMs: 8_000 });
+const descargarPagina = (url: string, hosts?: readonly string[]): Promise<string> => fetchText(url, { provider: 'motores', timeoutMs: 8_000, hostsPermitidos: hosts });
 
 export const correrMotores = async (
   ahora: number = Date.now(),
-  descargar: (url: string) => Promise<string> = (url) => fetchText(url, { provider: 'motores' }),
-  pagina: (url: string) => Promise<string> = descargarPagina,
+  /* L2: el feed solo sigue redirecciones a su propio host o a los dominios del medio; la página, a los dominios del medio. */
+  descargar: (url: string, hosts?: readonly string[]) => Promise<string> = (url, hosts) => fetchText(url, { provider: 'motores', hostsPermitidos: hosts }),
+  pagina: (url: string, hosts?: readonly string[]) => Promise<string> = descargarPagina,
 ): Promise<ResumenDeCorrida> => {
   const db = getFirestore();
   const cfg: ConfigDeMotores = leerConfig((await db.doc(DOC_GLOBAL).get()).data());
@@ -60,7 +61,7 @@ export const correrMotores = async (
   for (const fuente of fuentes) {
     let xml: string;
     try {
-      xml = await descargar(fuente.rss);
+      xml = await descargar(fuente.rss, [new URL(fuente.rss).hostname.toLowerCase(), ...fuente.dominios]);
     } catch (e) {
       resumen.fallidas++;
       console.warn('Motores: la fuente no respondió', fuente.id, sanitizeForLog(e, 200));
@@ -85,7 +86,7 @@ export const correrMotores = async (
       if ((await ref.get()).exists) { resumen.repetidas++; continue; }
       /* Sin imagen en el feed: la de la vista previa de la noticia (og:image). Si falla, se publica sin imagen. */
       if (!entrada.imagen) {
-        try { entrada.imagen = imagenDeLaPagina(await pagina(entrada.url)); } catch { entrada.imagen = null; }
+        try { entrada.imagen = imagenDeLaPagina(await pagina(entrada.url, fuente.dominios)); } catch { entrada.imagen = null; }
       }
       const { creadoEn, ...datos } = publicacionDeEntrada(entrada, fuente, ahora);
       try {
