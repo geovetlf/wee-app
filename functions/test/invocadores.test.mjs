@@ -115,6 +115,15 @@ check('20) el permiso viene del rol propio (solo get/setIamPolicy de Cloud Run),
   && !wif.ROLES.some(([r]) => /run\.admin|cloudfunctions\.admin|securityAdmin|projectIamAdmin/.test(r))
   && JSON.stringify(wif.ROL_PROPIO.permisos) === JSON.stringify(['run.services.getIamPolicy', 'run.services.setIamPolicy']));
 
+/* ── 7. Las públicas lo dicen en el código ───────────────────────────────── */
+check('22) crearAlterEgo y las callables de comunidades declaran invoker: \'public\' (firebase-tools no lo pone al ACTUALIZAR)',
+  /const OPTS = \{[^}]*invoker: 'public'/.test(leer('functions/src/identity/alterEgos.ts'))
+  && /const OPTS = \{[^}]*invoker: 'public'/.test(leer('functions/src/social/comunidades.ts')));
+const conInvokerPublico = ['functions/src/identity/alterEgos.ts', 'functions/src/social/comunidades.ts', 'functions/src/credits/index.ts']
+  .filter((f) => /invoker: 'public'/.test(leer(f)));
+check('23) y ninguna privada lo declara: el archivo de Credits no lleva invoker público',
+  !conInvokerPublico.includes('functions/src/credits/index.ts'));
+
 const pkg = JSON.parse(leer('functions/package.json'));
 check('21) esta suite está en la cadena de `npm test`', /invocadores\.test\.mjs/.test(pkg.scripts.test));
 
