@@ -1,7 +1,6 @@
 import { onObjectDeleted, onObjectFinalized } from 'firebase-functions/v2/storage';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { storageBucket } from '../engine/http';
-import { cuentaDeIdentidadLeida } from '../identity/compatibilidad';
 import { COLECCION_DE_USO, RutaConCupo, cabeEnElCupo, cupoDeStorage, idDelApunte, rutaConCupo } from './cupoModelo';
 
 /*
@@ -13,8 +12,9 @@ import { COLECCION_DE_USO, RutaConCupo, cabeEnElCupo, cupoDeStorage, idDelApunte
  *   · Si no cabe, NO se apunta y el archivo se BORRA: el cupo no se puede rebasar subiendo más rápido, porque la
  *     comprobación y la suma van en la misma transacción.
  *   · Al borrarse un archivo apuntado (lo borra el servidor al borrar la publicación o el material), se resta.
- *   · La cuenta: `users/{uid}/…` ya es la cuenta (la regla exige uid == sesión); una cara de publicaciones se LEE
- *     con `cuentaDeIdentidadLeida` (nunca del prefijo). Si no se puede resolver, el cupo se lleva por la cara.
+ *   · De quién: `users/{uid}/…` es la cuenta (la regla exige uid == sesión); en las carpetas de publicaciones, la CARA
+ *     que publica (la regla exige que sea de la sesión). Cada cara tiene su cupo: no se deduce la cuenta del prefijo ni
+ *     se añade otra lectura del vínculo entre caras (eso solo lo hacen el Core y los sitios nombrados en F4).
  *   · Solo lo usa el servidor: `storageUsage` está cerrada a los clientes en firestore.rules.
  *   · Sin IA ni Credits.
  */
@@ -23,10 +23,10 @@ const db = () => getFirestore();
 /** El mismo truco que personajes/materialServidor.ts: fuera de Firebase el disparador necesita un bucket con nombre. */
 const BUCKET_FUERA_DE_FIREBASE = 'wee-sin-firebase-config.invalid';
 const bucketFueraDeFirebase = process.env.FIREBASE_CONFIG ? undefined : (process.env.STORAGE_BUCKET || '').trim() || BUCKET_FUERA_DE_FIREBASE;
-const OPCIONES = { region: 'us-central1', memory: '256MiB' as const, timeoutSeconds: 60, maxInstances: 10, ...(bucketFueraDeFirebase ? { bucket: bucketFueraDeFirebase } : {}) };
+const OPCIONES = { region: 'us-central1', memory: '256MiB' as const, timeoutSeconds: 60, ...(bucketFueraDeFirebase ? { bucket: bucketFueraDeFirebase } : {}) };
 
-const cuentaDeLaRuta = async (r: RutaConCupo): Promise<string> =>
-  r.esLaCuenta ? r.propietario : ((await cuentaDeIdentidadLeida(db(), r.propietario).catch(() => null)) ?? r.propietario);
+/** El dueño del cupo: la cuenta (users/{uid}/…) o la cara que publica (videos|images/posts/{cara}/…). */
+const cuentaDeLaRuta = async (r: RutaConCupo): Promise<string> => r.propietario;
 
 export const apuntarEnElCupo = onObjectFinalized(OPCIONES, async (event) => {
   const ruta = event.data.name || '';
