@@ -63,7 +63,7 @@ console.log('\n── F2 · setSettings no acepta valores que romperían el suel
   acepta('y un patch vacío también', () => validateSettings({}));
 
   // Se rechaza ANTES de escribir: la función no devuelve nada corregido.
-  check('no hay corrección silenciosa: validar no devuelve valores', validateSettings({ margin: 0.3 }) === undefined);
+  check('no hay corrección silenciosa: validar no devuelve valores', validateSettings({ margin: 1.5 }) === undefined);
 }
 
 // ─── El suelo aguanta con cualquier margin admitido ────────────────────────────

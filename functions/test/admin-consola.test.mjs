@@ -147,7 +147,11 @@ const CAT = lib('admin/consola/catalogoDeModeracion.js');
 const P = lib('admin/permisos.js');
 const { exigirAccionSensible, accesoDeConsola, crearRegistroDeAccesos } = lib('admin/autorizacion.js');
 const { avisosDeAcceso } = await import(new URL('../../ops/admin/asignar-owner.mjs', import.meta.url));
-const { crearLimiteDeRevelaciones, topeDeRevelaciones } = lib('admin/consola/limites.js');
+const { crearLimiteDeRevelaciones, topeDeRevelaciones, crearLimiteDeRecalculo, topesDeRecalculo } = lib('admin/consola/limites.js');
+const { calcularDia, calcularTotales, horasEntreTotalesCompletos } = lib('admin/consola/estadisticas.js');
+const { techosDeDinero } = lib('admin/consola/dinero.js');
+const { leerConsultaDeAuditoria } = lib('admin/index.js');
+const suma = (m) => Object.values(m).reduce((a, n) => a + n, 0);
 /* Las pruebas corren «en el emulador de un proyecto demo»: el segundo factor no se exige (se prueba aparte, en R). */
 process.env.GCLOUD_PROJECT = 'demo-prueba';
 process.env.FUNCTIONS_EMULATOR = 'true';
@@ -747,6 +751,91 @@ await silenciar(async () => {
     const hidi = await m4.cuentas(OWNER, { action: 'buscar', uid: 'hidi_cuentaA' });
     /* Un uid con _ o - ya no se convierte en «no encontrada» de antemano: pasa a la validación normal de identificadores de cuenta. */
     check('T4) B-4: «hidi_…» responde «no encontrada»; un uid con _ o - va a la validación normal (no al atajo de A4)', hidi.encontrada === false && (conGuion.ok || conGuion.code === 'invalid-argument'));
+  }
+
+  /* ── U · ronda 2: estadísticas sin techo, tope de recalcular, auditoría con cursor, techos de dinero ── */
+  console.log('\n── U · Ronda 2 (M-9, B-5, L9, L10) ──');
+  {
+    /* M-9: 21 000 caras reales en UN día (por encima del antiguo techo de 20 000): cifras exactas, sin «parcial». */
+    const m = montar();
+    const usuarios = m.db.col('users');
+    for (let i = 0; i < 21_000; i++) usuarios.set(`masa${i}`, { uid: `masa${i}`, profileType: 'real', country: i % 3 === 0 ? 'PE' : i % 3 === 1 ? 'MX' : 'XX', language: i % 2 ? 'es-PE' : 'en-US', createdAt: ts(T0 - 2 * H - (i % 1000)) });
+    const dia = await calcularDia(m.db, '2027-01-15', T0);
+    check('U1) M-9: un día con 21 000 caras reales sale entero (count(), sin techo) y no «parcial»', dia.perfilesReales === 21_004 && dia.parcial === false && dia.metodo === 'count', `${dia.perfilesReales} ${dia.parcial}`);
+    check('U2) M-9: país por agregados del catálogo; lo que no es del catálogo cuenta como «sin país», sin perder a nadie', dia.paises.PE === 7000 + 2 && dia.paises.MX === 7000 + 1 && !('XX' in dia.paises) && dia.sinPais === 21_004 - suma(dia.paises), JSON.stringify(dia.paises));
+    check('U3) M-9: idioma y país×idioma por agregados', dia.idiomas['es-PE'] === 10_500 + 1 && dia.idiomas['en-US'] === 10_500 + 1 && dia.paisIdioma.PE['en-US'] >= 1, JSON.stringify(dia.idiomas));
+    const conteosAntes = m.db.conteos;
+    const t1 = await calcularTotales(m.db, T0);
+    const t2 = await calcularTotales(m.db, T0 + H);
+    check('U4) totales: el primer recuento es completo y guarda su base', t1.recuento === 'completo' && t1.baseEn === T0 && t1.perfilesReales === 21_004);
+    m.db.col('users').set('nuevaHora', { uid: 'nuevaHora', profileType: 'real', createdAt: ts(T0 + 30 * 60_000) });
+    const t3 = await calcularTotales(m.db, T0 + 2 * H);
+    check('U5) totales: entre recuentos completos, base + lo creado desde la base (no la colección entera)', t2.recuento === 'base+nuevos' && t3.recuento === 'base+nuevos' && t3.perfilesReales === 21_005 && t3.baseEn === T0 && m.db.conteos > conteosAntes, JSON.stringify([t2.recuento, t3.recuento, t3.perfilesReales, t3.baseEn]));
+    const t4 = await calcularTotales(m.db, T0 + 25 * H);
+    check('U6) totales: pasadas 24 h, recuento completo otra vez', t4.recuento === 'completo' && t4.baseEn === T0 + 25 * H);
+    check('U7) M-9: índices de los agregados declarados', ['profileType,country,createdAt', 'profileType,language,createdAt', 'profileType,country,language,createdAt'].every((f) => JSON.parse(leer('firestore.indexes.json')).indexes.some((i) => i.collectionGroup === 'users' && i.fields.map((x) => x.fieldPath).join() === f)) && JSON.parse(leer('firestore.indexes.json')).indexes.some((i) => i.collectionGroup === 'posts' && i.fields.map((x) => x.fieldPath).join() === 'isWeel,createdAt'));
+    check('U8) M-9: horas entre recuentos completos, acotadas', horasEntreTotalesCompletos({}) === 24 && horasEntreTotalesCompletos({ WEE_CONSOLA_TOTALES_CADA_H: '6' }) === 6 && horasEntreTotalesCompletos({ WEE_CONSOLA_TOTALES_CADA_H: '0' }) === 24 && horasEntreTotalesCompletos({ WEE_CONSOLA_TOTALES_CADA_H: '9999' }) === 24);
+  }
+  {
+    /* B-5: frecuencia y coste de recalcular. */
+    const m = montar();
+    const primero = await m.c(OWNER, { action: 'comunidad.recalcular', dias: 5 });
+    const segundo = await intentar(() => m.c(OWNER, { action: 'comunidad.recalcular', dias: 5 }));
+    check('U9) B-5: un segundo recálculo antes de 15 min se rechaza (resource-exhausted, recalculo-reciente) y consta como denegado', primero.dias === 5 && segundo.code === 'resource-exhausted' && segundo.details?.motivo === 'recalculo-reciente' && auditoriaDe(m.db).some((a) => a.accion === 'consolaAdmin.comunidad.recalcular' && (a.resultado === 'error' || a.resultado === 'denegado')));
+    const limite = crearLimiteDeRecalculo({ db: m.db, env: {} });
+    const db2 = crearDb({});
+    const lim2 = crearLimiteDeRecalculo({ db: db2, env: { WEE_CONSOLA_RECALCULO_DIAS_DIA: '100', WEE_CONSOLA_RECALCULO_INTERVALO_MIN: '1' } });
+    const a = await lim2(60, T0);
+    const b = await intentar(() => lim2(60, T0 + 2 * 60_000));
+    const c = await lim2(40, T0 + 4 * 60_000);
+    const e = await intentar(() => lim2(1, T0 + 6 * 60_000));
+    const otroDia = await lim2(60, T0 + D);
+    check('U10) B-5: cupo de días recalculados por día (coste), por día UTC', a.diasUsados === 60 && b.code === 'resource-exhausted' && b.details?.motivo === 'recalculo-sin-cupo' && c.diasUsados === 100 && e.code === 'resource-exhausted' && otroDia.diasUsados === 60);
+    check('U11) B-5: topes con valores por defecto y máximos duros', JSON.stringify(topesDeRecalculo({})) === JSON.stringify({ intervaloMin: 15, diasPorDia: 120 }) && topesDeRecalculo({ WEE_CONSOLA_RECALCULO_DIAS_DIA: '100000' }).diasPorDia === 120 && typeof limite === 'function');
+    check('U12) B-5: recalcular sigue pidiendo autenticación reciente', /comunidad\.recalcular[\s\S]{0,400}sensible: true/.test(leer('functions/src/admin/consola/index.ts')));
+  }
+  {
+    /* L9: auditoría con filtros en el servidor y cursor. */
+    const db = crearDb({});
+    let reloj = T0;
+    const aud = crearAuditoria({ db, ahora: () => ++reloj, entorno: 'demo-prueba' });
+    for (let i = 0; i < 30; i++) await aud.registrar({ actorUid: i % 2 ? 'duena' : 'moder1', actorRol: i % 2 ? 'owner' : 'moderation', accion: i % 3 ? 'opsAdmin.trabajos' : 'consolaAdmin.moderacion.decidir', recurso: { tipo: 'x' }, resultado: i % 5 === 0 ? 'denegado' : 'ok', correlationId: `adm_${i}` });
+    const p1 = await aud.leer({ limit: 4, filtros: { resultado: 'denegado' } });
+    const p2 = await aud.leer({ limit: 4, filtros: { resultado: 'denegado' }, cursor: p1.cursor });
+    const vistos = [...p1.items, ...p2.items].map((x) => x.correlationId);
+    check('U13) L9: filtro por resultado en el servidor y cursor sin repetir ni saltar', p1.items.length === 4 && p1.items.every((x) => x.resultado === 'denegado') && p1.cursor && p2.items.length === 2 && !p2.cursor && new Set(vistos).size === 6 && p1.items[0].en > p1.items[3].en, JSON.stringify(vistos));
+    const combinado = await aud.leer({ limit: 50, filtros: { actorUid: 'duena', accion: 'opsAdmin.trabajos' } });
+    check('U14) L9: filtros combinables (quién + acción)', combinado.items.length > 0 && combinado.items.every((x) => x.actorUid === 'duena' && x.accion === 'opsAdmin.trabajos'));
+    const perdido = await intentar(() => aud.leer({ limit: 5, cursor: 'noExiste' }));
+    check('U15) L9: un cursor que ya no existe se dice (no se vuelve a empezar en silencio)', perdido.code === 'failed-precondition');
+    const malos = [{ resultado: 'borrado' }, { accion: 'x; drop' }, { actorUid: '../x' }, { cursor: 'a/b' }].map((d) => { try { leerConsultaDeAuditoria(d); return 'ok'; } catch (e) { return e.code; } });
+    const bueno = leerConsultaDeAuditoria({ resultado: 'ok', accion: 'consolaAdmin.dinero.resumen', actorUid: 'duena', cursor: 'abc123' });
+    check('U16) L9: la consulta se valida antes de leer', malos.every((c) => c === 'invalid-argument') && bueno.filtros.resultado === 'ok' && bueno.cursor === 'abc123', JSON.stringify(malos));
+    check('U17) L9: índices (campo, en DESC) del registro', ['resultado', 'accion', 'actorUid'].every((f) => JSON.parse(leer('firestore.indexes.json')).indexes.some((i) => i.collectionGroup === 'adminAudit' && i.fields.map((x) => `${x.fieldPath}:${x.order}`).join() === `${f}:ASCENDING,en:DESCENDING`)));
+  }
+  {
+    /* L10: los techos de Dinero, configurables y con máximo duro. */
+    check('U18) L10: techos por defecto', JSON.stringify(techosDeDinero({})) === JSON.stringify({ compras: 2000, reservas: 1000, colgadaH: 2 }));
+    check('U19) L10: se suben por variable, nunca por encima del máximo', techosDeDinero({ WEE_CONSOLA_TECHO_COMPRAS: '5000', WEE_CONSOLA_TECHO_RESERVAS: '3000', WEE_CONSOLA_RESERVA_COLGADA_H: '6' }).compras === 5000 && techosDeDinero({ WEE_CONSOLA_TECHO_COMPRAS: '999999' }).compras === 2000 && techosDeDinero({ WEE_CONSOLA_TECHO_RESERVAS: 'x' }).reservas === 1000);
+    const db = crearDb(SEMILLA());
+    const r = await crearDinero({ db, ahora: () => T0, env: { WEE_CONSOLA_TECHO_RESERVAS: '100', WEE_CONSOLA_RESERVA_COLGADA_H: '1' } }).resumen();
+    check('U20) L10: la respuesta dice el techo aplicado y usa el umbral de «colgada» configurado', r.reservadas.techo === 100 && r.compras.techo === 2000 && r.reservadas.colgadaH === 1 && r.reservadas.colgadas === 1);
+  }
+
+  {
+    /* L8: seudónimo HMAC con la sal de Secret Manager, por nombre. */
+    const { seudonimo, salDeSeudonimo } = lib('admin/consola/comun.js');
+    const { createHash, createHmac } = await import('node:crypto');
+    const SAL = 'una-sal-larga-de-prueba-0123';
+    const antiguo = `per_${createHash('sha256').update('wee-consola|cuentaB', 'utf8').digest('hex').slice(0, 10)}`;
+    const conSal = seudonimo('cuentaB', SAL);
+    const esperado = `per_${createHmac('sha256', SAL).update('wee-consola|cuentaB', 'utf8').digest('hex').slice(0, 10)}`;
+    check('U21) L8: con sal, HMAC estable y distinto del antiguo sha256 recalculable', conSal === esperado && conSal !== antiguo && conSal !== seudonimo('cuentaB', 'otra-sal-larga-de-prueba-999'));
+    check('U22) L8: sin sal en un proyecto real no hay seudónimo; solo el emulador de un demo-* tiene sal de demostración', salDeSeudonimo({ GCLOUD_PROJECT: 'get-wee' }) === null && seudonimo('cuentaB', null) === null && typeof salDeSeudonimo({ GCLOUD_PROJECT: 'demo-x', FUNCTIONS_EMULATOR: 'true' }) === 'string');
+    const sec = leer('functions/src/secrets.ts');
+    const idx = leer('functions/src/admin/index.ts');
+    const comun = leer('functions/src/admin/consola/comun.ts');
+    check('U23) L8: la sal se declara por nombre y solo la monta consolaAdmin; el seudónimo ya no es sha256', sec.includes("CONSOLA_SECRET_NAMES = ['WEE_CONSOLA_SAL_SEUDONIMO']") && idx.includes('consolaAdmin = onCall({ ...OPTS, secrets: CONSOLA_SECRETS }') && !comun.includes("createHash('sha256')") && comun.includes("createHmac('sha256', sal)"));
   }
 
   /* ── L · el código ─────────────────────────────────────────────────────── */

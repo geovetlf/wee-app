@@ -106,7 +106,9 @@ console.log('\n── B · Ni el motor ni la consola exponen paquetes ──');
   const uno = await intentar(() => credits.getCreditCost.run({ auth: { uid: 'u1' }, data: { service: 'ai_image' } }));
   check('B1) el coste de un servicio no cambia de forma', uno.ok && uno.v.service === 'ai_image' && typeof uno.v.credits === 'number');
   const administracion = administracionDePrueba(lib);
-  const admin = await intentar(() => credits.creditsAdmin.run({ auth: { uid: 'a1', token: { admin: true } }, data: { action: 'costs' } }));
+  /* Re-anclado (auditoría correctiva ronda 2, 2026-12-13): desde 92892185 el legado sin rol está CERRADO (WEE_ADMIN_SIN_ROL) y las escrituras de administración exigen reautenticación reciente (auth_time ≤ 10 min, M-11): la administración de la prueba es ahora un owner con sesión recién abierta. */
+  administracion.claims = { admin: true, weeRole: 'owner' };
+  const admin = await intentar(() => credits.creditsAdmin.run({ auth: { uid: 'a1', token: { admin: true, weeRole: 'owner', auth_time: Math.floor(Date.now() / 1000) } }, data: { action: 'costs' } }));
   administracion.restaurar();
   check('B2) creditsAdmin.costs tampoco', admin.ok && Object.keys(admin.v).join() === 'costs', admin.ok ? Object.keys(admin.v).join() : admin.code);
   const noAdmin = await intentar(() => credits.creditsAdmin.run({ auth: { uid: 'u1', token: {} }, data: { action: 'costs' } }));

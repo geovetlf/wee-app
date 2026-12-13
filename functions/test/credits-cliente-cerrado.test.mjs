@@ -101,12 +101,19 @@ try {
   const normal = await intento({ uid: UID, token: {} });
   check('6) con sesión normal (un cliente cualquiera): permission-denied', normal === 'permission-denied', normal);
   check('7) y el Credit Engine no llega a reservar nada', reservas === 0, `reservas=${reservas}`);
-  const admin = await intento({ uid: UID, token: { admin: true } });
+  /* Re-anclado (auditoría correctiva ronda 2, 2026-12-13): desde 92892185 el legado sin rol está CERRADO (WEE_ADMIN_SIN_ROL) y las escrituras de administración exigen reautenticación reciente (auth_time ≤ 10 min, M-11): la administración de la prueba es ahora un owner con sesión recién abierta. */
+  const reciente = Math.floor(Date.now() / 1000);
+  administracion.claims = { admin: true, weeRole: 'owner' };
+  const admin = await intento({ uid: UID, token: { admin: true, weeRole: 'owner', auth_time: reciente } });
   check('8) administración sigue pudiendo usarlo (no se rompe la ruta interna)', admin === 'ok' && reservas === 1, `${admin}, reservas=${reservas}`);
+  /* El uid de WEE_ADMIN_UIDS sin rol es legado: solo vale con el puente abierto a propósito (WEE_ADMIN_SIN_ROL=abierto). */
   process.env.WEE_ADMIN_UIDS = UID;
+  const puenteAntes = process.env.WEE_ADMIN_SIN_ROL;
+  process.env.WEE_ADMIN_SIN_ROL = 'abierto';
   administracion.claims = {};
-  const porLista = await intento({ uid: UID, token: {} });
-  check('9) un uid de WEE_ADMIN_UIDS también cuenta como administración', porLista === 'ok' && reservas === 2, `${porLista}, reservas=${reservas}`);
+  const porLista = await intento({ uid: UID, token: { auth_time: reciente } });
+  if (puenteAntes === undefined) delete process.env.WEE_ADMIN_SIN_ROL; else process.env.WEE_ADMIN_SIN_ROL = puenteAntes;
+  check('9) un uid de WEE_ADMIN_UIDS también cuenta como administración (con el puente del legado abierto)', porLista === 'ok' && reservas === 2, `${porLista}, reservas=${reservas}`);
 } finally {
   motorMod.creditEngine.spendCredits = original.spend;
   motorMod.creditEngine.ensureAccount = original.ensure;

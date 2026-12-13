@@ -214,7 +214,9 @@ console.log('\n── D · Mirar un saldo no escribe ──');
   motorReal.getBalance = async (u) => { llamadas.push('getBalance:' + u); return { userId: u, balance: 240, lifetimeEarned: 240, lifetimeSpent: 0 }; };
   motorReal.ensureAccount = async (u) => { llamadas.push('ensureAccount:' + u); return {}; };
   const administracion = administracionDePrueba(lib);
-  const r = await credits.creditsAdmin.run({ auth: { uid: 'jefa', token: { admin: true } }, data: { action: 'balance', userId: 'bea' } }).then((v) => v, (e) => e);
+  /* Re-anclado (auditoría correctiva ronda 2, 2026-12-13): desde 92892185 el legado sin rol está CERRADO (WEE_ADMIN_SIN_ROL) y las escrituras de administración exigen reautenticación reciente (auth_time ≤ 10 min, M-11): la administración de la prueba es ahora un owner con sesión recién abierta. */
+  administracion.claims = { admin: true, weeRole: 'owner' };
+  const r = await credits.creditsAdmin.run({ auth: { uid: 'jefa', token: { admin: true, weeRole: 'owner', auth_time: Math.floor(Date.now() / 1000) } }, data: { action: 'balance', userId: 'bea' } }).then((v) => v, (e) => e);
   administracion.restaurar();
   Object.assign(motorReal, originales);
   check('25) `creditsAdmin` → `balance` usa la lectura sin efectos, nunca la que inicializa', llamadas.join(',') === 'readBalance:bea' && r?.initialized === false, llamadas.join(','));
