@@ -71,6 +71,16 @@ a poner el invocador público en cada callable que despliega. La cerradura que
 dura es la del código (`assertAdmin`); el IAM es una capa extra que el próximo
 despliegue deshace.
 
+**La cerca del invocador (2026-12-13).** Para poner ese invocador a una callable
+NUEVA, la cuenta de despliegue tiene un rol propio, `weeDespliegueInvocador`, con
+solo `run.services.getIamPolicy` y `run.services.setIamPolicy` (`ops/iam/wif.mjs`;
+nunca `run.admin` ni `cloudfunctions.admin`). Como ese mismo permiso deja que un
+despliegue abra una privada, el humo del workflow lee la política IAM de cada
+función desplegada: si una de `ops/despliegue/invocadores.json` (spendCredits y
+las demás de Credits solo de administración), o una programada o de eventos,
+queda con `allUsers`/`allAuthenticatedUsers`, se lo QUITA en el acto y el
+despliegue falla. Lo prueba `functions/test/invocadores.test.mjs`.
+
 ## 4. Rotar una clave de proveedor de IA (ARK, GEMINI, BFL, DEEPSEEK)
 
 **Lo hace el dueño**, desde su terminal y sus consolas. Claude no puede: la

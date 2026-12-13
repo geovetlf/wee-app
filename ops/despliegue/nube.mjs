@@ -4,7 +4,8 @@
  * Con el token de acceso que deja `google-github-actions/auth` (identidad de
  * despliegue sin claves, por Workload Identity Federation): no hace falta gcloud
  * en el runner. Cada función gen2 es un servicio de Cloud Run con su nombre en
- * minúsculas. Solo LEE, salvo `traficoA` (la marcha atrás). Los errores nunca
+ * minúsculas. Solo LEE, salvo `traficoA` (la marcha atrás) y `ponerPolitica`
+ * (la cerca del invocador: solo para QUITAR el público a una función privada). Los errores nunca
  * llevan el token: va en una cabecera y el mensaje solo nombra el servicio.
  */
 import { consultaDe5xx, revisionQueSirve, servicioConTrafico, sumarSeries } from './plan.mjs';
@@ -62,6 +63,14 @@ export const crearNube = ({ proyecto, region, token, fetch: pedirHttp = globalTh
     async traficoA(servicio, revision) {
       const actual = await pedir(urlV1(servicio));
       await pedir(urlV1(servicio), { method: 'PUT', body: JSON.stringify(servicioConTrafico(actual, revision)) });
+    },
+    /** La política IAM del servicio (quién puede invocarlo). Pide run.services.getIamPolicy (rol weeDespliegueInvocador). */
+    async politica(servicio) {
+      return pedir(`${url(servicio)}:getIamPolicy`);
+    },
+    /** La cerca del invocador: escribe la política (con su etag) SOLO para quitar el público a una privada. */
+    async ponerPolitica(servicio, politica) {
+      return pedir(`${url(servicio)}:setIamPolicy`, { method: 'POST', body: JSON.stringify({ policy: politica }) });
     },
     /** El digest exacto de la imagen de una revisión: `status.imageDigest` de la API v1 (la v2 no lo da). */
     async digestDe(revision) {

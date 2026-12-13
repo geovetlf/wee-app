@@ -18,12 +18,14 @@
  *  · puede «actuar como» la cuenta de ejecución (para desplegar), y nada más;
  *  · y la de App Engine, que firebase-tools comprueba antes de desplegar: solo
  *    «actuar como», y esa cuenta sin roles en el proyecto;
- *  · no tiene ninguna clave descargable.
+ *  · no tiene ninguna clave descargable;
+ *  · y el rol propio del invocador (weeDespliegueInvocador) existe, está activo y
+ *    tiene EXACTAMENTE run.services.getIamPolicy y run.services.setIamPolicy.
  */
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CONDICION, CUENTA, CUENTA_DE_APP_ENGINE, CUENTA_DE_EJECUCION, MAPEO, NUMERO, NUNCA, PROYECTO, REPOSITORIO_ID, ROLES } from './wif.mjs';
+import { CONDICION, CUENTA, CUENTA_DE_APP_ENGINE, CUENTA_DE_EJECUCION, MAPEO, NUMERO, NUNCA, PROYECTO, REPOSITORIO_ID, ROLES, ROL_PROPIO } from './wif.mjs';
 
 export const EMISOR = 'https://token.actions.githubusercontent.com';
 export const MIEMBRO_DEL_REPOSITORIO = `principalSet://iam.googleapis.com/projects/${NUMERO}/locations/global/workloadIdentityPools/github/attribute.repository_id/${REPOSITORIO_ID}`;
@@ -36,6 +38,7 @@ export const LECTURAS = Object.freeze({
   ejecucion: ['iam', 'service-accounts', 'get-iam-policy', CUENTA_DE_EJECUCION, `--project=${PROYECTO}`, '--format=json'],
   appEngine: ['iam', 'service-accounts', 'get-iam-policy', CUENTA_DE_APP_ENGINE, `--project=${PROYECTO}`, '--format=json'],
   claves: ['iam', 'service-accounts', 'keys', 'list', `--iam-account=${CUENTA}`, '--managed-by=user', `--project=${PROYECTO}`, '--format=json'],
+  rolPropio: ['iam', 'roles', 'describe', ROL_PROPIO.id, `--project=${PROYECTO}`, '--format=json'],
 });
 export const VERBOS_DE_LECTURA = Object.freeze(['describe', 'get-iam-policy', 'list']);
 
@@ -50,7 +53,7 @@ const rolesDe = (politica, miembro) => (politica?.bindings || []).filter((b) => 
  * Pura: las diferencias entre lo que hay y lo que dice wif.mjs (vacía = conforme).
  * `null` en una lectura = no existe (o no se pudo leer).
  */
-export const comparar = ({ proveedor, proyecto, cuenta, ejecucion, appEngine, claves }) => {
+export const comparar = ({ proveedor, proyecto, cuenta, ejecucion, appEngine, claves, rolPropio }) => {
   const d = [];
   const sa = `serviceAccount:${CUENTA}`;
 
@@ -114,6 +117,14 @@ export const comparar = ({ proveedor, proyecto, cuenta, ejecucion, appEngine, cl
 
   if (!Array.isArray(claves)) d.push('no se pudieron listar las claves de la cuenta de despliegue');
   else if (claves.length) d.push(`la cuenta de despliegue tiene ${claves.length} clave(s) descargable(s): con WIF no debe tener ninguna`);
+
+  if (!rolPropio) d.push(`el rol propio ${ROL_PROPIO.id} no existe (o no se pudo leer)`);
+  else {
+    if (rolPropio.deleted || (rolPropio.stage && rolPropio.stage === 'DISABLED')) d.push(`el rol propio ${ROL_PROPIO.id} está borrado o deshabilitado`);
+    const tiene = [...(rolPropio.includedPermissions || [])].sort();
+    const debe = [...ROL_PROPIO.permisos].sort();
+    if (JSON.stringify(tiene) !== JSON.stringify(debe)) d.push(`el rol propio ${ROL_PROPIO.id} debe tener EXACTAMENTE ${debe.join(', ')}; tiene: ${tiene.join(', ') || 'nada'}`);
+  }
 
   return d;
 };

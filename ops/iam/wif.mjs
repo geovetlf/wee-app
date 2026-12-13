@@ -90,8 +90,27 @@ export const MAPEO = [
  * despliegue falta un permiso, el despliegue FALLA (nunca abre más de la cuenta):
  * se añade el rol concreto que nombre el error, y se anota aquí.
  */
+/**
+ * EL ROL PROPIO DEL INVOCADOR (decisión del dueño, 2026-12-13). La primera función NUEVA que desplegó el workflow
+ * (crearAlterEgo, run 49105266056) se creó, pero firebase-tools no pudo ponerle el invocador público: «Failed to set
+ * the IAM Policy on the Service … roles/functions.developer does not allow you to change IAM policies». Sin él, Cloud
+ * Run responde 403 a la app. En vez de run.admin o cloudfunctions.admin (NUNCA), un rol del proyecto con SOLO leer y
+ * escribir la política IAM de los servicios de Cloud Run. Gen2 = Cloud Run: no hace falta el permiso de cloudfunctions.
+ *
+ * El riesgo (H0 #24): con él, un despliegue PUEDE dejar pública una función. Lo cercan `ops/despliegue/invocadores.json`
+ * (las privadas por diseño) y el humo del workflow, que exige 403 a cada privada y, si una queda abierta, le quita el
+ * invocador público en el acto y falla (`juzgarInvocador`, `politicaSinPublico`; functions/test/invocadores.test.mjs).
+ */
+export const ROL_PROPIO = Object.freeze({
+  id: 'weeDespliegueInvocador',
+  nombre: `projects/${PROYECTO}/roles/weeDespliegueInvocador`,
+  titulo: 'Weë · invocador de las Functions desplegadas',
+  permisos: Object.freeze(['run.services.getIamPolicy', 'run.services.setIamPolicy']),
+});
+
 export const ROLES = [
   ['roles/cloudfunctions.developer', 'crear y actualizar las Functions'],
+  [ROL_PROPIO.nombre, 'poner el invocador público a una callable NUEVA (y quitárselo a una privada que quedara abierta); solo run.services.get/setIamPolicy'],
   ['roles/run.developer', 'actualizar los servicios de Cloud Run y mover el tráfico (marcha atrás)'],
   ['roles/firebaserules.admin', 'publicar las reglas de Firestore y Storage'],
   ['roles/datastore.indexAdmin', 'crear los índices de Firestore'],
@@ -116,6 +135,7 @@ export const comandos = () => {
     '',
     '# 2 · Cuenta de servicio de despliegue',
     `gcloud iam service-accounts create despliegue-github --project=${PROYECTO} --display-name="Despliegue desde GitHub (workflow aprobado)"`,
+    `gcloud iam roles create ${ROL_PROPIO.id} --project=${PROYECTO} --title="${ROL_PROPIO.titulo}" --permissions=${ROL_PROPIO.permisos.join(',')} --stage=GA   # el rol propio del invocador (ver ROL_PROPIO): solo esos dos permisos`,
     ...ROLES.map(([rol, para]) => `gcloud projects add-iam-policy-binding ${PROYECTO} --member="serviceAccount:${CUENTA}" --role="${rol}" --condition=None   # ${para}`),
     `gcloud iam service-accounts add-iam-policy-binding ${CUENTA_DE_EJECUCION} --project=${PROYECTO} --member="serviceAccount:${CUENTA}" --role="roles/iam.serviceAccountUser"   # desplegar funciones que corren con la cuenta de ejecución`,
     `gcloud iam service-accounts add-iam-policy-binding ${CUENTA_DE_APP_ENGINE} --project=${PROYECTO} --member="serviceAccount:${CUENTA}" --role="roles/iam.serviceAccountUser"   # firebase-tools lo comprueba antes de desplegar Functions (ver CUENTA_DE_APP_ENGINE); esa cuenta no tiene roles en el proyecto`,
@@ -141,7 +161,19 @@ export const comandos = () => {
   ];
 };
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+/**
+ * LO QUE FALTA SI LA IDENTIDAD YA EXISTE (2026-12-13): solo el rol propio del invocador. Dos órdenes, en Cloud Shell,
+ * por el dueño: crear el rol y concedérselo a la cuenta de despliegue. Nada más cambia.
+ */
+export const comandosDelRolPropio = () => [
+  `gcloud iam roles create ${ROL_PROPIO.id} --project=${PROYECTO} --title="${ROL_PROPIO.titulo}" --permissions=${ROL_PROPIO.permisos.join(',')} --stage=GA`,
+  `gcloud projects add-iam-policy-binding ${PROYECTO} --member="serviceAccount:${CUENTA}" --role="${ROL_PROPIO.nombre}" --condition=None`,
+];
+
+if (process.argv[1] && process.argv.includes('--rol-propio') && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  console.log('# Weë · solo el rol propio del invocador (la identidad ya existe). LO EJECUTA EL DUEÑO en Cloud Shell.\n');
+  for (const l of comandosDelRolPropio()) console.log(l);
+} else if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   console.log('# Weë · identidad de despliegue sin claves. LO EJECUTA EL DUEÑO, línea a línea; este script no ejecuta nada.\n');
   for (const l of comandos()) console.log(l);
 }

@@ -843,6 +843,7 @@
         "produccion-mapa",
         "despliegue-workflow",
         "wif-verificar",
+        "invocadores",
         "proteccion-github",
         "rotacion-secretos",
         "integracion-preparada",
