@@ -13,8 +13,24 @@ import { ms, num, numONulo, reg, ultimosDias } from './comun';
  *
  * «Otorgados» es la asignación de prueba histórica: se enseña aparte, nunca como ingreso.
  */
-const TECHO_COMPRAS = 2000;
-const TECHO_RESERVAS = 1000;
+/*
+ * LOS TECHOS DE LECTURA, CONFIGURABLES (auditoría L10). Antes eran constantes: con más volumen el panel se quedaba
+ * `parcial` y subirlos exigía desplegar código. Ahora salen de variables de entorno con un valor por defecto y un
+ * máximo DURO (para que una variable mal escrita no convierta un clic en cien mil lecturas):
+ *   WEE_CONSOLA_TECHO_COMPRAS        compras del mes examinadas      2 000 por defecto, de 100 a 20 000
+ *   WEE_CONSOLA_TECHO_RESERVAS       reservas AUTHORIZED examinadas  1 000 por defecto, de 100 a 10 000
+ *   WEE_CONSOLA_RESERVA_COLGADA_H    horas para llamar «colgada»     2 por defecto, de 1 a 168
+ * La respuesta dice el techo aplicado (`techo`), y `parcial` sigue avisando cuando se alcanzó.
+ */
+const entero = (v: string | undefined, min: number, max: number, porDefecto: number): number => {
+  const n = Number(v);
+  return v !== undefined && v !== '' && Number.isInteger(n) && n >= min && n <= max ? n : porDefecto;
+};
+export const techosDeDinero = (env: Record<string, string | undefined> = process.env) => ({
+  compras: entero(env.WEE_CONSOLA_TECHO_COMPRAS, 100, 20_000, 2000),
+  reservas: entero(env.WEE_CONSOLA_TECHO_RESERVAS, 100, 10_000, 1000),
+  colgadaH: entero(env.WEE_CONSOLA_RESERVA_COLGADA_H, 1, 168, 2),
+});
 /** 1 USD = 100 Credits (referencia del modelo de compra por importe). */
 const CREDITS_POR_USD = 100;
 
@@ -66,9 +82,10 @@ export const leerEstadisticaRepartida = async (db: Firestore, ids: string[]): Pr
 
 export const inicioDelMesUtc = (t: number): number => Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth(), 1);
 
-export const crearDinero = ({ db, ahora = Date.now }: { db: Firestore; ahora?: () => number }) => ({
+export const crearDinero = ({ db, ahora = Date.now, env = process.env }: { db: Firestore; ahora?: () => number; env?: Record<string, string | undefined> }) => ({
   async resumen() {
     const t = ahora();
+    const { compras: TECHO_COMPRAS, reservas: TECHO_RESERVAS, colgadaH } = techosDeDinero(env);
     const dias = ultimosDias(t, 30);
     const [global, ...diarios] = await Promise.all([
       leerEstadisticaRepartida(db, ['global']),
@@ -108,7 +125,7 @@ export const crearDinero = ({ db, ahora = Date.now }: { db: Firestore; ahora?: (
       const c = ms(r.createdAt);
       if (c !== null && (masAntigua === null || c < masAntigua)) masAntigua = c;
     }
-    const colgadas = reservas.docs.filter((d) => { const c = ms(d.data().createdAt); return c !== null && c < t - 2 * 3_600_000; }).length;
+    const colgadas = reservas.docs.filter((d) => { const c = ms(d.data().createdAt); return c !== null && c < t - colgadaH * 3_600_000; }).length;
 
     return {
       totales: {
@@ -120,12 +137,12 @@ export const crearDinero = ({ db, ahora = Date.now }: { db: Firestore; ahora?: (
         ingresosUsd: num(g.revenueUsd),
         existe: global.existe,
       },
-      reservadas: { cantidad: reservas.size, credits: creditsReservados, colgadas, masAntigua, parcial: reservas.size === TECHO_RESERVAS },
+      reservadas: { cantidad: reservas.size, credits: creditsReservados, colgadas, colgadaH, masAntigua, parcial: reservas.size === TECHO_RESERVAS, techo: TECHO_RESERVAS },
       serie: dias.map((dia, i) => {
         const d = diarios[i].datos;
         return { dia, vendidos: num(d.totalPurchased), gastados: num(d.totalSpent), reembolsados: num(d.totalRefunded), ingresosUsd: num(d.revenueUsd) };
       }),
-      compras: { desde, porProveedor, total, usdEstimado, examinadas: compras.size, parcial: compras.size === TECHO_COMPRAS },
+      compras: { desde, porProveedor, total, usdEstimado, examinadas: compras.size, parcial: compras.size === TECHO_COMPRAS, techo: TECHO_COMPRAS },
       suscripciones: { disponible: false as const, motivo: 'sin-producto' },
       fuente: 'creditStats, creditTransactions',
       ventanaDias: 30,
