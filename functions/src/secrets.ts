@@ -156,6 +156,26 @@ export const FAL_SECRET_REFS: Record<FalSecretName, ReturnType<typeof defineSecr
 /** Para la opción `secrets` de la función que, el día que se active, llame a fal. Hoy no la usa ninguna. */
 export const FAL_SECRETS = declaradosDeFal.map(([, secret]) => secret);
 
+/* ── La consola de administración: su propio llavero ─────────────────────── */
+
+/**
+ * LA SAL DE LOS SEUDÓNIMOS DE LA CONSOLA (auditoría L8, ronda 2). El denunciante de una denuncia se enseña como
+ * `per_<10 hex>` (`admin/consola/comun.ts → seudonimo`). Antes era sha256 con una sal FIJA que está en el repositorio:
+ * cualquiera con un uid podía recalcular su seudónimo. Ahora es HMAC-SHA256 con esta sal, que vive SOLO en Secret
+ * Manager y se lee por NOMBRE en tiempo de ejecución; nadie la escribe en un archivo ni la lee desde aquí.
+ *
+ * Solo la monta `consolaAdmin` (que hoy no se despliega: `ops/despliegue/grupos.json`). Crear el secreto es del dueño
+ * (`docs/SECURITY.md` §4), ANTES de desplegar la consola: una función que monta un secreto inexistente no se despliega.
+ * Sin la sal, en un proyecto real no se dan seudónimos (`null`), nunca uno recalculable.
+ */
+export const CONSOLA_SECRET_NAMES = ['WEE_CONSOLA_SAL_SEUDONIMO'] as const;
+export type ConsolaSecretName = (typeof CONSOLA_SECRET_NAMES)[number];
+const declaradosDeConsola = CONSOLA_SECRET_NAMES.map((name) => [name, defineSecret(name)] as const);
+export const CONSOLA_SECRET_REFS: Record<ConsolaSecretName, ReturnType<typeof defineSecret>> =
+  Object.fromEntries(declaradosDeConsola) as Record<ConsolaSecretName, ReturnType<typeof defineSecret>>;
+/** Para la opción `secrets` de `consolaAdmin`, y de nadie más. */
+export const CONSOLA_SECRETS = declaradosDeConsola.map(([, secret]) => secret);
+
 /**
  * Valor de un secreto desde Secret Manager. Solo funciona dentro de una función
  * con ese secreto declarado; fuera (pruebas, scripts) devuelve undefined en vez
@@ -169,7 +189,8 @@ export function secretValue(name: string): string | undefined {
   /* Los llaveros, buscados por nombre. Quien lee no tiene que saber en cuál está. */
   const secret = (SECRETS as Record<string, ReturnType<typeof defineSecret> | undefined>)[name]
     ?? (MEDIA_SECRET_REFS as Record<string, ReturnType<typeof defineSecret> | undefined>)[name]
-    ?? (FAL_SECRET_REFS as Record<string, ReturnType<typeof defineSecret> | undefined>)[name];
+    ?? (FAL_SECRET_REFS as Record<string, ReturnType<typeof defineSecret> | undefined>)[name]
+    ?? (CONSOLA_SECRET_REFS as Record<string, ReturnType<typeof defineSecret> | undefined>)[name];
   if (!secret) return undefined;
   /*
    * Un secreto que ESTA función no monta no está en su entorno: `value()` devolvería '' y,
@@ -190,7 +211,7 @@ export function secretValue(name: string): string | undefined {
 export function knownSecretValues(): string[] {
   const values: string[] = [];
   /* LOS LLAVEROS. Una credencial de almacén o de fal en un registro es tan grave como una de un modelo. */
-  for (const name of [...PROVIDER_SECRET_NAMES, ...MEDIA_SECRET_NAMES, ...FAL_SECRET_NAMES]) {
+  for (const name of [...PROVIDER_SECRET_NAMES, ...MEDIA_SECRET_NAMES, ...FAL_SECRET_NAMES, ...CONSOLA_SECRET_NAMES]) {
     const fromEnv = process.env[name];
     if (fromEnv && fromEnv.trim().length >= 8) values.push(fromEnv.trim());
     const fromManager = secretValue(name);

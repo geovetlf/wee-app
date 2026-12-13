@@ -1,6 +1,7 @@
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
+import { secretValue } from '../../secrets';
 
 /** Lo común de los lectores de la consola v2: conversiones que nunca lanzan con un dato raro, y días en UTC. */
 export const DIA_MS = 86_400_000;
@@ -30,6 +31,22 @@ export const contar = async (q: FirebaseFirestore.Query, techo = 5000): Promise<
   return (await q.limit(techo).get()).size;
 };
 
-/** Seudónimo estable de una cuenta para la cola: deja ver que es «la misma persona» sin decir quién. */
-export const seudonimo = (cuenta: unknown): string | null =>
-  typeof cuenta === 'string' && cuenta ? `per_${createHash('sha256').update(`wee-consola|${cuenta}`, 'utf8').digest('hex').slice(0, 10)}` : null;
+/**
+ * La sal de los seudónimos (L8): de Secret Manager por NOMBRE (`WEE_CONSOLA_SAL_SEUDONIMO`, `secrets.ts`). Solo en el
+ * emulador de un proyecto `demo-*` hay una sal de demostración; en un proyecto real sin el secreto no hay sal.
+ */
+const SAL_DE_DEMO = 'wee-consola-demo-sin-valor';
+export const salDeSeudonimo = (env: Record<string, string | undefined> = process.env): string | null => {
+  const sal = secretValue('WEE_CONSOLA_SAL_SEUDONIMO');
+  if (sal && sal.length >= 16) return sal;
+  const demo = env.FUNCTIONS_EMULATOR === 'true' && (env.GCLOUD_PROJECT || env.GCP_PROJECT || '').startsWith('demo-');
+  return demo ? SAL_DE_DEMO : null;
+};
+
+/**
+ * Seudónimo estable de una cuenta para la cola: deja ver que es «la misma persona» sin decir quién. HMAC-SHA256 con la
+ * sal secreta: sin la sal no se puede recalcular a partir de un uid. Sin sal: `null` (no se agrupa; nunca un hash
+ * recalculable).
+ */
+export const seudonimo = (cuenta: unknown, sal: string | null = salDeSeudonimo()): string | null =>
+  typeof cuenta === 'string' && cuenta && sal ? `per_${createHmac('sha256', sal).update(`wee-consola|${cuenta}`, 'utf8').digest('hex').slice(0, 10)}` : null;

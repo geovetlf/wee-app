@@ -15,6 +15,7 @@ import { crearModeracionDeConsola } from './consola/moderacion';
 import { crearLimiteDeRevelaciones } from './consola/limites';
 import { calcularDia, calcularTotales } from './consola/estadisticas';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { CONSOLA_SECRETS } from '../secrets';
 import { permisosDe, rolDe, tienePermiso, type Permiso, type SesionDeAuth } from './permisos';
 
 /**
@@ -182,7 +183,8 @@ const depsDeConsola = (): DepsDeConsola => {
   };
 };
 /** La consola v2 (`consola/index.ts`). No se despliega: `ops/despliegue/grupos.json` → `no_se_despliegan`. */
-export const consolaAdmin = onCall(OPTS, async (request) => atenderConsola(depsDeConsola(), request.auth as Sesion, entrada(request)));
+/* L8: monta SOLO la sal de los seudónimos (`secrets.ts → CONSOLA_SECRETS`), por nombre. */
+export const consolaAdmin = onCall({ ...OPTS, secrets: CONSOLA_SECRETS }, async (request) => atenderConsola(depsDeConsola(), request.auth as Sesion, entrada(request)));
 
 /**
  * Las estadísticas de comunidad precalculadas (auditoría A5, `consola/estadisticas.ts`): cada hora, hoy y ayer, y los

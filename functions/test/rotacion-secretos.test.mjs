@@ -72,13 +72,16 @@ const CODIGO = {
   ARK_API_KEY: conEval([...SIETE, 'barridoDeLiquidacion']),
   SEEDANCE_CALLBACK_TOKEN: ['creatorRun', 'generateVideo', 'seedanceCallback'],
   R2_ACCESS_KEY_ID: ['mediaCanary'], R2_SECRET_ACCESS_KEY: ['mediaCanary'],
+  /* Ronda 2 (L8, 2026-12-13): la sal de los seudónimos de la consola, SOLO en consolaAdmin, que no se despliega (no_se_despliegan). */
+  WEE_CONSOLA_SAL_SEUDONIMO: ['consolaAdmin'],
 };
 const montajes = rot.montajes(compilado);
 const distintos = Object.keys({ ...CODIGO, ...montajes }).filter((k) => JSON.stringify(montajes[k] || []) !== JSON.stringify(CODIGO[k] || []));
 check('1) quién monta cada secreto en el código compilado es exactamente el mapa previsto (si cambia, revisa la rotación antes de hacerla)',
   distintos.length === 0, distintos.map((k) => `${k}: ${JSON.stringify(montajes[k] || [])}`).join(' | ') || `${Object.keys(montajes).length} secretos`);
 const retirados = Object.fromEntries(Object.keys(VIVO_H0).map((k) => [k, VIVO_H0[k].filter((f) => !(CODIGO[k] || []).includes(f))]).filter(([, l]) => l.length));
-const anadidos = Object.keys(CODIGO).flatMap((k) => CODIGO[k].filter((f) => !(VIVO_H0[k] || []).includes(f)).map((f) => `${k}→${f}`));
+/* La sal de la consola (L8) va aparte: la monta solo consolaAdmin, que no se despliega; se comprueba en 1d. */
+const anadidos = Object.keys(CODIGO).filter((k) => k !== 'WEE_CONSOLA_SAL_SEUDONIMO').flatMap((k) => CODIGO[k].filter((f) => !(VIVO_H0[k] || []).includes(f)).map((f) => `${k}→${f}`));
 /* F2-C1: lo único añadido frente a H0 es evalRun en los ocho secretos de modelo, y tiene que estar SIN desplegar. */
 const MODELO = ['ANTHROPIC_API_KEY', 'ARK_API_KEY', 'BFL_API_KEY', 'DEEPSEEK_API_KEY', 'ELEVENLABS_API_KEY', 'GEMINI_API_KEY', 'MINIMAX_API_KEY', 'OPENAI_API_KEY'];
 const noDesplegadas = JSON.parse(leer('ops/despliegue/grupos.json')).no_se_despliegan.map((n) => n.funcion);
@@ -94,6 +97,8 @@ const geminiVivas = rot.serviciosQueMontan(montajes, ['GEMINI_API_KEY']);
 check('1c) y esa función nueva (evalRun) NO es un servicio de Cloud Run: la rotación la aparta, aunque el código la monte',
   montajes.GEMINI_API_KEY.includes('evalRun') && !geminiVivas.includes('evalRun') && geminiVivas.length === NUEVE.length,
   geminiVivas.join(', '));
+check('1d) la sal de los seudónimos de la consola (L8) la monta solo consolaAdmin, y consolaAdmin no se despliega',
+  JSON.stringify(montajes.WEE_CONSOLA_SAL_SEUDONIMO) === JSON.stringify(['consolaAdmin']) && noDesplegadas.includes('consolaAdmin'));
 const seguridad = leer('docs/SECURITY.md');
 const servicios = [...new Set(Object.values(VIVO_H0).flat())].map((f) => f.toLowerCase());
 check('2) docs/SECURITY.md §2 nombra los 12 servicios que montan secretos', servicios.length === 12 && servicios.every((s) => seguridad.includes(s)),
