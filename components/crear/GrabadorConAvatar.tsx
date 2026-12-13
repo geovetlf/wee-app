@@ -12,9 +12,14 @@
  * «Elegir foto de la galería» existe únicamente en PruebaAvatarEnVivoScreen (solo con PRUEBA_AVATAR).
  *
  * Cómo se engancha en el grabador del compositor: modules/avatar-en-vivo/ENGANCHE.md.
+ *
+ * FILTROS GRATIS (decisión del dueño, 2026-11-29): la misma cámara ofrece filtros de color, retoque de piel y efectos
+ * (piezas del dueño: constants/piezasWeel.ts). Todo lo pinta la GPU del teléfono y se graba en el MP4. Funciona CON
+ * avatar (Perfil Weë con foto) y SIN avatar (`imagenAvatar` null: Perfil Real o Perfil Weë sin foto), y entonces no
+ * hay selector de modo: la cámara va siempre «sin filtro» de avatar.
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { Modal, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Modal, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { useIdioma } from '../../contexts/IdiomaContext';
 import { formatearNumero } from '../../i18n/formato';
@@ -27,7 +32,11 @@ import type {
   CodigoDeError,
   EstadoAvatarEnVivo,
   ModoAvatar,
+  PiezaColocada,
 } from '../../modules/avatar-en-vivo';
+import { FILTRO_ORIGINAL, FILTROS_DE_COLOR, PASOS_DE_RETOQUE } from '../../constants/filtrosWeel';
+import { PIEZAS_WEEL } from '../../constants/piezasWeel';
+import type { PiezaDelCatalogo } from '../../constants/piezasWeel';
 import { estilosGrabadorConAvatar as s } from './GrabadorConAvatar.estilos';
 import LimiteDelGrabador from './LimiteDelGrabador';
 
@@ -43,7 +52,7 @@ export interface GrabadorConAvatarProps {
   maxSegundos?: number;
   /** El avatar ya preparado (`useAvatarPreparado`), o null si no está listo: entonces se ve la cámara sin filtro. */
   avatar: AvatarPreparado | null;
-  /** La imagen del avatar del Perfil Weë (https://, file://…). */
+  /** La imagen del avatar del Perfil Weë (https://, file://…). null = cámara SIN avatar (solo filtros). */
   imagenAvatar: string | null;
   /** Salida discreta hacia la cámara normal del teléfono. Solo se pinta si viene (quien llama cierra este grabador). */
   onCamaraNormal?: () => void;
@@ -73,7 +82,23 @@ function claveDeError(codigo: CodigoDeError): string {
     case 'ya-grabando': return 'avatarLive.errBusy';
     case 'no-soportado': return 'avatarLive.errUnsupported';
     case 'no-grabando': return 'avatarLive.errGeneric';
+    case 'pieza-invalida': return 'weelCamera.errPiece';
   }
+}
+
+type Panel = 'filtros' | 'retoque' | 'efectos';
+
+/** La pieza del catálogo tal como la pide el módulo nativo (el PNG empaquetado, resuelto a su dirección local). */
+function piezaColocada(p: PiezaDelCatalogo): PiezaColocada | null {
+  const uri = Image.resolveAssetSource(p.recurso)?.uri;
+  if (!uri) return null;
+  return {
+    id: p.id, tipo: p.tipo, imagen: uri,
+    ...(p.ancla ? { ancla: p.ancla } : {}),
+    ...(p.centro ? { centro: p.centro } : {}),
+    ...(p.ancho !== undefined ? { ancho: p.ancho } : {}),
+    ...(p.posicion ? { posicion: p.posicion } : {}),
+  };
 }
 
 const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
@@ -90,6 +115,17 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
   const [segundos, setSegundos] = useState(0);
   const [estado, setEstado] = useState<EstadoAvatarEnVivo | null>(null);
   const [mensajeError, setMensajeError] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [filtro, setFiltro] = useState<string>(FILTRO_ORIGINAL);
+  const [retoque, setRetoque] = useState(0);
+  const [piezasActivas, setPiezasActivas] = useState<readonly string[]>([]);
+  /* Sin imagen no hay avatar: la cámara va sin él y no se ofrece el selector de modo. */
+  const sinAvatar = !imagenAvatar;
+  const modoEfectivo: ModoAvatar = sinAvatar ? 'off' : modo;
+  const piezas = useMemo(
+    () => PIEZAS_WEEL.filter((p) => piezasActivas.includes(p.id)).map(piezaColocada).filter((p): p is PiezaColocada => !!p),
+    [piezasActivas],
+  );
   const inicio = useRef(0);
   /* Cerrar mientras graba descarta la toma: parar resuelve `grabar` y no debe ponerse como el vídeo del Weël. */
   const descartada = useRef(false);
@@ -110,6 +146,10 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
     setMensajeError(null);
     setModo('avatar');
     setCamara('frontal');
+    setPanel(null);
+    setFiltro(FILTRO_ORIGINAL);
+    setRetoque(0);
+    setPiezasActivas([]);
   }, [visible]);
 
   if (!visible) return null;
@@ -133,6 +173,7 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
       return;
     }
     setMensajeError(t(claveDeError(codigo)));
+    if (codigo === 'pieza-invalida') return;
     /* Sin detector o con un avatar que no vale, la cámara sigue pero sin filtro. */
     if (codigo === 'detector-no-disponible' || codigo === 'avatar-invalido') setModo('off');
   };
@@ -167,14 +208,27 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
   };
 
   const sinPermiso = !permisoCamara?.granted || !permisoMicro?.granted;
-  const aviso = modo === 'off' || !estado
+  const aviso = modoEfectivo === 'off' || !estado
     ? null
     : estado.cara === 'calibrando'
       ? 'avatarLive.hintCalibrating'
       : estado.cara === 'sin-cara'
         ? 'avatarLive.hintNoFace'
         : null;
-  const avatarSimple = modo !== 'off' && avatar?.tipo === 'simple';
+  const avatarSimple = modoEfectivo !== 'off' && avatar?.tipo === 'simple';
+  const porcentaje = (v: number) => formatearNumero(v / 100, locale, { style: 'percent', maximumFractionDigits: 0 });
+  const alternarPieza = (p: PiezaDelCatalogo) =>
+    setPiezasActivas((a) => {
+      if (a.includes(p.id)) return a.filter((id) => id !== p.id);
+      /* Un solo marco a la vez: elegir otro sustituye al anterior. */
+      const sinOtroMarco = p.tipo === 'marco' ? a.filter((id) => PIEZAS_WEEL.find((x) => x.id === id)?.tipo !== 'marco') : a;
+      return [...sinOtroMarco, p.id];
+    });
+  const paneles: ReadonlyArray<{ id: Panel; clave: string }> = [
+    { id: 'filtros', clave: 'weelCamera.tabFilters' },
+    { id: 'retoque', clave: 'weelCamera.tabRetouch' },
+    ...(PIEZAS_WEEL.length > 0 ? [{ id: 'efectos' as const, clave: 'weelCamera.tabEffects' }] : []),
+  ];
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={cerrar} supportedOrientations={['portrait']}>
@@ -210,9 +264,12 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
             style={s.camara}
             activa={visible}
             camara={camara}
-            modo={modo}
+            modo={modoEfectivo}
             avatar={imagenAvatar ? avatar : null}
             imagenAvatar={imagenAvatar}
+            filtro={filtro}
+            retoque={retoque / 100}
+            piezas={piezas}
             onEstado={(e) => setEstado(e.nativeEvent)}
             onError={alError}
           />
@@ -259,6 +316,11 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
                 <Text style={s.avisoTexto}>{t(aviso)}</Text>
               </View>
             ) : null}
+            {estado?.calor ? (
+              <View style={s.aviso} accessibilityLiveRegion="polite">
+                <Text style={s.avisoTexto}>{t('weelCamera.hot')}</Text>
+              </View>
+            ) : null}
             {avatarSimple ? (
               <View style={s.aviso}>
                 <Text style={s.avisoTexto}>{t('avatarLive.simpleAvatarNote')}</Text>
@@ -268,6 +330,109 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
 
           <View style={s.abajo}>
             <Text style={s.privacidad}>{t('avatarLive.privacy')}</Text>
+            {panel === 'filtros' ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={s.panel}
+                contentContainerStyle={s.panelFila}
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t('weelCamera.filtersLabel')}
+              >
+                {FILTROS_DE_COLOR.map((f) => {
+                  const activo = filtro === f.id;
+                  return (
+                    <TouchableOpacity
+                      key={f.id}
+                      onPress={() => setFiltro(f.id)}
+                      style={[s.opcion, activo && s.opcionActiva]}
+                      accessibilityRole="radio"
+                      accessibilityLabel={t(f.clave)}
+                      accessibilityState={{ selected: activo }}
+                    >
+                      <View style={[s.muestra, { backgroundColor: f.muestra }]} />
+                      <Text style={[s.opcionTexto, activo && s.opcionTextoActivo]} numberOfLines={1}>{t(f.clave)}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+            {panel === 'retoque' ? (
+              <View style={s.panelColumna}>
+                <View style={s.panelFila} accessibilityRole="radiogroup" accessibilityLabel={t('weelCamera.retouchLabel')}>
+                  {PASOS_DE_RETOQUE.map((v) => {
+                    const activo = retoque === v;
+                    const texto = v === 0 ? t('weelCamera.retouchOff') : porcentaje(v);
+                    return (
+                      <TouchableOpacity
+                        key={v}
+                        onPress={() => setRetoque(v)}
+                        style={[s.opcion, activo && s.opcionActiva]}
+                        accessibilityRole="radio"
+                        accessibilityLabel={t('weelCamera.retouchA11y', { valor: texto })}
+                        accessibilityState={{ selected: activo }}
+                      >
+                        <Text style={[s.opcionTexto, activo && s.opcionTextoActivo]}>{texto}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                <Text style={s.panelNota}>{t('weelCamera.retouchHint')}</Text>
+              </View>
+            ) : null}
+            {panel === 'efectos' ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={s.panel}
+                contentContainerStyle={s.panelFila}
+                accessibilityLabel={t('weelCamera.effectsLabel')}
+              >
+                <TouchableOpacity
+                  onPress={() => setPiezasActivas([])}
+                  style={[s.opcion, piezasActivas.length === 0 && s.opcionActiva]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('weelCamera.effectsNone')}
+                  accessibilityState={{ selected: piezasActivas.length === 0 }}
+                >
+                  <Text style={[s.opcionTexto, piezasActivas.length === 0 && s.opcionTextoActivo]}>{t('weelCamera.effectsNone')}</Text>
+                </TouchableOpacity>
+                {PIEZAS_WEEL.map((p) => {
+                  const activo = piezasActivas.includes(p.id);
+                  return (
+                    <TouchableOpacity
+                      key={p.id}
+                      onPress={() => alternarPieza(p)}
+                      style={[s.opcion, activo && s.opcionActiva]}
+                      accessibilityRole="checkbox"
+                      accessibilityLabel={t(p.clave)}
+                      accessibilityState={{ checked: activo }}
+                    >
+                      <Image source={p.recurso} style={s.miniatura} resizeMode="contain" />
+                      <Text style={[s.opcionTexto, activo && s.opcionTextoActivo]} numberOfLines={1}>{t(p.clave)}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+            <View style={s.pestanas} accessibilityRole="tablist" accessibilityLabel={t('weelCamera.tools')}>
+              {paneles.map((p) => {
+                const activo = panel === p.id;
+                return (
+                  <TouchableOpacity
+                    key={p.id}
+                    onPress={() => setPanel(activo ? null : p.id)}
+                    style={[s.pestana, activo && s.pestanaActiva]}
+                    accessibilityRole="tab"
+                    accessibilityLabel={t(p.clave)}
+                    accessibilityState={{ selected: activo }}
+                  >
+                    <Text style={[s.pestanaTexto, activo && s.pestanaTextoActiva]}>{t(p.clave)}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {sinAvatar ? null : (
             <View style={s.modos} accessibilityRole="radiogroup" accessibilityLabel={t('avatarLive.modesLabel')}>
               {MODOS.map((m) => {
                 const activo = modo === m.id;
@@ -286,6 +451,7 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
                 );
               })}
             </View>
+            )}
             <View style={s.barra}>
               <View style={[s.barraLlena, { width: `${(segundos / tope) * 100}%` }]} />
             </View>

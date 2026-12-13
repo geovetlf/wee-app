@@ -31,6 +31,8 @@ const PruebaAvatarEnVivoScreen: React.FC = () => {
   const { avatar, estado } = useAvatarPreparado(imagenAvatar);
   const disponible = avatarEnVivoDisponible();
   const [abierto, setAbierto] = useState(false);
+  /* Cámara de filtros SIN avatar (la del Perfil Real y del Perfil Weë sin foto). */
+  const [sinAvatar, setSinAvatar] = useState(false);
   const [video, setVideo] = useState<VideoGrabado | null>(null);
 
   const puedeAbrir = disponible && !!imagenAvatar && estado !== 'preparando';
@@ -86,10 +88,19 @@ const PruebaAvatarEnVivoScreen: React.FC = () => {
       <TouchableOpacity
         style={[s.boton, !puedeAbrir && s.botonInactivo]}
         disabled={!puedeAbrir}
-        onPress={() => setAbierto(true)}
+        onPress={() => { setSinAvatar(false); setAbierto(true); }}
         accessibilityRole="button"
       >
         <Text style={s.botonTexto}>{t('avatarLive.testOpen')}</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[s.botonSecundario, !disponible && s.botonInactivo]}
+        disabled={!disponible}
+        onPress={() => { setSinAvatar(true); setAbierto(true); }}
+        accessibilityRole="button"
+      >
+        <Text style={s.botonTexto}>{t('weelCamera.testOpenNoAvatar')}</Text>
       </TouchableOpacity>
 
       {video ? (
@@ -119,8 +130,8 @@ const PruebaAvatarEnVivoScreen: React.FC = () => {
 
       <GrabadorConAvatar
         visible={abierto}
-        avatar={avatar}
-        imagenAvatar={imagenAvatar}
+        avatar={sinAvatar ? null : avatar}
+        imagenAvatar={sinAvatar ? null : imagenAvatar}
         maxSegundos={30}
         onCerrar={() => setAbierto(false)}
         onListo={(uri, segundos) => {

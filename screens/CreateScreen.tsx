@@ -333,6 +333,12 @@ const CreateScreen: React.FC = () => {
   });
   const imagenAvatarWee = fuenteAvatar.tipo === 'avatar' ? fuenteAvatar.imagen : null;
   const conAvatarEnVivo = fuenteAvatar.tipo === 'avatar';
+  /*
+   * FILTROS GRATIS (2026-12): en un Weël, si el teléfono tiene el módulo nativo, la cámara es la de los filtros (color,
+   * retoque, efectos) CON el avatar si lo hay (Perfil Weë con foto) y SIN él en cualquier otro caso. En la web o sin
+   * el módulo, la cámara de siempre.
+   */
+  const camaraDeFiltros = presetKind === 'weel' && puedeGrabarConAvatar();
   /* Dirección del vídeo que vino del grabador con avatar: de ahí sale `conAvatar` al publicar. */
   const [videoConAvatarUri, setVideoConAvatarUri] = useState<string | null>(null);
   const { avatar: avatarWee } = useAvatarPreparado(conAvatarEnVivo ? imagenAvatarWee : null);
@@ -423,7 +429,7 @@ const CreateScreen: React.FC = () => {
    * El vídeo de un Weël grabado con la cámara con avatar entra por AQUÍ, con las mismas reglas que un vídeo de la
    * galería: sin encuesta, solo y con el mismo tope de duración. `isWeel` lo marca después `handlePublish`.
    */
-  const adjuntarVideoGrabado = (uri: string, segundos: number) => {
+  const adjuntarVideoGrabado = (uri: string, segundos: number, conAvatar: boolean) => {
     if (poll) {
       notify(t('composer.notAvailable'), t('composer.pollWithVideo'));
       return;
@@ -432,20 +438,22 @@ const CreateScreen: React.FC = () => {
       notify(t('composer.notAvailable'), t('composer.noVideoWithMedia'));
       return;
     }
-    if (segundos > maxSegundosAvatarEnVivo + 0.5) {
+    if (segundos > (conAvatar ? maxSegundosAvatarEnVivo : maxVideoDurationSeconds) + 0.5) {
       notifyVideoTooLong(segundos);
       return;
     }
     setAttachedMedia([{ id: `video_${Date.now()}_0`, type: 'video' as const, uri }]);
-    setVideoConAvatarUri(uri);
+    /* Solo lo grabado CON avatar lleva la marca `conAvatar`; los filtros de color no la necesitan. */
+    setVideoConAvatarUri(conAvatar ? uri : null);
   };
   const abrirCamara = () => {
     if (fuenteAvatar.tipo === 'avatar') setGrabadorAbierto(true);
     else if (fuenteAvatar.tipo === 'sin-foto') {
-      /* Perfil Weë sin foto: se le invita a ponerla y, mientras, la cámara normal. */
+      /* Perfil Weë sin foto: se le invita a ponerla y, mientras, la cámara sin avatar (con filtros si se puede). */
       notify(t('avatarLive.noPhotoTitle'), t('avatarLive.noPhotoBody'));
-      takePhoto();
-    } else takePhoto();
+      if (camaraDeFiltros) setGrabadorAbierto(true); else takePhoto();
+    } else if (camaraDeFiltros) setGrabadorAbierto(true);
+    else takePhoto();
   };
   const maxPollOptions = MAX_OPCIONES;
   const minPollOptions = MIN_OPCIONES;
@@ -1693,16 +1701,16 @@ const CreateScreen: React.FC = () => {
         </View>
       )}
 
-      {conAvatarEnVivo && (
+      {camaraDeFiltros && (
         <GrabadorConAvatar
           visible={grabadorAbierto}
-          maxSegundos={maxSegundosAvatarEnVivo}
+          maxSegundos={conAvatarEnVivo ? maxSegundosAvatarEnVivo : maxVideoDurationSeconds}
           avatar={avatarWee}
           imagenAvatar={imagenAvatarWee}
           onCerrar={() => setGrabadorAbierto(false)}
           onListo={(uri, segundos) => {
             setGrabadorAbierto(false);
-            adjuntarVideoGrabado(uri, segundos);
+            adjuntarVideoGrabado(uri, segundos, conAvatarEnVivo);
           }}
           onFallo={() => {
             setGrabadorAbierto(false);
