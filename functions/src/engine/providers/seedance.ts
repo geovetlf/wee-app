@@ -155,9 +155,23 @@ const canonicalRatio = (ratio: string): string => (ratio === '9:16' ? '16:9' : r
 const pixelesDeAdaptive = (resolution: SeedanceResolution): [number, number] =>
   Object.values(PIXELS[resolution]).reduce((max, p) => (p[0] * p[1] > max[0] * max[1] ? p : max));
 
+/**
+ * LA SERIE 2.0 A 480p 16:9 SALE A 864×496, NO A 854×480 (revisión de precios 2×, 2026-12-14).
+ *
+ * Los ejemplos oficiales de BytePlus (docs.byteplus.com/en/docs/ModelArk/1544106, «Last updated: December 9, 2026»)
+ * para la serie Seedance 2.0 a 480p 16:9 y 5 s —2.0 USD 0.35, 2.0 fast 0.28, 2.0 mini 0.18— solo cuadran con 864×496
+ * (10 044 tokens por segundo); con 854×480 la tabla quedaba un 4,5 % por debajo. Es además lo que se midió en la
+ * primera generación real (2026-09-08: 864×496 entregados, coste 5,6 % por encima de lo estimado). Seedance 2.5 sí
+ * cuadra con 854×480 (USD 0.514), así que la corrección es solo de la serie 2.0. Las demás proporciones a 480p de la
+ * serie 2.0 no tienen ejemplo oficial y siguen como estaban (pendiente de medir: PRECIOS-2X.md, P-7).
+ */
+const PIXELS_480P_16_9_SERIE_2_0: [number, number] = [864, 496];
+const esSerie20 = (modelId?: string): boolean => !!modelId && specOf(modelId).key.startsWith('SEEDANCE_2_0') && !!SEEDANCE_SPECS[modelId];
+
 /** Tokens estimados = (entrada + salida en segundos) × ancho × alto × fps / 1024. */
-export function seedanceTokens(resolution: SeedanceResolution, ratio: string, outputSec: number, inputVideoSec = 0): number {
-  const [w, h] = ratio === 'adaptive' ? pixelesDeAdaptive(resolution) : PIXELS[resolution][canonicalRatio(ratio)] || PIXELS[resolution]['16:9'];
+export function seedanceTokens(resolution: SeedanceResolution, ratio: string, outputSec: number, inputVideoSec = 0, modelId?: string): number {
+  const serie20a480 = resolution === '480p' && ratio !== 'adaptive' && canonicalRatio(ratio) === '16:9' && esSerie20(modelId);
+  const [w, h] = serie20a480 ? PIXELS_480P_16_9_SERIE_2_0 : ratio === 'adaptive' ? pixelesDeAdaptive(resolution) : PIXELS[resolution][canonicalRatio(ratio)] || PIXELS[resolution]['16:9'];
   return Math.round(((inputVideoSec + outputSec) * w * h * FPS) / 1024);
 }
 
@@ -181,7 +195,7 @@ export const techoDeVideoDeEntrada = (modelId: string): number => specOf(modelId
 export function seedanceCostUsd(input: { modelId: string; resolution: SeedanceResolution; durationSec: number; ratio?: string; inputVideoSec?: number }): { usd: number; tokens: number; ratePerMillion: number } {
   const outputSec = input.durationSec === -1 ? specOf(input.modelId).maxDurationSec : Math.max(1, input.durationSec);
   const inputVideoSec = Math.max(0, Number(input.inputVideoSec ?? 0));
-  const tokens = seedanceTokens(input.resolution, input.ratio || '16:9', outputSec, inputVideoSec);
+  const tokens = seedanceTokens(input.resolution, input.ratio || '16:9', outputSec, inputVideoSec, input.modelId);
   const ratePerMillion = seedanceRate(input.modelId, input.resolution, inputVideoSec > 0);
   return { usd: seedanceUsd(tokens, ratePerMillion), tokens, ratePerMillion };
 }
@@ -354,7 +368,7 @@ export function peticionEfectivaDeSeedance(
   /* R22 · con vídeos de referencia se cotiza el techo de entrada del modelo, no lo que declare quien llama. */
   const inputVideoSec = withVideoInput ? spec.maxReferenceTotalSec : 0;
   const outputSec = duration === -1 ? spec.maxDurationSec : duration;
-  const estimatedTokens = seedanceTokens(resolution, ratio, outputSec, inputVideoSec);
+  const estimatedTokens = seedanceTokens(resolution, ratio, outputSec, inputVideoSec, modelId);
   const ratePerMillion = seedanceRate(modelId, resolution, withVideoInput);
   return {
     capability,

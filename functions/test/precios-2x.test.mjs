@@ -44,6 +44,8 @@ const check = (name, cond, extra = '') => {
 /* El redondeo es el de siempre (`usdToCredits`: techo). Se calcula igual aquí para no esconder el arrastre de coma flotante. */
 const regla = (usd) => Math.max(1, Math.ceil(usd * 100 * 2));
 const cerca = (a, b, tolerancia = 0.006) => Math.abs(a - b) <= Math.max(0.0005, b * tolerancia);
+/* Los ejemplos de la serie 2.0 vienen redondeados a dos decimales: se aceptan si redondean igual. */
+const comoElEjemplo = (usd, oficial) => cerca(usd, oficial, 0.02) || Math.abs(usd - oficial) < 0.005;
 
 const real = { ...DEFAULT_SETTINGS, pricingMode: 'real' };
 const simulado = { ...DEFAULT_SETTINGS, pricingMode: 'simulated' };
@@ -77,7 +79,7 @@ console.log('\n── Vídeo · Seedance (BytePlus ModelArk, tarifas por millón
   for (const [clave, resolucion, usdOficial] of EJEMPLOS) {
     const p = priceVideo({ modelId: SEEDANCE_MODEL_IDS[clave], durationSec: 5, aspectRatio: '16:9', resolution: resolucion }, real);
     check(`${clave} ${resolucion} 5 s: coste = ejemplo oficial (USD ${usdOficial}) y precio = 2× (${regla(p.usd)})`,
-      cerca(p.usd, usdOficial, 0.02) && p.credits === regla(p.usd), `usd ${p.usd.toFixed(4)} · ${p.credits} Credits`);
+      comoElEjemplo(p.usd, usdOficial) && p.credits === regla(p.usd), `usd ${p.usd.toFixed(4)} · ${p.credits} Credits`);
   }
 
   /* Por segundos: 10 s cuesta el doble que 5 s, y el precio sigue siendo 2× en los dos modos. */
@@ -133,9 +135,9 @@ console.log('\n── Imagen · Gemini (Nano Banana) y Seedream ──');
       check(`${nombre}, modo ${modo}: coste USD ${usd} y precio 2× = ${regla(usd)}`, cerca(p.usd, usd) && p.credits === regla(p.usd), `usd ${p.usd} · ${p.credits} Credits`);
     }
   }
-  /* «Editar mi foto» sin FLUX: el modelo estándar que edita es Seedream 5.0 lite (entrega 2K a precio estándar). */
+  /* «Editar mi foto» sin FLUX: el modelo estándar más barato que edita es Seedream 4.0 (USD 0.03, la entrada es gratis). */
   const editar = priceImage({ capability: 'image.edit', kind: 'transform', count: 1, available: (p) => p !== 'flux' }, real);
-  check('Editar mi foto (sin clave de FLUX): Seedream 5.0 lite, USD 0.035 → 7 Credits', editar.model === 'seedream-5-0-lite-260128' && cerca(editar.usd, 0.035) && editar.credits === 7, `${editar.model} · usd ${editar.usd} · ${editar.credits}`);
+  check('Editar mi foto (sin clave de FLUX): Seedream 4.0, USD 0.03 → 6 Credits', editar.model === 'seedream-4-0-250828' && cerca(editar.usd, 0.03) && editar.credits === 6, `${editar.model} · usd ${editar.usd} · ${editar.credits}`);
   /* Retoque que conserva el rostro: Nano Banana Pro. */
   const retoque = priceImage({ capability: 'image.identity_edit', kind: 'look', quality: 'max', count: 1 }, real);
   check('Editar mi foto conservando el rostro (Nano Banana Pro): USD 0.134 → 27 Credits', retoque.model === 'gemini-3-pro-image' && cerca(retoque.usd, 0.134) && retoque.credits === 27, `${retoque.model} · ${retoque.credits}`);

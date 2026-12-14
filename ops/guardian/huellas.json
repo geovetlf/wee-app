@@ -1635,7 +1635,6 @@
         "2a02c51107",
         "2ae89eab8d",
         "2b797cfe92",
-        "2c2754e542",
         "2d81a2e2f2",
         "2e46a27edf",
         "2e6a04f7a7",
@@ -1703,6 +1702,7 @@
         "6c0a88d48a",
         "6de4a5e210",
         "6fa261e8bf",
+        "7036bfebdf",
         "726c11c7c9",
         "72c7378fb4",
         "739b82834c",
@@ -1918,7 +1918,6 @@
         "4afb1dd803ea",
         "4cfb7fa64ee6",
         "4dc5e984de22",
-        "4f76d61e232d",
         "4fcb5b225f54",
         "5096a0dbb8d0",
         "51bda97c0a32",
@@ -2029,6 +2028,7 @@
         "bcb804ca7e50",
         "be6c84827455",
         "c010b9c52341",
+        "c05c029ff3b3",
         "c05d23e20486",
         "c1f75c960b31",
         "c29dfb3b30d2",
@@ -2053,6 +2053,7 @@
         "d2b1a809b3d1",
         "d39d0b8f61d9",
         "d3cebd89724c",
+        "d478164ff707",
         "d4ccc66212d5",
         "d55e40a62c68",
         "d67c42b68014",
@@ -2077,7 +2078,6 @@
         "ec3f03758c38",
         "ec73065741ea",
         "ecb9c6662cae",
-        "ed7e5fae329e",
         "ef755470f13a",
         "f19020b6291b",
         "f2056afbe603",
@@ -4212,7 +4212,6 @@
         "4f31f963ce0a",
         "5232107b2a9a",
         "52d8e7d8675a",
-        "55df25967667",
         "5826c2e79864",
         "5b3186c9213a",
         "5be6f055aa45",
@@ -4265,6 +4264,7 @@
         "e73908364c62",
         "e8ce671f749f",
         "e950415befe8",
+        "ebe2a1736ddb",
         "ec37239cff4c",
         "eeb999703223",
         "f50c9fcba04b",
@@ -7694,6 +7694,14 @@
       "motivo": "Dueño (vinculante): Cloudinary retirado para siempre; weetalk-view-once 19 lee la puerta de subida (subidaDeMedios) y security admite EXPO_PUBLIC_MEDIA_PROVIDER, nombre de proveedor del Media Cloud (fix/subidas-sin-cloudinary, 2026-12-13)",
       "quitado": [
         "security: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 81ec442d0933"
+      ]
+    },
+    {
+      "motivo": "Decisión del dueño, 2026-12-14: «comprobar los precios de cada función también con la regla de 2 veces el costo del proveedor». Revisión 2× (rama credits/precios-2x): en credits, el avatar pasa a ser UNA llamada (wee_avatar 30, título corregido) y la voz a la tarifa oficial de ElevenLabs (0.08/1 000 car.); en job-queue, las dos líneas del catálogo revisadas (ai_audio, wee_avatar).",
+      "quitado": [
+        "credits: 1 comprobación(es) con título guardado ya no están (borradas o con otro título): 2c2754e542",
+        "credits: 2 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 4f76d61e232d, ed7e5fae329e",
+        "job-queue: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 55df25967667"
       ]
     }
   ]

@@ -913,7 +913,8 @@ check('el PDF se estima con la tarifa del modelo que lo lee, más cara que la de
   check('transcribir 10 minutos cuesta el doble de su coste (el catálogo es solo el suelo)', tr.credits === Math.max(CREDIT_COSTS.ai_transcribe, regla(tr.usd)) && tr.credits === regla(tr.usd), `${tr.credits} por $${tr.usd}`);
   check('buscar con fuentes cuesta el doble de su coste (el catálogo es solo el suelo)', bu.credits === Math.max(CREDIT_COSTS.ai_search, regla(bu.usd)) && bu.credits === regla(bu.usd), `${bu.credits} por $${bu.usd}`);
 }
-check('la voz se cobra por caracteres a la tarifa oficial de ElevenLabs', Math.abs(estimateProviderUsd('voice.tts', { text: 'x'.repeat(600) }) - 0.06) < 1e-9);
+// ElevenLabs: USD 0.08 por 1 000 caracteres desde la revisión del 2026-12-14 (antes 0.10) → 600 caracteres = 0.048.
+check('la voz se cobra por caracteres a la tarifa oficial de ElevenLabs', Math.abs(estimateProviderUsd('voice.tts', { text: 'x'.repeat(600) }) - 0.048) < 1e-9);
 
 const cubre = (cap, input, service, settings) => {
   const p = priceOperation(cap, input, service, settings);

@@ -598,7 +598,7 @@ const runWith = (adapter, capability, input, prefs = {}, modelId, extra = {}) =>
   const r = await runWith(elevenlabsAdapter, 'voice.tts', { text: 'Bienvenido a Weë' });
   const c = calls[0];
   check('elevenlabs: POST text-to-speech con xi-api-key y model_id', c.bytes && c.method === 'POST' && c.headers['xi-api-key'] === 'el' && /text-to-speech\/[^/?]+\?output_format=mp3/.test(c.url) && c.body.model_id === 'eleven_v3', c.url);
-  check('elevenlabs: audio guardado y coste por mil caracteres', r.output.kind === 'audio' && r.output.url.startsWith('stored://buffer/voice') && Math.abs(r.costUSD - (16 / 1000) * 0.1) < 1e-9, `$${r.costUSD}`);
+  check('elevenlabs: audio guardado y coste por mil caracteres', r.output.kind === 'audio' && r.output.url.startsWith('stored://buffer/voice') && Math.abs(r.costUSD - (16 / 1000) * 0.08) < 1e-9 /* 0.08 desde la revisión del 2026-12-14 */, `$${r.costUSD}`);
 }
 
 // ── Claude y OpenAI ──

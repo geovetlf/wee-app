@@ -103,6 +103,7 @@
         "core-financial",
         "ledger",
         "credits",
+        "precios-2x",
         "sin-credits-bienvenida",
         "pagos-proveedor-prueba",
         "idempotencia-de-cobro",
