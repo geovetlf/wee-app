@@ -21,27 +21,6 @@ class ComposicionYOclusionTest {
     return LectorDeAvatar.leer(Fixtures.aMapa(caso.getJSONObject("salidaEsperada"))) as AvatarPreparadoNativo.Malla
   }
 
-  // ------------------------------------------------------------ composición: solo la cara, sin arrastrar el fondo
-
-  @Test
-  fun enAvatarSoloSePintaLaCaraConBordeSuave() {
-    val m = malla()
-    val vv = m.vertices.size / 2
-    val alfa = Composicion.alfaAvatar(vv)
-    for (k in 0 until Geometria.N_CARA) assertEquals("cara opaca $k", 1f, alfa[k], 0f)
-    for (j in 0 until Geometria.N_OVALO) {
-      assertEquals("anillo 0 opaco", 1f, alfa[Geometria.N_CARA + j], 0f)
-      assertEquals("anillo 1 transparente (fundido)", 0f, alfa[Geometria.N_CARA + Geometria.N_OVALO + j], 0f)
-    }
-    // los anillos 2 y 3 (hasta 2,4 radios: el fondo de la foto, la «nubosidad») no se pintan
-    val tri = Composicion.anillosDeAvatar(m.triCabeza, m.nTriCara)
-    assertTrue("quedan triángulos de fundido", tri.isNotEmpty())
-    val limite = Geometria.N_CARA + Composicion.ANILLOS_AVATAR * Geometria.N_OVALO
-    val ultimo = Geometria.N_CARA + Geometria.N_ANILLOS * Geometria.N_OVALO
-    for (i in tri) assertFalse("vértice de un anillo lejano: $i", i.toInt() in limite until ultimo)
-    assertEquals("son triángulos", 0, tri.size % 3)
-  }
-
   @Test
   fun elColorDeLaFotoSeIgualaALaEscenaSinPasarse() {
     val neutro = Composicion.tinte(null, floatArrayOf(0.5f, 0.5f, 0.5f))

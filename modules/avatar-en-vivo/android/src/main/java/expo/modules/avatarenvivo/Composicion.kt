@@ -1,13 +1,10 @@
 package expo.modules.avatarenvivo
 
-import expo.modules.avatarenvivo.Geometria.N_CARA
-import expo.modules.avatarenvivo.Geometria.N_OVALO
-
 /*
  * Composición del modo «Avatar» (decisión del dueño, 2026-12-13): «si estoy en la Torre Eiffel o en Machu Picchu,
  * quiero que aparezca todo igual, solamente cambia mi rostro por el de mi avatar». El cuadro es la cámara real,
- * completa y nítida; encima va SOLO la cara de la foto del Perfil Weë (con un poco de frente, pelo cercano y
- * mandíbula), alineada a los puntos en vivo, con borde suave e igualada en color a la escena. Lo que nunca sale es
+ * completa y nítida; encima va SOLO la cabeza de la foto del Perfil Weë (cara y pelo, sin el fondo ni el busto
+ * de la foto: Intercambio + TexturaDeCabeza), alineada a los puntos en vivo, con borde suave e igualada en color a la escena. Lo que nunca sale es
  * la cara real: si se pierde la cara, la última postura del avatar la sigue tapando un rato y, pasado ese rato, la
  * grabación va en negro (ver [caraCubierta] y MotorGL.soloNegroEnGrabacion).
  *
@@ -15,37 +12,8 @@ import expo.modules.avatarenvivo.Geometria.N_OVALO
  */
 object Composicion {
 
-  /**
-   * Anillos que se pintan en «Avatar»: el 0 (1,1 radios) opaco y el 1 (1,45 radios) transparente; entre los dos, el
-   * fundido. Los anillos 2 y 3 (hasta 2,4 radios, que arrastraban el FONDO de la foto y dejaban la «nubosidad»
-   * alrededor del avatar) ya no se pintan.
-   */
-  const val ANILLOS_AVATAR = 2
-
-  /** Alfa por vértice en «Avatar»: cara y anillo 0 opacos, anillo 1 transparente (y el resto, que no se pinta, 0). */
-  fun alfaAvatar(vertices: Int): FloatArray = FloatArray(vertices) { vv ->
-    when {
-      vv < N_CARA -> 1f
-      vv < N_CARA + N_OVALO -> 1f
-      vv < N_CARA + Geometria.N_ANILLOS * N_OVALO -> 0f
-      else -> 1f // centros de los ojos
-    }
-  }
-
-  /** Triángulos de los anillos que se pintan en «Avatar»: los que no tocan los anillos 2 y 3. */
-  fun anillosDeAvatar(triangulos: ShortArray, desde: Int): ShortArray {
-    val primero = N_CARA + ANILLOS_AVATAR * N_OVALO
-    val ultimo = N_CARA + Geometria.N_ANILLOS * N_OVALO
-    val fuera = { i: Int -> i in primero until ultimo }
-    val out = ArrayList<Short>()
-    var t = desde
-    while (t + 2 < triangulos.size) {
-      val a = triangulos[t].toInt(); val b = triangulos[t + 1].toInt(); val c = triangulos[t + 2].toInt()
-      if (!fuera(a) && !fuera(b) && !fuera(c)) { out.add(triangulos[t]); out.add(triangulos[t + 1]); out.add(triangulos[t + 2]) }
-      t += 3
-    }
-    return out.toShortArray()
-  }
+  // La geometría de lo que se pinta (cara + cabeza con forma de cabeza) está en Intercambio; la textura sin el fondo
+  // de la foto, en TexturaDeCabeza.
 
   // ------------------------------------------------------------------ color de la escena
 

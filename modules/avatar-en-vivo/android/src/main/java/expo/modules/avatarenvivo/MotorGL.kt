@@ -122,44 +122,26 @@ class MotorGL : MotorDeAvatar {
   // Avatar
   private var av: AvatarPreparadoNativo? = null
   private var texAv = 0
-  private var texParp = 0
   private var texBoca = 0
   private var texW = 1
   private var texH = 1
-  private var def: Deformador? = null
+  // Sustitución de rostro (Intercambio, 2026-12-14): la malla va EXACTAMENTE en los puntos en vivo; la textura es la
+  // foto del Perfil Weë con el fondo de alrededor de la cabeza sustituido por su pelo (TexturaDeCabeza).
+  private val posV = FloatArray(2 * Intercambio.V)
+  private val tmpV = DoubleArray(4)
   private var bP: FloatBuffer? = null
   private var bUv: FloatBuffer? = null
-  private var bAlfaCara: FloatBuffer? = null
-  private var bAlfaCabeza: FloatBuffer? = null
-  private var bZn: FloatBuffer? = null
-  private var bUvParpDer: FloatBuffer? = null
-  private var bUvParpIzq: FloatBuffer? = null
-  private var bUvDientesSup: FloatBuffer? = null
-  private var bUvDientesInf: FloatBuffer? = null
+  private var bAlfaAvatar: FloatBuffer? = null
+  private var bAlfaSoloCara: FloatBuffer? = null
+  private var bTriAvatar: ShortBuffer? = null
+  private var bTriSoloCara: ShortBuffer? = null
+  private var nTriAvatar = 0
+  private var nTriSoloCara = 0
   private var bTriBoca: ShortBuffer? = null
   private var nTriBoca = 0
-  // Triángulos de la cara (los primeros nTriCara índices) y de las tiras de anillos (el resto), de cada variante.
-  private var bFaceDeCara: ShortBuffer? = null
-  private var bAnilloDeCara: ShortBuffer? = null
-  private var bFaceDeCabeza: ShortBuffer? = null
-  private var bAnilloDeCabeza: ShortBuffer? = null
-  private var nFaceDeCara = 0
-  private var nAnilloDeCara = 0
-  private var nFaceDeCabeza = 0
-  private var nAnilloDeCabeza = 0
-  // Modo «Avatar» (2026-12-13): cámara real completa + SOLO la cara de la foto con borde suave (Composicion).
-  private var bAlfaAvatar: FloatBuffer? = null
-  private var bAnilloDeAvatar: ShortBuffer? = null
-  private var nAnilloDeAvatar = 0
+  private var texDientes = 0
   private var colorFoto: FloatArray? = null
   private val tinteAct = floatArrayOf(1f, 1f, 1f)
-  private val giroVivo = DoubleArray(2)
-
-  // T0 (avatar → neutro) cacheado
-  private var generacion = Int.MIN_VALUE
-  private var t0Base: Similitud? = null
-  private var t0Esc: Similitud? = null
-  private var t0Escala = Float.NaN
 
   // Qué pintar este fotograma (se calcula una vez y se pinta en cada superficie)
   private var plan = PLAN_NADA
@@ -169,15 +151,19 @@ class MotorGL : MotorDeAvatar {
 
   // Búferes directos reutilizados (arrays de vértices del lado cliente; sin VBO)
   private val bBoca = bufF(2 * (Geometria.BOCA_INT.size + 1))
-  private val bParp = arrayOf(bufF(2 * (Geometria.CONTORNO_DER.size + 1)), bufF(2 * (Geometria.CONTORNO_IZQ.size + 1)))
   private val bUvBoca = bufF(CapasSinIA.UV_BOCA.size).also { it.cargar(CapasSinIA.UV_BOCA) }
-  private val bUvParp = bufF(CapasSinIA.UV_PARPADO.size).also { it.cargar(CapasSinIA.UV_PARPADO) }
   private val idxBoca = Geometria.BOCA_INT.size.let { n -> bufS(3 * n).also { it.cargar(CapasSinIA.abanico(n)) } }
-  private val idxParp = Geometria.CONTORNO_DER.size.let { n -> bufS(3 * n).also { it.cargar(CapasSinIA.abanico(n)) } }
   private val bDientesSup = bufF(4 * Geometria.LABIO_INT_SUP.size)
   private val bCavidad = bufF(4 * Geometria.LABIO_INT_SUP.size)
   private val bUvCavidad = bufF(CapasSinIA.UV_CAVIDAD.size).also { it.cargar(CapasSinIA.UV_CAVIDAD) }
   private val bDientesInf = bufF(4 * Geometria.LABIO_INT_SUP.size)
+  private val dSup = FloatArray(4 * Geometria.LABIO_INT_SUP.size)
+  private val dInf = FloatArray(4 * Geometria.LABIO_INT_SUP.size)
+  private val cavArr = FloatArray(4 * Geometria.LABIO_INT_SUP.size)
+  private val bocaArr = FloatArray(2 * (Geometria.BOCA_INT.size + 1))
+  private val bUvDientes = Geometria.LABIO_INT_SUP.size.let { n ->
+    bufF(4 * n).also { b -> b.cargar(FloatArray(4 * n) { i -> if (i % 2 == 0) ((i / 2) % n).toFloat() / (n - 1) else if (i < 2 * n) 0f else 1f }) }
+  }
   private val idxDientes = Geometria.LABIO_INT_SUP.size.let { n -> bufS(6 * (n - 1)).also { it.cargar(CapasSinIA.tiraDeFilas(n)) } }
   private val bUnos = bufF(64).also { b -> b.cargar(FloatArray(64) { 1f }) }
   private val bQuadUv = bufF(8).also { it.cargar(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)) }
@@ -523,58 +509,76 @@ class MotorGL : MotorDeAvatar {
 
   private fun liberarAvatarGl() {
     borrarTextura(texAv); texAv = 0
-    borrarTextura(texParp); texParp = 0
-    def = null; bP = null; bUv = null; bAlfaCara = null; bAlfaCabeza = null; bZn = null
-    bUvParpDer = null; bUvParpIzq = null; bUvDientesSup = null; bUvDientesInf = null; bTriBoca = null
-    bFaceDeCara = null; bAnilloDeCara = null; bFaceDeCabeza = null; bAnilloDeCabeza = null
-    bAlfaAvatar = null; bAnilloDeAvatar = null; nAnilloDeAvatar = 0; colorFoto = null
-    av = null; t0Base = null; t0Esc = null; plan = PLAN_NADA
+    bP = null; bUv = null; bAlfaAvatar = null; bAlfaSoloCara = null; bTriAvatar = null; bTriSoloCara = null
+    nTriAvatar = 0; nTriSoloCara = 0; bTriBoca = null; nTriBoca = 0; colorFoto = null
+    av = null; plan = PLAN_NADA
   }
 
-  private fun aplicarAvatar(avatar: AvatarPreparadoNativo?, bmp: Bitmap?) {
-    if (!glListo) { bmp?.recycle(); return }
+  private fun aplicarAvatar(avatar: AvatarPreparadoNativo?, bmp0: Bitmap?) {
+    if (!glListo) { bmp0?.recycle(); return }
     asegurarContexto()
     liberarAvatarGl()
-    if (avatar == null || bmp == null) { bmp?.recycle(); return }
-    texW = bmp.width; texH = bmp.height
-    colorFoto = (avatar as? AvatarPreparadoNativo.Malla)?.let { m ->
-      Composicion.colorMedio(m.vertices, bmp.width, bmp.height) { x, y -> bmp.getPixel(x, y) }
-    }
+    if (avatar == null || bmp0 == null) { bmp0?.recycle(); return }
+    var bmp: Bitmap = bmp0
     tinteAct[0] = 1f; tinteAct[1] = 1f; tinteAct[2] = 1f
-    texAv = subirTextura(bmp)
     if (texBoca == 0) texBoca = subirTextura(CapasSinIA.boca())
+    if (texDientes == 0) texDientes = subirTextura(CapasSinIA.dientes())
     when (avatar) {
       is AvatarPreparadoNativo.Malla -> {
-        def = Deformador(avatar)
-        val vv = avatar.vertices.size / 2
+        // Cabeza sin el fondo de la foto (una vez; en este hilo: como mucho unos cientos de ms al cargar).
+        val lista = prepararTexturaDeCabeza(avatar, bmp)
+        bmp = lista.first
+        colorFoto = lista.second
+        val vv = Intercambio.V
         bP = bufF(2 * vv)
-        bUv = bufF(2 * vv).also { it.cargar(avatar.uv) }
-        bAlfaCara = bufF(vv).also { it.cargar(avatar.alfaCara) }
-        bAlfaCabeza = bufF(vv).also { it.cargar(avatar.alfaCabeza) }
-        bZn = bufF(vv)
-        bUvParpDer = bufF(avatar.uvParpadoDer.size).also { it.cargar(avatar.uvParpadoDer) }
-        bUvParpIzq = bufF(avatar.uvParpadoIzq.size).also { it.cargar(avatar.uvParpadoIzq) }
-        bUvDientesSup = bufF(avatar.uvDientesSup.size).also { it.cargar(avatar.uvDientesSup) }
-        bUvDientesInf = bufF(avatar.uvDientesInf.size).also { it.cargar(avatar.uvDientesInf) }
+        bUv = bufF(2 * vv).also { it.cargar(Intercambio.uvs(avatar.vertices, avatar.ancho, avatar.alto)) }
+        bAlfaAvatar = bufF(vv).also { it.cargar(Intercambio.alfaAvatar()) }
+        bAlfaSoloCara = bufF(vv).also { it.cargar(Intercambio.alfaSoloCara()) }
+        bTriAvatar = bufS(avatar.triCabeza.size).also { it.cargar(avatar.triCabeza) }
+        nTriAvatar = avatar.triCabeza.size
+        bTriSoloCara = bufS(avatar.triCara.size).also { it.cargar(avatar.triCara) }
+        nTriSoloCara = avatar.triCara.size
         bTriBoca = bufS(avatar.triBoca.size).also { it.cargar(avatar.triBoca) }
         nTriBoca = avatar.triBoca.size
-        val nc = avatar.nTriCara
-        bFaceDeCara = bufS(nc).also { it.cargar(avatar.triCara.copyOfRange(0, nc)) }
-        bAnilloDeCara = bufS(avatar.triCara.size - nc).also { it.cargar(avatar.triCara.copyOfRange(nc, avatar.triCara.size)) }
-        bFaceDeCabeza = bufS(nc).also { it.cargar(avatar.triCabeza.copyOfRange(0, nc)) }
-        bAnilloDeCabeza = bufS(avatar.triCabeza.size - nc).also { it.cargar(avatar.triCabeza.copyOfRange(nc, avatar.triCabeza.size)) }
-        nFaceDeCara = nc; nAnilloDeCara = avatar.triCara.size - nc
-        nFaceDeCabeza = nc; nAnilloDeCabeza = avatar.triCabeza.size - nc
-        bAlfaAvatar = bufF(vv).also { it.cargar(Composicion.alfaAvatar(vv)) }
-        val anillosAv = Composicion.anillosDeAvatar(avatar.triCabeza, nc)
-        bAnilloDeAvatar = bufS(anillosAv.size).also { it.cargar(anillosAv) }
-        nAnilloDeAvatar = anillosAv.size
-        texParp = subirTextura(CapasSinIA.texturaSombraParpado(avatar.piel, avatar.pestana))
       }
       is AvatarPreparadoNativo.Simple -> {}
     }
+    texW = bmp.width; texH = bmp.height
+    texAv = subirTextura(bmp)
     av = avatar
-    t0Base = null; t0Esc = null
+  }
+
+  /**
+   * Foto del Perfil Weë → textura de la cabeza (TexturaDeCabeza): se reduce a [LADO_TEXTURA] como mucho, se sustituye
+   * el fondo de alrededor de la cabeza por su pelo y se mide el color de su piel (para igualarlo a la escena).
+   * Recicla `bmp` si crea otro. Nunca lanza: si algo falla, la foto tal cual (y se anota).
+   */
+  private fun prepararTexturaDeCabeza(avatar: AvatarPreparadoNativo.Malla, bmp: Bitmap): Pair<Bitmap, FloatArray?> {
+    var b = bmp
+    try {
+      val lado = max(b.width, b.height)
+      if (lado > LADO_TEXTURA) {
+        val f = LADO_TEXTURA.toFloat() / lado
+        val r = Bitmap.createScaledBitmap(b, max(1, (b.width * f).roundToInt()), max(1, (b.height * f).roundToInt()), true)
+        if (r !== b) { b.recycle(); b = r }
+      }
+      val w = b.width; val hh = b.height
+      if (kotlin.math.abs(w.toFloat() / hh - avatar.ancho.toFloat() / avatar.alto) > 0.03f) {
+        Log.w(TAG, "avatar image aspect differs from the prepared avatar")
+      }
+      val sx = w.toFloat() / avatar.ancho; val sy = hh.toFloat() / avatar.alto
+      val pts = FloatArray(2 * Geometria.N_CARA) { i -> avatar.vertices[i] * (if (i % 2 == 0) sx else sy) }
+      val px = IntArray(w * hh)
+      b.getPixels(px, 0, w, 0, 0, w, hh)
+      val color = Composicion.colorMedio(pts, w, hh) { x, y -> px[y * w + x] }
+      val res = TexturaDeCabeza.preparar(px, w, hh, pts)
+      val nuevo = Bitmap.createBitmap(res.px, w, hh, Bitmap.Config.ARGB_8888)
+      b.recycle()
+      return Pair(nuevo, color)
+    } catch (t: Throwable) {
+      Log.w(TAG, "head texture failed: ${t.javaClass.simpleName}")
+      return Pair(b, null)
+    }
   }
 
   private fun limpiar() {
@@ -586,6 +590,7 @@ class MotorGL : MotorDeAvatar {
         liberarCamara()
         liberarAvatarGl()
         borrarTextura(texBoca); texBoca = 0
+        borrarTextura(texDientes); texDientes = 0
         pOes?.let { GLES20.glDeleteProgram(it.id) }
         pMalla?.let { GLES20.glDeleteProgram(it.id) }
       } catch (_: Throwable) {}
@@ -742,45 +747,38 @@ class MotorGL : MotorDeAvatar {
     // Cara perdida (mano, giro brusco, fuera de cuadro): el avatar SIGUE en la última postura durante el margen de
     // Composicion.caraCubierta, para que la cara real no asome; el seguimiento conserva U y gestos mientras tanto.
     if (!Composicion.caraCubierta(e.sinCara) || modo == ModoAvatar.OFF) return
-    if (e.generacion != generacion) { generacion = e.generacion; t0Base = null; t0Esc = null }
     planCara = modo == ModoAvatar.CARA
     val bs = e.blendshapes
     when (a) {
       is AvatarPreparadoNativo.Malla -> {
-        val Nu = e.neutros ?: return
-        val NuZ = e.neutrosZ ?: return
-        val d = def ?: return
         val bp = bP ?: return
-        var base = t0Base
-        if (base == null) { base = ajustar(a.vertices, Nu, Geometria.RIGIDOS); t0Base = base; t0Esc = null }
-        val esc = escala
-        var t0 = t0Esc
-        if (t0 == null || esc != t0Escala) {
-          var cx = 0.0; var cy = 0.0
-          for (k in Geometria.RIGIDOS) { cx += Nu[2 * k]; cy += Nu[2 * k + 1] }
-          cx /= Geometria.RIGIDOS.size; cy /= Geometria.RIGIDOS.size
-          t0 = escalarAlrededor(base, esc.toDouble(), cx, cy)
-          t0Esc = t0; t0Escala = esc
+        // Malla foto → cámara: la cara en los puntos en vivo (misma escala, posición y giro), anillos con forma de cabeza.
+        Intercambio.posiciones(U, posV, escala, tmpV)
+        Intercambio.cerrarOjos(posV, cierreDeOjoVivo(bs["eyeBlinkRight"] ?: 0f), cierreDeOjoVivo(bs["eyeBlinkLeft"] ?: 0f))
+        Intercambio.dientes(posV, dSup, dInf)
+        // Cavidad: contorno interior de los labios + centro, y la tira entre el labio de arriba y el de abajo.
+        var mx = 0.0; var my = 0.0
+        for (i in Geometria.BOCA_INT.indices) {
+          val k = Geometria.BOCA_INT[i]
+          bocaArr[2 * i] = posV[2 * k]; bocaArr[2 * i + 1] = posV[2 * k + 1]
+          mx += posV[2 * k]; my += posV[2 * k + 1]
         }
-        // Giro efectivo más bajo que el de la v2: a partir de ahí la cara se estiraba en lugar de girar.
-        giroVivo[0] = limiteSuave(e.poseGuinada.toDouble(), GIRO_VIVO_GUINADA)
-        giroVivo[1] = limiteSuave(e.poseCabeceo.toDouble(), GIRO_VIVO_CABECEO)
-        d.deformar(
-          U, Nu, NuZ, t0,
-          cierreDeOjoVivo(bs["eyeBlinkRight"] ?: 0f), cierreDeOjoVivo(bs["eyeBlinkLeft"] ?: 0f),
-          intensidad, e.poseGuinada.toDouble(), e.poseCabeceo.toDouble(), giroVivo,
-        )
+        bocaArr[2 * Geometria.BOCA_INT.size] = (mx / Geometria.BOCA_INT.size).toFloat()
+        bocaArr[2 * Geometria.BOCA_INT.size + 1] = (my / Geometria.BOCA_INT.size).toFloat()
+        val nL = Geometria.LABIO_INT_SUP.size
+        for (j in 0 until nL) {
+          val s = Geometria.LABIO_INT_SUP[j]; val b = Geometria.LABIO_INT_INF[j]
+          cavArr[2 * j] = posV[2 * s]; cavArr[2 * j + 1] = posV[2 * s + 1]
+          cavArr[2 * (nL + j)] = posV[2 * b]; cavArr[2 * (nL + j) + 1] = posV[2 * b + 1]
+        }
         // Luz y color de la escena, con suavizado (sin saltos de un fotograma a otro).
         val obj = Composicion.tinte(e.colorCara, colorFoto)
         for (i in 0..2) tinteAct[i] = tinteAct[i] * 0.9f + obj[i] * 0.1f
-        bp.cargar(d.P)
-        bZn?.cargar(d.Zn)
-        bDientesSup.cargar(d.dientesSup)
-        bCavidad.cargar(d.cavidad)
-        bDientesInf.cargar(d.dientesInf)
-        bBoca.cargar(d.bocaPos)
-        bParp[0].cargar(d.parpadoPos[0])
-        bParp[1].cargar(d.parpadoPos[1])
+        bp.cargar(posV)
+        bDientesSup.cargar(dSup)
+        bDientesInf.cargar(dInf)
+        bCavidad.cargar(cavArr)
+        bBoca.cargar(bocaArr)
         plan = PLAN_MALLA
       }
       is AvatarPreparadoNativo.Simple -> {
@@ -882,39 +880,18 @@ class MotorGL : MotorDeAvatar {
     if (plan == PLAN_MALLA) GLES20.glUniform3f(mal.tinte, tinteAct[0], tinteAct[1], tinteAct[2])
     else GLES20.glUniform3f(mal.tinte, 1f, 1f, 1f)
     if (plan == PLAN_MALLA) {
-      val d = def ?: return
-      // 2) cavidad de la boca (fondo oscuro con lengua): abanico y, además, los triángulos del hueco (por si el
-      //    contorno se dobla al girar). Sin profundidad: va debajo de todo.
+      // 2) interior de la boca (debajo de todo): cavidad con lengua, dientes de abajo y de arriba. Fuera del hueco
+      //    entre los labios los tapa la cara, que es opaca.
       capa(texBoca, bBoca, bUvBoca, bUnos, idxBoca, 3 * Geometria.BOCA_INT.size, 1f, false)
       capa(texBoca, bCavidad, bUvCavidad, bUnos, idxDientes, 6 * (Geometria.LABIO_INT_SUP.size - 1), 1f, false)
       capa(texBoca, bBoca, bUvBoca, bUnos, bTriBoca!!, nTriBoca, 1f, false)
-      // 3) dientes de la propia foto, cada mitad pegada a su labio (solo se ven por el hueco de la boca)
       val nIdxDientes = 6 * (Geometria.LABIO_INT_SUP.size - 1)
-      capa(texAv, bDientesSup, bUvDientesSup!!, bUnos, idxDientes, nIdxDientes, 1f, false)
-      capa(texAv, bDientesInf, bUvDientesInf!!, bUnos, idxDientes, nIdxDientes, 1f, false)
-      // 4) y 5) PRIMERO la cara y DESPUÉS pelo y cuello (malla.js/app.js v2: los bordes transparentes de los anillos
-      //    no deben escribir profundidad antes que la cara), con profundidad LEQUAL y sin descarte
-      val zn = if (hayProfundidad) bZn else null
-      if (hayProfundidad) GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-      if (planCara) {
-        capa(texAv, bP!!, bUv!!, bAlfaCara!!, bFaceDeCara!!, nFaceDeCara, 1f, false, zn)
-        capa(texAv, bP!!, bUv!!, bAlfaCara!!, bAnilloDeCara!!, nAnilloDeCara, 1f, false, zn)
-      } else {
-        // «Avatar»: la cara de la foto con un poco de frente, pelo cercano y mandíbula, opaca hasta 1,1 radios y
-        // fundida hasta 1,45 sobre la cámara real (Composicion). Ya no se arrastra el fondo de la foto.
-        capa(texAv, bP!!, bUv!!, bAlfaAvatar!!, bFaceDeCabeza!!, nFaceDeCabeza, 1f, false, zn)
-        capa(texAv, bP!!, bUv!!, bAlfaAvatar!!, bAnilloDeAvatar!!, nAnilloDeAvatar, 1f, false, zn)
-      }
-      // 6) se quita la profundidad
-      GLES20.glDisable(GLES20.GL_DEPTH_TEST)
-      // 7) párpados cerrados: la piel de la foto (uvParpado*) y encima la sombra del pliegue y las pestañas
-      val idxParpN = 3 * Geometria.CONTORNO_DER.size
-      for (i in 0..1) {
-        val a = d.parpadoAlfa[i]
-        if (a < 0.01f) continue
-        capa(texAv, bParp[i], (if (i == 0) bUvParpDer else bUvParpIzq)!!, bUnos, idxParp, idxParpN, a, false)
-        capa(texParp, bParp[i], bUvParp, bUnos, idxParp, idxParpN, a, false)
-      }
+      capa(texDientes, bDientesInf, bUvDientes, bUnos, idxDientes, nIdxDientes, 0.85f, false)
+      capa(texDientes, bDientesSup, bUvDientes, bUnos, idxDientes, nIdxDientes, 1f, false)
+      // 3) la cara (y en «Avatar» la cabeza con su pelo) de la foto, sin profundidad: la malla ya está donde está la
+      //    cara real; el último anillo funde en un borde estrecho.
+      if (planCara) capa(texAv, bP!!, bUv!!, bAlfaSoloCara!!, bTriSoloCara!!, nTriSoloCara, 1f, false)
+      else capa(texAv, bP!!, bUv!!, bAlfaAvatar!!, bTriAvatar!!, nTriAvatar, 1f, false)
     } else {
       if (planBoca) capa(texBoca, bQBoca, bQuadUv, bUnos, bQuadIdx, 6, 1f, false)
       capa(texAv, bQSup, bUvSup, bUnos, bQuadIdx, 6, 1f, planOvalo)
@@ -971,6 +948,8 @@ class MotorGL : MotorDeAvatar {
       !hayAvatarPintado && modo != ModoAvatar.OFF
 
     private const val TAG = "AvatarGL"
+    /** Lado mayor de la textura del avatar (de sobra para una cara a pantalla completa). */
+    private const val LADO_TEXTURA = 1024
     private const val EGL_RECORDABLE_ANDROID = 0x3142
     private const val ESPERA_MS = 1500L
     private const val PLAN_NADA = 0

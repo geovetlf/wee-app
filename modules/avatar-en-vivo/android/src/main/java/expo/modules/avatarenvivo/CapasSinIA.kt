@@ -109,9 +109,9 @@ object CapasSinIA {
     val bmp = Bitmap.createBitmap(128, 64, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    // 1) fondo: interior cálido al centro, casi negro hacia el fondo de la garganta y las comisuras
+    // 1) fondo: interior cálido al centro (L* ≈ 25–30, nunca negro: 2026-12-14, «hueco oscuro»), más hondo en las comisuras
     p.shader = RadialGradient(64f, 34f, 70f,
-      intArrayOf(Color.parseColor("#4a1a1c"), Color.parseColor("#2c0d0f"), Color.parseColor("#120405")),
+      intArrayOf(Color.parseColor("#6a2c2e"), Color.parseColor("#4a1c1e"), Color.parseColor("#2a0e10")),
       floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
     c.drawRect(0f, 0f, w, h, p)
     // 2) lengua: abajo, rosada y apagada, con un brillo central muy leve
@@ -150,6 +150,45 @@ object CapasSinIA {
     sombra.shader = LinearGradient(0f, 0f, w, 0f,
       intArrayOf(Color.argb(alfa(0.7), 10, 2, 3), Color.argb(0, 10, 2, 3), Color.argb(0, 10, 2, 3), Color.argb(alfa(0.7), 10, 2, 3)),
       floatArrayOf(0f, 0.18f, 0.82f, 1f), Shader.TileMode.CLAMP)
+    c.drawRect(0f, 0f, w, h, sombra)
+    return bmp
+  }
+
+  /**
+   * Dientes sintéticos (prueba del dueño, 2026-12-14: «la boca es solo un hueco oscuro»). 256×64; u = de una comisura a
+   * la otra, v = 0 la encía (pegada al labio), v = 1 el filo. Seis dientes visibles marfil, los centrales más anchos,
+   * con su sombra entre uno y otro, la sombra del labio arriba, el filo un poco translúcido y los de los lados
+   * oscurecidos (quedan dentro de la boca). Los usa Intercambio.dientes para la fila de arriba y la de abajo. Coste 0.
+   */
+  fun dientes(): Bitmap {
+    val w = 256f; val h = 64f
+    val bmp = Bitmap.createBitmap(256, 64, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    // anchos relativos de los dientes, de una comisura a la otra (premolares, canino, lateral, central ×2, …)
+    val anchos = floatArrayOf(0.7f, 0.8f, 0.85f, 0.9f, 1.15f, 1.15f, 0.9f, 0.85f, 0.8f, 0.7f)
+    val total = anchos.sum()
+    var x = 0f
+    for (i in anchos.indices) {
+      val dw = anchos[i] / total * w
+      val largo = h * (if (i == 4 || i == 5) 1f else if (i == 3 || i == 6) 0.93f else 0.86f)
+      p.shader = LinearGradient(0f, 0f, 0f, largo,
+        intArrayOf(Color.rgb(214, 202, 182), Color.rgb(238, 232, 218), Color.rgb(228, 224, 214)),
+        floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+      c.drawRoundRect(RectF(x + 1.2f, -12f, x + dw - 1.2f, largo), dw * 0.32f, dw * 0.32f, p)
+      x += dw
+    }
+    p.shader = null
+    // sombra del labio sobre la encía
+    val sombra = Paint(Paint.ANTI_ALIAS_FLAG)
+    sombra.shader = LinearGradient(0f, 0f, 0f, h * 0.35f,
+      intArrayOf(Color.argb(alfa(0.55), 60, 25, 25), Color.argb(0, 60, 25, 25)), null, Shader.TileMode.CLAMP)
+    sombra.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP)
+    c.drawRect(0f, 0f, w, h, sombra)
+    // los de los lados, más hondos y en sombra
+    sombra.shader = LinearGradient(0f, 0f, w, 0f,
+      intArrayOf(Color.argb(alfa(0.8), 40, 14, 14), Color.argb(0, 40, 14, 14), Color.argb(0, 40, 14, 14), Color.argb(alfa(0.8), 40, 14, 14)),
+      floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
     c.drawRect(0f, 0f, w, h, sombra)
     return bmp
   }
