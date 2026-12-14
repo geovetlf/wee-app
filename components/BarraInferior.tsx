@@ -194,7 +194,7 @@ const BarraInferior: React.FC<BarraInferiorProps> = ({ puesto, onSelect, sinLeer
             accessibilityRole="button"
             accessibilityState={{ selected: activo }}
             aria-selected={activo}
-            accessibilityLabel={destino.id === 'Profile' ? (haciaWee && !hasWeeProfile ? t('menu.createWeeProfile') : t('menu.switchToProfile', { perfil: haciaWee ? (weeProfile?.displayName || t(MENU_ITEM.weeProfile.clave)) : t(MENU_ITEM.realProfile.clave) })) : activo ? `${rotulo(destino)}, ${t('nav.current')}` : rotulo(destino)}
+            accessibilityLabel={destino.id === 'Profile' ? (haciaWee && !hasWeeProfile ? t('menu.createWeeProfile') : (haciaWee && weeProfile?.displayName ? t('alterEgo.switchTo', { nombre: weeProfile.displayName }) : t('menu.switchToProfile', { perfil: haciaWee ? t(MENU_ITEM.weeProfile.clave) : t(MENU_ITEM.realProfile.clave) }))) : activo ? `${rotulo(destino)}, ${t('nav.current')}` : rotulo(destino)}
           >
             {destino.id === 'Create' ? (
               /*
