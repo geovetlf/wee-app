@@ -62,6 +62,8 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
   private var bitmapDerecho: Bitmap? = null
   private var bitmapOrigenSeg: Bitmap? = null
   private val tamSeg = IntArray(2)
+  private val msCopia = FloatArray(60)
+  private var nCopias = 0
   private val segOcupado = AtomicBoolean(false)
   private val hiloSeg = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "avatar-segmentacion") }
   private var filaTemporal: ByteBuffer? = null
@@ -160,7 +162,14 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
           } else {
             // la cara sigue ocupada: se segmenta este fotograma desde una copia aparte del búfer (la de la cara puede
             // seguir leyéndose dentro de MediaPipe)
+            val t0 = System.nanoTime()
             val o = copiarOrigen(imagen, aparte = true) ?: return
+            // revisión 6c6398e9-6: cuánto cuesta la copia del búfer entero solo para reducirla (p95 cada 60, solo cifras)
+            msCopia[nCopias++ % msCopia.size] = (System.nanoTime() - t0) / 1e6f
+            if (nCopias % msCopia.size == 0) {
+              val s = msCopia.sorted()
+              Log.i(ETIQUETA, "segmentation buffer copy ms p50=${"%.1f".format(s[s.size / 2])} p95=${"%.1f".format(s[s.size * 95 / 100])}")
+            }
             val cr = imagen.cropRect
             val rec = MapeoCamara.recorteValido(cr.left, cr.top, cr.right, cr.bottom, o.width, o.height)
             val af = MapeoCamara.afinDerecho(rec[0], rec[1], rec[2], rec[3], grados, tamSeg)

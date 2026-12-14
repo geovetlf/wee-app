@@ -251,6 +251,10 @@ interface MotorDeAvatar : DestinoDeVistaPrevia {
   fun fijarSegmentadorDeFoto(segmentar: ((Bitmap) -> ByteArray?)?) {}
   /** HUD de depuración en la vista previa (nunca en la grabación): puntos de la cara y contorno de la máscara. */
   fun fijarDepuracion(activa: Boolean) {}
+  /** ¿La orientación del fondo está verificada? Mientras no, la grabación va en negro. */
+  val orientacionLista: Boolean get() = true
+  /** Aviso (en el hilo GL) cuando la orientación pasa a verificada o deja de estarlo. */
+  fun fijarAlVerificarOrientacion(f: ((Boolean) -> Unit)?) {}
   /**
    * Superficie de entrada del codificador (pieza 4). Mientras no sea null, el motor pinta cada fotograma también
    * ahí, a ANCHO_SALIDA×ALTO_SALIDA, con eglPresentationTimeANDROID(pts) donde pts está en el reloj de

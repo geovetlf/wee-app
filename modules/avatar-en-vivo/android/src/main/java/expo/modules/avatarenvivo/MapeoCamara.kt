@@ -191,7 +191,7 @@ object MapeoCamara {
   }
 
   /** Resultado de [mejorGiro]: el giro verdadero más probable del búfer, su error y el del segundo candidato. */
-  class Orientacion(val giro: Int, val error: Float, val segundo: Float) {
+  class Orientacion(val giro: Int, val espejo: Boolean, val error: Float, val segundo: Float) {
     val clara: Boolean get() = error < 0.6f * segundo
   }
 
@@ -210,25 +210,28 @@ object MapeoCamara {
     matrizBuffer(bufAncho, bufAlto, rotConf, lw, lh, recorte, m, espejoConf)
     val r = recorte ?: intArrayOf(0, 0, bufAncho, bufAlto)
     val tam = IntArray(2)
-    val res = ArrayList<Pair<Int, Float>>()
+    val res = ArrayList<Triple<Int, Boolean, Float>>()
     val b = FloatArray(w * h)
-    for (g in intArrayOf(0, 90, 180, 270)) {
+    // 8 hipótesis: 4 giros × búfer de la vista previa espejado o no respecto al del análisis (algunas frontales)
+    for (g in intArrayOf(0, 90, 180, 270)) for (esp in booleanArrayOf(false, true)) {
       val af = afinDerecho(r[0], r[1], r[2], r[3], g, tam)
       for (y in 0 until h) for (x in 0 until w) {
         val u = (x + 0.5f) / w; val v = (y + 0.5f) / h
         val bx = (m[0] * u + m[4] * v + m[12]) * bufAncho; val by = (m[1] * u + m[5] * v + m[13]) * bufAlto
-        val px = (af[0] * bx + af[1] * by + af[2]) / tam[0]; val py = (af[3] * bx + af[4] * by + af[5]) / tam[1]
+        val px0 = (af[0] * bx + af[1] * by + af[2]) / tam[0]; val py = (af[3] * bx + af[4] * by + af[5]) / tam[1]
+        val px = if (esp) 1f - px0 else px0
         val sx = (px * w).toInt().coerceIn(0, w - 1); val sy = (py * h).toInt().coerceIn(0, h - 1)
         b[y * w + x] = analisis[sy * w + sx]
       }
-      res.add(g to 1f - correlacion(pintado, b))
+      res.add(Triple(g, esp, 1f - correlacion(pintado, b)))
     }
-    res.sortBy { it.second }
-    return Orientacion(res[0].first, res[0].second, res[1].second)
+    res.sortBy { it.third }
+    return Orientacion(res[0].first, res[0].second, res[0].third, res[1].third)
   }
 
   /** ¿El fondo configurado está verificado? El mejor giro es el configurado, sin espejo, y claro. */
-  fun verificada(o: Orientacion, rotConf: Int, espejoConf: Boolean): Boolean = o.clara && o.giro == rotConf && !espejoConf
+  fun verificada(o: Orientacion, rotConf: Int, espejoConf: Boolean): Boolean =
+    o.clara && o.giro == rotConf && o.espejo == espejoConf
 
   private fun correlacion(a: FloatArray, b: FloatArray): Float {
     var ma = 0.0; var mb = 0.0
@@ -239,7 +242,7 @@ object MapeoCamara {
     return if (saa < 1e-9 || sbb < 1e-9) 0f else (sab / Math.sqrt(saa * sbb)).toFloat()
   }
 
-  /** Corrección: con un resultado claro, el fondo pasa a pintarse con el giro medido y sin espejo. */
+  /** Corrección: con un resultado claro, el fondo pasa a pintarse con el giro y el espejo medidos. */
   fun corregir(rotActual: Int, espejoActual: Boolean, o: Orientacion): Pair<Int, Boolean> =
-    if (o.clara) o.giro to false else rotActual to espejoActual
+    if (o.clara) o.giro to o.espejo else rotActual to espejoActual
 }

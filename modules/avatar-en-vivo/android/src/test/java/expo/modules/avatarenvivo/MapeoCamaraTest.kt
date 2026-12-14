@@ -167,7 +167,7 @@ class MapeoCamaraTest {
   }
 
   /** Miniatura del ANÁLISIS: fotograma derecho (afinDerecho con el giro verdadero) promediado por celdas. */
-  private fun miniAnalisis(bw: Int, bh: Int, rot: Int): FloatArray {
+  private fun miniAnalisis(bw: Int, bh: Int, rot: Int, espejado: Boolean = false): FloatArray {
     val tam = IntArray(2)
     val af = MapeoCamara.afinDerecho(0, 0, bw, bh, rot, tam)
     val a = af[0]; val b = af[1]; val tx = af[2]; val c = af[3]; val d = af[4]; val ty = af[5]
@@ -176,7 +176,8 @@ class MapeoCamaraTest {
     for (cy in 0 until MH) for (cx in 0 until MW) {
       var s = 0f
       for (k in 0 until 16) {
-        val px = (cx + (k % 4 + 0.5f) / 4) / MW * tam[0]; val py = (cy + (k / 4 + 0.5f) / 4) / MH * tam[1]
+        val fx = (cx + (k % 4 + 0.5f) / 4) / MW
+        val px = (if (espejado) 1f - fx else fx) * tam[0]; val py = (cy + (k / 4 + 0.5f) / 4) / MH * tam[1]
         val x = (d * (px - tx) - b * (py - ty)) / det; val y = (-c * (px - tx) + a * (py - ty)) / det
         s += escenaBufer(x, y, bw, bh)
       }
@@ -228,6 +229,23 @@ class MapeoCamaraTest {
       assertTrue("verdadera $verdadera, configurada $conf espejo $esp → $r $e", ok)
       assertEquals("giro final", verdadera, r)
       assertEquals("espejo final", false, e)
+    }
+  }
+
+  @Test
+  fun conLaVistaPreviaEspejadaRespectoAlAnalisisTambienSeVerifica() {
+    // algunas frontales con HAL propia entregan el búfer de la vista previa espejado respecto al del análisis
+    for (verdadera in listOf(90, 270)) for (conf in listOf(0, 90, 180, 270)) for (esp in listOf(false, true)) {
+      var r = conf; var e = esp
+      var ok = false
+      for (intento in 0 until 2) {
+        val o = MapeoCamara.mejorGiro(miniPintado(640, 360, verdadera, r, e), miniAnalisis(640, 360, verdadera, espejado = true), MW, MH, 640, 360, null, r, e, 360, 640)
+        if (MapeoCamara.verificada(o, r, e)) { ok = true; break }
+        val c = MapeoCamara.corregir(r, e, o); r = c.first; e = c.second
+      }
+      assertTrue("espejada: verdadera $verdadera, configurada $conf espejo $esp → $r $e", ok)
+      assertEquals(verdadera, r)
+      assertEquals("se corrige con espejo", true, e)
     }
   }
 }

@@ -12,17 +12,17 @@ import org.junit.Test
 class MotorGLPrivacidadTest {
   @Test
   fun sinAvatarPintadoLaGrabacionVaEnNegro() {
-    assertTrue(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = false, modo = ModoAvatar.AVATAR))
+    assertTrue(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = false, modo = ModoAvatar.AVATAR, orientacionVerificada = true))
   }
 
   @Test
   fun conAvatarPintadoSeGrabaLaEscena() {
-    assertFalse(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = true, modo = ModoAvatar.AVATAR))
+    assertFalse(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = true, modo = ModoAvatar.AVATAR, orientacionVerificada = true))
   }
 
   @Test
   fun sinFiltroElegidoAManoGrabaLaCamara() {
-    assertFalse(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = false, modo = ModoAvatar.OFF))
+    assertFalse(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = false, modo = ModoAvatar.OFF, orientacionVerificada = true))
   }
 
   @Test
@@ -32,7 +32,7 @@ class MotorGLPrivacidadTest {
     for (n in 0..Composicion.MARGEN_SIN_CARA_GRABACION) assertTrue(Composicion.caraCubiertaEnGrabacion(n))
     val n = Composicion.MARGEN_SIN_CARA_GRABACION + 1
     assertTrue(Composicion.caraCubierta(n))
-    assertTrue(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = Composicion.caraCubiertaEnGrabacion(n), modo = ModoAvatar.AVATAR))
+    assertTrue(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = Composicion.caraCubiertaEnGrabacion(n), modo = ModoAvatar.AVATAR, orientacionVerificada = true))
   }
 
   @Test

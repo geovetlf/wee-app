@@ -159,4 +159,20 @@ class DeformadorTest {
     repeat(300) { c = q.cierre(0.95f) }
     assertTrue("cerrado sostenido: $c", c > 0.9f)
   }
+
+  @Test
+  fun laAperturaEsLaDeLaFotoConLasVariacionesDeLaPersonaEncima() {
+    val a = AperturaRelativa()
+    val foto = 0.30f
+    var o = 0f
+    repeat(200) { o = a.objetivo(0.18f, foto, 0f) } // contrapicado: ojo estrecho estable en vivo
+    assertEquals("en reposo, la apertura de la foto", foto, o, 0.01f)
+    o = a.objetivo(0.12f, foto, 0f) // entrecierra (sonrisa): un tercio menos
+    assertTrue("entrecerrar se conserva: $o", o < foto * 0.75f)
+    o = a.objetivo(0.26f, foto, 0f) // sorpresa
+    assertTrue("abrir mucho se conserva: $o", o > foto * 1.3f)
+    val antes = a.objetivo(0.18f, foto, 0f)
+    o = a.objetivo(0.02f, foto, 0.95f) // parpadeo: la razón se congela (el cierre va aparte)
+    assertEquals(antes, o, 1e-6f)
+  }
 }

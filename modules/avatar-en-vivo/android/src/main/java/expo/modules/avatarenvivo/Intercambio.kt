@@ -132,9 +132,9 @@ object Intercambio {
    * parecía dormido. Los párpados de cada ojo se separan o se juntan alrededor de su punto medio hasta la apertura de la
    * foto (factor acotado 0,6–1,8); el cierre en vivo ([cerrarOjos]) se aplica después sobre esa apertura.
    */
-  fun abrirComoLaFoto(P: FloatArray, foto: FloatArray?) {
-    if (foto == null) return
-    abrir(P, OJO_DER_SUP, OJO_DER_INF, foto[0]); abrir(P, OJO_IZQ_SUP, OJO_IZQ_INF, foto[1])
+  fun abrirComoLaFoto(P: FloatArray, objetivo: FloatArray?) {
+    if (objetivo == null) return
+    abrir(P, OJO_DER_SUP, OJO_DER_INF, objetivo[0]); abrir(P, OJO_IZQ_SUP, OJO_IZQ_INF, objetivo[1])
   }
 
   private fun abrir(P: FloatArray, sup: IntArray, inf: IntArray, objetivo: Float) {

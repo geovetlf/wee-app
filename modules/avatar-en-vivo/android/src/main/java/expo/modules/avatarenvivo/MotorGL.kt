@@ -110,6 +110,7 @@ class MotorGL : MotorDeAvatar {
     val pasoPiel = GLES20.glGetUniformLocation(id, "u_pasoPiel")
     val cabeza = GLES20.glGetUniformLocation(id, "u_cabeza")
     val hud = GLES20.glGetUniformLocation(id, "u_hud")
+    val ovaloEm = GLES20.glGetUniformLocation(id, "u_ovaloEm")
   }
   private var pMalla: Prog? = null
   private var pOes: Prog? = null
@@ -265,6 +266,9 @@ class MotorGL : MotorDeAvatar {
   private val parpArr = arrayOf(FloatArray(2 * (Geometria.CONTORNO_DER.size + 1)), FloatArray(2 * (Geometria.CONTORNO_IZQ.size + 1)))
   private val parpAlfa = FloatArray(2)
   private val parpDer = ParpadoAdaptativo()
+  private val aperDer = AperturaRelativa()
+  private val aperIzq = AperturaRelativa()
+  private val objetivoOjos = FloatArray(2)
   private val parpIzq = ParpadoAdaptativo()
   private val bUvParp = bufF(CapasSinIA.UV_PARPADO.size).also { it.cargar(CapasSinIA.UV_PARPADO) }
   private val idxParp = Geometria.CONTORNO_DER.size.let { n -> bufS(3 * n).also { it.cargar(CapasSinIA.abanico(n)) } }
@@ -327,6 +331,10 @@ class MotorGL : MotorDeAvatar {
     synchronized(periodosSeg) {
       if (ultimaSegNs != 0L) periodosSeg[nPeriodos++ % periodosSeg.size] = ahora - ultimaSegNs
       ultimaSegNs = ahora
+      if (hud && nPeriodos > 0 && nPeriodos % 60 == 0) {
+        val o = periodosSeg.sorted()
+        Log.i(TAG, "HUD segmentation period p50=${o[o.size / 2] / 1_000_000} ms, mask max age=${edadMaxMascara0(o) / 1_000_000} ms, fps=${"%.1f".format(fpsMedido)}, verified=$orientacionVerificada")
+      }
     }
     if (s.rotacion >= 0) rotAnalisis = s.rotacion
     segPend.set(s)
@@ -336,11 +344,17 @@ class MotorGL : MotorDeAvatar {
   private fun edadMaxMascara(): Long = synchronized(periodosSeg) {
     val n = minOf(nPeriodos, periodosSeg.size)
     if (n < 4) return MASCARA_GRABACION_NS
-    val o = periodosSeg.copyOf(n).sorted()
-    (o[n / 2] * 5 / 2).coerceIn(MASCARA_GRABACION_NS, MASCARA_MAX_NS)
+    edadMaxMascara0(periodosSeg.copyOf(n).sorted())
   }
 
+  private fun edadMaxMascara0(ordenados: List<Long>): Long =
+    (ordenados[ordenados.size / 2] * 5 / 2).coerceIn(MASCARA_GRABACION_NS, MASCARA_MAX_NS)
+
   override fun fijarDepuracion(activa: Boolean) { hud = activa }
+
+  @Volatile private var alVerificar: ((Boolean) -> Unit)? = null
+  override val orientacionLista: Boolean get() = orientacionVerificada
+  override fun fijarAlVerificarOrientacion(f: ((Boolean) -> Unit)?) { alVerificar = f }
   override fun actualizarPose(p: PoseDeCuerpo) { poseUlt.set(p) }
   override fun fijarCapaDeCuerpo(capa: CapaDeCuerpo?) {
     enGL { val vieja = capaCuerpo; capaCuerpo = capa; if (vieja !== capa) vieja?.liberar() }
@@ -379,7 +393,8 @@ class MotorGL : MotorDeAvatar {
       asegurarContexto()
       retirarCamara()
       matStRegistrada = false
-      rotFondo = -1; espejoFondo = false; orientacionVerificada = false; comprobadaNs = 0L
+      rotFondo = -1; espejoFondo = false; comprobadaNs = 0L
+      if (orientacionVerificada) { orientacionVerificada = false; alVerificar?.invoke(false) }
       val t = IntArray(1)
       GLES20.glGenTextures(1, t, 0)
       GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, t[0])
@@ -1097,8 +1112,18 @@ class MotorGL : MotorDeAvatar {
     if (ahora - comprobadaNs < (if (orientacionVerificada) 2_000_000_000L else 300_000_000L)) return
     val h = if (relojesDistintos) ultimoAnillo else MapeoCamara.elegirHueco(tsAnillo, -1, sg.tiempoNs)
     if (h < 0 || (!relojesDistintos && kotlin.math.abs(tsAnillo[h] - sg.tiempoNs) > MapeoCamara.TOLERANCIA_NS)) return
-    val pl = pPlaca ?: return
+    val fo = pFondo ?: return
     comprobadaNs = ahora
+    try {
+      comprobarOrientacion0(sg, mini, h, fo)
+    } finally {
+      // nada del estado GL de la comprobación se queda puesto
+      GLES20.glEnable(GLES20.GL_BLEND)
+      GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+    }
+  }
+
+  private fun comprobarOrientacion0(sg: SegmentacionDePersona, mini: FloatArray, h: Int, fo: Prog) {
     if (fboMini == 0) {
       val t = IntArray(1); GLES20.glGenTextures(1, t, 0); texMini = t[0]
       GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texMini)
@@ -1112,13 +1137,13 @@ class MotorGL : MotorDeAvatar {
     GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboMini)
     GLES20.glViewport(0, 0, MINI_LADO_X, MINI_LADO_Y)
     GLES20.glDisable(GLES20.GL_BLEND)
-    val fo = pFondo ?: return
     GLES20.glUseProgram(fo.id)
     GLES20.glUniform2f(fo.res, lw.toFloat(), lh.toFloat())
     GLES20.glUniform1f(fo.espejo, 1f)
     GLES20.glUniform1i(fo.tex, 0)
     GLES20.glUniform1f(fo.conMasc, 0f)
     GLES20.glUniform4f(fo.hud, 0f, 0f, 0f, 0f)
+    GLES20.glUniform4f(fo.ovaloEm, 0f, 0f, 0f, 0f)
     GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
     GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texAnillo[h])
     trazar(bFondo, bQuadUv, bUnos, bQuadIdx, 6)
@@ -1139,17 +1164,20 @@ class MotorGL : MotorDeAvatar {
     val o = MapeoCamara.mejorGiro(miniPintado, mini, mw, mh, bufAncho, bufAlto, rec, rotAnillo[h], espAnillo[h], lw, lh)
     val bien = MapeoCamara.verificada(o, rotAnillo[h], espAnillo[h])
     if (bien) {
-      if (!orientacionVerificada) Log.i(TAG, "background orientation verified rot=${rotAnillo[h]} err=${"%.2f".format(o.error)}/${"%.2f".format(o.segundo)}")
-      orientacionVerificada = true
+      if (!orientacionVerificada) {
+        Log.i(TAG, "background orientation verified rot=${rotAnillo[h]} mirror=${espAnillo[h]} err=${"%.2f".format(o.error)}/${"%.2f".format(o.segundo)}")
+        orientacionVerificada = true
+        alVerificar?.invoke(true)
+      }
     } else if (o.clara) {
       val c = MapeoCamara.corregir(rotFondo, espejoFondo, o)
-      Log.w(TAG, "background orientation mismatch: painted rot=${rotAnillo[h]} mirror=${espAnillo[h]} measured rot=${o.giro} err=${"%.2f".format(o.error)}/${"%.2f".format(o.segundo)}: corrected")
+      Log.w(TAG, "background orientation mismatch: painted rot=${rotAnillo[h]} mirror=${espAnillo[h]} measured rot=${o.giro} mirror=${o.espejo} err=${"%.2f".format(o.error)}/${"%.2f".format(o.segundo)}: corrected")
       rotFondo = c.first; espejoFondo = c.second
+      if (orientacionVerificada) alVerificar?.invoke(false)
       orientacionVerificada = false
       comprobadaNs = 0L
     }
     // dudoso: nada cambia (una escena lisa no basta para decidir)
-    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
   }
 
   private fun mascaraFresca(edadNs: Long = edadMaxMascara()): Boolean = texMasc != 0 && System.nanoTime() - mascNs < edadNs
@@ -1356,10 +1384,16 @@ class MotorGL : MotorDeAvatar {
         val bp = bP ?: return
         // Malla foto → cámara: la cara en los puntos en vivo (misma escala, posición y giro), anillos con forma de cabeza.
         Intercambio.posiciones(U, posV, escala, tmpV)
-        Intercambio.abrirComoLaFoto(posV, aperturaFoto)
         // sin gestos (cara perdida) no se toca la base
         val cDer = if (bs.isEmpty()) 0f else parpDer.cierre(bs["eyeBlinkRight"] ?: 0f)
         val cIzq = if (bs.isEmpty()) 0f else parpIzq.cierre(bs["eyeBlinkLeft"] ?: 0f)
+        // apertura base de la foto con las variaciones de la persona encima (no el parpadeo, que va después)
+        aperturaFoto?.let { af ->
+          val vivo = Intercambio.aperturaOjos(posV)
+          objetivoOjos[0] = if (bs.isEmpty()) af[0] else aperDer.objetivo(vivo[0], af[0], cDer)
+          objetivoOjos[1] = if (bs.isEmpty()) af[1] else aperIzq.objetivo(vivo[1], af[1], cIzq)
+          Intercambio.abrirComoLaFoto(posV, objetivoOjos)
+        }
         // párpado cerrado: con el contorno del ojo ANTES de cerrarlo
         Intercambio.parpado(posV, Geometria.CONTORNO_DER, parpArr[0]); Intercambio.parpado(posV, Geometria.CONTORNO_IZQ, parpArr[1])
         parpAlfa[0] = Intercambio.alfaParpado(cDer); parpAlfa[1] = Intercambio.alfaParpado(cIzq)
@@ -1473,14 +1507,18 @@ class MotorGL : MotorDeAvatar {
     // del teléfono, no. Única excepción: «Sin filtro» elegido a mano (ver soloNegroEnGrabacion).
     // Persona completa (revisión experta 1): con la máscara de la persona vigente la cabeza real se rellena con el fondo
     // aunque se haya perdido la cara, así que el negro queda solo cuando tampoco hay máscara.
-    val cubierto = (plan != PLAN_NADA && Composicion.caraCubiertaEnGrabacion(sinCaraPlan)) || (av != null && mascaraFresca(edadMaxMascara()))
+    // grabando: como mucho 250 ms de máscara (u_matMasc no compensa la guiñada) y, pasados 150 ms, además el óvalo de
+    // emergencia unido a ella solo para tapar (revisión 6c6398e9-3)
+    val edadMax = if (grabando) minOf(edadMaxMascara(), MASCARA_GRABANDO_NS) else edadMaxMascara()
+    val reforzar = grabando && System.nanoTime() - mascNs > MASCARA_GRABACION_NS
+    val cubierto = (plan != PLAN_NADA && Composicion.caraCubiertaEnGrabacion(sinCaraPlan)) || (av != null && mascaraFresca(edadMax))
     if (grabando && soloNegroEnGrabacion(cubierto, modo, orientacionVerificada)) return
 
     // 1) fondo: cámara del mismo instante que los puntos, con la cabeza real rellenada por el fondo (si hay máscara)
     val fo = pFondo
     if (fo != null && huecoPintar >= 0) {
       // con avatar cargado (aunque se haya perdido la cara: entonces la máscara tapa toda cabeza segmentada)
-      val tapar = modo == ModoAvatar.AVATAR && av != null && mascaraFresca(edadMaxMascara()) && texPlaca != 0
+      val tapar = modo == ModoAvatar.AVATAR && av != null && mascaraFresca(edadMax) && texPlaca != 0
       GLES20.glUseProgram(fo.id)
       GLES20.glUniform2f(fo.res, lw.toFloat(), lh.toFloat())
       GLES20.glUniform1f(fo.espejo, signo)
@@ -1502,6 +1540,7 @@ class MotorGL : MotorDeAvatar {
       }
       GLES20.glUniform4f(fo.cabeza, cabezaUv[0] + desplCabezaU, cabezaUv[1] + desplCabezaV, cabezaUv[2], lw.toFloat() / lh.coerceAtLeast(1))
       GLES20.glUniform4f(fo.hud, 1f, 0.2f, 0.9f, if (hud && !grabando) 1f else 0f)
+      GLES20.glUniform4f(fo.ovaloEm, cabezaUv[0], cabezaUv[1], cabezaUv[2], if (reforzar && tapar) 1f else 0f)
       val pm = estado.get()?.colorCara; val pa = colorFoto
       val recolor = tapar && pm != null && pa != null && texPiel != 0 && !mascEmergencia
       GLES20.glUniform3f(fo.pielMedia, pm?.get(0) ?: 0.5f, pm?.get(1) ?: 0.4f, pm?.get(2) ?: 0.35f)
@@ -1658,7 +1697,7 @@ class MotorGL : MotorDeAvatar {
      * ¿El fotograma GRABADO debe ir en negro? Sí, siempre que no se pinte avatar, salvo que la persona haya elegido
      * «Sin filtro» a mano. Pura y probada en MotorGLPrivacidadTest.
      */
-    fun soloNegroEnGrabacion(hayAvatarPintado: Boolean, modo: ModoAvatar, orientacionVerificada: Boolean = true): Boolean =
+    fun soloNegroEnGrabacion(hayAvatarPintado: Boolean, modo: ModoAvatar, orientacionVerificada: Boolean): Boolean =
       modo != ModoAvatar.OFF && (!hayAvatarPintado || !orientacionVerificada)
 
     private const val TAG = "AvatarGL"
@@ -1673,6 +1712,7 @@ class MotorGL : MotorDeAvatar {
     /** Edad máxima de la máscara para grabar sin cara (segmentación cada 2 fotogramas a 15–30 fps). */
     private const val MASCARA_GRABACION_NS = 150_000_000L
     private const val MASCARA_MAX_NS = 400_000_000L
+    private const val MASCARA_GRABANDO_NS = 250_000_000L
     /** Frente, barbilla, nariz, comisuras de ojos y boca, labio, mejillas. */
     private val PUNTOS_HUD = intArrayOf(10, 152, 1, 33, 133, 362, 263, 61, 291, 13, 234, 454)
     /** Miniatura del fondo para la autocomprobación (se promedia a MINI_W × MINI_H en la CPU). */

@@ -103,6 +103,33 @@ class ParpadoAdaptativo {
   }
 }
 
+/**
+ * Apertura del ojo del avatar (revisión 6c6398e9, coherente con «la cara se adapta a la de quien graba»): la apertura
+ * BASE sale de la foto, y encima se aplican las VARIACIONES de la persona respecto a SU línea base (entrecerrar en una
+ * sonrisa, abrir mucho por sorpresa). Así el contrapicado no deja al avatar dormido y las expresiones se conservan.
+ * El parpadeo no entra aquí (lo cierra [ParpadoAdaptativo] → cerrarOjos): durante un parpadeo se congela la razón.
+ */
+class AperturaRelativa {
+  private var base = -1f
+  private var razon = 1f
+  fun objetivo(enVivo: Float, foto: Float, cierre: Float): Float {
+    if (enVivo <= 0f || foto <= 0f) return foto
+    if (base < 0f) base = enVivo
+    if (cierre < 0.15f) {
+      base += (enVivo - base) * SUBIDA
+      razon = (enVivo / base).coerceIn(RAZON_MIN, RAZON_MAX)
+    }
+    return foto * razon
+  }
+  fun reiniciar() { base = -1f; razon = 1f }
+
+  companion object {
+    const val SUBIDA = 0.02f
+    const val RAZON_MIN = 0.5f
+    const val RAZON_MAX = 1.6f
+  }
+}
+
 // ---------------------------------------------------------------- pose pseudo-3D (v2)
 
 /** Guiñada y cabeceo en RADIANES. */

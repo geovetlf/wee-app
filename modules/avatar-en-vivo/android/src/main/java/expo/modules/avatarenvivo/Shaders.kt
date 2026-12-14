@@ -74,6 +74,7 @@ uniform vec3 u_pielAvatar; // color medio de la piel del avatar
 uniform vec2 u_pasoPiel;   // 4 px de pantalla en uv (paso bajo de la luminancia de la piel)
 uniform vec4 u_cabeza;     // centro (uv), radio de la cabeza (en v) y proporción lw/lh: relleno sin placa
 uniform vec4 u_hud;        // HUD de depuración (solo vista previa): rgb del contorno de la máscara, a = activo
+uniform vec4 u_ovaloEm;    // grabando con máscara de > 150 ms: óvalo de ahora (centro uv, radio en v) unido a la máscara
 varying vec2 v_uv;
 varying float v_alfa;
 void main() {
@@ -108,6 +109,10 @@ void main() {
     }
     // borde suave (la máscara ya llega suavizada de la CPU): sin el umbral duro que la volvía escalonada
     float t = smoothstep(0.15, 0.85, texture2D(u_masc, m).r);
+    if (u_ovaloEm.a > 0.5) {
+      float dov = length((v_uv - u_ovaloEm.xy) * vec2(u_cabeza.w, 1.0));
+      t = max(t, 1.0 - smoothstep(1.5 * u_ovaloEm.z, 1.7 * u_ovaloEm.z, dov));
+    }
     if (u_hud.a > 0.5 && abs(texture2D(u_masc, m).r - 0.5) < 0.08) { gl_FragColor = vec4(u_hud.rgb, 1.0); return; }
     if (t > 0.0) {
       // el tercer argumento es un SESGO de nivel (GLES 2), no un nivel: la placa se muestrea casi 1:1.

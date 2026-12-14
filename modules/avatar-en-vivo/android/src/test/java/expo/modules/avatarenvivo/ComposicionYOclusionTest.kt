@@ -47,12 +47,12 @@ class ComposicionYOclusionTest {
   fun alPerderLaCaraElAvatarLaSigueTapandoYLuegoLaGrabacionVaEnNegro() {
     for (n in 0..Composicion.MARGEN_SIN_CARA) {
       assertTrue("sigue cubierta con $n sin cara", Composicion.caraCubierta(n))
-      assertFalse(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = Composicion.caraCubierta(n), modo = ModoAvatar.AVATAR))
+      assertFalse(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = Composicion.caraCubierta(n), modo = ModoAvatar.AVATAR, orientacionVerificada = true))
     }
     val n = Composicion.MARGEN_SIN_CARA + 1
     assertFalse(Composicion.caraCubierta(n))
     assertTrue("pasado el margen, negro (nunca la cara real)",
-      MotorGL.soloNegroEnGrabacion(hayAvatarPintado = Composicion.caraCubierta(n), modo = ModoAvatar.AVATAR))
+      MotorGL.soloNegroEnGrabacion(hayAvatarPintado = Composicion.caraCubierta(n), modo = ModoAvatar.AVATAR, orientacionVerificada = true))
   }
 
   // ------------------------------------------------------------ (B) oclusión (mano delante)
