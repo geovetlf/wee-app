@@ -178,4 +178,15 @@ class ComposicionYOclusionTest {
     val sinPeso = Composicion.luzDePiel(lum = { dx, _ -> lum(-4f + dx) })
     assertTrue(kotlin.math.abs(sinPeso - centro) > 0.08f * centro)
   }
+
+  @Test
+  fun enUnaZonaDePielPequenaManaLaLuzMedia() {
+    // un dedo: solo la muestra (−4, −4) es piel; con detalle fino 0,9 en el píxel y media de la piel 0,5
+    val r = Composicion.luzDePiel(
+      lum = { dx, dy -> if (dx == 0f && dy == 0f) 0.9f else 0.2f },
+      piel = { dx, dy -> if (dx == -4f && dy == -4f) 1f else 0f },
+      media = 0.5f,
+    )
+    assertEquals(0.5f * 0.7f + 0.9f * 0.3f, r, 1e-5f)
+  }
 }

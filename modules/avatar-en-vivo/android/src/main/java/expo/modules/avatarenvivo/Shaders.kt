@@ -100,7 +100,8 @@ void main() {
           wb += wk;
         }
       }
-      float lr = wb > 0.05 ? mix(lb / wb, l, 0.1) : l;
+      // zona de piel pequeña (dedo, lóbulo; revisión 16e17268): la luz media de la piel real, con poco detalle
+      float lr = wb > 1.5 ? mix(lb / wb, l, 0.1) : mix(lm, l, 0.3);
       c = mix(c, u_pielAvatar * clamp(lr / lm, 0.4, 1.6), k);
     }
     float t = texture2D(u_masc, m).r;
