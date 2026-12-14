@@ -107,6 +107,7 @@ class MotorGL : MotorDeAvatar {
     val mascPiel = GLES20.glGetUniformLocation(id, "u_mascPiel")
     val pielMedia = GLES20.glGetUniformLocation(id, "u_pielMedia")
     val pielAvatar = GLES20.glGetUniformLocation(id, "u_pielAvatar")
+    val pasoPiel = GLES20.glGetUniformLocation(id, "u_pasoPiel")
   }
   private var pMalla: Prog? = null
   private var pOes: Prog? = null
@@ -189,6 +190,7 @@ class MotorGL : MotorDeAvatar {
   // Avatar
   private var av: AvatarPreparadoNativo? = null
   private var texAv = 0
+  private var texNuca = 0
   private var texBoca = 0
   private var texW = 1
   private var texH = 1
@@ -397,12 +399,12 @@ class MotorGL : MotorDeAvatar {
           Log.i(TAG, "head texture prepared in ${(System.nanoTime() - t0) / 1_000_000} ms") // presupuesto: < 600 ms en el Z Flip3
           if (!liberado.get()) {
             val l = lista
-            enGL { if (gen == cargas.get()) aplicarAvatar(avatar, l) else l?.bmp?.recycle() }
+            enGL { if (gen == cargas.get()) aplicarAvatar(avatar, l) else l?.reciclar() }
             entregada = true
           }
         } finally {
           // interrumpida (shutdownNow), motor liberado o carga superada: nada queda sin reciclar
-          if (!entregada) { lista?.bmp?.recycle(); if (!copia.isRecycled && lista?.bmp !== copia) copia.recycle() }
+          if (!entregada) { lista?.reciclar(); if (!copia.isRecycled && lista?.bmp !== copia) copia.recycle() }
         }
       }
     } catch (_: java.util.concurrent.RejectedExecutionException) {
@@ -648,6 +650,7 @@ class MotorGL : MotorDeAvatar {
 
   private fun liberarAvatarGl() {
     borrarTextura(texAv); texAv = 0
+    borrarTextura(texNuca); texNuca = 0
     borrarTextura(texParp); texParp = 0; bUvParpDer = null; bUvParpIzq = null
     bUvCuello = null; refCabeza = null; refU = null; cabezaPerdida = null
     bP = null; bUv = null; bAlfaAvatar = null; bTriAvatar = null
@@ -658,15 +661,18 @@ class MotorGL : MotorDeAvatar {
   /** Textura lista para subir: bitmap (con margen y sin el fondo de la foto), color de la piel y uv de cada vértice. */
   private class TexturaLista(val bmp: Bitmap, val color: FloatArray?, val uv: FloatArray) {
     var uvCuello: FloatArray? = null
+    /** Cabeza de espaldas: la misma textura con el óvalo de la cara relleno de pelo (o de piel si es calva). */
+    var nuca: Bitmap? = null
+    fun reciclar() { bmp.recycle(); nuca?.recycle() }
     /** Foto dentro del lienzo, en uv: [izquierda, arriba, ancho, alto]. Sin margen, la foto entera. */
     var uvFoto: FloatArray = floatArrayOf(0f, 0f, 1f, 1f)
   }
 
   private fun aplicarAvatar(avatar: AvatarPreparadoNativo.Malla?, lista: TexturaLista?) {
-    if (!glListo) { lista?.bmp?.recycle(); return }
+    if (!glListo) { lista?.reciclar(); return }
     asegurarContexto()
     liberarAvatarGl()
-    if (avatar == null || lista == null) { lista?.bmp?.recycle(); return }
+    if (avatar == null || lista == null) { lista?.reciclar(); return }
     tinteAct[0] = 1f; tinteAct[1] = 1f; tinteAct[2] = 1f
     if (texBoca == 0) texBoca = subirTextura(CapasSinIA.boca())
     if (texDientes == 0) texDientes = subirTextura(CapasSinIA.dientes())
@@ -689,6 +695,7 @@ class MotorGL : MotorDeAvatar {
     texParp = subirTextura(CapasSinIA.texturaSombraParpado(avatar.piel, avatar.pestana))
     texW = lista.bmp.width; texH = lista.bmp.height
     texAv = subirTextura(lista.bmp)
+    texNuca = lista.nuca?.let { subirTextura(it) } ?: 0
     av = avatar
   }
 
@@ -733,6 +740,10 @@ class MotorGL : MotorDeAvatar {
       }
       val final = if (recortada != null) lienzo.px else TexturaDeCabeza.preparar(lienzo.px, lienzo.ancho, lienzo.alto, lienzo.puntos).px
       val nuevo = Bitmap.createBitmap(final, lienzo.ancho, lienzo.alto, Bitmap.Config.ARGB_8888)
+      val pxNuca = final.copyOf()
+      val pielArgb = color?.let { c -> (0xff shl 24) or ((c[0] * 255).roundToInt().coerceIn(0, 255) shl 16) or ((c[1] * 255).roundToInt().coerceIn(0, 255) shl 8) or (c[2] * 255).roundToInt().coerceIn(0, 255) } ?: 0xff8a6a55.toInt()
+      TexturaDeCabeza.rellenarOvaloConPelo(pxNuca, lienzo.ancho, lienzo.alto, lienzo.puntos, pielArgb)
+      val bmpNuca = Bitmap.createBitmap(pxNuca, lienzo.ancho, lienzo.alto, Bitmap.Config.ARGB_8888)
       val izq = lienzo.puntos[0] - pts[0]; val arr = lienzo.puntos[1] - pts[1]
       val cu = FloatArray(2 * Intercambio.N_CUELLO)
       Intercambio.cuello(lienzo.puntos, cu)
@@ -745,6 +756,7 @@ class MotorGL : MotorDeAvatar {
       }
       for (k in 0 until Intercambio.N_CUELLO) { cu[2 * k] = (cu[2 * k] / lienzo.ancho).coerceIn(0f, 1f); cu[2 * k + 1] = (cu[2 * k + 1] / lienzo.alto).coerceIn(0f, 1f) }
       return TexturaLista(nuevo, color, Intercambio.uvs(lienzo.puntos, lienzo.ancho, lienzo.alto)).also {
+        it.nuca = bmpNuca
         it.uvCuello = if (recortada != null) cu else null // sin segmentación no hay cuello de la foto en la textura
         it.uvFoto = floatArrayOf(izq / lienzo.ancho, arr / lienzo.alto, w.toFloat() / lienzo.ancho, hh.toFloat() / lienzo.alto)
       }
@@ -1218,7 +1230,6 @@ class MotorGL : MotorDeAvatar {
         bp.cargar(posV)
         av?.let { m -> if (m is AvatarPreparadoNativo.Malla) {
           nTriFrente = Intercambio.deFrente(posV, m.triCabeza, triFrente)
-          if (soloPelo) nTriFrente = Intercambio.soloAnillos(triFrente, nTriFrente)
           bTriFrente.cargar(triFrente)
         } }
         bDientesSup.cargar(dSup)
@@ -1321,6 +1332,7 @@ class MotorGL : MotorDeAvatar {
       GLES20.glUniform1f(fo.conMasc, if (tapar) 1f else 0f)
       GLES20.glUniformMatrix3fv(fo.matMasc, 1, false, matMasc, 0)
       GLES20.glUniform1i(fo.mascPiel, 3)
+      GLES20.glUniform2f(fo.pasoPiel, 3f / lw.coerceAtLeast(1), 3f / lh.coerceAtLeast(1))
       val pm = estado.get()?.colorCara; val pa = colorFoto
       val recolor = tapar && pm != null && pa != null && texPiel != 0 && !mascEmergencia
       GLES20.glUniform3f(fo.pielMedia, pm?.get(0) ?: 0.5f, pm?.get(1) ?: 0.4f, pm?.get(2) ?: 0.35f)
@@ -1370,8 +1382,8 @@ class MotorGL : MotorDeAvatar {
     if (plan == PLAN_MALLA) GLES20.glUniform3f(mal.tinte, tinteAct[0], tinteAct[1], tinteAct[2])
     else GLES20.glUniform3f(mal.tinte, 1f, 1f, 1f)
     if (plan == PLAN_MALLA && soloPelo) {
-      // de espaldas: ni cara, ni boca, ni párpados, ni cuello del avatar; solo la cabeza con su pelo
-      capa(texAv, bP!!, bUv!!, bAlfaAvatar!!, bTriFrente, nTriFrente, 1f, false)
+      // de espaldas: la cabeza ENTERA con la textura de nuca (el óvalo es pelo); ni cara, ni boca, ni párpados
+      capa(if (texNuca != 0) texNuca else texAv, bP!!, bUv!!, bAlfaAvatar!!, bTriFrente, nTriFrente, 1f, false)
     } else if (plan == PLAN_MALLA) {
       // 2) interior de la boca (debajo de todo): cavidad con lengua, dientes de abajo y de arriba. Fuera del hueco
       //    entre los labios los tapa la cara, que es opaca.

@@ -162,16 +162,20 @@ class TexturaDeCabezaTest {
   // ---------------------------------------------------------------- revisión experta: rizos, no rayas
 
   /** Rizo sintético: pelo con un patrón de alta frecuencia (dos tonos) que depende de x e y. */
+  /** Rizo sintético coherente: periodo de 8–14 px con transiciones suaves (autocorrelación a 1 px ≥ 0,8). */
   private fun rizo(x: Int, y: Int): Int {
-    val v = ((x / 3 + y / 3) % 2 == 0) xor ((x / 5) % 2 == 0)
-    return if (v) rgb(40, 28, 22) else rgb(92, 66, 50)
+    val v = 0.5 + 0.32 * Math.sin(2 * Math.PI * (x / 12.0 + y / 9.0)) + 0.18 * Math.sin(2 * Math.PI * (x / 14.0 - y / 11.0))
+    val k = v.coerceIn(0.0, 1.0)
+    return rgb((40 + 52 * k).toInt(), (28 + 38 * k).toInt(), (22 + 28 * k).toInt())
   }
 
-  /** Varianza local (vecinos horizontales) de los píxeles marcados. */
+  /** Varianza local (vecinos horizontales, los dos marcados) de los píxeles marcados. */
   private fun varianzaLocal(px: IntArray, w: Int, cuales: List<Int>): Double {
     var sum = 0.0; var n = 0
+    val set = cuales.toHashSet()
     for (i in cuales) {
-      if (i % w == w - 1) continue
+      // solo pares dentro del conjunto: el salto pelo→pared del borde no es «detalle»
+      if (i % w == w - 1 || (i + 1) !in set) continue
       val d = dist(px[i], px[i + 1]); sum += d * d; n++
     }
     return if (n == 0) 0.0 else sum / n
@@ -235,9 +239,15 @@ class TexturaDeCabezaTest {
       if (!enFoto && (l.px[i] ushr 24) == 255) completados.add(i)
       if (enFoto && z.cat[(y - arr) * z.w + (x - izq)].toInt() == MascaraDeCabeza.PELO && lf.rho(x + 0.5, y + 0.5) < 1.3) pelo.add(i)
     }
-    // sin «arena»: la autocorrelación a 1 px del relleno es ≥ 70 % de la del pelo (revisión b3b98c97)
+    // sin «arena»: la autocorrelación a 1 px del relleno es ≥ 70 % de la del pelo (revisión b3b98c97); con el desfase
+    // por píxel de antes (control negativo, en la misma prueba) queda < 40 %
     val cR = autocorrelacion(l.px, l.ancho, completados); val cP = autocorrelacion(l.px, l.ancho, pelo)
+    assertTrue("el rizo sintético es coherente: $cP", cP >= 0.8)
     assertTrue("autocorrelación del relleno $cR ≥ 70 % de la del pelo $cP", cR >= 0.7 * cP)
+    val ln = TexturaDeCabeza.conMargen(recortada, z.w, z.h, z.puntos)
+    TexturaDeCabeza.completarMargen(ln, intArrayOf(izq, arr, z.w, z.h), TexturaDeCabeza::ruidoPorPixel)
+    val cN = autocorrelacion(ln.px, ln.ancho, completados)
+    assertTrue("control negativo (desfase por píxel) $cN < 40 % de $cP", cN < 0.4 * cP)
     val vRelleno = varianzaLocal(l.px, l.ancho, completados)
     val vPelo = varianzaLocal(l.px, l.ancho, pelo)
     assertTrue("varianza del relleno ${vRelleno.toInt()} ≥ 50 % de la del pelo ${vPelo.toInt()}", vRelleno >= 0.5 * vPelo)
@@ -272,5 +282,30 @@ class TexturaDeCabezaTest {
       if (z.cat[(y - arr) * z.w + (x - izq)].toInt() == MascaraDeCabeza.PELO) pelo.add(y * l.ancho + x)
     }
     assertTrue("rizo y no rayas", varianzaLocal(r.px, l.ancho, rell) >= 0.5 * varianzaLocal(r.px, l.ancho, pelo))
+  }
+
+  @Test
+  fun deEspaldasLaNucaEsPeloSinHuecoNiCara() {
+    val z = rizado()
+    val recortada = MascaraDeCabeza.recortarFoto(z.px, z.w, z.h, z.puntos, z.cat)!!
+    val l = TexturaDeCabeza.conMargen(recortada, z.w, z.h, z.puntos)
+    val nuca = l.px.copyOf()
+    val n = TexturaDeCabeza.rellenarOvaloConPelo(nuca, l.ancho, l.alto, l.puntos, PIEL)
+    assertTrue("pelo en el óvalo: $n", n > 0)
+    val f = TexturaDeCabeza.Forma(l.puntos)
+    var huecos = 0; var piel = 0; var total = 0
+    for (y in 0 until l.alto) for (x in 0 until l.ancho) {
+      if (f.rho(x + 0.5, y + 0.5) > 1.0) continue
+      val c = nuca[y * l.ancho + x]
+      total++
+      if ((c ushr 24) < 255) huecos++
+      if ((c and 0xffffff) == (PIEL and 0xffffff)) piel++
+    }
+    assertEquals("huecos en la nuca", 0, huecos)
+    assertTrue("la cara no aparece: $piel de $total", piel < total / 50)
+    // calva: sin pelo alrededor, el óvalo es piel del avatar (nunca transparente)
+    val calva = IntArray(l.px.size) { i -> if (f.rho(i % l.ancho + 0.5, i / l.ancho + 0.5) <= 1.0) PIEL else 0 }
+    assertEquals(0, TexturaDeCabeza.rellenarOvaloConPelo(calva, l.ancho, l.alto, l.puntos, PIEL))
+    for (i in calva.indices) if (f.rho(i % l.ancho + 0.5, i / l.ancho + 0.5) <= 1.0) assertEquals(255, calva[i] ushr 24)
   }
 }

@@ -289,11 +289,7 @@ class IntercambioTest {
   }
 
   @Test
-  fun deEspaldasSoloQuedanLosAnillos() {
-    val N = Geometria.N_CARA.toShort()
-    val t = shortArrayOf(0, 1, 2, N, (N + 1).toShort(), (N + 2).toShort(), 5, N, (N + 3).toShort())
-    assertEquals(3, Intercambio.soloAnillos(t, t.size))
-    assertEquals(N, t[0])
+  fun deEspaldasConMenosDel5PorCientoDePielDeCara() {
     assertTrue(Intercambio.deEspaldas(0.02f)); assertFalse(Intercambio.deEspaldas(0.3f))
   }
 }

@@ -177,6 +177,17 @@ object MascaraDeCabeza {
         val i = y * ancho + x
         if (cat[i].toInt() == PIEL_CUERPO && !t1[i]) piel[i] = -1
       }
+    // la máscara es de 144×256 y sale bilineal: 1 px más hacia la ropa o el fondo vecinos, para que el borde no deje
+    // una franja de piel real con su color (revisión ec43d1c9-475a05a2-017eb9ee-2). La cabeza tapada no se toca.
+    if (piel != null) {
+      val orig = piel.copyOf(ancho * alto)
+      for (y in 0 until alto) for (x in 0 until ancho) {
+        val i = y * ancho + x
+        if (orig[i].toInt() != 0 || t1[i]) continue
+        if ((x > 0 && orig[i - 1].toInt() != 0) || (x < ancho - 1 && orig[i + 1].toInt() != 0) ||
+          (y > 0 && orig[i - ancho].toInt() != 0) || (y < alto - 1 && orig[i + ancho].toInt() != 0)) piel[i] = -1
+      }
+    }
     return cabezaDe(tapar, ancho, alto)?.also { it.fraccionCara = fraccion(cat, tapar, PIEL_CARA) }
   }
 

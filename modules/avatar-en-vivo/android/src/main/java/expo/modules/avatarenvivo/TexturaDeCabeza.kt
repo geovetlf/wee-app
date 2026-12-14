@@ -259,6 +259,7 @@ object TexturaDeCabeza {
    */
   fun fuenteReflejada(
     f: Forma, x: Int, y: Int, banda: Double, esPelo: (Int, Int) -> Boolean, alEntrar: ((Int, Int) -> Boolean?)?, out: IntArray,
+    ruido: (Int, Int) -> Double = ::ruidoSuave,
   ): Boolean {
     val px = x + 0.5; val py = y + 0.5
     val dx = px - f.cx; val dy = py - f.cy
@@ -287,7 +288,7 @@ object TexturaDeCabeza {
     if (s > b2) s = 2 * b2 - s
     // desfase tangencial SUAVE (revisión b3b98c97): ruido de valor por bloques de 8 px interpolado, más un salto por
     // pliegue para que los reflejos sucesivos no repitan el mismo trozo (anillos). Por píxel daba «arena».
-    val jt = ruidoSuave(x, y) * 4.0 + pliegue * 5.0
+    val jt = ruido(x, y) * 4.0 + pliegue * 5.0
     val sx = floor(bx + 0.5 - ux * s - uy * jt).toInt(); val sy = floor(by + 0.5 - uy * s + ux * jt).toInt()
     return when {
       esPelo(sx, sy) -> { out[0] = sx; out[1] = sy; true }
@@ -313,7 +314,68 @@ object TexturaDeCabeza {
    * trozos de pelo reflejados. Si el pelo acaba antes del borde, no se inventa nada. `foto` = [izq, arr, ancho, alto]
    * de la foto dentro del lienzo. Devuelve los píxeles completados.
    */
-  fun completarMargen(l: Lienzo, foto: IntArray): Int {
+  /** Desfase por píxel (el de antes de ec43d1c9): solo como control negativo de las pruebas de coherencia. */
+  internal fun ruidoPorPixel(x: Int, y: Int): Double = (((((x * 73856093) xor (y * 19349663)) and 0xff) % 9) - 4.0) / 4.0
+
+  /**
+   * Nuca (revisión ec43d1c9-475a05a2-017eb9ee-1): copia de la textura con el óvalo de la cara relleno con pelo
+   * reflejado hacia DENTRO desde el anillo de pelo (rayo del centro hacia fuera hasta el primer pelo; la profundidad
+   * se pliega en la banda de pelo, con el mismo desfase suave). Sirve para pintar la cabeza entera de espaldas sin la
+   * cara y sin un hueco en medio. Si casi no hay pelo (foto calva), el óvalo se rellena con `piel`.
+   * Devuelve cuántos píxeles del óvalo salieron de pelo.
+   */
+  fun rellenarOvaloConPelo(px: IntArray, ancho: Int, alto: Int, puntos: FloatArray, piel: Int): Int {
+    val f = Forma(puntos)
+    val src = px.copyOf()
+    val rmax = f.radioMaximo()
+    val banda = max(2.0, BANDA_REFLEJO * rmax)
+    val esPelo = { x: Int, y: Int -> x in 0 until ancho && y in 0 until alto && (src[y * ancho + x] ushr 24) >= 200 && f.rho(x + 0.5, y + 0.5) > BORDE_NUCA }
+    val x0 = max(0, (f.cx - 1.1 * rmax).toInt()); val x1 = min(ancho - 1, (f.cx + 1.1 * rmax).toInt())
+    val y0 = max(0, (f.cy - 1.1 * rmax).toInt()); val y1 = min(alto - 1, (f.cy + 1.1 * rmax).toInt())
+    val dentro = ArrayList<Int>()
+    var conPelo = 0
+    val origen = HashMap<Int, Int>()
+    for (y in y0..y1) for (x in x0..x1) {
+      if (f.rho(x + 0.5, y + 0.5) > BORDE_NUCA) continue
+      val i = y * ancho + x
+      dentro.add(i)
+      var dx = x + 0.5 - f.cx; var dy = y + 0.5 - f.cy
+      var d = hypot(dx, dy)
+      if (d < 1.0) { dx = 0.0; dy = -1.0; d = 1.0 }
+      var ux = dx / d; var uy = dy / d
+      var t = 0.0; var bx = -1; var by = -1
+      // primero hacia fuera desde el centro; si por ahí no hay pelo (la barbilla de la foto), hacia arriba, que de
+      // espaldas también es pelo
+      for (intento in 0..1) {
+        if (intento == 1) { if (bx >= 0) break; ux = 0.0; uy = -1.0; t = 0.0 }
+        while (t < 2.5 * rmax) {
+          t += 1.0
+          val ix = floor(x + 0.5 + ux * t).toInt(); val iy = floor(y + 0.5 + uy * t).toInt()
+          if (ix !in 0 until ancho || iy !in 0 until alto) break
+          if (esPelo(ix, iy)) { bx = ix; by = iy; break }
+        }
+      }
+      if (bx < 0) continue
+      val pl = floor(t / banda).toInt()
+      var s = t % (2 * banda)
+      if (s > banda) s = 2 * banda - s
+      val jt = ruidoSuave(x, y) * 4.0 + pl * 5.0
+      val sx = floor(bx + 0.5 + ux * s - uy * jt).toInt(); val sy = floor(by + 0.5 + uy * s + ux * jt).toInt()
+      origen[i] = if (esPelo(sx, sy)) sy * ancho + sx else by * ancho + bx
+      conPelo++
+    }
+    val calva = dentro.isEmpty() || conPelo < 0.3 * dentro.size
+    for (i in dentro) {
+      val o = origen[i]
+      px[i] = if (calva || o == null) (piel or (0xff shl 24)) else (src[o] or (0xff shl 24))
+    }
+    return if (calva) 0 else conPelo
+  }
+
+  /** Radio (en radios del óvalo) hasta donde llega la cara en la nuca; más allá empieza el pelo de la foto. */
+  const val BORDE_NUCA = 1.05
+
+  fun completarMargen(l: Lienzo, foto: IntArray, ruido: (Int, Int) -> Double = ::ruidoSuave): Int {
     val f = Forma(l.puntos)
     val (fx0, fy0, fw, fh) = foto
     val fx1 = fx0 + fw - 1; val fy1 = fy0 + fh - 1
@@ -331,7 +393,7 @@ object TexturaDeCabeza {
       val xd = x + 0.5; val yd = y + 0.5
       val r = f.rho(xd, yd)
       if (r <= 1.0 || r > f.contorno(xd, yd) + Intercambio.BORDE + 0.02) continue
-      if (fuenteReflejada(f, x, y, banda, esPelo, alEntrar, fuente)) {
+      if (fuenteReflejada(f, x, y, banda, esPelo, alEntrar, fuente, ruido)) {
         l.px[y * l.ancho + x] = copia[fuente[1] * l.ancho + fuente[0]]
         n++
       }
