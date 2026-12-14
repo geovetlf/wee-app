@@ -1,5 +1,31 @@
 {
   "regla": "Orden del dueño (FASE 9): por grupos pequeños, nunca las 34 de golpe; primero la seguridad, después lo de menor riesgo, luego la IA y al final lo crítico. El riesgo se mide, no se supone: cuánto cambia el código PROPIO de cada función (su cierre de imports) entre su commit vivo y main, y a quién afecta si falla (docs/COMPARACION-PRODUCCION-MAIN.md). Un grupo no se despliega hasta que el anterior pasó su observación. Cada despliegue queda en el registro (función → commit → tag → revisión → digest). Despliegue de Weë AI aprobado por el dueño el 2026-12-14, desde un commit de main que lleva el Credit Engine con el saldo en creditAccounts (F-06, fase «cuenta» por defecto: manda creditAccounts y se espeja el perfil). Todo lo vivo corre el motor de septiembre, que solo escribe el perfil. Mientras convivan los dos, un movimiento del motor viejo sobre una cuenta que ya tiene creditAccounts se pierde en el siguiente movimiento del nuevo; por eso las funciones que crean o mueven creditAccounts con tráfico de personas van en dos despliegues SEGUIDOS (g5 → g6, misma sesión), y antes solo va lo que nadie llama o lo que no toca el saldo. Medido el 2026-12-14 (solo lectura): creditAccounts = 0 documentos, 24 movimientos en total, 0 desde el 2026-11-14 y 0 reservas pendientes.",
+  "reintentan": [
+    {
+      "funcion": "alEscribirVoto",
+      "porque": "Disparador de eventos con retry: true (social/contadores.ts, OPCIONES_DE_CONTADOR): idempotente por event.id, reintenta. firebase-tools sin preguntar exige --force al desplegar una función que pasa a reintentar; el workflow lo pasa solo cuando el objetivo es únicamente de funciones y alguna está aquí (plan.mjs, debeForzar). Paquete B3, dueño 2026-12-14."
+    },
+    {
+      "funcion": "alCrearComentario",
+      "porque": "Disparador de eventos con retry: true (social/contadores.ts, OPCIONES_DE_CONTADOR): idempotente por event.id, reintenta. firebase-tools sin preguntar exige --force al desplegar una función que pasa a reintentar; el workflow lo pasa solo cuando el objetivo es únicamente de funciones y alguna está aquí (plan.mjs, debeForzar). Paquete B3, dueño 2026-12-14."
+    },
+    {
+      "funcion": "alBorrarComentario",
+      "porque": "Disparador de eventos con retry: true (social/contadores.ts, OPCIONES_DE_CONTADOR): idempotente por event.id, reintenta. firebase-tools sin preguntar exige --force al desplegar una función que pasa a reintentar; el workflow lo pasa solo cuando el objetivo es únicamente de funciones y alguna está aquí (plan.mjs, debeForzar). Paquete B3, dueño 2026-12-14."
+    },
+    {
+      "funcion": "alCrearPublicacion",
+      "porque": "Disparador de eventos con retry: true (social/contadores.ts, OPCIONES_DE_CONTADOR): idempotente por event.id, reintenta. firebase-tools sin preguntar exige --force al desplegar una función que pasa a reintentar; el workflow lo pasa solo cuando el objetivo es únicamente de funciones y alguna está aquí (plan.mjs, debeForzar). Paquete B3, dueño 2026-12-14."
+    },
+    {
+      "funcion": "alBorrarPublicacion",
+      "porque": "Disparador de eventos con retry: true (social/contadores.ts, OPCIONES_DE_CONTADOR): idempotente por event.id, reintenta. firebase-tools sin preguntar exige --force al desplegar una función que pasa a reintentar; el workflow lo pasa solo cuando el objetivo es únicamente de funciones y alguna está aquí (plan.mjs, debeForzar). Paquete B3, dueño 2026-12-14."
+    },
+    {
+      "funcion": "espejoDelPerfilPublico",
+      "porque": "Disparador de eventos con retry: true (identity/perfilPublico.ts): idempotente por event.id, reintenta. firebase-tools sin preguntar exige --force al desplegar una función que pasa a reintentar; el workflow lo pasa solo cuando el objetivo es únicamente de funciones y alguna está aquí (plan.mjs, debeForzar). Paquete B3, dueño 2026-12-14."
+    }
+  ],
   "grupos": [
     {
       "id": "g0-seguridad",
