@@ -158,6 +158,8 @@ class MotorGL : MotorDeAvatar {
   private var cabezaPerdida: MascaraDeCabeza.Cabeza? = null
   private var ultimaCara: FloatArray? = null
   private val uPerdida = FloatArray(2 * Geometria.N_CARA)
+  /** De espaldas (revisión 32d87a12-2): sin cara y casi sin piel de cara en la cabeza → solo el pelo del avatar. */
+  private var soloPelo = false
   // cuello provisional
   private val cuelloArr = FloatArray(2 * Intercambio.N_CUELLO)
   private val bCuello = bufF(2 * Intercambio.N_CUELLO)
@@ -942,6 +944,12 @@ class MotorGL : MotorDeAvatar {
     if (sg != null && puntosDe(sg.tiempoNs) == null && ultimoDelHistorial() < sg.tiempoNs &&
       e != null && e.sinCara == 0 && tsCam - sg.tiempoNs < 100_000_000L) sg = null
     else if (sg != null) segPend.compareAndSet(sg, null)
+    if (sg != null && sg.fondoMovido) {
+      // la cámara se movió: lo acumulado del fondo ya no corresponde (revisión 32d87a12-3)
+      GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboPlaca)
+      GLES20.glClearColor(0f, 0f, 0f, 0f)
+      GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+    }
     if (sg != null) {
       segUlt = sg
       subirMascara(sg, e)
@@ -1159,6 +1167,7 @@ class MotorGL : MotorDeAvatar {
     if (modo == ModoAvatar.OFF) return
     var U = U0
     var bs = e.blendshapes
+    soloPelo = false
     if (!Composicion.caraCubierta(e.sinCara)) {
       // Revisión 5971d517-1: con la máscara vigente nunca una persona sin cabeza. El avatar sigue en su última
       // postura, llevado a la cabeza segmentada de ahora (centro y anchura frente a los de la última cara vista).
@@ -1172,6 +1181,7 @@ class MotorGL : MotorDeAvatar {
       }
       U = uPerdida
       bs = emptyMap()
+      soloPelo = Intercambio.deEspaldas(cp.fraccionCara)
       sinCaraPlan = 0
     }
     when (a) {
@@ -1206,7 +1216,11 @@ class MotorGL : MotorDeAvatar {
         val obj = Composicion.tinte(e.colorCara, colorFoto)
         for (i in 0..2) tinteAct[i] = tinteAct[i] * 0.9f + obj[i] * 0.1f
         bp.cargar(posV)
-        av?.let { m -> if (m is AvatarPreparadoNativo.Malla) { nTriFrente = Intercambio.deFrente(posV, m.triCabeza, triFrente); bTriFrente.cargar(triFrente) } }
+        av?.let { m -> if (m is AvatarPreparadoNativo.Malla) {
+          nTriFrente = Intercambio.deFrente(posV, m.triCabeza, triFrente)
+          if (soloPelo) nTriFrente = Intercambio.soloAnillos(triFrente, nTriFrente)
+          bTriFrente.cargar(triFrente)
+        } }
         bDientesSup.cargar(dSup)
         bDientesInf.cargar(dInf)
         bCavidad.cargar(cavArr)
@@ -1355,7 +1369,10 @@ class MotorGL : MotorDeAvatar {
     GLES20.glUniform2f(mal.texPx, texW.toFloat(), texH.toFloat())
     if (plan == PLAN_MALLA) GLES20.glUniform3f(mal.tinte, tinteAct[0], tinteAct[1], tinteAct[2])
     else GLES20.glUniform3f(mal.tinte, 1f, 1f, 1f)
-    if (plan == PLAN_MALLA) {
+    if (plan == PLAN_MALLA && soloPelo) {
+      // de espaldas: ni cara, ni boca, ni párpados, ni cuello del avatar; solo la cabeza con su pelo
+      capa(texAv, bP!!, bUv!!, bAlfaAvatar!!, bTriFrente, nTriFrente, 1f, false)
+    } else if (plan == PLAN_MALLA) {
       // 2) interior de la boca (debajo de todo): cavidad con lengua, dientes de abajo y de arriba. Fuera del hueco
       //    entre los labios los tapa la cara, que es opaca.
       // cuello provisional (revisión 3b1d13e4-4): debajo de todo, con la piel del cuello de la foto

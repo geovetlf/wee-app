@@ -47,6 +47,36 @@ object MascaraDeCabeza {
    * si no hay cara (entonces se tapa toda cabeza segmentada). `out` = 2 × ancho × alto bytes.
    */
   /** La cabeza real tapada (sin dilatar), en px de la máscara: centro y anchura. */
+  /**
+   * Reinicio de la placa sin giroscopio (revisión 32d87a12-3): miniatura de luminancia 18×32 del fotograma en vivo
+   * contra la anterior, solo en celdas que son fondo en las dos. Devuelve el error medio (0..255) o −1 si no hay
+   * fondo comparable. Barato: ~600 celdas por segmentación.
+   */
+  fun cambioDeFondo(ant: FloatArray?, antFondo: BooleanArray?, ahora: FloatArray, ahoraFondo: BooleanArray): Float {
+    if (ant == null || antFondo == null || ant.size != ahora.size) return -1f
+    var s = 0.0; var n = 0
+    for (k in ahora.indices) if (antFondo[k] && ahoraFondo[k]) { s += Math.abs(ahora[k] - ant[k]); n++ }
+    return if (n < ahora.size / 10) -1f else (s / n).toFloat()
+  }
+
+  const val MINI_W = 18
+  const val MINI_H = 32
+  /** Error medio de luminancia (0..255) a partir del cual la cámara se dio por movida. */
+  const val UMBRAL_MOVIDA = 18f
+
+  /** Miniatura: luminancia media por celda y si la celda es fondo (≥ 90 % de píxeles de FONDO). */
+  fun miniatura(px: IntArray, cat: ByteArray, w: Int, h: Int, lum: FloatArray, fondo: BooleanArray) {
+    val sum = DoubleArray(MINI_W * MINI_H); val cnt = IntArray(MINI_W * MINI_H); val fon = IntArray(MINI_W * MINI_H)
+    for (y in 0 until h) for (x in 0 until w) {
+      val c = (y * MINI_H / h) * MINI_W + x * MINI_W / w
+      val p = px[y * w + x]
+      sum[c] += 0.299 * ((p shr 16) and 0xff) + 0.587 * ((p shr 8) and 0xff) + 0.114 * (p and 0xff)
+      cnt[c]++
+      if (cat[y * w + x].toInt() == FONDO) fon[c]++
+    }
+    for (c in lum.indices) { lum[c] = if (cnt[c] == 0) 0f else (sum[c] / cnt[c]).toFloat(); fondo[c] = cnt[c] > 0 && fon[c] * 10 >= cnt[c] * 9 }
+  }
+
   class Cabeza(val cx: Float, val cy: Float, val ancho: Float) {
     /** Parte de la cabeza que es piel de la cara (≈ 0 de espaldas). */
     var fraccionCara: Float = 1f

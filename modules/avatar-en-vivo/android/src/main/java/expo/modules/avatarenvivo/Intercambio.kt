@@ -236,6 +236,22 @@ object Intercambio {
    * deja de tapar la cara. `espejo` = los puntos están reflejados respecto a la foto (determinante de la
    * transformación análisis → salida negativo); hoy nunca: el espejo de la frontal se aplica solo al pintar.
    */
+  /** De espaldas: la cabeza segmentada casi no tiene piel de cara (< 5 %). */
+  fun deEspaldas(fraccionCara: Float): Boolean = fraccionCara < 0.05f
+
+  /** Deja en `tri` (los primeros `n` índices) solo los triángulos de los anillos de la cabeza, sin la cara. Devuelve n'. */
+  fun soloAnillos(tri: ShortArray, n: Int): Int {
+    var m = 0
+    var k = 0
+    while (k + 2 < n) {
+      if (tri[k] >= Geometria.N_CARA && tri[k + 1] >= Geometria.N_CARA && tri[k + 2] >= Geometria.N_CARA) {
+        tri[m] = tri[k]; tri[m + 1] = tri[k + 1]; tri[m + 2] = tri[k + 2]; m += 3
+      }
+      k += 3
+    }
+    return m
+  }
+
   fun deFrente(P: FloatArray, tri: ShortArray, out: ShortArray, espejo: Boolean = false): Int {
     var n = 0
     var t = 0

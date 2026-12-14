@@ -199,4 +199,26 @@ class MascaraDeCabezaTest {
       assertEquals("($x,$y)", kotlin.math.abs(x - 4) <= 2 && kotlin.math.abs(y - 3) <= 2, d[y * w + x])
     }
   }
+
+  @Test
+  fun laPlacaSeReiniciaSoloSiElFondoCambia() {
+    val w = 144; val h = 256
+    val cat = ByteArray(w * h) // todo fondo salvo una persona en el centro
+    for (y in 80 until 256) for (x in 40 until 104) cat[y * w + x] = MascaraDeCabeza.PIEL_CARA.toByte()
+    fun escena(desp: Int, persona: Int) = IntArray(w * h) { i ->
+      val x = i % w; val y = i / w
+      if (cat[i].toInt() != MascaraDeCabeza.FONDO) 0xff000000.toInt() or (persona * 0x010101)
+      else { val g = (((x + desp) / 12 + y / 12) % 2) * 160 + 40; 0xff000000.toInt() or (g * 0x010101) }
+    }
+    fun mini(px: IntArray): Pair<FloatArray, BooleanArray> {
+      val l = FloatArray(MascaraDeCabeza.MINI_W * MascaraDeCabeza.MINI_H); val f = BooleanArray(l.size)
+      MascaraDeCabeza.miniatura(px, cat, w, h, l, f); return l to f
+    }
+    val a = mini(escena(0, 100))
+    val quieto = mini(escena(0, 220)) // la persona se mueve o cambia; el fondo no
+    val movido = mini(escena(9, 100)) // la cámara se desplaza
+    assertTrue(MascaraDeCabeza.cambioDeFondo(a.first, a.second, quieto.first, quieto.second) < MascaraDeCabeza.UMBRAL_MOVIDA)
+    assertTrue(MascaraDeCabeza.cambioDeFondo(a.first, a.second, movido.first, movido.second) > MascaraDeCabeza.UMBRAL_MOVIDA)
+    assertEquals(-1f, MascaraDeCabeza.cambioDeFondo(null, null, a.first, a.second), 0f)
+  }
 }

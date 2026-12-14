@@ -181,7 +181,11 @@ interface DetectorDeCara : AnalizadorDeFotogramas {
 /** Ancho de la segmentación en vivo (el modelo trabaja a 256×256; 144×256 conserva el 9:16). */
 const val ANCHO_SEGMENTACION = 144
 
-class SegmentacionDePersona(val tiempoNs: Long, val ancho: Int, val alto: Int, val categorias: ByteArray)
+class SegmentacionDePersona(
+  val tiempoNs: Long, val ancho: Int, val alto: Int, val categorias: ByteArray,
+  /** La cámara se movió desde la segmentación anterior (el fondo seguro cambió): la placa del fondo ya no vale. */
+  val fondoMovido: Boolean = false,
+)
 
 /** Pose Landmarker (33 puntos de BlazePose, Apache 2.0) en px del fotograma derecho, sin espejo. */
 class PoseDeCuerpo(

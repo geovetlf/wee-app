@@ -47,6 +47,9 @@ class SegmentadorMediaPipe private constructor(private val seg: ImageSegmenter, 
     }
   }
 
+  private var pxMini = IntArray(0)
+  private var miniAnt: FloatArray? = null
+  private var fondoAnt: BooleanArray? = null
   private val tiempos = FloatArray(60)
   private var nTiempos = 0
 
@@ -62,7 +65,16 @@ class SegmentadorMediaPipe private constructor(private val seg: ImageSegmenter, 
       if (ms <= ultimoMs) ms = ultimoMs + 1
       ultimoMs = ms
       val r = seg.segmentForVideo(BitmapImageBuilder(b).build(), ms)
-      categorias(r, w, h)?.let { SegmentacionDePersona(tiempoNs, w, h, it) }
+      categorias(r, w, h)?.let { cat ->
+        if (pxMini.size != w * h) pxMini = IntArray(w * h)
+        b.getPixels(pxMini, 0, w, 0, 0, w, h)
+        val lum = FloatArray(MascaraDeCabeza.MINI_W * MascaraDeCabeza.MINI_H)
+        val fon = BooleanArray(lum.size)
+        MascaraDeCabeza.miniatura(pxMini, cat, w, h, lum, fon)
+        val err = MascaraDeCabeza.cambioDeFondo(miniAnt, fondoAnt, lum, fon)
+        miniAnt = lum; fondoAnt = fon
+        SegmentacionDePersona(tiempoNs, w, h, cat, err > MascaraDeCabeza.UMBRAL_MOVIDA)
+      }
     } catch (t: Throwable) {
       Log.w(ETIQUETA, "segmentation failed: ${t.message}")
       null
