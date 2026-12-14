@@ -270,4 +270,21 @@ class IntercambioTest {
     assertEquals(ModoAvatar.AVATAR, ModoAvatar.deJs(null))
     assertEquals(ModoAvatar.OFF, ModoAvatar.deJs("off"))
   }
+
+  @Test
+  fun elCuelloSaleDeLaMandibulaHaciaAbajoYMasEstrecho() {
+    val U = malla().vertices.copyOf(2 * Geometria.N_CARA)
+    val c = FloatArray(2 * Intercambio.N_CUELLO)
+    Intercambio.cuello(U, c)
+    val n = Intercambio.MANDIBULA.size
+    val mentonY = U[2 * 152 + 1]
+    for (j in 0 until n) {
+      assertTrue("fila 1 bajo el mentón", c[2 * (n + j) + 1] > mentonY)
+      assertTrue("fila 2 más abajo", c[2 * (2 * n + j) + 1] > c[2 * (n + j) + 1])
+    }
+    val anchoMand = c[2 * (n - 1)] - c[0]
+    val anchoCuello = c[2 * (2 * n - 1)] - c[2 * n]
+    assertTrue("más estrecho que la mandíbula", kotlin.math.abs(anchoCuello) < kotlin.math.abs(anchoMand))
+    assertEquals(4 * 3 * (n - 1), Intercambio.triCuello().size)
+  }
 }

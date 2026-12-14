@@ -67,17 +67,21 @@ uniform sampler2D u_tex;
 uniform sampler2D u_masc;
 uniform sampler2D u_placa;
 uniform float u_conMasc;
+uniform mat3 u_matMasc;   // uv pintada -> uv de la máscara (la cabeza se movió desde la segmentación)
 varying vec2 v_uv;
 varying float v_alfa;
 void main() {
   vec2 f = vec2(v_uv.x, 1.0 - v_uv.y);
   vec3 c = texture2D(u_tex, f).rgb;
   if (u_conMasc > 0.5) {
-    float t = texture2D(u_masc, v_uv).r;
+    vec2 m = (u_matMasc * vec3(v_uv, 1.0)).xy;
+    float t = texture2D(u_masc, m).r;
     if (t > 0.004) {
-      vec4 p = texture2D(u_placa, f, 0.0) * 8.0 + texture2D(u_placa, f, 2.0) * 4.0 + texture2D(u_placa, f, 4.0) * 2.0
-        + texture2D(u_placa, f, 6.0) + texture2D(u_placa, f, 8.0) * 0.5;
-      vec3 r = p.a > 0.0005 ? p.rgb / p.a : vec3(0.45);
+      // el tercer argumento es un SESGO de nivel (GLES 2), no un nivel: la placa se muestrea casi 1:1.
+      vec4 p0 = texture2D(u_placa, f, 0.0);
+      vec4 pc = texture2D(u_placa, f, 2.0) * 4.0 + texture2D(u_placa, f, 4.0) * 2.0 + texture2D(u_placa, f, 6.0)
+        + texture2D(u_placa, f, 8.0) * 0.5;
+      vec3 r = p0.a > 0.5 ? p0.rgb / p0.a : (pc.a > 0.0005 ? pc.rgb / pc.a : vec3(0.45));
       c = mix(c, r, t);
     }
   }

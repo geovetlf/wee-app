@@ -108,4 +108,40 @@ object MapeoCamara {
     }
     return if (mejor >= 0 && dMejor <= TOLERANCIA_NS) mejor else ultimo
   }
+
+  /**
+   * Similitud (escala, giro y traslación) por mínimos cuadrados que lleva los puntos `de` a `a` (los dos 2·n):
+   * a ≈ [p −q; q p]·de + t. `out` = [p, q, tx, ty]. Sirve para llevar la máscara de la cabeza (segmentada en un
+   * fotograma) al fotograma que se pinta (revisión 3b1d13e4-1).
+   */
+  fun similitud(de: FloatArray, a: FloatArray, out: FloatArray) {
+    val n = minOf(de.size, a.size) / 2
+    var mx = 0.0; var my = 0.0; var nx = 0.0; var ny = 0.0
+    for (i in 0 until n) { mx += de[2 * i]; my += de[2 * i + 1]; nx += a[2 * i]; ny += a[2 * i + 1] }
+    mx /= n; my /= n; nx /= n; ny /= n
+    var ss = 0.0; var sp = 0.0; var sq = 0.0
+    for (i in 0 until n) {
+      val sx = de[2 * i] - mx; val sy = de[2 * i + 1] - my
+      val dx = a[2 * i] - nx; val dy = a[2 * i + 1] - ny
+      ss += sx * sx + sy * sy; sp += sx * dx + sy * dy; sq += sx * dy - sy * dx
+    }
+    val p = if (ss > 1e-9) sp / ss else 1.0
+    val q = if (ss > 1e-9) sq / ss else 0.0
+    out[0] = p.toFloat(); out[1] = q.toFloat()
+    out[2] = (nx - (p * mx - q * my)).toFloat(); out[3] = (ny - (q * mx + p * my)).toFloat()
+  }
+
+  /**
+   * mat3 (columna mayor, para glUniformMatrix3fv) que lleva la uv del cuadro pintado (lw × lh) a la uv de la máscara
+   * con la similitud `sim` en px: q = sim(p). Identidad si `sim` es null.
+   */
+  fun matrizDeMascara(sim: FloatArray?, lw: Int, lh: Int, m: FloatArray) {
+    java.util.Arrays.fill(m, 0f)
+    if (sim == null || lw <= 0 || lh <= 0) { m[0] = 1f; m[4] = 1f; m[8] = 1f; return }
+    val p = sim[0]; val q = sim[1]
+    val r = lw.toFloat() / lh
+    m[0] = p; m[1] = q * r; m[2] = 0f
+    m[3] = -q / r; m[4] = p; m[5] = 0f
+    m[6] = sim[2] / lw; m[7] = sim[3] / lh; m[8] = 1f
+  }
 }

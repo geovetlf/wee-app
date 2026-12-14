@@ -110,15 +110,41 @@ class MascaraDeCabezaTest {
   }
 
   @Test
-  fun sinCaraSeTapaTodaCabezaSegmentada() {
+  fun sinCaraSeTapaSuCabezaYNoLaDeOtros() {
     val e = escena()
     val out = ByteArray(2 * e.w * e.h)
-    MascaraDeCabeza.construir(e.cat, e.w, e.h, null, out)
+    val cab = MascaraDeCabeza.construir(e.cat, e.w, e.h, null, out, ultima = floatArrayOf(e.cx.toFloat(), e.cy.toFloat()))
+    assertNotNull(cab)
     for (i in 0 until e.w * e.h) {
       val c = e.cat[i].toInt()
-      if (c == MascaraDeCabeza.PELO || c == MascaraDeCabeza.PIEL_CARA) assertEquals("cabeza sin tapar", 255, l(out, i))
+      val d = hypot(i % e.w + 0.5 - e.cx, i / e.w + 0.5 - e.cy)
+      if ((c == MascaraDeCabeza.PELO || c == MascaraDeCabeza.PIEL_CARA) && d < 2.75 * e.r) assertEquals("su cabeza", 255, l(out, i))
+      if (c == MascaraDeCabeza.PELO && d > 3.3 * e.r) assertEquals("la cabeza de otro", 0, l(out, i))
       if (a(out, i) != 0) { assertEquals(MascaraDeCabeza.FONDO, c); assertEquals(0, l(out, i)) }
     }
+    assertEquals(e.cx, cab!!.cx.toDouble(), 0.6 * e.r)
+  }
+
+  @Test
+  fun laMelenaYElCuelloSeTapan() {
+    val e = escena()
+    val cat = e.cat.copyOf()
+    // melena: pelo a los lados hasta 2,8 r bajo el centro; cuello: piel del cuerpo bajo el mentón
+    for (y in 0 until e.h) for (x in 0 until e.w) {
+      val dx = x + 0.5 - e.cx; val dy = y + 0.5 - e.cy
+      if (kotlin.math.abs(dx) in 0.9 * e.r..1.3 * e.r && dy > 0 && dy < 2.8 * e.r) cat[y * e.w + x] = MascaraDeCabeza.PELO.toByte()
+      if (kotlin.math.abs(dx) < 0.4 * e.r && dy > 0.95 * e.r && dy < 2.0 * e.r && cat[y * e.w + x].toInt() != MascaraDeCabeza.PIEL_CARA)
+        cat[y * e.w + x] = MascaraDeCabeza.PIEL_CUERPO.toByte()
+    }
+    val out = ByteArray(2 * e.w * e.h)
+    MascaraDeCabeza.construir(cat, e.w, e.h, e.puntos, out)
+    var sinTapar = 0
+    for (i in 0 until e.w * e.h) {
+      val c = cat[i].toInt()
+      val dy = i / e.w + 0.5 - e.cy
+      if ((c == MascaraDeCabeza.PELO && dy > 0) || (c == MascaraDeCabeza.PIEL_CUERPO && dy < 2.0 * e.r && kotlin.math.abs(i % e.w + 0.5 - e.cx) < 0.4 * e.r)) if (l(out, i) == 0) sinTapar++
+    }
+    assertEquals("melena o cuello real sin tapar", 0, sinTapar)
   }
 
   @Test

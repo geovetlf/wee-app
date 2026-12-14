@@ -93,4 +93,25 @@ class MapeoCamaraTest {
     assertEquals(3, MapeoCamara.elegirHueco(ts, 3, 0L))
     assertEquals(2, MapeoCamara.elegirHueco(longArrayOf(0L, 0L, 7L, 0L), 2, 9L))
   }
+
+  @Test
+  fun similitudRecuperaElMovimientoYLaMatrizLlevaLaUv() {
+    val de = floatArrayOf(10f, 10f, 30f, 10f, 30f, 40f, 10f, 40f)
+    // giro de 10°, escala 1,2 y traslación (5, -3)
+    val c = Math.cos(Math.toRadians(10.0)) * 1.2; val sn = Math.sin(Math.toRadians(10.0)) * 1.2
+    val a = FloatArray(8) { i -> val x = de[i - i % 2]; val y = de[i - i % 2 + 1]; if (i % 2 == 0) (c * x - sn * y + 5).toFloat() else (sn * x + c * y - 3).toFloat() }
+    val sim = FloatArray(4)
+    MapeoCamara.similitud(de, a, sim)
+    assertEquals(c.toFloat(), sim[0], 1e-4f); assertEquals(sn.toFloat(), sim[1], 1e-4f)
+    assertEquals(5f, sim[2], 1e-3f); assertEquals(-3f, sim[3], 1e-3f)
+    // la mat3 en uv hace lo mismo que la similitud en px
+    val lw = 720; val lh = 1280
+    val m = FloatArray(9)
+    MapeoCamara.matrizDeMascara(sim, lw, lh, m)
+    val u = 0.3f; val v = 0.6f
+    val mu = m[0] * u + m[3] * v + m[6]; val mv = m[1] * u + m[4] * v + m[7]
+    val px = u * lw; val py = v * lh
+    assertEquals(((c * px - sn * py + 5) / lw).toFloat(), mu, 1e-5f)
+    assertEquals(((sn * px + c * py - 3) / lh).toFloat(), mv, 1e-5f)
+  }
 }

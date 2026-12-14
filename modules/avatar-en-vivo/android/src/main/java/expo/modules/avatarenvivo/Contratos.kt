@@ -178,6 +178,9 @@ interface DetectorDeCara : AnalizadorDeFotogramas {
  * Decisión del dueño (2026-12-14): en Avatar se sustituye a TODA la persona; hoy la cabeza (MascaraDeCabeza) y, más
  * adelante, el cuerpo con la capa de cuerpo del paquete de avatar ([CapaDeCuerpo]).
  */
+/** Ancho de la segmentación en vivo (el modelo trabaja a 256×256; 144×256 conserva el 9:16). */
+const val ANCHO_SEGMENTACION = 144
+
 class SegmentacionDePersona(val tiempoNs: Long, val ancho: Int, val alto: Int, val categorias: ByteArray)
 
 /** Pose Landmarker (33 puntos de BlazePose, Apache 2.0) en px del fotograma derecho, sin espejo. */

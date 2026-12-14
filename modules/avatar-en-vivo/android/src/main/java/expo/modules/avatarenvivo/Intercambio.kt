@@ -248,4 +248,60 @@ object Intercambio {
     if (2 * n < tri.size) { System.arraycopy(tri, 0, out, 0, tri.size); return tri.size }
     return n
   }
+
+  // ---------------------------------------------------------------- cuello provisional (revisión 3b1d13e4-4)
+
+  /** Línea de la mandíbula, de una oreja a la otra pasando por el mentón (152). */
+  val MANDIBULA = intArrayOf(172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397)
+  /** Filas del cuello en radios del óvalo bajo la mandíbula: opaca hasta CUELLO_OPACO, se funde hasta CUELLO_FIN. */
+  const val CUELLO_OPACO = 0.9
+  const val CUELLO_FIN = 1.35
+  val N_CUELLO = 3 * MANDIBULA.size
+
+  /**
+   * Cuello del avatar mientras no haya cuerpo: 3 filas de la mandíbula hacia abajo (la fila 0 un poco por dentro de la
+   * cara para solapar). Sirve igual para los puntos en vivo (posiciones) y para los de la foto (uv). `out` = 2·N_CUELLO.
+   */
+  fun cuello(pts: FloatArray, out: FloatArray) {
+    var cx = 0.0; var cy = 0.0
+    for (k in OVALO) { cx += pts[2 * k]; cy += pts[2 * k + 1] }
+    cx /= OVALO.size; cy /= OVALO.size
+    var r = 0.0
+    for (k in OVALO) r += hypot(pts[2 * k] - cx, pts[2 * k + 1] - cy)
+    r /= OVALO.size
+    var ax = (pts[2 * 152] - pts[2 * 10]).toDouble(); var ay = (pts[2 * 152 + 1] - pts[2 * 10 + 1]).toDouble()
+    val al = hypot(ax, ay).takeIf { it > 1e-6 } ?: 1.0
+    ax /= al; ay /= al // hacia abajo
+    val n = MANDIBULA.size
+    val mx = pts[2 * 152].toDouble(); val my = pts[2 * 152 + 1].toDouble()
+    for (j in 0 until n) {
+      val k = MANDIBULA[j]
+      val x = pts[2 * k] + (cx - pts[2 * k]) * 0.06; val y = pts[2 * k + 1] + (cy - pts[2 * k + 1]) * 0.06
+      out[2 * j] = x.toFloat(); out[2 * j + 1] = y.toFloat()
+      // el cuello es más estrecho que la mandíbula: hacia la vertical del mentón
+      val lx = x - mx; val ly = y - my
+      val lat = lx * -ay + ly * ax // componente lateral
+      for ((fila, prof) in listOf(1 to CUELLO_OPACO, 2 to CUELLO_FIN)) {
+        val estrecha = 0.62
+        val bx = mx + (-ay) * lat * estrecha + ax * prof * r
+        val by = my + ax * lat * estrecha + ay * prof * r
+        out[2 * (fila * n + j)] = bx.toFloat(); out[2 * (fila * n + j) + 1] = by.toFloat()
+      }
+    }
+  }
+
+  /** Alfa del cuello por vértice: opaco en las dos primeras filas, transparente en la última. */
+  fun alfaCuello(): FloatArray = FloatArray(N_CUELLO) { v -> if (v < 2 * MANDIBULA.size) 1f else 0f }
+
+  /** Triángulos del cuello: dos tiras entre las 3 filas. */
+  fun triCuello(): ShortArray {
+    val n = MANDIBULA.size
+    val idx = ArrayList<Short>()
+    for (f in 0 until 2) for (j in 0 until n - 1) {
+      val a = f * n + j; val b = a + 1; val c = a + n; val d = c + 1
+      idx.add(a.toShort()); idx.add(c.toShort()); idx.add(b.toShort())
+      idx.add(b.toShort()); idx.add(c.toShort()); idx.add(d.toShort())
+    }
+    return idx.toShortArray()
+  }
 }

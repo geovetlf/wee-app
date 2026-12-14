@@ -34,6 +34,23 @@ class SegmentadorMediaPipe private constructor(private val seg: ImageSegmenter, 
 
   /** Fotograma derecho → categorías del fotograma reducido (misma proporción). Síncrono. null si falla. */
   fun segmentarVivo(derecho: Bitmap, tiempoNs: Long): SegmentacionDePersona? {
+    val t0 = System.nanoTime()
+    try {
+      return segmentarVivo0(derecho, tiempoNs)
+    } finally {
+      // presupuesto (revisión 3b1d13e4-5): p95 del tiempo de segmentación cada 60 llamadas, solo números
+      tiempos[nTiempos++ % tiempos.size] = (System.nanoTime() - t0) / 1e6f
+      if (nTiempos % tiempos.size == 0) {
+        val o = tiempos.sorted()
+        Log.i(ETIQUETA, "segmentation ms p50=${"%.1f".format(o[o.size / 2])} p95=${"%.1f".format(o[(o.size * 95) / 100])} ($delegado)")
+      }
+    }
+  }
+
+  private val tiempos = FloatArray(60)
+  private var nTiempos = 0
+
+  private fun segmentarVivo0(derecho: Bitmap, tiempoNs: Long): SegmentacionDePersona? {
     return try {
       val w = ANCHO_VIVO
       val h = Math.max(1, Math.round(derecho.height.toFloat() * w / derecho.width))
@@ -80,7 +97,7 @@ class SegmentadorMediaPipe private constructor(private val seg: ImageSegmenter, 
     private const val ETIQUETA = "AvatarEnVivo"
     const val MODELO_ASSET = "selfie_multiclass_256x256.tflite"
     /** Ancho de la segmentación en vivo (el modelo trabaja a 256×256; 144×256 conserva el 9:16). */
-    const val ANCHO_VIVO = 144
+    const val ANCHO_VIVO = ANCHO_SEGMENTACION
 
     /** null si el modelo no está o no se puede crear (el motor sigue con la cúpula geométrica). */
     fun crear(context: Context, vivo: Boolean): SegmentadorMediaPipe? {

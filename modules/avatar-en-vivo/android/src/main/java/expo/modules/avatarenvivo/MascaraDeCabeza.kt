@@ -37,25 +37,38 @@ object MascaraDeCabeza {
   const val DILATA_FONDO = 0.35
   /** Sin cara no hay radio: dilatación fija en px de la máscara (144 de ancho). */
   const val DILATA_SIN_CARA = 3
+  /** Cuello real tapado bajo el mentón, en radios (provisional hasta el cuerpo del avatar). */
+  const val CUELLO = 1.2
 
   /**
    * `cat` = categoría por píxel (ancho × alto); `puntos` = 468 puntos de la cara EN PÍXELES DE LA MÁSCARA, o null
    * si no hay cara (entonces se tapa toda cabeza segmentada). `out` = 2 × ancho × alto bytes.
    */
-  fun construir(cat: ByteArray, ancho: Int, alto: Int, puntos: FloatArray?, out: ByteArray) {
+  /** La cabeza real tapada (sin dilatar), en px de la máscara: centro y anchura. */
+  class Cabeza(val cx: Float, val cy: Float, val ancho: Float)
+
+  /**
+   * `extra` = px de dilatación añadidos (movimiento entre la segmentación y el fotograma pintado). `ultima` = centro
+   * (px de la máscara) de la última cara vista, solo para el caso sin puntos. Devuelve la cabeza tapada o null.
+   */
+  fun construir(
+    cat: ByteArray, ancho: Int, alto: Int, puntos: FloatArray?, out: ByteArray, extra: Int = 0, ultima: FloatArray? = null,
+  ): Cabeza? {
     val n = ancho * alto
     require(cat.size >= n && out.size >= 2 * n)
     if (puntos == null) {
-      // Sin cara (giro, mano, fuera de cuadro): se tapa TODA cabeza segmentada (pelo, piel de la cara, accesorios),
-      // dilatada; así la grabación no necesita ir en negro mientras haya máscara (revisión experta 1).
+      // Sin cara (giro, mano, fuera de cuadro): se tapa la cabeza segmentada de ESTA persona —la componente más cercana
+      // a la última cara vista, o la mayor— (revisiones expertas 5971d517-1/2). Las demás personas no se tocan.
       val cab = BooleanArray(n) { val c = cat[it].toInt(); c == PELO || c == PIEL_CARA || c == OTROS }
-      val d1 = dilatar(cab, ancho, alto, DILATA_SIN_CARA)
-      val d2 = dilatar(cab, ancho, alto, 3 * DILATA_SIN_CARA)
+      val elegida = componenteMasCercana(cab, ancho, alto, ultima)
+      val d = DILATA_SIN_CARA + extra
+      val d1 = dilatar(elegida ?: BooleanArray(n), ancho, alto, d)
+      val d2 = dilatar(cab, ancho, alto, 3 * d)
       for (i in 0 until n) {
         out[2 * i] = if (d1[i]) -1 else 0
         out[2 * i + 1] = if (!d2[i] && cat[i].toInt() == FONDO) -1 else 0
       }
-      return
+      return elegida?.let { cabezaDe(it, ancho, alto) }
     }
     // geometría de la cara: centro y radio medio del óvalo, «arriba» = 152 → 10
     var cx = 0.0; var cy = 0.0
@@ -79,8 +92,12 @@ object MascaraDeCabeza {
       val i = y * ancho + x
       if (d < 1.3 * r && dentroDe(oval, x + 0.5, y + 0.5)) { m[i] = 2; continue }
       val c = cat[i].toInt()
-      if (c != PELO && c != PIEL_CARA && c != OTROS) continue
-      if (d > ZONA_CERCA * r && (dx * ux + dy * uy) / d < -0.5) continue // debajo de la barbilla y lejos: cuerpo
+      val abajo = (dx * ux + dy * uy) / d
+      // cuello real (provisional hasta el cuerpo del avatar, revisión 3b1d13e4-4): piel del cuerpo bajo el mentón
+      val cuello = c == PIEL_CUERPO && abajo < -0.3 && d < (1.0 + CUELLO) * r
+      if (c != PELO && c != PIEL_CARA && c != OTROS && !cuello) continue
+      // debajo de la barbilla y lejos: mano u objeto, no cabeza. La melena SÍ se tapa (revisión 3b1d13e4-3).
+      if (c != PELO && !cuello && d > ZONA_CERCA * r && abajo < -0.5) continue
       m[i] = 1
     }
     // solo lo conectado a la cara (fuera manos sueltas, otras personas, objetos del color del pelo)
@@ -101,7 +118,7 @@ object MascaraDeCabeza {
       if (y < alto - 1) { val j = i + ancho; if (!vis[j] && m[j].toInt() != 0) { vis[j] = true; cola[fin++] = j } }
     }
     val tapar = BooleanArray(n) { vis[it] }
-    val dT = max(1, (DILATA_TAPAR * r).roundToInt())
+    val dT = max(1, (DILATA_TAPAR * r).roundToInt()) + extra
     val dF = max(dT + 1, (DILATA_FONDO * r).roundToInt())
     val t1 = dilatar(tapar, ancho, alto, dT)
     val t2 = dilatar(tapar, ancho, alto, dF)
@@ -109,6 +126,46 @@ object MascaraDeCabeza {
       out[2 * i] = if (t1[i]) -1 else 0
       out[2 * i + 1] = if (!t2[i] && cat[i].toInt() == FONDO) -1 else 0
     }
+    return cabezaDe(tapar, ancho, alto)
+  }
+
+  /** Centro y anchura de lo marcado. null si no hay nada. */
+  fun cabezaDe(m: BooleanArray, ancho: Int, alto: Int): Cabeza? {
+    var sx = 0.0; var sy = 0.0; var c = 0; var x0 = ancho; var x1 = -1
+    for (i in 0 until ancho * alto) if (m[i]) {
+      val x = i % ancho; sx += x + 0.5; sy += i / ancho + 0.5; c++
+      if (x < x0) x0 = x; if (x > x1) x1 = x
+    }
+    return if (c == 0) null else Cabeza((sx / c).toFloat(), (sy / c).toFloat(), (x1 - x0 + 1).toFloat())
+  }
+
+  /** La componente (4-conexa) de `m` que contiene o está más cerca de `p`; sin `p`, la mayor. null si no hay. */
+  fun componenteMasCercana(m: BooleanArray, ancho: Int, alto: Int, p: FloatArray?): BooleanArray? {
+    val n = ancho * alto
+    val et = IntArray(n) { -1 }
+    val cola = IntArray(n)
+    var mejor = -1; var mejorVal = Double.MAX_VALUE
+    var k = 0
+    for (s in 0 until n) {
+      if (!m[s] || et[s] >= 0) continue
+      var cab = 0; var fin = 0
+      cola[fin++] = s; et[s] = k
+      var tam = 0; var dMin = Double.MAX_VALUE
+      while (cab < fin) {
+        val i = cola[cab++]; tam++
+        val x = i % ancho; val y = i / ancho
+        if (p != null) dMin = minOf(dMin, hypot(x + 0.5 - p[0], y + 0.5 - p[1]))
+        if (x > 0 && m[i - 1] && et[i - 1] < 0) { et[i - 1] = k; cola[fin++] = i - 1 }
+        if (x < ancho - 1 && m[i + 1] && et[i + 1] < 0) { et[i + 1] = k; cola[fin++] = i + 1 }
+        if (y > 0 && m[i - ancho] && et[i - ancho] < 0) { et[i - ancho] = k; cola[fin++] = i - ancho }
+        if (y < alto - 1 && m[i + ancho] && et[i + ancho] < 0) { et[i + ancho] = k; cola[fin++] = i + ancho }
+      }
+      val v = if (p != null) dMin else -tam.toDouble()
+      if (tam >= 4 && v < mejorVal) { mejorVal = v; mejor = k }
+      k++
+    }
+    if (mejor < 0) return null
+    return BooleanArray(n) { et[it] == mejor }
   }
 
   /** Dilatación cuadrada de radio `d` (separable: filas y luego columnas, con suma deslizante). */
@@ -183,7 +240,7 @@ object MascaraDeCabeza {
     // dilatación mínima a partir del mismo criterio (L dilatado ∩ categorías de cabeza, más el óvalo).
     for (i in 0 until n) {
       val c = cat[i].toInt()
-      if (masc[2 * i].toInt() != 0 && (c == PELO || c == PIEL_CARA || c == OTROS)) m[i] = 1
+      if (masc[2 * i].toInt() != 0 && (c == PELO || c == PIEL_CARA || c == OTROS || c == PIEL_CUERPO)) m[i] = 1
     }
     for (y in max(0, minY)..min(alto - 1, maxY)) for (x in max(0, minX)..min(ancho - 1, maxX)) {
       if (dentroDe(oval, x + 0.5, y + 0.5)) m[y * ancho + x] = 1
