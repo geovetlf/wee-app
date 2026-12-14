@@ -588,7 +588,8 @@ console.log('\n── I · Enchufado en Weë ──');
   const app = leer('App.tsx');
   check('46) el proveedor envuelve la app entera',
     /<IdiomaProvider>/.test(app) && /<\/IdiomaProvider>/.test(app)
-    && app.indexOf('<IdiomaProvider>') < app.indexOf('<ThemeProvider>'));
+    /* `<ThemeProvider` sin cerrar: desde el 2026-12-14 recibe el tema del primer fotograma (modoInicial). */
+    && app.indexOf('<IdiomaProvider>') < app.indexOf('<ThemeProvider'));
 
   /*
    * La lengua de la página y la de la pantalla de error salen del mismo sitio:
