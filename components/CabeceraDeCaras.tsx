@@ -64,6 +64,13 @@ const CabeceraDeCaras: React.FC<Props> = ({ onPerfil, onCambiada, antesDeIr, enS
   const otra = esWee ? realProfile : alterEgo;
   const otraId = esWee ? 'real' : alterEgo?.uid;
   const otraNombre = esWee ? t('menu.realProfile') : (alterEgo?.displayName || t('menu.weeProfile'));
+  /*
+   * «Cambiar a …»: con el NOMBRE del alter ego va `alterEgo.switchTo` (sin artículo); `menu.switchToProfile` es para el
+   * nombre del TIPO de perfil y lleva artículo en varios idiomas («Switch to the Nox Ana», «Passer au Nox Ana»; QA 2026-12-14).
+   */
+  const cambiarALaOtra = !esWee && alterEgo?.displayName
+    ? t('alterEgo.switchTo', { nombre: alterEgo.displayName })
+    : t('menu.switchToProfile', { perfil: otraNombre });
   const otraConAviso = !esWee && !!alterEgo?.uid && avisoSinLeer(avisos[alterEgo.uid]);
 
   return (
@@ -100,7 +107,7 @@ const CabeceraDeCaras: React.FC<Props> = ({ onPerfil, onCambiada, antesDeIr, enS
         <Pressable
           onPress={() => { elegir(otraId); onCambiada?.(); }}
           accessibilityRole="button"
-          accessibilityLabel={t('menu.switchToProfile', { perfil: otraNombre })}
+          accessibilityLabel={cambiarALaOtra}
           accessibilityHint={otraConAviso ? t('alterEgo.hasNotices') : undefined}
           style={(e: any) => [styles.otra, dir.contenedor, { borderColor: theme.colors.border }, e.hovered && { backgroundColor: theme.colors.surface }, isWeb && ({ cursor: 'pointer' } as object)] as any}
         >
@@ -116,7 +123,7 @@ const CabeceraDeCaras: React.FC<Props> = ({ onPerfil, onCambiada, antesDeIr, enS
             />
             {otraConAviso ? <View style={[styles.punto, { borderColor: theme.colors.background }]} /> : null}
           </View>
-          <Text style={[styles.otraTexto, dir.texto, { color: theme.colors.text }]} numberOfLines={1}>{t('menu.switchToProfile', { perfil: otraNombre })}</Text>
+          <Text style={[styles.otraTexto, dir.texto, { color: theme.colors.text }]} numberOfLines={1}>{cambiarALaOtra}</Text>
           <Ionicons name="swap-horizontal" size={scale(18)} color={theme.colors.textSecondary} accessible={false} />
         </Pressable>
       ) : user && !esWee && !alterEgo && !loading ? (
