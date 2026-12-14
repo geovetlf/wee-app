@@ -12,6 +12,7 @@ export const avatarLive = {
   close: 'Cerrar cámara',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Mira a la cámara con la boca cerrada',
+  calibrating: 'Ajustando la cámara…',
   hintNoFace: 'No te vemos',
   photoWithoutFace: 'Tu foto no tiene una cara reconocible: no sirve como avatar en vivo',
   privacy: 'Tu cara no sale del teléfono',

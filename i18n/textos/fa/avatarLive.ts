@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'بستن دوربین',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'با دهان بسته به دوربین نگاه کنید',
+  calibrating: 'در حال تنظیم دوربین…',
   hintNoFace: 'شما را نمی‌بینیم',
   photoWithoutFace: 'عکس تو چهرهٔ قابل‌تشخیصی ندارد، پس نمی‌تواند آواتار زندهٔ تو باشد',
   privacy: 'چهرهٔ شما از گوشی بیرون نمی‌رود',

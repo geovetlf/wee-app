@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Kamera matuguk',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Kameramut qiviarit qarlit matullugit',
+  calibrating: 'Assiliivik aaqqissorneqarpoq…',
   hintNoFace: 'Takuneqanngilatit',
   photoWithoutFace: 'Assit kiinamik ilisarnarsinnaasumik ersersitsinngilaq, taamaattumik avatarinngorsinnaanngilaq',
   privacy: 'Kiinat oqarasuaatinnit anisanngilaq',

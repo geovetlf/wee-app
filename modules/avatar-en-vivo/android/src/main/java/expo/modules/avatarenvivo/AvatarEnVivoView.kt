@@ -147,6 +147,8 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
     m.fijarModo(modo)
     m.fijarAjustes(intensidad, escala)
     m.fijarDepuracion(depuracion)
+    // la grabación va en negro hasta verificar la orientación del fondo: la interfaz lo dice y espera
+    m.fijarAlVerificarOrientacion { principal.post { emitirEstado() } }
     // La foto del avatar se recorta por SU segmentación (revisión experta P0-5). El segmentador de fotos se crea la
     // primera vez que hace falta, en el hilo de preparación de la textura del motor.
     m.fijarSegmentadorDeFoto { bmp ->
@@ -371,6 +373,7 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
         "delegado" to (detector?.delegado ?: "CPU"),
         "grabando" to (grabador != null),
         "segundos" to (grabador?.segundos ?: 0f).toDouble(),
+        "orientacion" to (if (motor?.orientacionLista == true) "verificada" else "verificando"),
       )
     )
   }

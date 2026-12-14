@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Kamera bezárása',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Nézz a kamerába csukott szájjal',
+  calibrating: 'A kamera beállítása…',
   hintNoFace: 'Nem látunk',
   photoWithoutFace: 'A fotódon nincs felismerhető arc, ezért nem lehet élő avatár',
   privacy: 'Az arcod nem hagyja el a telefonodat',

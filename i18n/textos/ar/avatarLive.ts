@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'إغلاق الكاميرا',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'انظر إلى الكاميرا وفمك مغلق',
+  calibrating: 'جارٍ ضبط الكاميرا…',
   hintNoFace: 'لا نستطيع رؤيتك',
   photoWithoutFace: 'لا تحتوي صورتك على وجه واضح، لذا لا يمكن استخدامها كأفاتار مباشر',
   privacy: 'وجهك لا يغادر هاتفك',

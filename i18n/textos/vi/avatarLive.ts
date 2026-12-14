@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Đóng camera',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Hãy nhìn vào camera và ngậm miệng',
+  calibrating: 'Đang điều chỉnh camera…',
   hintNoFace: 'Chúng tôi không thấy bạn',
   photoWithoutFace: 'Ảnh của bạn không có khuôn mặt nhận diện được nên không thể làm avatar trực tiếp',
   privacy: 'Khuôn mặt của bạn không rời khỏi điện thoại',

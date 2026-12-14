@@ -9,6 +9,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: '关闭相机',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: '闭上嘴，看向镜头',
+  calibrating: '正在调整相机…',
   hintNoFace: '我们看不到你',
   photoWithoutFace: '你的照片中没有可识别的人脸，无法用作实时头像',
   privacy: '你的脸不会离开手机',

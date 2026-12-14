@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Camera sluiten',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Kijk in de camera met je mond dicht',
+  calibrating: 'Camera wordt afgesteld…',
   hintNoFace: 'We zien je niet',
   photoWithoutFace: 'Je foto heeft geen herkenbaar gezicht: hij kan niet je live-avatar zijn',
   privacy: 'Je gezicht verlaat je telefoon nooit',

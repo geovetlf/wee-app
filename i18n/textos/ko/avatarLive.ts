@@ -9,6 +9,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: '카메라 닫기',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: '입을 다물고 카메라를 바라보세요',
+  calibrating: '카메라를 맞추는 중…',
   hintNoFace: '얼굴이 보이지 않아요',
   photoWithoutFace: '사진에서 얼굴을 인식할 수 없어 라이브 아바타로 사용할 수 없어요',
   privacy: '내 얼굴은 휴대폰 밖으로 나가지 않아요',

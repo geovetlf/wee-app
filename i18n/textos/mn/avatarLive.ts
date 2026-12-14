@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Камер хаах',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Амаа хамхиад камер луу харна уу',
+  calibrating: 'Камерыг тохируулж байна…',
   hintNoFace: 'Бид таныг харахгүй байна',
   photoWithoutFace: 'Таны зурагт танигдахуйц нүүр алга тул шууд аватар болж чадахгүй',
   privacy: 'Таны нүүр утаснаас тань гарахгүй',

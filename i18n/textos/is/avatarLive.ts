@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Loka myndavél',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Horfðu í myndavélina með lokaðan munn',
+  calibrating: 'Stilli myndavélina…',
   hintNoFace: 'Við sjáum þig ekki',
   photoWithoutFace: 'Myndin þín sýnir ekki greinanlegt andlit og getur því ekki verið lifandi avatarinn þinn',
   privacy: 'Andlitið þitt fer aldrei úr símanum',

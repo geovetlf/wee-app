@@ -114,6 +114,8 @@ export interface EstadoAvatarEnVivo {
   grabando: boolean;
   /** Segundos grabados (0 si no graba). */
   segundos: number;
+  /** Orientación del fondo comprobada contra el análisis. Mientras «verificando», la grabación saldría en negro. */
+  orientacion?: 'verificando' | 'verificada';
 }
 
 export interface OpcionesDeGrabacion {

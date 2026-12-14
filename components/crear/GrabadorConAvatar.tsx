@@ -169,9 +169,13 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
   };
 
   const sinPermiso = !permisoCamara?.granted || !permisoMicro?.granted;
+  /* Con avatar, la grabación va en negro hasta verificar la orientación de la cámara: se avisa y no se deja grabar. */
+  const verificando = modo !== 'off' && !grabando && estado?.orientacion !== 'verificada';
   const aviso = modo === 'off' || !estado
     ? null
-    : estado.cara === 'calibrando'
+    : verificando
+      ? 'avatarLive.calibrating'
+      : estado.cara === 'calibrando'
       ? 'avatarLive.hintCalibrating'
       : estado.cara === 'sin-cara'
         ? 'avatarLive.hintNoFace'
@@ -296,8 +300,10 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
             </View>
             <TouchableOpacity
               onPress={grabando ? parar : empezar}
-              style={s.disparador}
+              style={[s.disparador, verificando && { opacity: 0.4 }]}
+              disabled={verificando}
               accessibilityRole="button"
+              accessibilityState={{ disabled: verificando }}
               accessibilityLabel={t(grabando ? 'avatarLive.recordStop' : 'avatarLive.recordStart')}
             >
               <View style={grabando ? s.disparadorParar : s.disparadorGrabar} />

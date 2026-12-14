@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Затвори камеру',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Гледај у камеру затворених уста',
+  calibrating: 'Подешавање камере…',
   hintNoFace: 'Не видимо те',
   photoWithoutFace: 'Твоја фотографија нема препознатљиво лице, па не може бити твој аватар уживо',
   privacy: 'Твоје лице не напушта твој телефон',

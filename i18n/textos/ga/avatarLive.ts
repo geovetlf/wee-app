@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Dún an ceamara',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Féach ar an gceamara agus do bhéal dúnta',
+  calibrating: 'An ceamara á choigeartú…',
   hintNoFace: 'Ní fheicimid thú',
   photoWithoutFace: 'Níl aghaidh inaitheanta i do ghrianghraf, mar sin ní féidir é a úsáid mar abhatár beo',
   privacy: 'Ní fhágann d’aghaidh do ghuthán',

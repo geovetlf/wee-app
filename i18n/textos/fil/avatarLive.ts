@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Isara ang camera',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Tumingin sa camera nang nakasara ang bibig',
+  calibrating: 'Inaayos ang camera…',
   hintNoFace: 'Hindi ka namin makita',
   photoWithoutFace: 'Walang makikilalang mukha ang larawan mo, kaya hindi ito puwedeng maging live avatar mo',
   privacy: 'Hindi lumalabas sa phone mo ang mukha mo',

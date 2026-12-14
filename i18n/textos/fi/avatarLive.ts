@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Sulje kamera',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Katso kameraan suu kiinni',
+  calibrating: 'Kameraa säädetään…',
   hintNoFace: 'Emme näe sinua',
   photoWithoutFace: 'Kuvassasi ei ole tunnistettavia kasvoja, joten sitä ei voi käyttää live-avatarina',
   privacy: 'Kasvosi eivät lähde puhelimestasi',

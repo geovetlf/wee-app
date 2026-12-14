@@ -14,6 +14,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Închide camera',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Privește camera cu gura închisă',
+  calibrating: 'Se reglează camera…',
   hintNoFace: 'Nu te vedem',
   photoWithoutFace: 'Fotografia ta nu are o față recognoscibilă, deci nu poate fi avatarul tău live',
   privacy: 'Fața ta nu iese din telefon',

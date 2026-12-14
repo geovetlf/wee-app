@@ -9,6 +9,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   close: 'Fechar câmera',
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Olhe para a câmera com a boca fechada',
+  calibrating: 'Ajustando a câmera…',
   hintNoFace: 'Não estamos te vendo',
   photoWithoutFace: 'Sua foto não tem um rosto reconhecível: ela não serve como avatar ao vivo',
   privacy: 'Seu rosto não sai do celular',
