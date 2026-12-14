@@ -38,6 +38,7 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
   // Datos del fotograma en curso (solo hay uno a la vez, gracias a `enCurso`).
   @Volatile private var tiempoNsEnCurso = 0L
   @Volatile private var anchoEnCurso = 0
+  private var firmaRegistrada = 0
   @Volatile private var altoEnCurso = 0
   @Volatile private var inicioNs = 0L
   private var ultimoMs = -1L
@@ -111,6 +112,12 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
         synchronized(candado) {
           if (cerrado.get()) return
           val derecho = prepararBitmapDerecho(imagen) ?: return
+          // Diagnóstico de alineación (revisión experta P0-1), una línea por tamaño: geometría, nunca datos de imagen.
+          val firma = imagen.width * 31 + imagen.height + imagen.imageInfo.rotationDegrees * 7 + imagen.cropRect.hashCode()
+          if (firma != firmaRegistrada) {
+            firmaRegistrada = firma
+            Log.i(ETIQUETA, "analysis ${imagen.width}x${imagen.height} crop=${imagen.cropRect.toShortString()} rot=${imagen.imageInfo.rotationDegrees} upright=${derecho.width}x${derecho.height}")
+          }
           // Marca de tiempo en ms, estrictamente creciente.
           var ms = imagen.imageInfo.timestamp / 1_000_000L
           if (ms <= ultimoMs) ms = ultimoMs + 1

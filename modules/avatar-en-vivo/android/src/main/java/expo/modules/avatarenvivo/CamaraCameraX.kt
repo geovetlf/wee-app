@@ -212,6 +212,8 @@ class CamaraCameraX(private val context: Context) : CamaraDeAvatar {
         }
         // Rotación para ver el buffer derecho (puede cambiar en caliente).
         request.setTransformationInfoListener(principal) { info ->
+          // Diagnóstico de alineación (revisión experta P0-1): geometría del búfer de la vista previa, sin imagen.
+          android.util.Log.i("AvatarEnVivo", "preview ${request.resolution.width}x${request.resolution.height} crop=${info.cropRect.toShortString()} rot=${info.rotationDegrees} front=$esFrontal")
           dest.fijarOrientacion(info.rotationDegrees, esFrontal)
         }
       }
