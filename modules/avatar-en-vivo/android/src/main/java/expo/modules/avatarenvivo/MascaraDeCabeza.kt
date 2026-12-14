@@ -35,16 +35,26 @@ object MascaraDeCabeza {
   /** Dilatación de lo que se tapa (radios) y de lo que NO alimenta la placa del fondo (radios). */
   const val DILATA_TAPAR = 0.12
   const val DILATA_FONDO = 0.35
+  /** Sin cara no hay radio: dilatación fija en px de la máscara (144 de ancho). */
+  const val DILATA_SIN_CARA = 3
 
   /**
    * `cat` = categoría por píxel (ancho × alto); `puntos` = 468 puntos de la cara EN PÍXELES DE LA MÁSCARA, o null
-   * si no hay cara (entonces no se tapa nada y todo el fondo es seguro). `out` = 2 × ancho × alto bytes.
+   * si no hay cara (entonces se tapa toda cabeza segmentada). `out` = 2 × ancho × alto bytes.
    */
   fun construir(cat: ByteArray, ancho: Int, alto: Int, puntos: FloatArray?, out: ByteArray) {
     val n = ancho * alto
     require(cat.size >= n && out.size >= 2 * n)
     if (puntos == null) {
-      for (i in 0 until n) { out[2 * i] = 0; out[2 * i + 1] = if (cat[i].toInt() == FONDO) -1 else 0 }
+      // Sin cara (giro, mano, fuera de cuadro): se tapa TODA cabeza segmentada (pelo, piel de la cara, accesorios),
+      // dilatada; así la grabación no necesita ir en negro mientras haya máscara (revisión experta 1).
+      val cab = BooleanArray(n) { val c = cat[it].toInt(); c == PELO || c == PIEL_CARA || c == OTROS }
+      val d1 = dilatar(cab, ancho, alto, DILATA_SIN_CARA)
+      val d2 = dilatar(cab, ancho, alto, 3 * DILATA_SIN_CARA)
+      for (i in 0 until n) {
+        out[2 * i] = if (d1[i]) -1 else 0
+        out[2 * i + 1] = if (!d2[i] && cat[i].toInt() == FONDO) -1 else 0
+      }
       return
     }
     // geometría de la cara: centro y radio medio del óvalo, «arriba» = 152 → 10

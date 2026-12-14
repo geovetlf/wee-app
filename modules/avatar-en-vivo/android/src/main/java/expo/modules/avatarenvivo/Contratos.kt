@@ -17,10 +17,11 @@ import androidx.camera.core.ImageProxy
 
 // ---------------------------------------------------------------- comunes
 
-/** «cara» (Solo cara) ya no lo envía la app (decisión del dueño, 2026-12-14); se conserva para no romper el contrato. */
+/** Decisión del dueño (2026-12-14): Avatar (toda la persona) o Sin filtro. «Solo cara» se retiró. */
 enum class ModoAvatar(val js: String) {
-  AVATAR("avatar"), CARA("cara"), OFF("off");
-  companion object { fun deJs(s: String?) = values().firstOrNull { it.js == s } ?: AVATAR }
+  AVATAR("avatar"), OFF("off");
+  /** "cara" (modo retirado el 2026-12-14) y cualquier valor desconocido = AVATAR: nunca un modo sin interfaz. */
+  companion object { fun deJs(s: String?) = if (s == "off") OFF else AVATAR }
 }
 
 /** Mismos códigos que CodigoDeError en AvatarEnVivo.types.ts. */

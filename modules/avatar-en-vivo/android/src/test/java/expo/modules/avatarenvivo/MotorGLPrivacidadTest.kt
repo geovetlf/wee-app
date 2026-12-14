@@ -13,13 +13,11 @@ class MotorGLPrivacidadTest {
   @Test
   fun sinAvatarPintadoLaGrabacionVaEnNegro() {
     assertTrue(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = false, modo = ModoAvatar.AVATAR))
-    assertTrue(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = false, modo = ModoAvatar.CARA))
   }
 
   @Test
   fun conAvatarPintadoSeGrabaLaEscena() {
     assertFalse(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = true, modo = ModoAvatar.AVATAR))
-    assertFalse(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = true, modo = ModoAvatar.CARA))
   }
 
   @Test

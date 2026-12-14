@@ -163,7 +163,7 @@ export interface AvatarEnVivoViewProps {
   imagenAvatar?: string | null;
   /** Ganancia del gesto, 0,5..1,8. Por defecto 1,1 (como la PoC). */
   intensidad?: number;
-  /** Escala del avatar respecto a la cara, 0,8..1,5. Por defecto 1. */
+  /** Escala de la cabeza del avatar respecto a la real, 1..1,5 (nunca más pequeña: asomaría la real). Por defecto 1. */
   escala?: number;
   onEstado?: (e: { nativeEvent: EstadoAvatarEnVivo }) => void;
   onError?: (e: { nativeEvent: ErrorAvatarEnVivo }) => void;

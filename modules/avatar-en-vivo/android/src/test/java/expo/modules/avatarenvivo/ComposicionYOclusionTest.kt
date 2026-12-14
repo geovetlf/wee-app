@@ -53,7 +53,6 @@ class ComposicionYOclusionTest {
     assertFalse(Composicion.caraCubierta(n))
     assertTrue("pasado el margen, negro (nunca la cara real)",
       MotorGL.soloNegroEnGrabacion(hayAvatarPintado = Composicion.caraCubierta(n), modo = ModoAvatar.AVATAR))
-    assertTrue(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = false, modo = ModoAvatar.CARA))
   }
 
   // ------------------------------------------------------------ (B) oclusión (mano delante)

@@ -1,5 +1,6 @@
 package expo.modules.avatarenvivo
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -133,15 +134,11 @@ class IntercambioTest {
   fun alfasYTriangulosDeCadaModo() {
     val m = malla()
     val av = Intercambio.alfaAvatar()
-    val cara = Intercambio.alfaSoloCara()
     for (v in 0 until Intercambio.V) {
       val anillo = if (v in Geometria.N_CARA until Geometria.N_CARA + 4 * Geometria.N_OVALO) (v - Geometria.N_CARA) / Geometria.N_OVALO else -1
       assertEquals("avatar $v", if (anillo == 3) 0f else 1f, av[v], 0f)
-      assertEquals("solo cara $v", if (anillo >= 0) 0f else 1f, cara[v], 0f)
     }
-    // «Solo cara» no toca los anillos de la cabeza; «Avatar» llega hasta el borde que funde
-    val desdeCabeza = Geometria.N_CARA + Geometria.N_OVALO
-    for (i in m.triCara) assertFalse("solo cara $i", i.toInt() in desdeCabeza until Intercambio.C_DER)
+    // «Avatar» llega hasta el borde que funde
     assertTrue(m.triCabeza.any { it.toInt() >= Geometria.N_CARA + 3 * Geometria.N_OVALO && it.toInt() < Intercambio.C_DER })
     for (i in m.triCabeza) assertTrue(i.toInt() < Intercambio.V)
     val uv = Intercambio.uvs(m.vertices, m.ancho, m.alto)
@@ -244,5 +241,33 @@ class IntercambioTest {
     // espejo total (puntos raros): red de seguridad, se pintan todos
     val Pm = FloatArray(P.size) { i -> if (i % 2 == 0) -P[i] else P[i] }
     assertEquals(m.triCabeza.size, Intercambio.deFrente(Pm, m.triCabeza, out))
+  }
+
+  @Test
+  fun laEscalaNuncaEncogeLaCabezaPorDentroDeLaCara() {
+    val U = malla().vertices.copyOf(2 * Geometria.N_CARA)
+    val P = FloatArray(2 * Intercambio.V); val P1 = FloatArray(2 * Intercambio.V)
+    Intercambio.posiciones(U, P, 0.8f); Intercambio.posiciones(U, P1, 1f)
+    assertArrayEquals(P1, P, 0f)
+  }
+
+  @Test
+  fun deFrenteConEspejoCuentaLoMismo() {
+    val m = malla()
+    val U = m.vertices.copyOf(2 * Geometria.N_CARA)
+    val P = FloatArray(2 * Intercambio.V)
+    Intercambio.posiciones(U, P)
+    val out = ShortArray(m.triCabeza.size)
+    val n = Intercambio.deFrente(P, m.triCabeza, out)
+    val Pm = FloatArray(P.size) { i -> if (i % 2 == 0) -P[i] else P[i] }
+    assertEquals(n, Intercambio.deFrente(Pm, m.triCabeza, out, espejo = true))
+  }
+
+  @Test
+  fun elModoViejoSoloCaraEsAvatar() {
+    assertEquals(ModoAvatar.AVATAR, ModoAvatar.deJs("cara"))
+    assertEquals(ModoAvatar.AVATAR, ModoAvatar.deJs("loquesea"))
+    assertEquals(ModoAvatar.AVATAR, ModoAvatar.deJs(null))
+    assertEquals(ModoAvatar.OFF, ModoAvatar.deJs("off"))
   }
 }

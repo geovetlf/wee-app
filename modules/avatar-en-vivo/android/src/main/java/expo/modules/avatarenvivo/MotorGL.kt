@@ -166,11 +166,8 @@ class MotorGL : MotorDeAvatar {
   private var bP: FloatBuffer? = null
   private var bUv: FloatBuffer? = null
   private var bAlfaAvatar: FloatBuffer? = null
-  private var bAlfaSoloCara: FloatBuffer? = null
   private var bTriAvatar: ShortBuffer? = null
-  private var bTriSoloCara: ShortBuffer? = null
   private var nTriAvatar = 0
-  private var nTriSoloCara = 0
   private var triFrente = ShortArray(0)
   private var bTriFrente: ShortBuffer = bufS(0)
   private var nTriFrente = 0
@@ -185,7 +182,6 @@ class MotorGL : MotorDeAvatar {
 
   // Qué pintar este fotograma (se calcula una vez y se pinta en cada superficie)
   private var plan = PLAN_NADA
-  private var planCara = false
   private var planOvalo = false
   private var planBoca = false
   /** Fotogramas seguidos sin cara del estado con el que se calculó el plan (margen corto de la grabación). */
@@ -332,7 +328,7 @@ class MotorGL : MotorDeAvatar {
 
   override fun cargarAvatar(avatar: AvatarPreparadoNativo?, imagen: Bitmap?) {
     val gen = cargas.incrementAndGet()
-    // Decisión del dueño (2026-12-13/14) y revisión experta R5: en Avatar y en Solo cara solo se cambia la CARA. Una
+    // Decisión del dueño (2026-12-13/14) y revisión experta R5: en Avatar nunca se pega la foto entera. Una
     // imagen sin cara detectable (tipo «simple») NUNCA se pega entera: no hay avatar (la grabación va en negro).
     if (avatar !is AvatarPreparadoNativo.Malla || imagen == null) {
       enGL { if (gen == cargas.get()) aplicarAvatar(null, null) }
@@ -344,9 +340,18 @@ class MotorGL : MotorDeAvatar {
     // La textura de la cabeza tarda (150–400 ms): fuera del hilo GL, que sigue pintando la cámara (revisión experta C).
     try {
       preparador.execute {
-        val lista = if (gen == cargas.get()) prepararTexturaDeCabeza(avatar, copia) else { copia.recycle(); null }
-        enGL {
-          if (gen == cargas.get()) aplicarAvatar(avatar, lista) else lista?.bmp?.recycle()
+        var lista: TexturaLista? = null
+        var entregada = false
+        try {
+          lista = if (gen == cargas.get() && !liberado.get()) prepararTexturaDeCabeza(avatar, copia) else { copia.recycle(); null }
+          if (!liberado.get()) {
+            val l = lista
+            enGL { if (gen == cargas.get()) aplicarAvatar(avatar, l) else l?.bmp?.recycle() }
+            entregada = true
+          }
+        } finally {
+          // interrumpida (shutdownNow), motor liberado o carga superada: nada queda sin reciclar
+          if (!entregada) { lista?.bmp?.recycle(); if (!copia.isRecycled && lista?.bmp !== copia) copia.recycle() }
         }
       }
     } catch (_: java.util.concurrent.RejectedExecutionException) {
@@ -593,8 +598,8 @@ class MotorGL : MotorDeAvatar {
   private fun liberarAvatarGl() {
     borrarTextura(texAv); texAv = 0
     borrarTextura(texParp); texParp = 0; bUvParpDer = null; bUvParpIzq = null
-    bP = null; bUv = null; bAlfaAvatar = null; bAlfaSoloCara = null; bTriAvatar = null; bTriSoloCara = null
-    nTriAvatar = 0; nTriSoloCara = 0; bTriBoca = null; nTriBoca = 0; colorFoto = null
+    bP = null; bUv = null; bAlfaAvatar = null; bTriAvatar = null
+    nTriAvatar = 0; bTriBoca = null; nTriBoca = 0; colorFoto = null
     av = null; plan = PLAN_NADA
   }
 
@@ -617,12 +622,9 @@ class MotorGL : MotorDeAvatar {
     bP = bufF(2 * vv)
     bUv = bufF(2 * vv).also { it.cargar(lista.uv) }
     bAlfaAvatar = bufF(vv).also { it.cargar(Intercambio.alfaAvatar()) }
-    bAlfaSoloCara = bufF(vv).also { it.cargar(Intercambio.alfaSoloCara()) }
     bTriAvatar = bufS(avatar.triCabeza.size).also { it.cargar(avatar.triCabeza) }
     triFrente = ShortArray(avatar.triCabeza.size); bTriFrente = bufS(avatar.triCabeza.size); nTriFrente = 0
     nTriAvatar = avatar.triCabeza.size
-    bTriSoloCara = bufS(avatar.triCara.size).also { it.cargar(avatar.triCara) }
-    nTriSoloCara = avatar.triCara.size
     bTriBoca = bufS(avatar.triBoca.size).also { it.cargar(avatar.triBoca) }
     nTriBoca = avatar.triBoca.size
     // Párpado cerrado (revisión experta D): piel de la foto entre el ojo y la ceja. Las uv guardadas están
@@ -678,8 +680,9 @@ class MotorGL : MotorDeAvatar {
       }
     } catch (t: Throwable) {
       Log.w(TAG, "head texture failed: ${t.javaClass.simpleName}")
-      if (b.isRecycled) return null
-      return TexturaLista(b, null, Intercambio.uvs(avatar.vertices, avatar.ancho, avatar.alto))
+      // Nunca la foto con su fondo (revisión experta): sin textura preparada, sin avatar.
+      if (!b.isRecycled) b.recycle()
+      return null
     }
   }
 
@@ -893,7 +896,7 @@ class MotorGL : MotorDeAvatar {
     GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
   }
 
-  private fun mascaraFresca(): Boolean = texMasc != 0 && System.nanoTime() - mascNs < 400_000_000L
+  private fun mascaraFresca(edadNs: Long = 400_000_000L): Boolean = texMasc != 0 && System.nanoTime() - mascNs < edadNs
 
   private fun subirMascara(sg: SegmentacionDePersona, e: EstadoDeCara?) {
     val w = sg.ancho; val h = sg.alto
@@ -990,7 +993,6 @@ class MotorGL : MotorDeAvatar {
     // Composicion.caraCubierta, para que la cara real no asome; el seguimiento conserva U y gestos mientras tanto.
     sinCaraPlan = e.sinCara
     if (!Composicion.caraCubierta(e.sinCara) || modo == ModoAvatar.OFF) return
-    planCara = modo == ModoAvatar.CARA
     val bs = e.blendshapes
     when (a) {
       is AvatarPreparadoNativo.Malla -> {
@@ -1044,7 +1046,7 @@ class MotorGL : MotorDeAvatar {
     val anchoCara = hypot((U[2 * 454] - U[2 * 234]).toDouble(), (U[2 * 454 + 1] - U[2 * 234 + 1]).toDouble())
     val ang = atan2((U[2 * 263 + 1] - U[2 * 33 + 1]).toDouble(), (U[2 * 263] - U[2 * 33]).toDouble())
     val sx = 0.8 + 0.2 * cos(guinada * PI / 180.0)
-    val w = anchoCara * (if (planCara) 1.2 else 1.75) * escala
+    val w = anchoCara * 1.75 * escala
     val hh = w * a.alto / a.ancho
     val m = a.bocaY.toDouble()
     val baja = remap((bs["jawOpen"] ?: 0f).toDouble(), 0.04, 0.6) * hh * 0.13
@@ -1105,12 +1107,16 @@ class MotorGL : MotorDeAvatar {
     // queda en negro. Si no, el MP4 de un Weël del Perfil Weë enseñaría la cara real de la persona en cuanto girara la
     // cabeza o tapara la cara. La vista previa sí sigue viendo la cámara (la persona se ve a sí misma); lo que sale
     // del teléfono, no. Única excepción: «Sin filtro» elegido a mano (ver soloNegroEnGrabacion).
-    if (grabando && soloNegroEnGrabacion(plan != PLAN_NADA && Composicion.caraCubiertaEnGrabacion(sinCaraPlan), modo)) return
+    // Persona completa (revisión experta 1): con la máscara de la persona vigente la cabeza real se rellena con el fondo
+    // aunque se haya perdido la cara, así que el negro queda solo cuando tampoco hay máscara.
+    val cubierto = (plan != PLAN_NADA && Composicion.caraCubiertaEnGrabacion(sinCaraPlan)) || (av != null && mascaraFresca(MASCARA_GRABACION_NS))
+    if (grabando && soloNegroEnGrabacion(cubierto, modo)) return
 
     // 1) fondo: cámara del mismo instante que los puntos, con la cabeza real rellenada por el fondo (si hay máscara)
     val fo = pFondo
     if (fo != null && huecoPintar >= 0) {
-      val tapar = plan == PLAN_MALLA && !planCara && mascaraFresca() && texPlaca != 0
+      // con avatar cargado (aunque se haya perdido la cara: entonces la máscara tapa toda cabeza segmentada)
+      val tapar = modo == ModoAvatar.AVATAR && av != null && mascaraFresca() && texPlaca != 0
       GLES20.glUseProgram(fo.id)
       GLES20.glUniform2f(fo.res, lw.toFloat(), lh.toFloat())
       GLES20.glUniform1f(fo.espejo, signo)
@@ -1173,8 +1179,7 @@ class MotorGL : MotorDeAvatar {
       //    cara real; el último anillo funde en un borde estrecho.
       // Revisión experta E: en giros grandes los triángulos del lado lejano se pliegan y pueden tapar la nariz. Se
       // descartan en la CPU (Intercambio.deFrente, por el sentido en la imagen; sin depender del espejo de GL).
-      if (planCara) capa(texAv, bP!!, bUv!!, bAlfaSoloCara!!, bTriSoloCara!!, nTriSoloCara, 1f, false)
-      else capa(texAv, bP!!, bUv!!, bAlfaAvatar!!, bTriFrente, nTriFrente, 1f, false)
+      capa(texAv, bP!!, bUv!!, bAlfaAvatar!!, bTriFrente, nTriFrente, 1f, false)
       // 4) párpados cerrados: la piel de la foto y encima la sombra del pliegue y las pestañas (revisión experta D)
       val idxParpN = 3 * Geometria.CONTORNO_DER.size
       for (i in 0..1) {
@@ -1247,6 +1252,8 @@ class MotorGL : MotorDeAvatar {
     private const val PLAN_MALLA = 1
     private const val PLAN_SIMPLE = 2
     private const val N_ANILLO = 4
+    /** Edad máxima de la máscara para grabar sin cara (segmentación cada 2 fotogramas a 15–30 fps). */
+    private const val MASCARA_GRABACION_NS = 150_000_000L
     /** Placa del fondo: potencia de dos (mipmaps en GLES 2), 9:16 aproximado. */
     private const val LADO_PLACA_X = 512
     private const val LADO_PLACA_Y = 1024

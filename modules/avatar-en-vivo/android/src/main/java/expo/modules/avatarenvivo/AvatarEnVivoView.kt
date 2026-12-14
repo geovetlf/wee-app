@@ -124,7 +124,7 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
   }
 
   fun fijarEscala(v: Double?) {
-    escala = (v ?: 1.0).toFloat().coerceIn(0.8f, 1.5f)
+    escala = (v ?: 1.0).toFloat().coerceIn(1f, 1.5f) // la cabeza del avatar nunca más pequeña que la real (revisión experta)
     motor?.fijarAjustes(intensidad, escala)
   }
 

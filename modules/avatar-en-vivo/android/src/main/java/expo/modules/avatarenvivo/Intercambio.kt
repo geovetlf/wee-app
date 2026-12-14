@@ -100,6 +100,8 @@ object Intercambio {
     centroDeOjo(out, C_DER, CONTORNO_DER)
     centroDeOjo(out, C_IZQ, CONTORNO_IZQ)
     // Ajuste de tamaño de la persona: solo la cabeza (anillos 1–3); la cara se queda en sus puntos (revisión experta H).
+    // nunca más pequeña que la real: con < 1 el anillo 1 se metería dentro del óvalo y asomaría el pelo real
+    val escala = escala.coerceAtLeast(1f)
     if (escala != 1f) {
       for (v in N_CARA + N_OVALO until N_CARA + 4 * N_OVALO) {
         out[2 * v] = (cx + (out[2 * v] - cx) * escala).toFloat()
@@ -149,8 +151,6 @@ object Intercambio {
   /** Alfa por vértice de «Avatar»: todo opaco salvo el anillo 3 (borde que funde). */
   fun alfaAvatar(): FloatArray = FloatArray(V) { v -> if (v in N_CARA + 3 * N_OVALO until N_CARA + 4 * N_OVALO) 0f else 1f }
 
-  /** Alfa por vértice de «Solo cara»: la cara opaca y el anillo 0 transparente (se usa con triCara). */
-  fun alfaSoloCara(): FloatArray = FloatArray(V) { v -> if (v in N_CARA until N_CARA + 4 * N_OVALO) 0f else 1f }
 
   // ---------------------------------------------------------------- interior de la boca
 
@@ -209,7 +209,9 @@ object Intercambio {
     for (k in cont) { mx += P[2 * k]; my += P[2 * k + 1] }
     mx /= n; my /= n
     // eje del ojo: de una comisura a la otra (la otra comisura es el último punto del párpado de arriba)
-    val c1 = OJO_DER_SUP.size - 1
+    // contorno = párpado de arriba (9 puntos, de comisura a comisura) + el de abajo sin las comisuras; igual en los dos ojos
+    require(cont.size == OJO_DER_SUP.size + OJO_DER_INF.size - 2 && OJO_IZQ_SUP.size == OJO_DER_SUP.size) { "eye contour" }
+    val c1 = OJO_DER_SUP.size - 1 // la otra comisura (los dos ojos tienen 9 puntos arriba)
     var ex = (P[2 * cont[c1]] - P[2 * cont[0]]).toDouble(); var ey = (P[2 * cont[c1] + 1] - P[2 * cont[0] + 1]).toDouble()
     val el = hypot(ex, ey).takeIf { it > 1e-6 } ?: 1.0
     ex /= el; ey /= el
@@ -231,15 +233,16 @@ object Intercambio {
    * Copia a `out` los triángulos de `tri` que miran a la cámara en `P` (mismo sentido que en la foto: orientarTriangulos
    * los dejó con producto vectorial ≥ 0 en la imagen) y devuelve cuántos índices hay. Los plegados por un giro grande
    * se quitan. Red de seguridad: si menos de la mitad miran a la cámara (puntos raros), se devuelven TODOS: nunca se
-   * deja de tapar la cara.
+   * deja de tapar la cara. `espejo` = los puntos están reflejados respecto a la foto (determinante de la
+   * transformación análisis → salida negativo); hoy nunca: el espejo de la frontal se aplica solo al pintar.
    */
-  fun deFrente(P: FloatArray, tri: ShortArray, out: ShortArray): Int {
+  fun deFrente(P: FloatArray, tri: ShortArray, out: ShortArray, espejo: Boolean = false): Int {
     var n = 0
     var t = 0
     while (t + 2 < tri.size) {
       val a = tri[t].toInt() and 0xffff; val b = tri[t + 1].toInt() and 0xffff; val c = tri[t + 2].toInt() and 0xffff
       val cr = (P[2 * b] - P[2 * a]) * (P[2 * c + 1] - P[2 * a + 1]) - (P[2 * b + 1] - P[2 * a + 1]) * (P[2 * c] - P[2 * a])
-      if (cr >= 0f) { out[n] = tri[t]; out[n + 1] = tri[t + 1]; out[n + 2] = tri[t + 2]; n += 3 }
+      if (if (espejo) cr <= 0f else cr >= 0f) { out[n] = tri[t]; out[n + 1] = tri[t + 1]; out[n + 2] = tri[t + 2]; n += 3 }
       t += 3
     }
     if (2 * n < tri.size) { System.arraycopy(tri, 0, out, 0, tri.size); return tri.size }

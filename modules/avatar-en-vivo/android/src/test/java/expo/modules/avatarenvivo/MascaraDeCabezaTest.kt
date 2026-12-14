@@ -110,13 +110,14 @@ class MascaraDeCabezaTest {
   }
 
   @Test
-  fun sinCaraNoSeTapaNada() {
+  fun sinCaraSeTapaTodaCabezaSegmentada() {
     val e = escena()
     val out = ByteArray(2 * e.w * e.h)
     MascaraDeCabeza.construir(e.cat, e.w, e.h, null, out)
     for (i in 0 until e.w * e.h) {
-      assertEquals(0, l(out, i))
-      assertEquals(if (e.cat[i].toInt() == MascaraDeCabeza.FONDO) 255 else 0, a(out, i))
+      val c = e.cat[i].toInt()
+      if (c == MascaraDeCabeza.PELO || c == MascaraDeCabeza.PIEL_CARA) assertEquals("cabeza sin tapar", 255, l(out, i))
+      if (a(out, i) != 0) { assertEquals(MascaraDeCabeza.FONDO, c); assertEquals(0, l(out, i)) }
     }
   }
 
