@@ -130,12 +130,22 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
 
   // ---------------------------------------------------------------- ciclo de vida
 
+  private var segmentadorFoto: SegmentadorMediaPipe? = null
+
   private fun asegurarMotor(): MotorGL {
     motor?.let { return it }
     val m = MotorGL()
     m.alFallar = { e -> emitirError(e) }
     m.fijarModo(modo)
     m.fijarAjustes(intensidad, escala)
+    // La foto del avatar se recorta por SU segmentación (revisión experta P0-5). El segmentador de fotos se crea la
+    // primera vez que hace falta, en el hilo de preparación de la textura del motor.
+    m.fijarSegmentadorDeFoto { bmp ->
+      val sf = synchronized(this) {
+        segmentadorFoto ?: if (destruida) null else SegmentadorMediaPipe.crear(context, vivo = false).also { segmentadorFoto = it }
+      }
+      sf?.segmentarFoto(bmp)
+    }
     superficieVista?.let { m.fijarVistaPrevia(it, textura.width, textura.height) }
     motor = m
     return m
@@ -154,6 +164,9 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
       val d = detector ?: try {
         DetectorMediaPipe(context).also { nuevo ->
           nuevo.alResultado = { r -> alResultado(r) }
+          // Persona entera (2026-12-14): segmentación del mismo fotograma → el motor tapa la cabeza real.
+          nuevo.alSegmentar = { sg -> motor?.actualizarSegmentacion(sg) }
+          nuevo.alPose = { p -> motor?.actualizarPose(p) }
           detector = nuevo
         }
       } catch (e: ErrorAvatar) {
@@ -192,6 +205,7 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
     fondo.execute {
       try { d?.cerrar() } catch (_: Throwable) {}
       try { m?.liberar() } catch (_: Throwable) {}
+      synchronized(this) { try { segmentadorFoto?.cerrar() } catch (_: Throwable) {}; segmentadorFoto = null }
     }
     fondo.shutdown()
   }

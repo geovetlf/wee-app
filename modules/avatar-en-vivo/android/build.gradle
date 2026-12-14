@@ -21,7 +21,7 @@ android {
   }
   // El modelo .task ya va comprimido: no volver a comprimirlo dentro del APK (MediaPipe lo mapea en memoria).
   androidResources {
-    noCompress 'task'
+    noCompress 'task', 'tflite'
   }
   testOptions {
     unitTests.returnDefaultValues = true
@@ -44,33 +44,49 @@ dependencies {
   testImplementation "org.json:json:20240303"
 }
 
-// ---------------------------------------------------------------- modelo de MediaPipe
-// Modelo oficial de Google, float16/1 (3 758 596 bytes). Comprobado el 2026-11-29.
-def MODELO_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
-def MODELO_SHA256 = '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff'
+// ---------------------------------------------------------------- modelos de MediaPipe
+// Todos oficiales de Google y con licencia Apache 2.0 (tarjeta de cada modelo en Hugging Face, litert-community,
+// comprobada el 2026-12-13). Se descargan al compilar y se comprueba su SHA-256; ninguno se versiona.
+//  - face_landmarker float16/1 (3 758 596 bytes), comprobado el 2026-11-29.
+//  - selfie_multiclass_256x256 (16 371 837 bytes): pelo, piel de la cara y del cuerpo, ropa y fondo. Revisión experta P0-4/5.
+//  - pose_landmarker_lite (5 777 746 bytes): 33 puntos del cuerpo para la futura capa de cuerpo (no se ejecuta aún).
+def MODELOS_AVATAR = [
+  [archivo: 'face_landmarker.task', variable: 'AVATAR_MODELO',
+   url: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+   sha: '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff'],
+  [archivo: 'selfie_multiclass_256x256.tflite', variable: 'AVATAR_MODELO_SEGMENTADOR',
+   url: 'https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass/resolve/main/selfie_multiclass_256x256.tflite',
+   sha: 'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0'],
+  [archivo: 'pose_landmarker_lite.task', variable: 'AVATAR_MODELO_POSE',
+   url: 'https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite/resolve/main/pose_landmarker_lite.task',
+   sha: '59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a'],
+]
 
 tasks.register('descargarModeloAvatar') {
-  def destino = file("${layout.buildDirectory.get().asFile}/generated/avatar-assets/face_landmarker.task")
-  outputs.file(destino)
+  def carpeta = file("${layout.buildDirectory.get().asFile}/generated/avatar-assets")
+  MODELOS_AVATAR.each { m -> outputs.file(new File(carpeta, m.archivo)) }
   doLast {
     def sha = { File f ->
       def md = java.security.MessageDigest.getInstance('SHA-256')
       f.withInputStream { is -> byte[] b = new byte[65536]; int n; while ((n = is.read(b)) > 0) md.update(b, 0, n) }
       md.digest().encodeHex().toString()
     }
-    if (destino.exists() && sha(destino) == MODELO_SHA256) return
-    destino.parentFile.mkdirs()
-    // Copia local opcional (sin red): AVATAR_MODELO=C:\ruta\face_landmarker.task
-    def local = System.getenv('AVATAR_MODELO')
-    if (local && new File(local).exists()) {
-      destino.bytes = new File(local).bytes
-    } else {
-      new URL(MODELO_URL).withInputStream { i -> destino.withOutputStream { o -> o << i } }
-    }
-    def h = sha(destino)
-    if (h != MODELO_SHA256) {
-      destino.delete()
-      throw new GradleException("face_landmarker.task con SHA-256 inesperado: ${h}")
+    carpeta.mkdirs()
+    MODELOS_AVATAR.each { m ->
+      def destino = new File(carpeta, m.archivo)
+      if (destino.exists() && sha(destino) == m.sha) return
+      // Copia local opcional (sin red): AVATAR_MODELO=C:\ruta\face_landmarker.task, etc.
+      def local = System.getenv(m.variable)
+      if (local && new File(local).exists()) {
+        destino.bytes = new File(local).bytes
+      } else {
+        new URL(m.url).withInputStream { i -> destino.withOutputStream { o -> o << i } }
+      }
+      def h = sha(destino)
+      if (h != m.sha) {
+        destino.delete()
+        throw new GradleException("${m.archivo} con SHA-256 inesperado: ${h}")
+      }
     }
   }
 }

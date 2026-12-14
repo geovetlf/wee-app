@@ -100,9 +100,40 @@ class MotorGL : MotorDeAvatar {
     val texPx = GLES20.glGetUniformLocation(id, "u_texPx")
     val matTex = GLES20.glGetUniformLocation(id, "u_matTex")
     val tinte = GLES20.glGetUniformLocation(id, "u_tinte")
+    val masc = GLES20.glGetUniformLocation(id, "u_masc")
+    val placa = GLES20.glGetUniformLocation(id, "u_placa")
+    val conMasc = GLES20.glGetUniformLocation(id, "u_conMasc")
   }
   private var pMalla: Prog? = null
   private var pOes: Prog? = null
+  private var pFondo: Prog? = null
+  private var pPlaca: Prog? = null
+
+  // Persona real (2026-12-14, revisión experta P0-3/P0-4): anillo de fotogramas de cámara (para pintar el del mismo
+  // instante que los puntos), máscara de la cabeza real (segmentación) y placa del fondo para rellenarla.
+  private val texAnillo = IntArray(N_ANILLO)
+  private val fboAnillo = IntArray(N_ANILLO)
+  private val tsAnillo = LongArray(N_ANILLO)
+  private var anilloW = 0
+  private var anilloH = 0
+  private var ultimoAnillo = 0
+  /** Hueco del anillo que se pinta este fotograma; -1 = sin anillo (se pinta la cámara directamente, como antes). */
+  private var huecoPintar = -1
+  private var relojesDistintos = false
+  private var texPlaca = 0
+  private var fboPlaca = 0
+  private var placaFrontal: Boolean? = null
+  private var texMasc = 0
+  private var mascW = 0
+  private var mascH = 0
+  private var mascBytes = ByteArray(0)
+  private var mascBuf: ByteBuffer? = null
+  private var mascNs = 0L
+  private val segPend = AtomicReference<SegmentacionDePersona?>(null)
+  private var segUlt: SegmentacionDePersona? = null
+  private val poseUlt = AtomicReference<PoseDeCuerpo?>(null)
+  @Volatile private var capaCuerpo: CapaDeCuerpo? = null
+  @Volatile private var segmentarFoto: ((Bitmap) -> ByteArray?)? = null
 
   // Cámara
   private var texOes = 0
@@ -211,6 +242,19 @@ class MotorGL : MotorDeAvatar {
   }
 
   override fun actualizarCara(estado: EstadoDeCara) { this.estado.set(estado) }
+  override fun actualizarSegmentacion(s: SegmentacionDePersona) { segPend.set(s) }
+  override fun actualizarPose(p: PoseDeCuerpo) { poseUlt.set(p) }
+  override fun fijarCapaDeCuerpo(capa: CapaDeCuerpo?) {
+    enGL { val vieja = capaCuerpo; capaCuerpo = capa; if (vieja !== capa) vieja?.liberar() }
+  }
+  override fun fijarSegmentadorDeFoto(segmentar: ((Bitmap) -> ByteArray?)?) { segmentarFoto = segmentar }
+
+  /** Recorte del ViewPort en el buffer de la vista previa (l, t, r, b); ceros = buffer entero. */
+  @Volatile private var recorteCam = IntArray(4)
+
+  override fun fijarRecorte(izquierda: Int, arriba: Int, derecha: Int, abajo: Int) {
+    recorteCam = intArrayOf(izquierda, arriba, derecha, abajo)
+  }
 
   override fun fijarOrientacion(rotacionGrados: Int, frontal: Boolean) {
     this.rotacion = rotacionGrados
@@ -234,6 +278,7 @@ class MotorGL : MotorDeAvatar {
       if (!glListo) throw ErrorAvatar(CodigoError.NO_SOPORTADO, "gl context not ready")
       asegurarContexto()
       retirarCamara()
+      recorteCam = IntArray(4) // hasta que CameraX diga el de esta cámara
       val t = IntArray(1)
       GLES20.glGenTextures(1, t, 0)
       GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, t[0])
@@ -367,6 +412,14 @@ class MotorGL : MotorDeAvatar {
 
     pOes = crearPrograma(Shaders.FRAG_OES)
     pMalla = crearPrograma(Shaders.FRAG_MALLA)
+    // Fondo con la persona borrada: si el dispositivo no compila estos dos, se pinta la cámara como antes.
+    try {
+      pFondo = crearPrograma(Shaders.FRAG_FONDO)
+      pPlaca = crearPrograma(Shaders.FRAG_PLACA)
+    } catch (t: Throwable) {
+      Log.w(TAG, "background programs not available: ${t.message}")
+      pFondo = null; pPlaca = null
+    }
     GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
     GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
     GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
@@ -609,11 +662,16 @@ class MotorGL : MotorDeAvatar {
       val pts = FloatArray(2 * Geometria.N_CARA) { i -> avatar.vertices[i] * (if (i % 2 == 0) sx else sy) }
       val px = IntArray(w * hh)
       b.getPixels(px, 0, w, 0, 0, w, hh)
+      // Revisión experta P0-5: la foto se recorta por SU segmentación (cabeza opaca; fondo, cuello y ropa fuera). Si
+      // no hay segmentador o no reconoce la cabeza (p. ej. una ilustración), el recorte por color de siempre.
+      val cat = try { segmentarFoto?.invoke(b) } catch (t: Throwable) { null }
       b.recycle()
+      val recortada = cat?.takeIf { it.size == w * hh }?.let { MascaraDeCabeza.recortarFoto(px, w, hh, pts, it) }
+      Log.i(TAG, "head texture: ${if (recortada != null) "segmentation" else "color"}")
       val color = Composicion.colorMedio(pts, w, hh) { x, y -> px[y * w + x] }
-      val lienzo = TexturaDeCabeza.conMargen(px, w, hh, pts)
-      val res = TexturaDeCabeza.preparar(lienzo.px, lienzo.ancho, lienzo.alto, lienzo.puntos)
-      val nuevo = Bitmap.createBitmap(res.px, lienzo.ancho, lienzo.alto, Bitmap.Config.ARGB_8888)
+      val lienzo = TexturaDeCabeza.conMargen(recortada ?: px, w, hh, pts)
+      val final = if (recortada != null) lienzo.px else TexturaDeCabeza.preparar(lienzo.px, lienzo.ancho, lienzo.alto, lienzo.puntos).px
+      val nuevo = Bitmap.createBitmap(final, lienzo.ancho, lienzo.alto, Bitmap.Config.ARGB_8888)
       val izq = lienzo.puntos[0] - pts[0]; val arr = lienzo.puntos[1] - pts[1]
       return TexturaLista(nuevo, color, Intercambio.uvs(lienzo.puntos, lienzo.ancho, lienzo.alto)).also {
         it.uvFoto = floatArrayOf(izq / lienzo.ancho, arr / lienzo.alto, w.toFloat() / lienzo.ancho, hh.toFloat() / lienzo.alto)
@@ -635,6 +693,10 @@ class MotorGL : MotorDeAvatar {
         liberarAvatarGl()
         borrarTextura(texBoca); texBoca = 0
         borrarTextura(texDientes); texDientes = 0
+        liberarFondo()
+        capaCuerpo?.let { try { it.liberar() } catch (_: Throwable) {} }; capaCuerpo = null
+        pFondo?.let { GLES20.glDeleteProgram(it.id) }
+        pPlaca?.let { GLES20.glDeleteProgram(it.id) }
         pOes?.let { GLES20.glDeleteProgram(it.id) }
         pMalla?.let { GLES20.glDeleteProgram(it.id) }
       } catch (_: Throwable) {}
@@ -644,7 +706,7 @@ class MotorGL : MotorDeAvatar {
       retiradas.clear()
     }
     stCam = null; surfCam = null
-    pOes = null; pMalla = null; glListo = false
+    pOes = null; pMalla = null; pFondo = null; pPlaca = null; glListo = false
     if (dpy != EGL14.EGL_NO_DISPLAY) {
       EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
       actual = null
@@ -670,6 +732,14 @@ class MotorGL : MotorDeAvatar {
       calcularLogico()
       calcularMatriz()
       calcularPlan()
+      try {
+        prepararFondo(st.timestamp)
+      } catch (t: Throwable) {
+        // nunca tumba el pintado: sin anillo ni máscara, la cámara directa como antes
+        Log.w(TAG, "background pass disabled: ${t.javaClass.simpleName} ${t.message}")
+        liberarFondo(); pFondo = null; huecoPintar = -1
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+      }
 
       if (sPrev != EGL14.EGL_NO_SURFACE && hacerActual(sPrev)) {
         var w = consultar(sPrev, EGL14.EGL_WIDTH); var hh = consultar(sPrev, EGL14.EGL_HEIGHT)
@@ -748,36 +818,164 @@ class MotorGL : MotorDeAvatar {
    * (deshace el giro horario que pide CameraX) → matriz del SurfaceTexture.
    */
   private fun calcularMatriz() {
-    val k = (((rotacion % 360) + 360) % 360) / 90
-    val par = k % 2 == 0
-    val rw = (if (par) bufAncho else bufAlto).toFloat()
-    val rh = (if (par) bufAlto else bufAncho).toFloat()
-    var fx = 1f; var fy = 1f
-    if (rw > 0f && rh > 0f) {
-      val ar = rw / rh
-      val al = lw.toFloat() / lh.toFloat()
-      if (ar > al) fx = al / ar else fy = ar / al
+    val r = recorteCam
+    val rec = if (r[2] > r[0] && r[3] > r[1] && bufAncho > 0 && bufAlto > 0)
+      MapeoCamara.recorteValido(r[0], r[1], r[2], r[3], bufAncho, bufAlto) else null
+    MapeoCamara.matrizTextura(bufAncho, bufAlto, rotacion, lw, lh, rec, matSt, matTex)
+  }
+
+  // ---------------------------------------------------------------- persona real: anillo, máscara y placa
+
+  /**
+   * Una vez por fotograma de cámara, antes de pintar en las superficies:
+   *  1. copia la cámara al anillo y elige el hueco con la marca de tiempo de los puntos (R8);
+   *  2. si llegó una segmentación nueva, construye la máscara de la cabeza real (MascaraDeCabeza) y la sube;
+   *  3. suma a la placa del fondo los píxeles de fondo seguro del fotograma de esa segmentación.
+   */
+  private fun prepararFondo(tsCam: Long) {
+    val oes = pOes
+    val pl = pPlaca
+    if (pFondo == null || pl == null || oes == null || texOes == 0) { huecoPintar = -1; return }
+    if (anilloW != lw || anilloH != lh) {
+      liberarFondo()
+      if (!crearFondo(lw, lh)) { liberarFondo(); pFondo = null; huecoPintar = -1; return }
     }
-    val co = when (k) { 0 -> 1f; 2 -> -1f; else -> 0f }
-    val si = when (k) { 1 -> 1f; 3 -> -1f; else -> 0f }
-    // A1: recorte y paso a «v hacia arriba»
-    val a1 = fx; val b1 = 0f; val x1 = 0.5f - 0.5f * fx
-    val c1 = 0f; val d1 = -fy; val y1 = 0.5f + 0.5f * fy
-    // A2: giro antihorario alrededor del centro
-    val a2 = co; val b2 = -si; val x2 = 0.5f - 0.5f * co + 0.5f * si
-    val c2 = si; val d2 = co; val y2 = 0.5f - 0.5f * si - 0.5f * co
-    // B = A2 ∘ A1
-    val ba = a2 * a1 + b2 * c1; val bb = a2 * b1 + b2 * d1; val bx = a2 * x1 + b2 * y1 + x2
-    val bc = c2 * a1 + d2 * c1; val bd = c2 * b1 + d2 * d1; val by = c2 * x1 + d2 * y1 + y2
-    // A3: matriz del SurfaceTexture (columna mayor)
-    val a3 = matSt[0]; val b3 = matSt[4]; val x3 = matSt[12]
-    val c3 = matSt[1]; val d3 = matSt[5]; val y3 = matSt[13]
-    // C = A3 ∘ B
-    val m = matTex
-    java.util.Arrays.fill(m, 0f)
-    m[0] = a3 * ba + b3 * bc; m[4] = a3 * bb + b3 * bd; m[12] = a3 * bx + b3 * by + x3
-    m[1] = c3 * ba + d3 * bc; m[5] = c3 * bb + d3 * bd; m[13] = c3 * bx + d3 * by + y3
-    m[10] = 1f; m[15] = 1f
+    if (placaFrontal != frontal) {
+      // otra cámara: la placa del fondo ya no vale
+      placaFrontal = frontal
+      GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboPlaca)
+      GLES20.glClearColor(0f, 0f, 0f, 0f)
+      GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+      java.util.Arrays.fill(tsAnillo, 0L)
+    }
+    // 1) cámara → anillo
+    val i = (ultimoAnillo + 1) % N_ANILLO
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboAnillo[i])
+    GLES20.glViewport(0, 0, lw, lh)
+    GLES20.glDisable(GLES20.GL_BLEND)
+    dibujarCamaraDirecta(oes, 1f)
+    GLES20.glEnable(GLES20.GL_BLEND)
+    tsAnillo[i] = tsCam
+    ultimoAnillo = i
+    val e = estado.get()
+    val objetivo = e?.tiempoNs ?: 0L
+    if (!relojesDistintos && objetivo != 0L && kotlin.math.abs(tsCam - objetivo) > 1_000_000_000L) {
+      relojesDistintos = true
+      Log.w(TAG, "camera and analysis timestamps use different clocks: painting the latest frame")
+    }
+    huecoPintar = if (relojesDistintos) i else MapeoCamara.elegirHueco(tsAnillo, i, objetivo)
+
+    // 2) máscara
+    val sg = segPend.getAndSet(null)
+    if (sg != null) {
+      segUlt = sg
+      subirMascara(sg, e)
+      // 3) placa: solo con el fotograma de esa segmentación (si ya no está en el anillo, no se arriesga)
+      val h = if (relojesDistintos) i else MapeoCamara.elegirHueco(tsAnillo, -1, sg.tiempoNs)
+      if (h >= 0 && (relojesDistintos || kotlin.math.abs(tsAnillo[h] - sg.tiempoNs) <= MapeoCamara.TOLERANCIA_NS)) {
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboPlaca)
+        GLES20.glViewport(0, 0, LADO_PLACA_X, LADO_PLACA_Y)
+        GLES20.glUseProgram(pl.id)
+        GLES20.glUniform2f(pl.res, lw.toFloat(), lh.toFloat())
+        GLES20.glUniform1f(pl.espejo, 1f)
+        GLES20.glUniform1i(pl.tex, 0)
+        GLES20.glUniform1i(pl.masc, 1)
+        GLES20.glUniform1f(pl.alfa, 0.3f)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texMasc)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texAnillo[h])
+        trazar(bFondo, bQuadUv, bUnos, bQuadIdx, 6)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texPlaca)
+        GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
+      }
+    }
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+  }
+
+  private fun mascaraFresca(): Boolean = texMasc != 0 && System.nanoTime() - mascNs < 400_000_000L
+
+  private fun subirMascara(sg: SegmentacionDePersona, e: EstadoDeCara?) {
+    val w = sg.ancho; val h = sg.alto
+    val n = w * h
+    if (sg.categorias.size < n || n == 0) return
+    if (mascBytes.size != 2 * n) {
+      mascBytes = ByteArray(2 * n)
+      mascBuf = ByteBuffer.allocateDirect(2 * n).order(ByteOrder.nativeOrder())
+    }
+    val U = e?.puntos
+    val pts = if (U != null && e.ancho > 0 && e.alto > 0 && Composicion.caraCubierta(e.sinCara)) {
+      val kx = w.toFloat() / e.ancho; val ky = h.toFloat() / e.alto
+      FloatArray(2 * Geometria.N_CARA) { k -> U[k] * (if (k % 2 == 0) kx else ky) }
+    } else null
+    MascaraDeCabeza.construir(sg.categorias, w, h, pts, mascBytes)
+    val b = mascBuf!!
+    b.clear(); b.put(mascBytes); b.position(0)
+    GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
+    if (texMasc == 0 || mascW != w || mascH != h) {
+      borrarTextura(texMasc)
+      val t = IntArray(1)
+      GLES20.glGenTextures(1, t, 0)
+      texMasc = t[0]; mascW = w; mascH = h
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texMasc)
+      parametrosLineales(false)
+      GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE_ALPHA, w, h, 0, GLES20.GL_LUMINANCE_ALPHA, GLES20.GL_UNSIGNED_BYTE, b)
+    } else {
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texMasc)
+      GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, w, h, GLES20.GL_LUMINANCE_ALPHA, GLES20.GL_UNSIGNED_BYTE, b)
+    }
+    GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4)
+    mascNs = System.nanoTime()
+  }
+
+  private fun parametrosLineales(mip: Boolean) {
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, if (mip) GLES20.GL_LINEAR_MIPMAP_LINEAR else GLES20.GL_LINEAR)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+  }
+
+  /** Textura RGBA w × h con su framebuffer. null si el framebuffer no queda completo. */
+  private fun texturaConFbo(w: Int, h: Int, mip: Boolean): IntArray? {
+    val t = IntArray(1); val f = IntArray(1)
+    GLES20.glGenTextures(1, t, 0)
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, t[0])
+    parametrosLineales(mip)
+    GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+    if (mip) GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
+    GLES20.glGenFramebuffers(1, f, 0)
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, f[0])
+    GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, t[0], 0)
+    val ok = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) == GLES20.GL_FRAMEBUFFER_COMPLETE
+    if (ok) { GLES20.glClearColor(0f, 0f, 0f, 0f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT) }
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+    if (!ok) {
+      GLES20.glDeleteFramebuffers(1, f, 0); GLES20.glDeleteTextures(1, t, 0)
+      return null
+    }
+    return intArrayOf(t[0], f[0])
+  }
+
+  private fun crearFondo(w: Int, h: Int): Boolean {
+    for (i in 0 until N_ANILLO) {
+      val tf = texturaConFbo(w, h, false) ?: return false
+      texAnillo[i] = tf[0]; fboAnillo[i] = tf[1]; tsAnillo[i] = 0L
+    }
+    val pl = texturaConFbo(LADO_PLACA_X, LADO_PLACA_Y, true) ?: return false
+    texPlaca = pl[0]; fboPlaca = pl[1]
+    anilloW = w; anilloH = h; ultimoAnillo = 0; placaFrontal = frontal
+    return true
+  }
+
+  private fun liberarFondo() {
+    for (i in 0 until N_ANILLO) {
+      if (fboAnillo[i] != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(fboAnillo[i]), 0)
+      borrarTextura(texAnillo[i]); texAnillo[i] = 0; fboAnillo[i] = 0; tsAnillo[i] = 0L
+    }
+    if (fboPlaca != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(fboPlaca), 0)
+    borrarTextura(texPlaca); texPlaca = 0; fboPlaca = 0
+    borrarTextura(texMasc); texMasc = 0; mascW = 0; mascH = 0
+    anilloW = 0; anilloH = 0; huecoPintar = -1; placaFrontal = null
   }
 
   // ---------------------------------------------------------------- avatar: qué pintar
@@ -909,7 +1107,41 @@ class MotorGL : MotorDeAvatar {
     // del teléfono, no. Única excepción: «Sin filtro» elegido a mano (ver soloNegroEnGrabacion).
     if (grabando && soloNegroEnGrabacion(plan != PLAN_NADA && Composicion.caraCubiertaEnGrabacion(sinCaraPlan), modo)) return
 
-    // 1) fondo: cámara
+    // 1) fondo: cámara del mismo instante que los puntos, con la cabeza real rellenada por el fondo (si hay máscara)
+    val fo = pFondo
+    if (fo != null && huecoPintar >= 0) {
+      val tapar = plan == PLAN_MALLA && !planCara && mascaraFresca() && texPlaca != 0
+      GLES20.glUseProgram(fo.id)
+      GLES20.glUniform2f(fo.res, lw.toFloat(), lh.toFloat())
+      GLES20.glUniform1f(fo.espejo, signo)
+      GLES20.glUniform1i(fo.tex, 0)
+      GLES20.glUniform1i(fo.masc, 1)
+      GLES20.glUniform1i(fo.placa, 2)
+      GLES20.glUniform1f(fo.conMasc, if (tapar) 1f else 0f)
+      GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, if (tapar) texMasc else 0)
+      GLES20.glActiveTexture(GLES20.GL_TEXTURE2)
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, if (tapar) texPlaca else 0)
+      GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texAnillo[huecoPintar])
+      trazar(bFondo, bQuadUv, bUnos, bQuadIdx, 6)
+    } else {
+      dibujarCamaraDirecta(oes, signo)
+    }
+
+    // Punto de extensión del cuerpo (fase de ficha): entre el fondo y la cabeza del avatar. Hoy no hay ninguna capa.
+    if (modo == ModoAvatar.AVATAR && plan != PLAN_NADA) {
+      capaCuerpo?.let { c ->
+        try { c.pintar(lw, lh, espejo, poseUlt.get(), segUlt) } catch (t: Throwable) { Log.w(TAG, "body layer failed: ${t.message}") }
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+      }
+    }
+
+    if (plan == PLAN_NADA) return
+    pintarAvatar(mal, signo)
+  }
+
+  private fun dibujarCamaraDirecta(oes: Prog, signo: Float) {
     GLES20.glUseProgram(oes.id)
     GLES20.glUniform2f(oes.res, lw.toFloat(), lh.toFloat())
     GLES20.glUniform1f(oes.espejo, signo)
@@ -917,9 +1149,9 @@ class MotorGL : MotorDeAvatar {
     GLES20.glUniformMatrix4fv(oes.matTex, 1, false, matTex, 0)
     GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texOes)
     trazar(bFondo, bQuadUv, bUnos, bQuadIdx, 6)
+  }
 
-    if (plan == PLAN_NADA) return
-
+  private fun pintarAvatar(mal: Prog, signo: Float) {
     // 2) avatar
     GLES20.glUseProgram(mal.id)
     GLES20.glUniform2f(mal.res, lw.toFloat(), lh.toFloat())
@@ -1014,5 +1246,9 @@ class MotorGL : MotorDeAvatar {
     private const val PLAN_NADA = 0
     private const val PLAN_MALLA = 1
     private const val PLAN_SIMPLE = 2
+    private const val N_ANILLO = 4
+    /** Placa del fondo: potencia de dos (mipmaps en GLES 2), 9:16 aproximado. */
+    private const val LADO_PLACA_X = 512
+    private const val LADO_PLACA_Y = 1024
   }
 }

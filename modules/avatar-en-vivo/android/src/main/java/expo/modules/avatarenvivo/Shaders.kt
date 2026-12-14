@@ -54,4 +54,48 @@ void main() {
   gl_FragColor = vec4(texture2D(u_tex, uv).rgb, 1.0);
 }
 """
+
+  /*
+   * Fondo con la persona real borrada (revisión experta P0-3/P0-4; no está en modules/avatar-en-vivo/shaders: es solo
+   * del motor nativo). u_tex = fotograma de cámara del MISMO instante que los puntos (anillo, guardado con la v hacia
+   * arriba); u_masc = MascaraDeCabeza (L = tapar, fila 0 arriba); u_placa = placa del fondo premultiplicada con mipmaps
+   * (alfa = cuánto se ha visto ese fondo). Lo tapado se rellena con la placa: el nivel fino donde se vio el fondo y,
+   * donde nunca se vio, la media de alrededor de niveles más gruesos (push-pull).
+   */
+  const val FRAG_FONDO = """precision mediump float;
+uniform sampler2D u_tex;
+uniform sampler2D u_masc;
+uniform sampler2D u_placa;
+uniform float u_conMasc;
+varying vec2 v_uv;
+varying float v_alfa;
+void main() {
+  vec2 f = vec2(v_uv.x, 1.0 - v_uv.y);
+  vec3 c = texture2D(u_tex, f).rgb;
+  if (u_conMasc > 0.5) {
+    float t = texture2D(u_masc, v_uv).r;
+    if (t > 0.004) {
+      vec4 p = texture2D(u_placa, f, 0.0) * 8.0 + texture2D(u_placa, f, 2.0) * 4.0 + texture2D(u_placa, f, 4.0) * 2.0
+        + texture2D(u_placa, f, 6.0) + texture2D(u_placa, f, 8.0) * 0.5;
+      vec3 r = p.a > 0.0005 ? p.rgb / p.a : vec3(0.45);
+      c = mix(c, r, t);
+    }
+  }
+  gl_FragColor = vec4(c, 1.0);
+}
+"""
+
+  /* Placa del fondo: suma (mezcla ONE, ONE_MINUS_SRC_ALPHA) la cámara donde MascaraDeCabeza dice «fondo seguro». */
+  const val FRAG_PLACA = """precision mediump float;
+uniform sampler2D u_tex;
+uniform sampler2D u_masc;
+uniform float u_alfa;
+varying vec2 v_uv;
+varying float v_alfa;
+void main() {
+  vec3 c = texture2D(u_tex, vec2(v_uv.x, 1.0 - v_uv.y)).rgb;
+  float w = texture2D(u_masc, v_uv).a * u_alfa;
+  gl_FragColor = vec4(c * w, w);
+}
+"""
 }

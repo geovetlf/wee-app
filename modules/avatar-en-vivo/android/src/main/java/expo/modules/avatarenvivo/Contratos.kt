@@ -17,6 +17,7 @@ import androidx.camera.core.ImageProxy
 
 // ---------------------------------------------------------------- comunes
 
+/** «cara» (Solo cara) ya no lo envía la app (decisión del dueño, 2026-12-14); se conserva para no romper el contrato. */
 enum class ModoAvatar(val js: String) {
   AVATAR("avatar"), CARA("cara"), OFF("off");
   companion object { fun deJs(s: String?) = values().firstOrNull { it.js == s } ?: AVATAR }
@@ -59,6 +60,8 @@ interface DestinoDeVistaPrevia {
    * Sale de SurfaceRequest.TransformationInfo.rotationDegrees. Puede cambiar en caliente (girar el teléfono).
    */
   fun fijarOrientacion(rotacionGrados: Int, frontal: Boolean)
+  /** Recorte del ViewPort dentro del buffer (TransformationInfo.cropRect, px del buffer). Revisión experta P0-2. */
+  fun fijarRecorte(izquierda: Int, arriba: Int, derecha: Int, abajo: Int) {}
   /**
    * CameraX ya no usa ESTA superficie (al parar o cambiar de cámara): el motor suelta exactamente esa.
    * Al cambiar de cámara el aviso de la vieja puede llegar DESPUÉS de haber creado la nueva: nunca se suelta
@@ -135,6 +138,9 @@ class EstadoDeCara(
   val poseCabeceo: Float = 0f,
   /** Color medio de la piel de la persona, suavizado (r, g, b en 0..1), para igualar la luz del avatar. */
   val colorCara: FloatArray? = null,
+  /** Marca de tiempo (ns, la de ImageProxy) del fotograma del que salen los puntos: el motor pinta la cámara de ESE
+   *  fotograma (revisión experta R8). 0 = desconocida. */
+  val tiempoNs: Long = 0L,
 )
 
 /** Pieza 2. Port EXACTO de detectar() de app.js (suavizado adaptativo + calibración). Kotlin puro, sin Android. */
@@ -152,7 +158,46 @@ interface DetectorDeCara : AnalizadorDeFotogramas {
   val delegado: String
   /** Se llama en el hilo de resultados de MediaPipe. */
   var alResultado: ((ResultadoDeCara) -> Unit)?
+  /** Segmentación de la persona del mismo fotograma (si el segmentador está disponible). Hilo de análisis. */
+  var alSegmentar: ((SegmentacionDePersona) -> Unit)?
+    get() = null
+    set(_) {}
+  /** Pose del cuerpo (33 puntos), solo si se pidió (hay capa de cuerpo). Hilo de análisis. */
+  var alPose: ((PoseDeCuerpo) -> Unit)?
+    get() = null
+    set(_) {}
   fun cerrar()
+}
+
+// ---------------------------------------------------------------- Pieza 2b · Persona entera (2026-12-14)
+
+/**
+ * Segmentación multiclase de la persona (selfie_multiclass_256x256, Apache 2.0) de un fotograma, en el fotograma
+ * derecho REDUCIDO a ancho × alto (misma proporción), sin espejo. Categorías: MascaraDeCabeza.FONDO…OTROS.
+ * Decisión del dueño (2026-12-14): en Avatar se sustituye a TODA la persona; hoy la cabeza (MascaraDeCabeza) y, más
+ * adelante, el cuerpo con la capa de cuerpo del paquete de avatar ([CapaDeCuerpo]).
+ */
+class SegmentacionDePersona(val tiempoNs: Long, val ancho: Int, val alto: Int, val categorias: ByteArray)
+
+/** Pose Landmarker (33 puntos de BlazePose, Apache 2.0) en px del fotograma derecho, sin espejo. */
+class PoseDeCuerpo(
+  val tiempoNs: Long, val ancho: Int, val alto: Int,
+  /** 33 × 2 px. */
+  val puntos: FloatArray,
+  /** 33 valores 0..1. */
+  val visibilidad: FloatArray,
+)
+
+/**
+ * PUNTO DE EXTENSIÓN del cuerpo (aún sin implementar: lo diseña la fase de ficha del avatar). El «paquete de avatar»
+ * aportará una capa de cuerpo que el motor pinta en el hilo GL ENTRE el fondo (con la persona real borrada por la
+ * segmentación) y la cabeza del avatar. Recibe la pose del cuerpo y la segmentación del mismo instante.
+ */
+interface CapaDeCuerpo {
+  /** Hilo GL, contexto actual, viewport ya puesto en el cuadro lógico ancho × alto. */
+  fun pintar(ancho: Int, alto: Int, espejo: Boolean, pose: PoseDeCuerpo?, segmentacion: SegmentacionDePersona?)
+  /** Hilo GL: liberar texturas y programas. */
+  fun liberar()
 }
 
 /** Pieza 2. Lo que devuelve la detección sobre la imagen del avatar (ver DeteccionDeAvatar en TS). */
@@ -184,6 +229,14 @@ interface MotorDeAvatar : DestinoDeVistaPrevia {
   fun fijarAjustes(intensidad: Float, escala: Float)
   /** Último estado del seguimiento (cualquier hilo; el motor guarda una referencia atómica). */
   fun actualizarCara(estado: EstadoDeCara)
+  /** Última segmentación de la persona (cualquier hilo). */
+  fun actualizarSegmentacion(s: SegmentacionDePersona) {}
+  /** Última pose del cuerpo (cualquier hilo). */
+  fun actualizarPose(p: PoseDeCuerpo) {}
+  /** Capa de cuerpo del paquete de avatar (null = ninguna, hoy siempre). */
+  fun fijarCapaDeCuerpo(capa: CapaDeCuerpo?) {}
+  /** Segmenta la FOTO del avatar (hilo de preparación de la textura). null = sin segmentador: recorte por color. */
+  fun fijarSegmentadorDeFoto(segmentar: ((Bitmap) -> ByteArray?)?) {}
   /**
    * Superficie de entrada del codificador (pieza 4). Mientras no sea null, el motor pinta cada fotograma también
    * ahí, a ANCHO_SALIDA×ALTO_SALIDA, con eglPresentationTimeANDROID(pts) donde pts está en el reloj de

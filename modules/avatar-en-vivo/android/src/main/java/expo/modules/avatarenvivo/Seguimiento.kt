@@ -78,8 +78,12 @@ class Seguimiento : SeguimientoDeCara {
   @Volatile var ocluidosSeguidos: Int = 0
     private set
 
+  /** Marca de tiempo del último fotograma procesado (la del ImageProxy). */
+  private var tiempoUltimo = 0L
+
   @Synchronized
   override fun procesar(r: ResultadoDeCara): EstadoDeCara {
+    tiempoUltimo = r.tiempoNs
     // Si cambia el tamaño del fotograma, las coordenadas ya no valen: se reinicia el seguimiento.
     if (anchoPrevio != 0 && (r.ancho != anchoPrevio || r.alto != altoPrevio)) {
       u = null
@@ -236,6 +240,7 @@ class Seguimiento : SeguimientoDeCara {
       poseGuinada = poseGuinada.toFloat(),
       poseCabeceo = poseCabeceo.toFloat(),
       colorCara = color?.copyOf(),
+      tiempoNs = tiempoUltimo,
     )
     ultimoPublicado = e
     return e

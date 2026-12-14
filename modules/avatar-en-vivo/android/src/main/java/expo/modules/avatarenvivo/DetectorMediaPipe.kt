@@ -30,6 +30,16 @@ private const val N_PUNTOS_CARA = 468
 class DetectorMediaPipe(context: Context) : DetectorDeCara {
 
   @Volatile override var alResultado: ((ResultadoDeCara) -> Unit)? = null
+  @Volatile override var alSegmentar: ((SegmentacionDePersona) -> Unit)? = null
+  @Volatile override var alPose: ((PoseDeCuerpo) -> Unit)? = null
+
+  /** Segmentación de la persona (revisión experta P0-4). null = modelo no disponible: el motor usa la cúpula. */
+  private val segmentador: SegmentadorMediaPipe? = SegmentadorMediaPipe.crear(context, vivo = true)
+  private var cuentaSeg = 0
+  /** Pose del cuerpo: solo cuando hay capa de cuerpo (hoy nunca). Se crea al activarla. */
+  private val contexto = context.applicationContext
+  private var pose: PoseMediaPipe? = null
+  @Volatile var conPose: Boolean = false
 
   private val candado = Any()
   private val cerrado = AtomicBoolean(false)
@@ -53,6 +63,8 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
   private var bitmapDerecho: Bitmap? = null
   private var filaTemporal: ByteBuffer? = null
   private val matriz = Matrix()
+  private val valores = FloatArray(9)
+  private val tam = IntArray(2)
 
   private val landmarker: FaceLandmarker
   override val delegado: String
@@ -128,6 +140,15 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
           inicioNs = System.nanoTime()
           landmarker.detectAsync(BitmapImageBuilder(derecho).build(), ms)
           enviado = true
+          // Mismo fotograma: segmentación (uno de cada dos) y, si hay capa de cuerpo, pose. Síncronas, en este hilo.
+          val seg = segmentador
+          if (seg != null && alSegmentar != null && (cuentaSeg++ and 1) == 0) {
+            seg.segmentarVivo(derecho, imagen.imageInfo.timestamp)?.let { s -> alSegmentar?.invoke(s) }
+          }
+          if (conPose && alPose != null) {
+            if (pose == null) pose = PoseMediaPipe.crear(contexto)
+            pose?.detectar(derecho, imagen.imageInfo.timestamp)?.let { p -> alPose?.invoke(p) }
+          }
         }
       } finally {
         // Si no llegó a MediaPipe no habrá resultado que libere la bandera.
@@ -177,26 +198,26 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
       origen.copyPixelsFromBuffer(tmp)
     }
 
+    // Revisión experta P0-2: solo el RECORTE de CameraX (ViewPort 9:16 compartido con la vista previa), girado a
+    // derecho. Sin recorte (o recorte = búfer entero y sin giro) se usa el búfer tal cual, como antes.
+    val cr = imagen.cropRect
+    val rec = MapeoCamara.recorteValido(cr.left, cr.top, cr.right, cr.bottom, w, h)
     val grados = ((imagen.imageInfo.rotationDegrees % 360) + 360) % 360
-    if (grados == 0) return origen
+    if (grados == 0 && rec[0] == 0 && rec[1] == 0 && rec[2] == w && rec[3] == h) return origen
 
-    val girado = grados == 90 || grados == 270
-    val dw = if (girado) h else w
-    val dh = if (girado) w else h
+    val af = MapeoCamara.afinDerecho(rec[0], rec[1], rec[2], rec[3], grados, tam)
+    val dw = tam[0]
+    val dh = tam[1]
     var destino = bitmapDerecho
     if (destino == null || destino.width != dw || destino.height != dh) {
       destino?.recycle()
       destino = Bitmap.createBitmap(dw, dh, Bitmap.Config.ARGB_8888)
       bitmapDerecho = destino
     }
-    // Rotación horaria y traslado para que el resultado caiga dentro del destino.
-    matriz.reset()
-    matriz.setRotate(grados.toFloat())
-    when (grados) {
-      90 -> matriz.postTranslate(h.toFloat(), 0f)
-      180 -> matriz.postTranslate(w.toFloat(), h.toFloat())
-      270 -> matriz.postTranslate(0f, w.toFloat())
-    }
+    valores[0] = af[0]; valores[1] = af[1]; valores[2] = af[2]
+    valores[3] = af[3]; valores[4] = af[4]; valores[5] = af[5]
+    valores[6] = 0f; valores[7] = 0f; valores[8] = 1f
+    matriz.setValues(valores)
     Canvas(destino).drawBitmap(origen, matriz, null)
     return destino
   }
@@ -282,10 +303,14 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
       } catch (e: Throwable) {
         Log.w(ETIQUETA, "Error al cerrar el detector: ${e.message}")
       }
+      segmentador?.cerrar()
+      pose?.cerrar(); pose = null
       bitmapOrigen?.recycle(); bitmapOrigen = null
       bitmapDerecho?.recycle(); bitmapDerecho = null
       filaTemporal = null
     }
     alResultado = null
+    alSegmentar = null
+    alPose = null
   }
 }
