@@ -275,7 +275,7 @@ check('F4 · exportada, en el mapa de funciones y SIN desplegar', /export \{ mot
     M.idiomaBase('zh-TW') === 'zh' && M.idiomaBase('sr-Latn') === 'sr' && M.idiomaBase('pt-BR') === 'pt' && M.fuenteEnZona(intlZh, M.leerConfig({ idiomas: ['zh'] })));
   const idx2 = leer('functions/src/motores/index.ts');
   check('N6 · la corrida aplica las zonas ANTES de descargar ningún feed',
-    /\.filter\(\(f\) => fuenteEnZona\(f, cfg\)\)/.test(idx2) && idx2.indexOf('fuenteEnZona(f, cfg)') < idx2.indexOf('descargar(fuente.rss)'));
+    /\.filter\(\(f\) => fuenteEnZona\(f, cfg\)\)/.test(idx2) && idx2.indexOf('fuenteEnZona(f, cfg)') < idx2.indexOf('descargar(fuente.rss') && idx2.indexOf('descargar(fuente.rss') > 0);
   /* Con la lista real: cuántas fuentes quedarían para un lanzamiento en Perú (español + inglés internacional). */
   const lista = JSON.parse(leer('ops/motores/fuentes.json')).map((x) => M.leerFuente(x.id, { ...x, activa: true })).filter(Boolean);
   const enPeru = lista.filter((x) => M.fuenteEnZona(x, pe));
