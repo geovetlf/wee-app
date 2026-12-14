@@ -6,7 +6,8 @@ import { EntradaDeFeed } from './rss';
  * MOTORES DE CONTENIDO · LAS REGLAS (puras, sin red ni Firestore, para poder probarlas).
  *
  * Configuración en Firestore, que se cambia sin desplegar:
- *   contentEngine/global            { abierto, maxPorFuenteYCorrida, maxPorSeccionYDia, horasMaximas, seccionesPausadas[], palabrasBloqueadas[] }
+ *   contentEngine/global            { abierto, maxPorFuenteYCorrida, maxPorSeccionYDia, horasMaximas, seccionesPausadas[], palabrasBloqueadas[],
+ *                                     paises[], idiomas[] }
  *   contentEngine/global/fuentes/{fuenteId}   { seccion, medio, idioma, pais, rss, dominios[], activa }
  * Falla cerrada: sin documento, o sin `abierto === true`, no se publica nada.
  */
@@ -20,6 +21,15 @@ export interface ConfigDeMotores {
   horasMaximas: number;
   seccionesPausadas: readonly string[];
   palabrasBloqueadas: readonly string[];
+  /**
+   * ZONAS DE LANZAMIENTO (2026-12-14): qué países publican sus titulares NACIONALES (códigos ISO de 2 letras, p. ej.
+   * ['PE']). Vacío = todos. El filtro por país del cliente (utils/preferenciasDeContenido.ts) se aplica DESPUÉS de leer
+   * una página del muro global; con ~80 países publicando, a cada persona le llegaba una fracción mínima de su país.
+   * Acotar aquí, en el servidor, hace que lo que se publica sea lo que alguien va a ver.
+   */
+  paises: readonly string[];
+  /** Idiomas (base: 'es', 'en', 'pt'…) de los titulares INTERNACIONALES que se publican. Vacío = todos. */
+  idiomas: readonly string[];
 }
 
 export interface Fuente {
@@ -53,6 +63,14 @@ const entero = (v: unknown, def: number, min: number, max: number): number => {
 };
 const textos = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()).map((x) => x.trim().toLowerCase()).slice(0, 500) : []);
 
+const FORMA_DE_PAIS = /^[A-Z]{2}$/;
+const FORMA_DE_IDIOMA_BASE = /^[a-z]{2,3}$/;
+const paises = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string').map((x) => x.trim().toUpperCase()).filter((x) => FORMA_DE_PAIS.test(x)))].slice(0, 300) : []);
+const idiomas = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string').map((x) => idiomaBase(x)).filter((x) => FORMA_DE_IDIOMA_BASE.test(x)))].slice(0, 100) : []);
+
+/** El idioma base de un código ('pt-BR' → 'pt', 'sr-Latn' → 'sr', 'zh-TW' → 'zh'): el mismo criterio que el cliente. */
+export const idiomaBase = (codigo: string): string => String(codigo || '').trim().toLowerCase().split(/[-_]/)[0];
+
 export const leerConfig = (d: unknown): ConfigDeMotores => {
   const o = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>;
   return {
@@ -63,6 +81,8 @@ export const leerConfig = (d: unknown): ConfigDeMotores => {
     horasMaximas: entero(o.horasMaximas, 24, 1, 168),
     seccionesPausadas: textos(o.seccionesPausadas),
     palabrasBloqueadas: textos(o.palabrasBloqueadas),
+    paises: paises(o.paises),
+    idiomas: idiomas(o.idiomas),
   };
 };
 
@@ -94,6 +114,16 @@ export const leerFuente = (id: string, d: unknown): Fuente | null => {
 export const claveDeTope = (seccion: string, pais: string | null | undefined): string => `${seccion}:${pais || 'intl'}`;
 /** La de una fuente: su país si es nacional; `intl` si es internacional (igual que `motor.pais` de lo que publica). */
 export const claveDeTopeDeFuente = (f: Fuente): string => claveDeTope(f.seccion.id, f.alcance === 'nacional' ? f.pais : null);
+
+/**
+ * ¿Publica esta fuente con las ZONAS de la configuración? Una NACIONAL, si su país está en `paises` (o no hay lista);
+ * una INTERNACIONAL, si su idioma está en `idiomas` (o no hay lista). Las dos listas son independientes: `paises: ['PE']`
+ * con `idiomas: ['es', 'en']` = lo de Perú + lo internacional en español e inglés.
+ */
+export const fuenteEnZona = (f: Fuente, cfg: Pick<ConfigDeMotores, 'paises' | 'idiomas'>): boolean => {
+  if (f.alcance === 'nacional') return !cfg.paises.length || (!!f.pais && cfg.paises.includes(f.pais));
+  return !cfg.idiomas.length || cfg.idiomas.includes(idiomaBase(f.idioma));
+};
 
 /** El dominio de una URL https, o null. */
 export const dominioDe = (url: string): string | null => {
