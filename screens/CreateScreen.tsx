@@ -32,6 +32,9 @@ import type { Community } from '../services/communityService';
 import { TRANSFORMAR_IDENTIDAD_EN_WEELS } from '../constants/transformarIdentidad';
 import { performAvatarReplacement, uploadImageForSwap, saveFaceSwapResult } from '../services/avatarGenerationService';
 import * as ImagePicker from 'expo-image-picker';
+import { fuenteDelAvatar } from '../utils/avatarEnVivoFuente';
+import GrabadorConAvatar, { puedeGrabarConAvatar } from '../components/crear/GrabadorConAvatar';
+import { useAvatarPreparado } from '../hooks/useAvatarPreparado';
 import { Image } from 'expo-image';
 import { Video, ResizeMode } from 'expo-av';
 import { useNavigation, useRoute, CommonActions } from '@react-navigation/native';
@@ -359,6 +362,26 @@ const CreateScreen: React.FC = () => {
 
   const hasAvatar = !!userProfile?.aiAvatarPortraitUrl;
 
+  /*
+   * AVATAR EN VIVO (ver modules/avatar-en-vivo/ENGANCHE.md). Con el Perfil Weë activo, grabar un Weël con la cámara
+   * abre el grabador con el avatar encima; en cualquier otro caso (web, Perfil Real, sin módulo nativo, sin imagen)
+   * se queda la cámara de siempre. `useAvatarPreparado` es un hook: va aquí, nunca dentro de un condicional.
+   * El grabador del avatar tiene su propio estado (`grabadorAvatarAbierto`); el de siempre es `grabadorAbierto`.
+   */
+  const [grabadorAvatarAbierto, setGrabadorAvatarAbierto] = useState(false);
+  /* La fuente es SIEMPRE la foto del propio Perfil Weë (decisión del dueño, 2026-11-29): utils/avatarEnVivoFuente.ts. */
+  const fuenteAvatar = fuenteDelAvatar({
+    esWeel: presetKind === 'weel',
+    perfilActivo: activeProfileType === 'hidi',
+    perfil: userProfile,
+    disponible: puedeGrabarConAvatar(),
+  });
+  const imagenAvatarWee = fuenteAvatar.tipo === 'avatar' ? fuenteAvatar.imagen : null;
+  const conAvatarEnVivo = fuenteAvatar.tipo === 'avatar';
+  /* Dirección del vídeo que vino del grabador con avatar: de ahí sale `conAvatar` al publicar. */
+  const [videoConAvatarUri, setVideoConAvatarUri] = useState<string | null>(null);
+  const { avatar: avatarWee } = useAvatarPreparado(conAvatarEnVivo ? imagenAvatarWee : null);
+
   const takePhotoWithFaceSwap = async (fromCamera: boolean) => {
     if (!user?.uid || !userProfile?.aiAvatarPortraitUrl) return;
 
@@ -431,6 +454,8 @@ const CreateScreen: React.FC = () => {
   /* Weëls y vídeos de hasta 30 s (decisión del dueño, 2026-11-27: los Weëls pasan de 15 a 30 s, lo que permite Seedance 2.5; antes 15). */
   /* Un solo límite para los Weëls, el mismo en la app y en el servidor (decisión del dueño, 2026-11-27: 30 s). */
   const maxVideoDurationSeconds = MAX_WEEL_SEC;
+  /* El Weël grabado con el avatar en vivo tiene el MISMO tope que cualquier Weël (MAX_WEEL_SEC, decisión del dueño 2026-11-27). */
+  const maxSegundosAvatarEnVivo = MAX_WEEL_SEC;
   const notifyVideoTooLong = (seconds: number) => {
     const title = t(isWeel ? 'composer.weelTooLong' : 'composer.videoTooLong');
     /* Segundos o minutos, y con la forma que le toque a cada número. */
@@ -440,6 +465,19 @@ const CreateScreen: React.FC = () => {
     const message = t(isWeel ? 'composer.weelMaxDuration' : 'composer.videoMaxDuration',
       { maximo: maxVideoDurationSeconds, duracion: lasted });
     notify(title, message);
+  };
+  /*
+   * El vídeo de un Weël grabado con la cámara con avatar entra por el MISMO camino que cualquier vídeo del Weël
+   * (`ponerVideoDelWeel`: un solo vídeo, con el tope MAX_WEEL_SEC); además se recuerda su dirección para marcar
+   * `conAvatar` al publicar.
+   */
+  const adjuntarVideoGrabado = (uri: string, segundos: number) => {
+    if (segundos > maxSegundosAvatarEnVivo + 0.5) {
+      notifyVideoTooLong(segundos);
+      return;
+    }
+    setAttachedMedia([{ id: `video_${Date.now()}`, type: 'video', uri, segundos }]);
+    setVideoConAvatarUri(uri);
   };
   const maxPollOptions = MAX_OPCIONES;
   const minPollOptions = MIN_OPCIONES;
@@ -737,9 +775,21 @@ const CreateScreen: React.FC = () => {
   };
 
   /* «Grabar»: la cámara en modo vídeo, con su contador y el tope (`components/crear/GrabadorDeWeel`). */
-  const grabarVideoDelWeel = () => {
+  /*
+   * AVATAR EN VIVO (decisión del dueño, 2026-11-28): con el Perfil Weë activo y su foto, «Grabar» abre POR DEFECTO el
+   * grabador con el avatar (`GrabadorConAvatar`: escena real nítida, solo se sustituye la cara; decisión 2026-12-13).
+   * «Grabar uno de 15 s» del paso de WITE (marca `reabrirWite` antes de llamar, y una ref se lee al momento) necesita la
+   * cámara de siempre, igual que «Usar la cámara normal» dentro del grabador del avatar (`grabarConCamaraNormal`).
+   */
+  const grabarConCamaraNormal = () => {
     if (!sePuedeGrabar) { notify(t('composer.notAvailable'), t('composer.weelRecordUnavailable')); return; }
     setGrabadorAbierto(true);
+  };
+  const grabarVideoDelWeel = () => {
+    if (!reabrirWite.current && fuenteAvatar.tipo === 'avatar') { setGrabadorAvatarAbierto(true); return; }
+    /* Perfil Weë sin foto: se le invita a ponerla y, mientras, la cámara de siempre. */
+    if (!reabrirWite.current && fuenteAvatar.tipo === 'sin-foto') notify(t('avatarLive.noPhotoTitle'), t('avatarLive.noPhotoBody'));
+    grabarConCamaraNormal();
   };
 
   // Función para tomar foto con la cámara
@@ -935,6 +985,8 @@ const CreateScreen: React.FC = () => {
         ...(imageUrls.length > 0 ? { imageAspectRatios } : {}),
         ...(videoUrl ? { videoUrl } : {}),
         ...(videoUrl && isWeel ? { isWeel: true } : {}),
+        /* Marca de los Weëls grabados con el avatar en vivo: solo la pone este flujo, nunca otra cosa. */
+        ...(videoUrl && isWeel && videoConAvatarUri && attachedMedia[0]?.uri === videoConAvatarUri ? { conAvatar: true } : {}),
         /*
          * De qué material salió cada archivo, cuando ya es material de la
          * cuenta. Por él se llega al trabajo, al paso y a la generación: la
@@ -1923,6 +1975,29 @@ const CreateScreen: React.FC = () => {
         </View>
       )}
 
+      {conAvatarEnVivo && (
+        <GrabadorConAvatar
+          visible={grabadorAvatarAbierto}
+          maxSegundos={maxSegundosAvatarEnVivo}
+          avatar={avatarWee}
+          imagenAvatar={imagenAvatarWee}
+          onCerrar={() => setGrabadorAvatarAbierto(false)}
+          onListo={(uri, segundos) => {
+            setGrabadorAvatarAbierto(false);
+            adjuntarVideoGrabado(uri, segundos);
+          }}
+          onFallo={() => {
+            setGrabadorAvatarAbierto(false);
+            notify(t('common.error'), t('avatarLive.errRecording'));
+          }}
+          onCamaraNormal={() => {
+            /* La persona pide la cámara de siempre: el grabador del Weël, nunca la cámara de fotos. */
+            setGrabadorAvatarAbierto(false);
+            grabarConCamaraNormal();
+          }}
+        />
+      )}
+
       {/* Face swap loading overlay */}
       {faceSwapLoading && (
         <View style={styles.faceSwapOverlay}>
@@ -1939,11 +2014,11 @@ const CreateScreen: React.FC = () => {
         La cámara del Weël (teléfono: expo-camera; web: getUserMedia + MediaRecorder). Graba hasta MAX_WEEL_SEC también
         con el Perfil Weë; solo «Grabar uno de 15 s» del paso de WITE baja el tope (topeDelGrabador).
 
-        ENGANCHE · AVATAR EN VIVO (decisión del dueño, 2026-11-28): cuando llegue el filtro gratuito de avatar en vivo
-        (MediaPipe en el dispositivo, hoy en `poc/avatar-en-vivo`, fuera de la app), se activará AQUÍ POR DEFECTO con el
-        Perfil Weë: pasarle a <GrabadorDeWeel> algo como `avatarEnVivo={caraWee ? { retrato: userProfile.photoURL } : undefined}`
-        y que la cámara pinte y grabe el avatar en lugar de la cara. No cuesta Credits ni llama a ninguna IA de pago; WITE
-        sigue siendo la opción aparte, con IA y Credits.
+        ENGANCHE · AVATAR EN VIVO (decisión del dueño, 2026-11-28): el filtro gratuito que nació en `poc/avatar-en-vivo`
+        es hoy el módulo nativo `modules/avatar-en-vivo` (MediaPipe en el dispositivo). Con el Perfil Weë y su foto,
+        «Grabar» abre POR DEFECTO <GrabadorConAvatar>, declarado arriba; este
+        grabador queda para el Perfil Real, la web, el Perfil Weë sin foto y «Grabar uno de 15 s» de WITE. No cuesta
+        Credits ni llama a ninguna IA de pago; WITE sigue siendo la opción aparte, con IA y Credits.
       */}
       {isWeel && (
         <GrabadorDeWeel

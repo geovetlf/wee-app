@@ -1,0 +1,48 @@
+/*
+ * mn — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Аватар',
+  modeOff: 'Шүүлтүүргүй',
+  modesLabel: 'Камерын эффект',
+  recordStart: 'Бичих',
+  recordStop: 'Зогсоох',
+  flipCamera: 'Камер солих',
+  close: 'Камер хаах',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Амаа хамхиад камер луу харна уу',
+  calibrating: 'Камерыг тохируулж байна…',
+  hintNoFace: 'Бид таныг харахгүй байна',
+  photoWithoutFace: 'Таны зурагт танигдахуйц нүүр алга тул шууд аватар болж чадахгүй',
+  privacy: 'Таны нүүр утаснаас тань гарахгүй',
+  permissionNeeded: 'Аватараараа бичихийн тулд камер болон микрофон хэрэгтэй.',
+  allow: 'Зөвшөөрөх',
+  errPermCamera: 'Бичихэд камер хэрэгтэй. Утасныхаа тохиргоонд зөвшөөрнө үү.',
+  errPermMic: 'Микрофон унтраалттай тул видео дуугүй байна.',
+  errCameraBusy: 'Өөр апп камерыг ашиглаж байна.',
+  errDetector: 'Энэ утас таны нүүрийг дагаж чадахгүй. Шүүлтүүргүй бичнэ үү.',
+  errAvatar: 'Энэ аватарыг ашиглаж чадсангүй. Шүүлтүүргүй бичнэ.',
+  errRecording: 'Бичлэг амжилтгүй боллоо. Дахин оролдоно уу.',
+  errBusy: 'Бичлэг аль хэдийн явагдаж байна.',
+  errUnsupported: 'Энэ утас аватараар бичиж чадахгүй.',
+  errGeneric: 'Камерт алдаа гарлаа. Дахин оролдоно уу.',
+  testTitle: 'Шууд аватарын туршилт',
+  testOpen: 'Аватартай камер нээх',
+  testDebug: 'Оношилгоонд нүүрний цэгүүдийг харуулах',
+  testPickPhoto: 'Галерейгаас зураг сонгох',
+  testPreparing: 'Таны аватарыг бэлдэж байна…',
+  testNoAvatar: 'Таны профайлд аватарын зураг алга',
+  testUnavailable: 'Энэ төхөөрөмжид шууд аватар байхгүй',
+  testResult: 'Видео: {{segundos}} с',
+  normalCamera: 'Энгийн камер ашиглах',
+  saveToGallery: 'Галерейд хадгалах',
+  saved: 'Галерейд хадгаллаа',
+  saveFailed: 'Видеог хадгалж чадсангүй',
+  share: 'Хуваалцах',
+  noPhotoTitle: 'Weë профайлдаа зураг оруулна уу',
+  noPhotoBody: 'Аватараараа бичихийн тулд Weë профайлдаа зураг хэрэгтэй. Нэмээд буцаж ирээрэй; одоо энгийн камер нээгдэнэ.',
+  withAvatar: 'Аватартай',
+};

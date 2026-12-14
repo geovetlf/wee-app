@@ -1,0 +1,48 @@
+/*
+ * de-CH — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeOff: 'Kein Filter',
+  modesLabel: 'Kameraeffekt',
+  recordStart: 'Aufnehmen',
+  recordStop: 'Stopp',
+  flipCamera: 'Kamera wechseln',
+  close: 'Kamera schliessen',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Schau mit geschlossenem Mund in die Kamera',
+  calibrating: 'Kamera wird ausgerichtet …',
+  hintNoFace: 'Wir sehen dich nicht',
+  photoWithoutFace: 'Dein Foto hat kein erkennbares Gesicht: Es kann nicht dein Live-Avatar sein',
+  privacy: 'Dein Gesicht verlässt dein Handy nie',
+  permissionNeeded: 'Für Aufnahmen mit deinem Avatar brauchen wir Kamera und Mikrofon.',
+  allow: 'Erlauben',
+  errPermCamera: 'Zum Aufnehmen wird der Kamerazugriff benötigt. Erlaube ihn in den Einstellungen deines Handys.',
+  errPermMic: 'Der Mikrofonzugriff ist aus, daher hat das Video keinen Ton.',
+  errCameraBusy: 'Eine andere App verwendet gerade die Kamera.',
+  errDetector: 'Dieses Handy kann dein Gesicht nicht verfolgen. Nimm stattdessen ohne Filter auf.',
+  errAvatar: 'Wir konnten diesen Avatar nicht verwenden. Es wird ohne Filter aufgenommen.',
+  errRecording: 'Die Aufnahme ist fehlgeschlagen. Versuche es noch einmal.',
+  errBusy: 'Es wird bereits aufgenommen.',
+  errUnsupported: 'Dieses Handy kann nicht mit einem Avatar aufnehmen.',
+  errGeneric: 'Mit der Kamera ist etwas schiefgelaufen. Versuche es noch einmal.',
+  testTitle: 'Test des Live-Avatars',
+  testOpen: 'Kamera mit Avatar öffnen',
+  testDebug: 'Gesichtspunkte zur Diagnose anzeigen',
+  testPickPhoto: 'Foto aus der Galerie wählen',
+  testPreparing: 'Dein Avatar wird vorbereitet …',
+  testNoAvatar: 'Dein Profil hat kein Avatar-Bild',
+  testUnavailable: 'Dieses Gerät unterstützt den Live-Avatar nicht',
+  testResult: 'Video: {{segundos}} s',
+  normalCamera: 'Normale Kamera verwenden',
+  saveToGallery: 'In der Galerie speichern',
+  saved: 'In der Galerie gespeichert',
+  saveFailed: 'Das Video konnte nicht gespeichert werden',
+  share: 'Teilen',
+  noPhotoTitle: 'Füge das Foto deines Weë Profils hinzu',
+  noPhotoBody: 'Um mit deinem Avatar aufzunehmen, brauchst du ein Foto in deinem Weë Profil. Füge eines hinzu und komm zurück; jetzt öffnet sich die normale Kamera.',
+  withAvatar: 'Mit Avatar',
+};

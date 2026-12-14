@@ -7033,7 +7033,6 @@
         "3714b6617e28",
         "373ce2cf9eef",
         "38acb8d4d1e4",
-        "39a94bb47fea",
         "3ee9a32d1832",
         "42939c9ea742",
         "433665085b62",
@@ -7059,6 +7058,7 @@
         "9674ccabe324",
         "9c426c321367",
         "9e46a418150c",
+        "9e8b418b0c50",
         "a11aa9b6018a",
         "a425e91e2890",
         "a6c920bc42f3",
@@ -7694,6 +7694,12 @@
       "motivo": "Dueño (vinculante): Cloudinary retirado para siempre; weetalk-view-once 19 lee la puerta de subida (subidaDeMedios) y security admite EXPO_PUBLIC_MEDIA_PROVIDER, nombre de proveedor del Media Cloud (fix/subidas-sin-cloudinary, 2026-12-13)",
       "quitado": [
         "security: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 81ec442d0933"
+      ]
+    },
+    {
+      "motivo": "Integración del avatar en vivo (2026-12-13): security añade EXPO_PUBLIC_PRUEBA_AVATAR a la lista de interruptores públicos del cliente; es un interruptor de PRUEBA, no una credencial, y app.config.js hace fallar cualquier build publicada que lo traiga encendido",
+      "quitado": [
+        "security: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 39a94bb47fea"
       ]
     }
   ]

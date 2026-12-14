@@ -1,0 +1,48 @@
+/*
+ * hu — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeOff: 'Szűrő nélkül',
+  modesLabel: 'Kameraeffektus',
+  recordStart: 'Felvétel',
+  recordStop: 'Leállítás',
+  flipCamera: 'Kamera váltása',
+  close: 'Kamera bezárása',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Nézz a kamerába csukott szájjal',
+  calibrating: 'A kamera beállítása…',
+  hintNoFace: 'Nem látunk',
+  photoWithoutFace: 'A fotódon nincs felismerhető arc, ezért nem lehet élő avatár',
+  privacy: 'Az arcod nem hagyja el a telefonodat',
+  permissionNeeded: 'Az avatarral való felvételhez szükségünk van a kamerára és a mikrofonra.',
+  allow: 'Engedélyezés',
+  errPermCamera: 'A felvételhez kamera kell. Engedélyezd a telefon beállításaiban.',
+  errPermMic: 'A mikrofon ki van kapcsolva, így a videónak nem lesz hangja.',
+  errCameraBusy: 'Egy másik alkalmazás használja a kamerát.',
+  errDetector: 'Ez a telefon nem tudja követni az arcodat. Vegyél fel szűrő nélkül.',
+  errAvatar: 'Ezt az avatart nem tudtuk használni. Szűrő nélkül veszünk fel.',
+  errRecording: 'A felvétel nem sikerült. Próbáld újra.',
+  errBusy: 'A felvétel már folyamatban van.',
+  errUnsupported: 'Ez a telefon nem tud avatarral felvenni.',
+  errGeneric: 'Hiba történt a kamerával. Próbáld újra.',
+  testTitle: 'Élő avatar teszt',
+  testOpen: 'Kamera megnyitása avatarral',
+  testDebug: 'Arcpontok megjelenítése hibakereséshez',
+  testPickPhoto: 'Fotó választása a galériából',
+  testPreparing: 'Az avatarod előkészítése…',
+  testNoAvatar: 'A profilodnak nincs avatarképe',
+  testUnavailable: 'Ezen az eszközön nincs élő avatar',
+  testResult: 'Videó: {{segundos}} mp',
+  normalCamera: 'Normál kamera használata',
+  saveToGallery: 'Mentés a galériába',
+  saved: 'Mentve a galériába',
+  saveFailed: 'Nem sikerült menteni a videót',
+  share: 'Megosztás',
+  noPhotoTitle: 'Tegyél fotót a Weë-profilodba',
+  noPhotoBody: 'Az avatarral való felvételhez fotó kell a Weë-profilodba. Add hozzá, és gyere vissza; most a normál kamera nyílik meg.',
+  withAvatar: 'Avatarral',
+};

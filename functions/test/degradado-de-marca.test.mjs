@@ -71,6 +71,9 @@ const EXCEPCIONES = {
   'screens/LandingScreen.tsx#trendingProgressBar': PROGRESO,
   /* 2026-11-28: el grabador del Weël (un Weël empieza por el vídeo, decisión del dueño) cuenta sus 15 s con una barra: progreso, no acción. */
   'components/crear/GrabadorDeWeel.estilos.ts#barraLlena': PROGRESO,
+  /* Integración del avatar en vivo (2026-12-13): el mismo grabador a pantalla completa que el del Weël. */
+  'components/crear/GrabadorConAvatar.estilos.ts#barraLlena': PROGRESO,
+  'components/crear/GrabadorConAvatar.estilos.ts#modoActivo': 'segmento activo del selector de modos (Avatar · Solo cara · Sin filtro) sobre la cámara: estado elegido, no una acción (regla 2)',
   'screens/BusinessScreen.tsx#dayPost': 'casilla destacada del calendario de publicaciones de Weë Business: celda de calendario, no acción',
   // Avatares, iconos y trazos
   /* 2026-11-16: el avatar de reserva de PostCard ya es de superficie con icono de trazo (monocromo); su excepción sobraba. */

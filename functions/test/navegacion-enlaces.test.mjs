@@ -54,7 +54,7 @@ const puertaDe = (nombre) => {
 };
 const WEE_DESIGN = puertaDe('WEE_DESIGN_EN_LA_APP');
 const TRAVEL_DEMO = puertaDe('TRAVEL_DEMO_EN_LA_APP');
-const fuente = `import { ${Object.keys(E).join(', ')} } from '${urlEnlaces}';\nexport const crear = (FILMMAKER_EN_LA_APP, MUNDO_3D_EN_LA_APP = false, VERSION_PROFESIONAL_EN_LA_WEB = true, WEE_DESIGN_EN_LA_APP = ${WEE_DESIGN}, TRAVEL_DEMO_EN_LA_APP = ${TRAVEL_DEMO}, esPantallaDeTravel = () => true) => (${app.slice(inicio, fin + 1)});`;
+const fuente = `import { ${Object.keys(E).join(', ')} } from '${urlEnlaces}';\nexport const crear = (FILMMAKER_EN_LA_APP, MUNDO_3D_EN_LA_APP = false, VERSION_PROFESIONAL_EN_LA_WEB = true, WEE_DESIGN_EN_LA_APP = ${WEE_DESIGN}, TRAVEL_DEMO_EN_LA_APP = ${TRAVEL_DEMO}, esPantallaDeTravel = () => true, PRUEBA_AVATAR = false) => (${app.slice(inicio, fin + 1)});`;
 const js = ts.transpileModule(fuente, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText;
 const { crear } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
 

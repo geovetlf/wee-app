@@ -76,6 +76,7 @@ import { character } from './character';
 import { cuenta } from './cuenta';
 import { publicar } from './publicar';
 import { alterEgo } from './alterEgo';
+import { avatarLive } from './avatarLive';
 import { FormaDelDiccionario } from '../es';
 
 export const el: FormaDelDiccionario = {
@@ -133,4 +134,5 @@ export const el: FormaDelDiccionario = {
   cuenta,
   publicar,
   alterEgo,
+  avatarLive,
 };

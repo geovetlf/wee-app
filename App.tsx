@@ -61,6 +61,7 @@ import { LocationProvider } from './contexts/LocationContext';
 import { TabBarProvider } from './contexts/TabBarContext';
 import { ComentariosProvider } from './contexts/ComentariosContext';
 import MainStackNavigator from './navigation/MainStackNavigator';
+import { PRUEBA_AVATAR } from './constants/pruebaAvatar';
 import { refNavegacion } from './navigation/refNavegacion';
 import {
   TIPOS_DE_PUBLICACION, enlaceDeCreatorFlow, esCreativo, esId, esLugar, esRespuesta, esRespuestas, escribirJson, leerJson, nuncaEnLaUrl, sinObjetosSueltos,
@@ -333,6 +334,8 @@ const linking: any = {
       Help: { path: 'help', alias: ['Help'] },
       Login: { path: 'login', alias: ['Login'] },
       Register: { path: 'register', alias: ['Register'] },
+      /* Solo en desarrollo y en los APK de prueba (constants/pruebaAvatar.ts): en producción no hay ni ruta ni enlace. */
+      ...(PRUEBA_AVATAR ? { PruebaAvatarEnVivo: 'prueba-avatar' } : {}),
       PostDetail: {
         path: 'post/:postId',
         parse: {

@@ -139,6 +139,7 @@ console.log('\n── B · Ningún "Cancelar" hace de Back ──');
     /* 2026-11-27, cancelaciones de verdad que llegaron con el rediseño y no vuelven a ninguna pantalla: */
     'components/crear/GrabadorDeWeel.tsx': 1, // cancela la grabación del Weël (permiso de cámara denegado o se arrepiente): el "no" de grabar, no vuelve atrás (dueño, 2026-11-28)
     'components/crear/GrabadorDeWeel.web.tsx': 1, // lo mismo en la web: cierra la cámara del navegador sin grabar
+    'components/crear/GrabadorConAvatar.tsx': 2, // integración del avatar en vivo (2026-12-13): UN botón (etiqueta accesible y texto) que cierra el grabador con avatar sin grabar cuando falta el permiso; el "no" de grabar, como GrabadorDeWeel
     'components/MenuDeSeguridad.tsx': 2, // UN botón (texto y etiqueta accesible): cierra el menú de denunciar/bloquear sin hacer nada; es el "no", como ReportSheet
     'screens/TransformarIdentidadScreen.tsx': 1, // cancela el trabajo de WITE en curso (witeService.cancelar): detiene una tarea, no sale de la pantalla
     'components/crear/PonerteComoPerfilWee.tsx': 1, // lo mismo en el paso «Ponerte como…» del Weël del Perfil Weë (dueño, 2026-11-28): detiene la transformación, no vuelve atrás

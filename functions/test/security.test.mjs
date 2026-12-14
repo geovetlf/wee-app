@@ -79,7 +79,9 @@ check('ninguna clave de proveedor aparece en el código del cliente', leaked.len
  * subida (services/subidaDeMedios.ts). Es un NOMBRE de proveedor —«firebase» hoy—, no una credencial; uno desconocido
  * cae en el de arranque. Por nombre exacto.
  */
-check('el cliente solo usa identificadores públicos (Firebase, emuladores, client id de Google, interruptores de preview, la clave de sitio de App Check)', clientFiles.every((f) => (f.text.match(/EXPO_PUBLIC_[A-Z_]+/g) || []).every((v) => /FIREBASE|EMULATOR|GOOGLE_CLIENT_ID|WALL_PREVIEW/.test(v) || ['EXPO_PUBLIC_APP_CHECK_SITE_KEY', 'EXPO_PUBLIC_DEMO_MEDIOS', 'EXPO_PUBLIC_DEMO_UID', 'EXPO_PUBLIC_PRUEBA_RTL', 'EXPO_PUBLIC_MEDIA_PROVIDER', 'EXPO_PUBLIC_REACCIONES_NUEVAS', 'EXPO_PUBLIC_WEEMUSIC_UI'].includes(v))));
+check('el cliente solo usa identificadores públicos (Firebase, emuladores, client id de Google, interruptores de preview, la clave de sitio de App Check)', clientFiles.every((f) => (f.text.match(/EXPO_PUBLIC_[A-Z_]+/g) || []).every((v) => /FIREBASE|EMULATOR|GOOGLE_CLIENT_ID|WALL_PREVIEW/.test(v) || ['EXPO_PUBLIC_APP_CHECK_SITE_KEY', 'EXPO_PUBLIC_DEMO_MEDIOS', 'EXPO_PUBLIC_DEMO_UID', 'EXPO_PUBLIC_PRUEBA_RTL', 'EXPO_PUBLIC_MEDIA_PROVIDER', 'EXPO_PUBLIC_REACCIONES_NUEVAS', 'EXPO_PUBLIC_WEEMUSIC_UI', 'EXPO_PUBLIC_PRUEBA_AVATAR'].includes(v))));
+/* Re-anclado 2026-12-13 (integración del avatar en vivo): EXPO_PUBLIC_PRUEBA_AVATAR es un interruptor de PRUEBA, no un
+ * identificador ni una credencial; app.config.js hace FALLAR cualquier build publicada que lo traiga encendido. */
 /* Ningún nombre de credencial entra en el cliente, aunque alguien lo añada a la lista de arriba: «…_SITE_KEY» es pública por diseño. */
 const credencialesEnElCliente = clientFiles.flatMap((f) => (f.text.match(/EXPO_PUBLIC_[A-Z_]+/g) || []).filter((v) => /(CLAVE|PASSWORD|CONTRASE|SECRET|TOKEN|PRIVATE)/.test(v)).map((v) => `${f.file}: ${v}`));
 check('ninguna variable EXPO_PUBLIC del cliente lleva nombre de credencial (CLAVE, PASSWORD, SECRET, TOKEN, PRIVATE): una variable EXPO_PUBLIC no es un secreto', credencialesEnElCliente.length === 0, credencialesEnElCliente.join(', '));

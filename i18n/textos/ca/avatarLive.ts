@@ -1,0 +1,48 @@
+/*
+ * ca — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeOff: 'Sense filtre',
+  modesLabel: 'Efecte de la càmera',
+  recordStart: 'Grava',
+  recordStop: 'Atura',
+  flipCamera: 'Gira la càmera',
+  close: 'Tanca la càmera',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Mira la càmera amb la boca tancada',
+  calibrating: 'Ajustant la càmera…',
+  hintNoFace: 'No et veiem',
+  photoWithoutFace: 'La teva foto no té una cara reconeixible: no serveix com a avatar en directe',
+  privacy: 'La teva cara no surt del telèfon',
+  permissionNeeded: 'Per gravar amb el teu avatar necessitem la càmera i el micròfon.',
+  allow: 'Permet',
+  errPermCamera: 'Cal la càmera per gravar. Permet-la a la configuració del telèfon.',
+  errPermMic: 'El micròfon està desactivat, així que el vídeo no tindrà so.',
+  errCameraBusy: 'Una altra aplicació està fent servir la càmera.',
+  errDetector: 'Aquest telèfon no pot seguir la teva cara. Grava sense filtre.',
+  errAvatar: 'No hem pogut fer servir aquest avatar. Es grava sense filtre.',
+  errRecording: 'La gravació ha fallat. Torna-ho a provar.',
+  errBusy: 'Ja s’està gravant.',
+  errUnsupported: 'Aquest telèfon no pot gravar amb avatar.',
+  errGeneric: 'Alguna cosa ha fallat amb la càmera. Torna-ho a provar.',
+  testTitle: 'Prova de l’avatar en directe',
+  testOpen: 'Obre la càmera amb avatar',
+  testDebug: 'Mostra els punts de la cara per diagnosticar',
+  testPickPhoto: 'Tria una foto de la galeria',
+  testPreparing: 'Preparant el teu avatar…',
+  testNoAvatar: 'El teu perfil no té imatge d’avatar',
+  testUnavailable: 'Aquest dispositiu no té l’avatar en directe',
+  testResult: 'Vídeo: {{segundos}} s',
+  normalCamera: 'Fes servir la càmera normal',
+  saveToGallery: 'Desa a la galeria',
+  saved: 'Desat a la galeria',
+  saveFailed: 'No s’ha pogut desar el vídeo',
+  share: 'Comparteix',
+  noPhotoTitle: 'Posa la foto del teu Perfil Weë',
+  noPhotoBody: 'Per gravar amb el teu avatar necessites una foto al teu Perfil Weë. Afegeix-la i torna; ara s’obrirà la càmera normal.',
+  withAvatar: 'Amb avatar',
+};

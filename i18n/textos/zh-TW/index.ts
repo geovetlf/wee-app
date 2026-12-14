@@ -92,6 +92,7 @@ import { character } from './character';
 import { cuenta } from './cuenta';
 import { publicar } from './publicar';
 import { alterEgo } from './alterEgo';
+import { avatarLive } from './avatarLive';
 import { FormaDelDiccionario } from '../es';
 
 export const zhTW: FormaDelDiccionario = {
@@ -149,4 +150,5 @@ export const zhTW: FormaDelDiccionario = {
   cuenta,
   publicar,
   alterEgo,
+  avatarLive,
 };

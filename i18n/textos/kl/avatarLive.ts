@@ -1,0 +1,48 @@
+/*
+ * kl — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeOff: 'Filterequnngitsoq',
+  modesLabel: 'Kamerap sunniutaa',
+  recordStart: 'Immiuguk',
+  recordStop: 'Unitsiguk',
+  flipCamera: 'Kamera saatsiuk',
+  close: 'Kamera matuguk',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Kameramut qiviarit qarlit matullugit',
+  calibrating: 'Assiliivik aaqqissorneqarpoq…',
+  hintNoFace: 'Takuneqanngilatit',
+  photoWithoutFace: 'Assit kiinamik ilisarnarsinnaasumik ersersitsinngilaq, taamaattumik avatarinngorsinnaanngilaq',
+  privacy: 'Kiinat oqarasuaatinnit anisanngilaq',
+  permissionNeeded: 'Avatarit atorlugu immiussinissamut kamera mikrofonilu pisariaqartippavut.',
+  allow: 'Akueriuk',
+  errPermCamera: 'Immiussinissamut kamera pisariaqarpoq. Oqarasuaatip aaqqissuussineqarfiani akueriuk.',
+  errPermMic: 'Mikrofoni matuvoq, taamaattumik videomi nipeqassanngilaq.',
+  errCameraBusy: 'Atortorissaarut allap kamera atorpaa.',
+  errDetector: 'Oqarasuaat una kiinannik malinnaasinnaanngilaq. Filterequnngitsumik immiussigit.',
+  errAvatar: 'Avatar una atorsinnaanngilarput. Filterequnngitsumik immiussisoqassaaq.',
+  errRecording: 'Immiussineq kukkuvoq. Misileqqiguk.',
+  errBusy: 'Immiussisoqareerpoq.',
+  errUnsupported: 'Oqarasuaat una avatar atorlugu immiussisinnaanngilaq.',
+  errGeneric: 'Kamerami kukkusoqarpoq. Misileqqiguk.',
+  testTitle: 'Avatarip toqqaannartup misiligutaa',
+  testOpen: 'Kamera avatarilik ammaruk',
+  testDebug: 'Kiinap ilaasa takutikkit misissuinissamut',
+  testPickPhoto: 'Assi assilisanit toqqaruk',
+  testPreparing: 'Avatarit piareersarneqarpoq…',
+  testNoAvatar: 'Profilit avatarimik assiliaqanngilaq',
+  testUnavailable: 'Atortorissaarut una avatarimik toqqaannartumik peqanngilaq',
+  testResult: 'Video: {{segundos}} s',
+  normalCamera: 'Kamera nalinginnaasoq atoruk',
+  saveToGallery: 'Assilisanut toqqoruk',
+  saved: 'Assilisanut toqqorneqarpoq',
+  saveFailed: 'Video toqqorneqarsinnaanngilaq',
+  share: 'Avitseqatigiikkit',
+  noPhotoTitle: 'Profili Weë-mut assit ilanngutiguk',
+  noPhotoBody: 'Avatarit atorlugu immiussinissamut Profili Weë-mi assimik pisariaqartitsivutit. Ilanngutiguk uterlutillu; maanna kamera nalinginnaasoq ammassaaq.',
+  withAvatar: 'Avatarilik',
+};

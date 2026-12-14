@@ -1,0 +1,48 @@
+/*
+ * sr — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Аватар',
+  modeOff: 'Без филтера',
+  modesLabel: 'Ефекат камере',
+  recordStart: 'Снимај',
+  recordStop: 'Заустави',
+  flipCamera: 'Окрени камеру',
+  close: 'Затвори камеру',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Гледај у камеру затворених уста',
+  calibrating: 'Подешавање камере…',
+  hintNoFace: 'Не видимо те',
+  photoWithoutFace: 'Твоја фотографија нема препознатљиво лице, па не може бити твој аватар уживо',
+  privacy: 'Твоје лице не напушта твој телефон',
+  permissionNeeded: 'За снимање са аватаром потребни су нам камера и микрофон.',
+  allow: 'Дозволи',
+  errPermCamera: 'За снимање је потребна камера. Дозволи је у подешавањима телефона.',
+  errPermMic: 'Микрофон је искључен, па видео неће имати звук.',
+  errCameraBusy: 'Друга апликација користи камеру.',
+  errDetector: 'Овај телефон не може да прати твоје лице. Снимај без филтера.',
+  errAvatar: 'Нисмо могли да искористимо овај аватар. Снима се без филтера.',
+  errRecording: 'Снимање није успело. Покушај поново.',
+  errBusy: 'Снимање је већ у току.',
+  errUnsupported: 'Овај телефон не може да снима са аватаром.',
+  errGeneric: 'Нешто је пошло наопако са камером. Покушај поново.',
+  testTitle: 'Тест аватара уживо',
+  testOpen: 'Отвори камеру са аватаром',
+  testDebug: 'Прикажи тачке лица за дијагностику',
+  testPickPhoto: 'Изабери фотографију из галерије',
+  testPreparing: 'Припремамо твој аватар…',
+  testNoAvatar: 'Твој профил нема слику аватара',
+  testUnavailable: 'Овај уређај нема аватар уживо',
+  testResult: 'Видео: {{segundos}} с',
+  normalCamera: 'Користи обичну камеру',
+  saveToGallery: 'Сачувај у галерију',
+  saved: 'Сачувано у галерији',
+  saveFailed: 'Видео није било могуће сачувати',
+  share: 'Подели',
+  noPhotoTitle: 'Додај фотографију свом Weë профилу',
+  noPhotoBody: 'За снимање са аватаром треба ти фотографија у твом Weë профилу. Додај је и врати се; сада ће се отворити обична камера.',
+  withAvatar: 'Са аватаром',
+};

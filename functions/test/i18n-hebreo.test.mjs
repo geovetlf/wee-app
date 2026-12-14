@@ -139,7 +139,8 @@ const sinHebreo = HE.filter(([k, v]) => (esDe(k).match(/\p{L}/gu) || []).length 
 const soloHuecosOUrl = (v) => /^https?:\/\/\S+$/.test(v) || /^\S+@\S+\.\S+$/.test(v) || !/\p{L}/u.test(v.replace(/\{\{[^}]+\}\}/g, ''));
 const noJustificadas = sinHebreo.filter(([k, v]) => v !== EN[k] && v !== esDe(k) && !MARCAS.some((m) => v.includes(m)) && !soloHuecosOUrl(v));
 check('D12) lo que no tiene letras hebreas es igual al inglés/español, solo marca, solo huecos/puntuación, un email o una URL de ejemplo', noJustificadas.length === 0, muestra(noJustificadas));
-check('D13) y es poco: como mucho 90 de las ' + HE.length + ' frases', sinHebreo.length <= 90, `${sinHebreo.length}: ${muestra(sinHebreo)}`);
+/* Re-anclado 2026-12-13 (avatar en vivo): 90 → 91 por `avatarLive.counter` («{{transcurrido}} / {{maximo}}»), que solo son huecos. */
+check('D13) y es poco: como mucho 91 de las ' + HE.length + ' frases', sinHebreo.length <= 91, `${sinHebreo.length}: ${muestra(sinHebreo)}`);
 
 console.log('\n── E · la dirección: lo que ya está y lo que falta, medido ──');
 const hook = leer('hooks/useDireccion.ts');

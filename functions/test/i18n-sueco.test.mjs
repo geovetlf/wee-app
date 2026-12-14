@@ -295,6 +295,7 @@ console.log('\n── B · Entero: sin respaldo, sin huecos, sin nada sin traduc
     ['weels.figura_leonardo_da_vinci', 'nombre propio: en sueco se escribe igual'],
     ['weels.figura_shakespeare', 'nombre propio: en sueco se escribe igual'],
     ['weels.figura_mozart', 'nombre propio: en sueco se escribe igual'],
+    ['avatarLive.modeAvatar', '«Avatar» es la palabra sueca (SAOL), igual que en español (avatar en vivo, 2026-12-13)'],
   ]);
   const copiadas = SV.filter(([k, v]) => !IGUALES.has(k) && /\p{L}{3,}/u.test(sinLoAjeno(v)) && (ES[k] === v || EN[k] === v));
   check('20) ninguna cadena copiada tal cual del español o del inglés, salvo las que se escriben igual con su porqué',

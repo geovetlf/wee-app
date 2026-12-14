@@ -65,6 +65,7 @@ import { character } from './character';
 import { cuenta } from './cuenta';
 import { publicar } from './publicar';
 import { alterEgo } from './alterEgo';
+import { avatarLive } from './avatarLive';
 export const es = {
   common,
   help,
@@ -120,6 +121,7 @@ export const es = {
   cuenta,
   publicar,
   alterEgo,
+  avatarLive,
 };
 
 /**

@@ -1,0 +1,48 @@
+/*
+ * is — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeOff: 'Engin sía',
+  modesLabel: 'Myndavélaráhrif',
+  recordStart: 'Taka upp',
+  recordStop: 'Stöðva',
+  flipCamera: 'Snúa myndavél',
+  close: 'Loka myndavél',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Horfðu í myndavélina með lokaðan munn',
+  calibrating: 'Stilli myndavélina…',
+  hintNoFace: 'Við sjáum þig ekki',
+  photoWithoutFace: 'Myndin þín sýnir ekki greinanlegt andlit og getur því ekki verið lifandi avatarinn þinn',
+  privacy: 'Andlitið þitt fer aldrei úr símanum',
+  permissionNeeded: 'Til að taka upp með avatarnum þínum þurfum við myndavélina og hljóðnemann.',
+  allow: 'Leyfa',
+  errPermCamera: 'Myndavélin þarf að vera leyfð til að taka upp. Leyfðu hana í stillingum símans.',
+  errPermMic: 'Slökkt er á hljóðnemanum, svo myndskeiðið verður hljóðlaust.',
+  errCameraBusy: 'Annað forrit er að nota myndavélina.',
+  errDetector: 'Þessi sími getur ekki fylgt andlitinu þínu. Taktu upp án síu.',
+  errAvatar: 'Við gátum ekki notað þennan avatar. Tekið er upp án síu.',
+  errRecording: 'Upptakan mistókst. Reyndu aftur.',
+  errBusy: 'Upptaka er þegar í gangi.',
+  errUnsupported: 'Þessi sími getur ekki tekið upp með avatar.',
+  errGeneric: 'Eitthvað fór úrskeiðis með myndavélina. Reyndu aftur.',
+  testTitle: 'Prófun á lifandi avatar',
+  testOpen: 'Opna myndavél með avatar',
+  testDebug: 'Sýna andlitspunkta til greiningar',
+  testPickPhoto: 'Velja mynd úr myndasafni',
+  testPreparing: 'Undirbý avatarinn þinn…',
+  testNoAvatar: 'Prófíllinn þinn er ekki með avatarmynd',
+  testUnavailable: 'Þetta tæki styður ekki lifandi avatar',
+  testResult: 'Myndskeið: {{segundos}} sek.',
+  normalCamera: 'Nota venjulega myndavél',
+  saveToGallery: 'Vista í myndasafni',
+  saved: 'Vistað í myndasafni',
+  saveFailed: 'Ekki tókst að vista myndskeiðið',
+  share: 'Deila',
+  noPhotoTitle: 'Settu mynd á Weë-prófílinn þinn',
+  noPhotoBody: 'Til að taka upp með avatarnum þínum þarftu mynd á Weë-prófílnum þínum. Bættu henni við og komdu aftur; nú opnast venjulega myndavélin.',
+  withAvatar: 'Með avatar',
+};

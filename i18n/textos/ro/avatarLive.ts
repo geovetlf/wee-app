@@ -1,0 +1,48 @@
+/*
+ * ro — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeOff: 'Fără filtru',
+  modesLabel: 'Efectul camerei',
+  recordStart: 'Înregistrează',
+  recordStop: 'Oprește',
+  flipCamera: 'Întoarce camera',
+  close: 'Închide camera',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Privește camera cu gura închisă',
+  calibrating: 'Se reglează camera…',
+  hintNoFace: 'Nu te vedem',
+  photoWithoutFace: 'Fotografia ta nu are o față recognoscibilă, deci nu poate fi avatarul tău live',
+  privacy: 'Fața ta nu iese din telefon',
+  permissionNeeded: 'Ca să înregistrezi cu avatarul tău, avem nevoie de cameră și de microfon.',
+  allow: 'Permite',
+  errPermCamera: 'Ai nevoie de cameră ca să înregistrezi. Permite-o din setările telefonului.',
+  errPermMic: 'Microfonul este dezactivat, așa că videoclipul nu va avea sunet.',
+  errCameraBusy: 'O altă aplicație folosește camera.',
+  errDetector: 'Acest telefon nu îți poate urmări fața. Înregistrează fără filtru.',
+  errAvatar: 'Nu am putut folosi acest avatar. Se înregistrează fără filtru.',
+  errRecording: 'Înregistrarea a eșuat. Încearcă din nou.',
+  errBusy: 'Se înregistrează deja.',
+  errUnsupported: 'Acest telefon nu poate înregistra cu avatar.',
+  errGeneric: 'Ceva nu a mers bine cu camera. Încearcă din nou.',
+  testTitle: 'Test pentru avatarul live',
+  testOpen: 'Deschide camera cu avatar',
+  testDebug: 'Afișează punctele feței pentru diagnosticare',
+  testPickPhoto: 'Alege o fotografie din galerie',
+  testPreparing: 'Îți pregătim avatarul…',
+  testNoAvatar: 'Profilul tău nu are o imagine de avatar',
+  testUnavailable: 'Acest dispozitiv nu are avatar live',
+  testResult: 'Videoclip: {{segundos}} s',
+  normalCamera: 'Folosește camera normală',
+  saveToGallery: 'Salvează în galerie',
+  saved: 'Salvat în galerie',
+  saveFailed: 'Videoclipul nu a putut fi salvat',
+  share: 'Distribuie',
+  noPhotoTitle: 'Pune fotografia Profilului tău Weë',
+  noPhotoBody: 'Ca să înregistrezi cu avatarul tău, ai nevoie de o fotografie în Profilul tău Weë. Adaug-o și revino; acum se va deschide camera normală.',
+  withAvatar: 'Cu avatar',
+};

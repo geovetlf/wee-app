@@ -1,0 +1,48 @@
+/*
+ * id — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'Avatar',
+  modeOff: 'Tanpa filter',
+  modesLabel: 'Efek kamera',
+  recordStart: 'Rekam',
+  recordStop: 'Berhenti',
+  flipCamera: 'Balik kamera',
+  close: 'Tutup kamera',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'Lihat ke kamera dengan mulut tertutup',
+  calibrating: 'Menyesuaikan kamera…',
+  hintNoFace: 'Kami tidak melihat Anda',
+  photoWithoutFace: 'Fotomu tidak memiliki wajah yang bisa dikenali, jadi tidak bisa dipakai sebagai avatar langsung',
+  privacy: 'Wajah Anda tidak keluar dari ponsel Anda',
+  permissionNeeded: 'Untuk merekam dengan avatar Anda, kami perlu kamera dan mikrofon.',
+  allow: 'Izinkan',
+  errPermCamera: 'Kamera diperlukan untuk merekam. Izinkan di pengaturan ponsel Anda.',
+  errPermMic: 'Mikrofon nonaktif, jadi video tidak akan bersuara.',
+  errCameraBusy: 'Aplikasi lain sedang memakai kamera.',
+  errDetector: 'Ponsel ini tidak bisa mengikuti wajah Anda. Rekam tanpa filter.',
+  errAvatar: 'Kami tidak bisa memakai avatar ini. Perekaman tanpa filter.',
+  errRecording: 'Perekaman gagal. Coba lagi.',
+  errBusy: 'Perekaman sedang berlangsung.',
+  errUnsupported: 'Ponsel ini tidak bisa merekam dengan avatar.',
+  errGeneric: 'Terjadi masalah pada kamera. Coba lagi.',
+  testTitle: 'Uji avatar langsung',
+  testOpen: 'Buka kamera dengan avatar',
+  testDebug: 'Tampilkan titik wajah untuk diagnosis',
+  testPickPhoto: 'Pilih foto dari galeri',
+  testPreparing: 'Menyiapkan avatar Anda…',
+  testNoAvatar: 'Profil Anda tidak punya gambar avatar',
+  testUnavailable: 'Perangkat ini tidak punya avatar langsung',
+  testResult: 'Video: {{segundos}} dtk',
+  normalCamera: 'Pakai kamera biasa',
+  saveToGallery: 'Simpan ke galeri',
+  saved: 'Tersimpan di galeri',
+  saveFailed: 'Video tidak dapat disimpan',
+  share: 'Bagikan',
+  noPhotoTitle: 'Pasang foto Profil Weë Anda',
+  noPhotoBody: 'Untuk merekam dengan avatar Anda, Anda perlu foto di Profil Weë Anda. Tambahkan lalu kembali; sekarang kamera biasa akan terbuka.',
+  withAvatar: 'Dengan avatar',
+};

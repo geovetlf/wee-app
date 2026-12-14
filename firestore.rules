@@ -771,6 +771,8 @@ service cloud.firestore {
       // Con alter egos (F3): cualquiera de las caras de la cuenta (`esMia`).
       allow create: if isAuthenticated() && visibilidadDeclarada() && sinMarcasDelServidor() && respondeABienFormado() &&
         publicacionNaceACero() && videoBienFormado() &&
+        // `conAvatar` (Weël grabado con el avatar en vivo) solo puede ser un bool.
+        (!('conAvatar' in request.resource.data) || request.resource.data.conAvatar is bool) &&
         esMia(request.resource.data.userId);
 
       // El autor puede actualizar su post, o cualquier usuario autenticado puede actualizar contadores.
@@ -795,6 +797,8 @@ service cloud.firestore {
       allow update: if isAuthenticated() && !touchesPoll() && visibilidadDeclarada() && (
         (ownsPost() && !request.resource.data.diff(resource.data).affectedKeys()
           .hasAny(['userId', 'isRepost', 'originalPostId', 'createdAt'])
+         // `conAvatar` (Weël grabado con el avatar en vivo) lo fija la publicación al nacer y no se edita.
+         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['conAvatar'])
          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposDeContadoresDelPost())
          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['videoUrl', 'isWeel']) || videoBienFormado())
          && marcaIntacta(['content', 'imageUrls', 'imageUrlsThumbnails', 'videoUrl', 'isWeel'])) ||
@@ -1673,6 +1677,13 @@ service cloud.firestore {
     }
     match /aiSettings/{settingId} {
       allow read, write: if false;
+    }
+    // Ajustes PÚBLICOS de la app, fuera de `aiSettings` (que sigue siendo solo del servidor). Hoy un único documento:
+    // los países donde se ve la etiqueta «Con avatar» del avatar en vivo (`hooks/useEtiquetaAvatar.ts`). Solo lectura;
+    // lo escribe la consola o el servidor.
+    match /publicSettings/{settingId} {
+      allow read: if settingId == 'etiquetaAvatar';
+      allow write: if false;
     }
     match /aiUsage/{day} {
       allow read, write: if false;

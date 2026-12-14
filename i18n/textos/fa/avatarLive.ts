@@ -1,0 +1,48 @@
+/*
+ * fa — Avatar en vivo: la cámara con el avatar del Perfil Weë encima al grabar un Weël. Provisional, sin revisión nativa.
+ *
+ * Tipado contra el español: si allí hay una clave que aquí falta, no compila. Las marcas (Weë, Weëls) no se
+ * traducen; las interpolaciones ({{transcurrido}}, {{maximo}}, {{segundos}}) quedan intactas.
+ */
+export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
+  modeAvatar: 'آواتار',
+  modeOff: 'بدون فیلتر',
+  modesLabel: 'جلوهٔ دوربین',
+  recordStart: 'ضبط',
+  recordStop: 'توقف',
+  flipCamera: 'چرخاندن دوربین',
+  close: 'بستن دوربین',
+  counter: '{{transcurrido}} / {{maximo}}',
+  hintCalibrating: 'با دهان بسته به دوربین نگاه کنید',
+  calibrating: 'در حال تنظیم دوربین…',
+  hintNoFace: 'شما را نمی‌بینیم',
+  photoWithoutFace: 'عکس تو چهرهٔ قابل‌تشخیصی ندارد، پس نمی‌تواند آواتار زندهٔ تو باشد',
+  privacy: 'چهرهٔ شما از گوشی بیرون نمی‌رود',
+  permissionNeeded: 'برای ضبط با آواتار به دوربین و میکروفون نیاز داریم.',
+  allow: 'اجازه دادن',
+  errPermCamera: 'برای ضبط به دوربین نیاز است. آن را در تنظیمات گوشی مجاز کنید.',
+  errPermMic: 'میکروفون خاموش است، بنابراین ویدیو صدا نخواهد داشت.',
+  errCameraBusy: 'برنامهٔ دیگری از دوربین استفاده می‌کند.',
+  errDetector: 'این گوشی نمی‌تواند چهرهٔ شما را دنبال کند. بدون فیلتر ضبط کنید.',
+  errAvatar: 'نتوانستیم از این آواتار استفاده کنیم. بدون فیلتر ضبط می‌شود.',
+  errRecording: 'ضبط ناموفق بود. دوباره تلاش کنید.',
+  errBusy: 'ضبط در حال انجام است.',
+  errUnsupported: 'این گوشی نمی‌تواند با آواتار ضبط کند.',
+  errGeneric: 'مشکلی در دوربین پیش آمد. دوباره تلاش کنید.',
+  testTitle: 'آزمایش آواتار زنده',
+  testOpen: 'باز کردن دوربین با آواتار',
+  testDebug: 'نمایش نقاط چهره برای عیب‌یابی',
+  testPickPhoto: 'انتخاب عکس از گالری',
+  testPreparing: 'در حال آماده‌سازی آواتار…',
+  testNoAvatar: 'پروفایل شما تصویر آواتار ندارد',
+  testUnavailable: 'این دستگاه از آواتار زنده پشتیبانی نمی‌کند',
+  testResult: 'ویدیو: {{segundos}} ثانیه',
+  normalCamera: 'استفاده از دوربین معمولی',
+  saveToGallery: 'ذخیره در گالری',
+  saved: 'در گالری ذخیره شد',
+  saveFailed: 'ذخیرهٔ ویدیو ممکن نشد',
+  share: 'اشتراک‌گذاری',
+  noPhotoTitle: 'عکس پروفایل Weë خود را بگذارید',
+  noPhotoBody: 'برای ضبط با آواتار به یک عکس در پروفایل Weë نیاز دارید. آن را اضافه کنید و برگردید؛ اکنون دوربین معمولی باز می‌شود.',
+  withAvatar: 'با آواتار',
+};
