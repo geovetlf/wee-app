@@ -79,7 +79,7 @@ const WebLandingScreen: React.FC = () => {
   const { sugerencias, nombresDeComunidades, descartar } = useSugerencias(!!user);
   const { isDesktop } = useResponsive();
   /* Al bajar, el cabezal se recoge y quedan las pestañas (96 → 44); al subir, vuelve. El mismo gesto que aparta la barra de abajo. */
-  const { isScrollingDown } = useScroll();
+  const { isScrollingDown, refreshTrigger } = useScroll();
   const [altoDelCabezal, setAltoDelCabezal] = useState(0);
   const recogido = !isDesktop && isScrollingDown;
   const muroRef = useRef<HTMLDivElement | null>(null);
@@ -118,7 +118,11 @@ const WebLandingScreen: React.FC = () => {
       }
     };
     loadPosts();
-  }, []);
+    /*
+     * También al publicar: el compositor llama a `triggerRefresh` al volver, como en la portada nativa. Sin esto, la
+     * publicación recién hecha no salía en el muro hasta recargar la página (QA funcional, 2026-12-14).
+     */
+  }, [refreshTrigger]);
 
   /*
    * Una tanda más. El cursor se guarda pase lo que pase —aunque no deje ni una
