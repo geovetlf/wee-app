@@ -1,45 +1,93 @@
 {
-  "regla": "Orden del dueño (FASE 9): por grupos pequeños, nunca las 34 de golpe; primero la seguridad, después lo de menor riesgo, luego la IA y al final lo crítico. El riesgo se mide, no se supone: cuánto cambia el código PROPIO de cada función (su cierre de imports) entre su commit vivo y main, y a quién afecta si falla (docs/COMPARACION-PRODUCCION-MAIN.md). Un grupo no se despliega hasta que el anterior pasó su observación. Cada despliegue queda en el registro (función → commit → tag → revisión → digest).",
+  "regla": "Orden del dueño (FASE 9): por grupos pequeños, nunca las 34 de golpe; primero la seguridad, después lo de menor riesgo, luego la IA y al final lo crítico. El riesgo se mide, no se supone: cuánto cambia el código PROPIO de cada función (su cierre de imports) entre su commit vivo y main, y a quién afecta si falla (docs/COMPARACION-PRODUCCION-MAIN.md). Un grupo no se despliega hasta que el anterior pasó su observación. Cada despliegue queda en el registro (función → commit → tag → revisión → digest). Despliegue de Weë AI aprobado por el dueño el 2026-12-14, desde un commit de main que lleva el Credit Engine con el saldo en creditAccounts (F-06, fase «cuenta» por defecto: manda creditAccounts y se espeja el perfil). Todo lo vivo corre el motor de septiembre, que solo escribe el perfil. Mientras convivan los dos, un movimiento del motor viejo sobre una cuenta que ya tiene creditAccounts se pierde en el siguiente movimiento del nuevo; por eso las funciones que crean o mueven creditAccounts con tráfico de personas van en dos despliegues SEGUIDOS (g5 → g6, misma sesión), y antes solo va lo que nadie llama o lo que no toca el saldo. Medido el 2026-12-14 (solo lectura): creditAccounts = 0 documentos, 24 movimientos en total, 0 desde el 2026-11-14 y 0 reservas pendientes.",
   "grupos": [
     {
       "id": "g0-seguridad",
-      "porque": "El arreglo de seguridad pendiente (H0 #24, assertAdmin). Ningún cliente la usa, su humo esperado es 401 y su marcha atrás a la revisión sin arreglo está bloqueada por diseño. Ojo: su código trae también lo que cambió en el Credit Engine desde bfc622d (61d2cdf incluido), y es la primera función que lo estrena fuera de generateVideo; como nadie la llama, es el sitio más seguro para estrenarlo.",
-      "funciones": ["spendCredits"]
+      "porque": "Estreno del Credit Engine de main donde nadie llama: spendCredits es solo de administración (assertAdmin, H0 #24) y está cerrada por IAM (privada en ops/despliegue/invocadores.json). Su humo esperado es 403. Si el motor nuevo no arranca en producción, se ve aquí sin tocar a nadie.",
+      "funciones": [
+        "spendCredits"
+      ]
     },
     {
       "id": "g1-cambio-minimo",
-      "porque": "Su código casi no cambia: encuestas, ËContact y la página pública solo ganan el techo de instancias (opciones.ts, 21 líneas); Denunciar y la moderación, 2 archivos. Sin IA y sin mover Credits.",
-      "funciones": ["votePoll", "acceptEContact", "requestEContact", "publicPostPage", "reportContent", "moderationAdmin"]
+      "porque": "Fuera del despliegue de Weë AI del 2026-12-14. Su código casi no cambia: encuestas, ËContact y la página pública solo ganan el techo de instancias (opciones.ts); Denunciar y la moderación, 2 archivos. Sin IA y sin mover Credits.",
+      "funciones": [
+        "votePoll",
+        "acceptEContact",
+        "requestEContact",
+        "publicPostPage",
+        "reportContent",
+        "moderationAdmin"
+      ]
     },
     {
-      "id": "g2-credits-lectura-y-admin",
-      "porque": "Leer saldo, historial y precio, y los ajustes de administración. Su código sí cambia (unos 47 archivos desde bfc622d: el Credit Engine de 61d2cdf y el Core que carga), pero ya lo habrá estrenado spendCredits en g0. No llaman a IA.",
-      "funciones": ["getCreditsBalance", "getCreditHistory", "getCreditCost", "creditsAdmin", "grantCredits", "refundCredits"]
+      "id": "g2-admin-sin-trafico",
+      "porque": "Lo de administración, que ninguna app llama: otorgar y reembolsar Credits y el panel de Credits (privadas por IAM, 403) y el panel del WEË AI ENGINE (assertAdmin). Mueven Credits solo si un admin lo pide: el motor nuevo sigue sin tráfico. Las tres privadas tienen que seguir privadas: lo comprueba la cerca del humo.",
+      "funciones": [
+        "grantCredits",
+        "refundCredits",
+        "creditsAdmin",
+        "engineAdmin"
+      ]
     },
     {
       "id": "g3-contenido-y-avisos",
-      "porque": "Mensajes efímeros, borrar un material propio, las notificaciones push y el panel del motor (solo administración). Sin cobrar; su código cambia bastante (Content Core y Media Cloud), por eso van después de lo mínimo.",
-      "funciones": ["burnViewOnce", "deleteAsset", "sendPushNotification", "sendMessagePushNotification", "engineAdmin"]
+      "porque": "Fuera del despliegue de Weë AI del 2026-12-14. Mensajes efímeros, borrar un material propio y las notificaciones push. Sin cobrar; su código cambia bastante (Content Core y Media Cloud).",
+      "funciones": [
+        "burnViewOnce",
+        "deleteAsset",
+        "sendPushNotification",
+        "sendMessagePushNotification"
+      ]
     },
     {
-      "id": "g4-ia-sin-cobro",
-      "porque": "IA que no cobra Credits a la persona: cotizar (brainQuote, creatorQuote: sin llamar a ningún modelo) y planificar (creatorChat sí llama al modelo, con su cupo diario). Primer contacto de los arreglos del motor (interruptor, topes, cupos) con tráfico real, sin mover Credits.",
-      "funciones": ["brainQuote", "creatorQuote", "creatorChat"]
+      "id": "g4-cotizar",
+      "porque": "Cotizar sin llamar a ningún modelo y sin tocar el saldo: brainQuote y creatorQuote no leen ni crean creditAccounts. Primer contacto del Router, del catálogo de precios de main (aiPricing) y de los secretos montados por WIF con tráfico real, sin mover Credits.",
+      "funciones": [
+        "brainQuote",
+        "creatorQuote"
+      ]
     },
     {
-      "id": "g5-ia-con-gasto",
-      "porque": "IA que cobra Credits: Weë Brain y los trabajos de Weë AI (el reclamo atómico de H0 #9) y el avatar (H0 #11). Aquí se mira el libro: cada cobro con su generación y nada sin liquidar.",
-      "funciones": ["brainChat", "creatorRun", "generateAvatarWithGemini", "avatarReplacement"]
+      "id": "g5-giro-1-lectura",
+      "porque": "EL GIRO DEL DINERO, 1 de 2: las lecturas de saldo, historial y precio, la conversación de creación y el cambio de avatar. getCreditsBalance y creatorChat crean creditAccounts (migración perezosa): desde aquí un cobro del motor viejo sobre esa cuenta se perdería, así que g6 se lanza INMEDIATAMENTE después, en la misma sesión. El orden lectura antes que IA es el de la FASE 9 (despliegue-workflow 49).",
+      "funciones": [
+        "getCreditsBalance",
+        "getCreditHistory",
+        "getCreditCost",
+        "creatorChat",
+        "avatarReplacement"
+      ]
     },
     {
-      "id": "g6-video-y-filmmaker",
-      "porque": "El vídeo y Filmmaker: generateVideo, el aviso del proveedor (H0 #21), el barrido que liquida y las producciones. Su código cambia poco (ya corre la rama de producción; entran los arreglos del Harness), pero es lo más caro por llamada y va junto porque se sostiene entre sí.",
-      "funciones": ["generateVideo", "seedanceCallback", "barridoDeLiquidacion", "productions", "shots"]
+      "id": "g6-giro-2-ia",
+      "porque": "EL GIRO DEL DINERO, 2 de 2, justo tras g5: todo lo de Weë AI que cobra, reserva o liquida: Weë Brain (reclamo por intento), los trabajos (reclamo atómico, H0 #9), el vídeo con su aviso del proveedor (H0 #21), el barrido que liquida y el avatar (H0 #11). Van juntos porque se sostienen entre sí: una reserva de generateVideo la cierran seedanceCallback y barridoDeLiquidacion. Aquí se mira el libro: cada cobro con su generación y nada sin liquidar.",
+      "funciones": [
+        "brainChat",
+        "creatorRun",
+        "generateVideo",
+        "seedanceCallback",
+        "barridoDeLiquidacion",
+        "generateAvatarWithGemini"
+      ]
     },
     {
-      "id": "g7-critico",
-      "porque": "Lo crítico al final: el nacimiento de las cuentas (la billetera de cada persona nueva), las compras y su restauración (dinero real) y el canario de medios (R2, tras su rotación).",
-      "funciones": ["nacimientoDeCuenta", "validatePurchase", "restorePurchase", "mediaCanary"]
+      "id": "g7-filmmaker-y-medios",
+      "porque": "Fuera del despliegue de Weë AI del 2026-12-14: Filmmaker está archivado (docs/ARCHIVO.md) y la app de main no llama a productions ni a shots; el canario de medios (R2) espera su rotación. Siguen vivas con su código de septiembre y se redesplegarán con una decisión aparte del dueño.",
+      "funciones": [
+        "productions",
+        "shots",
+        "mediaCanary"
+      ]
+    },
+    {
+      "id": "g8-critico",
+      "porque": "Lo crítico al final: el nacimiento de las cuentas (la billetera de cada persona nueva), las compras y su restauración (dinero real; restorePurchase privada por IAM). Hoy no hay compras (sin Mercado Pago ni compra nativa en el cliente), así que el rato entre g5 y este grupo no pierde ninguna; nacimientoDeCuenta no usa el Credit Engine.",
+      "funciones": [
+        "nacimientoDeCuenta",
+        "validatePurchase",
+        "restorePurchase"
+      ]
     }
   ],
   "primeros_despliegues": [
@@ -130,6 +178,20 @@
         "2. Desplegar firestore:rules de main (cierran views, likes, comments, shares y reposts al cliente y abren postViewBatches).",
         "3. Anotarlas en ops/produccion.json, pasarlas a un grupo de las vivas y quitar esta entrada."
       ]
+    },
+    {
+      "id": "k1-estadisticas-credits",
+      "fase": "credits-estadisticas-c1",
+      "paso": 1,
+      "funciones": [
+        "estadisticasDeCredits"
+      ],
+      "porque": "Estadísticas del Credit Engine en fragmentos (auditoría correctiva ronda 2, C-1; functions/src/credits/estadisticas.ts): disparador onDocumentCreated de creditTransactions que suma el statsDelta de cada movimiento a un fragmento de creditStats, fuera de la transacción del saldo e idempotente (statsAplicadas). No cobra ni devuelve nada, sin IA y sin secretos. El motor de main ya no escribe creditStats dentro de su transacción: sin este disparador las estadísticas dejan de avanzar. NUEVA: su PRIMER DESPLIEGUE va SOLO, antes de g5 (el primer grupo con tráfico de Credits), dentro del despliegue de Weë AI del 2026-12-14; necesita el sí explícito del dueño a esta función.",
+      "secuencia": [
+        "1. Desplegar estadisticasDeCredits SOLA (despliegue.yml, objetivo functions:estadisticasDeCredits), después de g0 y g2, que estrenan el motor nuevo sin tráfico.",
+        "2. Verificar: es de eventos y no tiene humo HTTP; basta con que su revisión esté lista, con su invocador privado (la cerca del humo) y la observación sin subida de 5xx.",
+        "3. Seguir con g4 y el giro del dinero (g5 → g6). Después, anotarla en ops/produccion.json, pasarla a un grupo de las vivas y quitar esta entrada."
+      ]
     }
   ],
   "no_se_despliegan": [
@@ -168,10 +230,6 @@
     {
       "funcion": "motoresDeContenido",
       "porque": "Motores de contenido (2026-11-26): tarea programada que publica titulares con enlace a su fuente como cuentas oficiales de Weë. Está en el código y NO en producción: es nueva, su puerta contentEngine/global está cerrada, necesita las fuentes aprobadas por el dueño y se despliega solo con su decisión."
-    },
-    {
-      "funcion": "estadisticasDeCredits",
-      "porque": "Estadísticas del Credit Engine en fragmentos (auditoría correctiva ronda 2, C-1, 2026-11-29; functions/src/credits/estadisticas.ts): disparador onDocumentCreated de creditTransactions que suma el statsDelta de cada movimiento a un fragmento al azar de creditStats/global/shards y del día, FUERA de la transacción del saldo e idempotente (statsAplicadas). Quita el techo de ~1 operación por segundo de todo Weë. No cobra ni devuelve nada. Está en el código y NO en producción: se despliega JUNTO con las Functions de Credits que ya no escriben creditStats en su transacción (si no, las estadísticas no avanzan), solo con decisión del dueño."
     },
     {
       "funcion": "retirarAlterEgo",
