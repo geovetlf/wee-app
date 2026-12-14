@@ -43,7 +43,7 @@ export const CREDIT_COSTS = {
   ai_identity_full: 16,    // Sustitución completa (Wan 2.2 Animate, 480p): USD 0.04 por segundo → 3 s = USD 0.12
   ai_identity_animate: 10, // Animar una foto (MiniMax H3 en WaveSpeed): 5 s a 480p = USD 0.10 (cobrado; 0.20 de lista)
   // Audio
-  ai_audio: 4,             // ElevenLabs: USD 0.10 por 1 000 caracteres; mínimo facturado 200 caracteres = USD 0.02
+  ai_audio: 4,             // ElevenLabs: USD 0.08 por 1 000 caracteres; mínimo facturado 200 caracteres = USD 0.016 → 3.2
   ai_transcribe: 2,        // Gemini 3.5 Flash-Lite: lo mínimo (la salida) ≈ USD 0.006
   ai_music: 30,            // Weë Music pausada: sin proveedor activo (cuando lo tenga, el doble de su coste)
   // 3D — un mundo explorable desde una imagen. Hunyuan World vía fal: USD 0.30 por petición
@@ -79,7 +79,7 @@ export const CREDIT_COSTS = {
   // a partir de ahí, USD 14 por 1 000 consultas. Lo mínimo: la consulta más el texto ≈ USD 0.020.
   ai_search: 5,
   ai_book: 100,            // Sin proveedor propio (doc.render lo monta Weë): precio fijo, fuera de la regla
-  wee_avatar: 54,          // Precio FIJO: Nano Banana Pro, dos llamadas = USD 0.268 → el doble, 53.6
+  wee_avatar: 30,          // Precio FIJO: UNA llamada a Nano Banana Pro (1K) ≈ USD 0.147 con su texto y razonamiento → 29.4
   /*
    * PASE DE AUTONOMÍA DEL PERSONAJE: 24 h de autonomía con IA del Perfil Weë.
    * Añadido con AUTORIZACIÓN EXPLÍCITA del dueño (2026-11-22) sobre el catálogo

@@ -518,7 +518,6 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
       'ai_video_advanced: 47,   // Seedance 2.5 a 480p, 4 s: USD 0.23 (10 s a 720p: USD 2.31 → 463)',
       'ai_video_max: 169,       // Seedance 2.0 a 1080p, 4 s: USD 0.84 (10 s con 2.5 a 1080p: USD 5.69 → 1138)',
       'ai_video_edit: 20,       // Montaje propio con ffmpeg (no es IA ni tiene proveedor: fuera de la regla)',
-      'ai_audio: 4,             // ElevenLabs: USD 0.10 por 1 000 caracteres; mínimo facturado 200 caracteres = USD 0.02',
       'ai_transcribe: 2,        // Gemini 3.5 Flash-Lite: lo mínimo (la salida) ≈ USD 0.006',
       'ai_music: 30,            // Weë Music pausada: sin proveedor activo (cuando lo tenga, el doble de su coste)',
       'ai_brain: 9,',
@@ -526,7 +525,6 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
       'ai_text_pro: 2,          // Nivel máximo, lo mínimo ≈ USD 0.007; una novela o un plan largo ≈ USD 0.046 → 10 por la regla',
       'ai_search: 5,',
       'ai_book: 100,            // Sin proveedor propio (doc.render lo monta Weë): precio fijo, fuera de la regla',
-      'wee_avatar: 54,          // Precio FIJO: Nano Banana Pro, dos llamadas = USD 0.268 → el doble, 53.6',
       "ai_brain: { pricingMode: 'real' },",
     ];
     /*
@@ -534,6 +532,16 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
      * lo que venga de aiSettings o de creditCosts—. Tres líneas nuevas y una cambiada, exactas.
      */
     const QUITADAS_DE_COSTES_POR_LA_RONDA_2 = ['return valor === undefined ? fallback : valor;'];
+    /*
+     * Y LA REVISIÓN DE PRECIOS 2×  DEL 2026-12-14 (encargo del dueño: precio = 2 × coste real del proveedor, con fuente
+     * oficial y fecha; rama credits/precios-2x, PRECIOS-2X.md): dos líneas del catálogo cambian, exactas. `ai_audio` sigue
+     * en 4 pero su comentario lleva la tarifa nueva de ElevenLabs (0.08 por 1 000 caracteres); `wee_avatar` baja de 54 a
+     * 30 porque el código hace UNA llamada a Nano Banana Pro, no dos. Ningún otro servicio, margen ni capacidad se mueve.
+     */
+    const NUEVAS_DE_COSTES_POR_LA_REVISION_2X = [
+      'ai_audio: 4,             // ElevenLabs: USD 0.08 por 1 000 caracteres; mínimo facturado 200 caracteres = USD 0.016 → 3.2',
+      'wee_avatar: 30,          // Precio FIJO: UNA llamada a Nano Banana Pro (1K) ≈ USD 0.147 con su texto y razonamiento → 29.4',
+    ];
     const NUEVAS_DE_COSTES_POR_LA_RONDA_2 = [
       'export const MARGEN_MINIMO = 1;',
       'export const margenEfectivo = (margen: number): number => (Number.isFinite(margen) ? Math.max(MARGEN_MINIMO, margen) : MARGEN_MINIMO);',
@@ -549,6 +557,7 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
       ]) && JSON.stringify(deCostes.quitadas) === JSON.stringify([...QUITADAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE, ...QUITADAS_DE_COSTES_POR_IMPORTE, ...QUITADAS_DE_COSTES_POR_LA_RONDA_2])
       && JSON.stringify(deCostes.nuevas.filter((l) => NUEVAS_DE_COSTES_POR_LA_RONDA_2.includes(l))) === JSON.stringify(NUEVAS_DE_COSTES_POR_LA_RONDA_2)
       && JSON.stringify(deCostes.nuevas.filter((l) => NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE.includes(l))) === JSON.stringify(NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE)
+      && JSON.stringify(deCostes.nuevas.filter((l) => NUEVAS_DE_COSTES_POR_LA_REVISION_2X.includes(l))) === JSON.stringify(NUEVAS_DE_COSTES_POR_LA_REVISION_2X)
       /*
        * Y EL PASE DE AUTONOMÍA DEL PERSONAJE (autorización expresa del dueño, 2026-11-22): el catálogo gana
        * exactamente sus dos líneas —precio de prueba y etiqueta—, nada más. Se apartan aquí y se exigen tal cual.
@@ -569,7 +578,7 @@ console.log('\n── I · Estructura: qué se añadió, qué NO se tocó, y qu�
         "ai_identity_full: 'Transformar identidad · completa',",
         "ai_identity_animate: 'Animar foto',",
       ])
-      && JSON.stringify(deCostes.nuevas.filter((l) => !l.startsWith('wee_autonomy_pass:') && !l.startsWith('ai_identity_') && !NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE.includes(l) && !NUEVAS_DE_COSTES_POR_LA_RONDA_2.includes(l))) === JSON.stringify([
+      && JSON.stringify(deCostes.nuevas.filter((l) => !l.startsWith('wee_autonomy_pass:') && !l.startsWith('ai_identity_') && !NUEVAS_DE_COSTES_POR_LA_REGLA_DEL_DOBLE.includes(l) && !NUEVAS_DE_COSTES_POR_LA_RONDA_2.includes(l) && !NUEVAS_DE_COSTES_POR_LA_REVISION_2X.includes(l))) === JSON.stringify([
         'ai_world: 60,', "ai_world: 'Generación de mundo 3D',", 'export const WELCOME_CREDITS = 0;', "case 'world.generate':", "return 'ai_world';",
       ]), JSON.stringify({ delRouter, deCostes }));
   }

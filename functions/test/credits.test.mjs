@@ -958,7 +958,9 @@ check('en modo real Brain también cubre su coste, con el margen configurado', c
 check('cambiar el input cambia el precio: la cotización previa y el cobro usan la misma función', brainPrice(brainInput('hola')).credits === brainPrice(brainInput('hola')).credits && brainPrice(brainInput('hola', hist(20))).usd !== brainPrice(brainInput('hola')).usd);
 
 const avatarCost = getCreditCost('wee_avatar');
-check('el precio del avatar lo da el Credit Engine y es el doble de sus dos llamadas al modelo de identidad', avatarCost === CREDIT_COSTS.wee_avatar && avatarCost === Math.ceil(2 * 0.134 * 100 * 2), avatarCost + ' Credits');
+// Revisión 2× del 2026-12-14: el avatar es UNA llamada a Nano Banana Pro a 1K (USD 0.134 de imagen) más su texto y su
+// razonamiento como techo (≤ 500 tokens de entrada a USD 2 y ≤ 1 000 de salida a USD 12 por millón) = USD 0.147 → 29.4 → 30.
+check('el precio del avatar lo da el Credit Engine y es el doble de su ÚNICA llamada al modelo de identidad', avatarCost === CREDIT_COSTS.wee_avatar && avatarCost === Math.ceil((0.134 + 500 * 2 / 1e6 + 1000 * 12 / 1e6) * 100 * 2), avatarCost + ' Credits');
 
 console.log('\n── REGLA DEL DOBLE (decisión del dueño, 2026-11-28): todo servicio de IA cuesta el doble de lo que cobra el proveedor ──');
 {
@@ -969,7 +971,7 @@ console.log('\n── REGLA DEL DOBLE (decisión del dueño, 2026-11-28): todo s
    * es solo un suelo: vale el doble del coste MÍNIMO de cada servicio, así que no puede empujar el precio por encima
    * de la regla. La única excepción declarada es `ai_tryon`, cuyo coste aún no se ha medido (su suelo manda hasta
    * medirlo). Los servicios sin proveedor (montaje, música en pausa, libro) y el pase de autonomía son precios fijos
-   * fuera de la regla, y `wee_avatar` es fijo pero ES el doble de sus dos llamadas (comprobado arriba).
+   * fuera de la regla, y `wee_avatar` es fijo pero ES el doble de su única llamada (comprobado arriba).
    */
   const { CREDIT_POLICY } = lib('creditCosts.js');
   const { IMAGE_MODELS } = elib('imageModels.js');
