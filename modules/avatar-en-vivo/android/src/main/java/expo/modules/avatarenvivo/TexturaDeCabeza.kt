@@ -205,6 +205,22 @@ object TexturaDeCabeza {
         cola[fin++] = n
       }
     }
+    // 5) Revisión experta (P0): el relleno por color copia el borde del pelo en rayas. Donde se puede, cada píxel
+    //    rellenado toma un trozo REAL de pelo, reflejado hacia dentro sobre el borde de la cabeza: textura de rizo.
+    //    El relleno por color queda solo donde no hay pelo que reflejar, y solo eso se difumina.
+    val banda = BANDA_REFLEJO * f.radioMaximo()
+    val fuente = IntArray(2)
+    val esPelo = { x: Int, y: Int ->
+      x in x0..x1 && y in y0..y1 && m[(y - y0) * bw + (x - x0)] == PERSONA && f.rho(x + 0.5, y + 0.5) > 1.0
+    }
+    for (i in m.indices) {
+      if (!rellenado[i]) continue
+      val x = x0 + i % bw; val y = y0 + i / bw
+      if (fuenteReflejada(f, x, y, banda, esPelo, null, fuente)) {
+        out[y * ancho + x] = px[fuente[1] * ancho + fuente[0]] or (0xff shl 24)
+        rellenado[i] = false
+      }
+    }
     if (rellenados > 0) {
       repeat(2) { difuminar(out, ancho, x0, y0, bw, bh, rellenado) }
     }
@@ -230,6 +246,83 @@ object TexturaDeCabeza {
     val out = IntArray(w2 * h2) // 0 = transparente
     for (y in 0 until alto) System.arraycopy(px, y * ancho, out, (y + arr) * w2 + izq, ancho)
     return Lienzo(out, w2, h2, p2)
+  }
+
+  /** Grosor (en radios del óvalo) de la banda de pelo de la que se toman los trozos reflejados. */
+  const val BANDA_REFLEJO = 0.15
+
+  /**
+   * Trozo real de pelo para (x, y): se recorre el rayo desde (x, y) hacia el centro de la cara hasta el primer píxel de
+   * pelo B (`esPelo`) y se toma el que está a la misma profundidad por DENTRO de B (reflejo), plegado a una banda de
+   * `banda` px y con un desfase tangencial estable de ±4 px (sin patrones repetidos). false si el rayo llega a la cara
+   * sin encontrar pelo, o si `alEntrar` (opcional) dice que el primer píxel dentro de la foto no es pelo.
+   */
+  fun fuenteReflejada(
+    f: Forma, x: Int, y: Int, banda: Double, esPelo: (Int, Int) -> Boolean, alEntrar: ((Int, Int) -> Boolean?)?, out: IntArray,
+  ): Boolean {
+    val px = x + 0.5; val py = y + 0.5
+    val dx = px - f.cx; val dy = py - f.cy
+    val d = hypot(dx, dy)
+    if (d < 2.0) return false
+    val ux = dx / d; val uy = dy / d
+    var t = 0.0
+    var bx = 0; var by = 0
+    var encontrado = false
+    var dentroVisto = false
+    while (t < d) {
+      t += 1.0
+      val qx = px - ux * t; val qy = py - uy * t
+      if (f.rho(qx, qy) <= 1.0) return false
+      val ix = floor(qx).toInt(); val iy = floor(qy).toInt()
+      if (alEntrar != null && !dentroVisto) {
+        val r = alEntrar(ix, iy)
+        if (r != null) { dentroVisto = true; if (!r) return false }
+      }
+      if (esPelo(ix, iy)) { bx = ix; by = iy; encontrado = true; break }
+    }
+    if (!encontrado) return false
+    val b2 = max(2.0, banda)
+    var s = t % (2 * b2)
+    if (s > b2) s = 2 * b2 - s
+    val h = ((x * 73856093) xor (y * 19349663)) and 0xff
+    val jt = (h % 9) - 4.0
+    val sx = floor(bx + 0.5 - ux * s - uy * jt).toInt(); val sy = floor(by + 0.5 - uy * s + ux * jt).toInt()
+    return when {
+      esPelo(sx, sy) -> { out[0] = sx; out[1] = sy; true }
+      else -> { out[0] = bx; out[1] = by; true } // al menos el pelo del borde (nunca fondo)
+    }
+  }
+
+  /**
+   * Foto ya recortada por su segmentación y puesta en el lienzo con margen: si el pelo TOCA el borde de la foto
+   * (retrato ajustado), la cabeza sigue fuera de ella; se completa el margen dentro del contorno de la cabeza con
+   * trozos de pelo reflejados. Si el pelo acaba antes del borde, no se inventa nada. `foto` = [izq, arr, ancho, alto]
+   * de la foto dentro del lienzo. Devuelve los píxeles completados.
+   */
+  fun completarMargen(l: Lienzo, foto: IntArray): Int {
+    val f = Forma(l.puntos)
+    val (fx0, fy0, fw, fh) = foto
+    val fx1 = fx0 + fw - 1; val fy1 = fy0 + fh - 1
+    if (fx0 == 0 && fy0 == 0 && fw == l.ancho && fh == l.alto) return 0
+    val enFoto = { x: Int, y: Int -> x in fx0..fx1 && y in fy0..fy1 }
+    val esPelo = { x: Int, y: Int -> enFoto(x, y) && (l.px[y * l.ancho + x] ushr 24) >= 200 && f.rho(x + 0.5, y + 0.5) > 1.0 }
+    // el primer píxel de la foto que cruza el rayo tiene que ser (casi) pelo: si no, el pelo no tocaba el borde
+    val alEntrar = { x: Int, y: Int -> if (enFoto(x, y)) (l.px[y * l.ancho + x] ushr 24) >= 128 else null }
+    val banda = BANDA_REFLEJO * f.radioMaximo()
+    val fuente = IntArray(2)
+    val copia = l.px.copyOf()
+    var n = 0
+    for (y in 0 until l.alto) for (x in 0 until l.ancho) {
+      if (enFoto(x, y)) continue
+      val xd = x + 0.5; val yd = y + 0.5
+      val r = f.rho(xd, yd)
+      if (r <= 1.0 || r > f.contorno(xd, yd) + Intercambio.BORDE + 0.02) continue
+      if (fuenteReflejada(f, x, y, banda, esPelo, alEntrar, fuente)) {
+        l.px[y * l.ancho + x] = copia[fuente[1] * l.ancho + fuente[0]]
+        n++
+      }
+    }
+    return n
   }
 
   private val DX = intArrayOf(1, -1, 0, 0)

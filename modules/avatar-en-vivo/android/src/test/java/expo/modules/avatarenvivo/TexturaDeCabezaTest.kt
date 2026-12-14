@@ -158,4 +158,103 @@ class TexturaDeCabezaTest {
     assertEquals("sin huecos transparentes dentro de la cabeza", 0, huecos)
     assertTrue("no es una franja de un color", vistos.size > 3)
   }
+
+  // ---------------------------------------------------------------- revisión experta: rizos, no rayas
+
+  /** Rizo sintético: pelo con un patrón de alta frecuencia (dos tonos) que depende de x e y. */
+  private fun rizo(x: Int, y: Int): Int {
+    val v = ((x / 3 + y / 3) % 2 == 0) xor ((x / 5) % 2 == 0)
+    return if (v) rgb(40, 28, 22) else rgb(92, 66, 50)
+  }
+
+  /** Varianza local (vecinos horizontales) de los píxeles marcados. */
+  private fun varianzaLocal(px: IntArray, w: Int, cuales: List<Int>): Double {
+    var sum = 0.0; var n = 0
+    for (i in cuales) {
+      if (i % w == w - 1) continue
+      val d = dist(px[i], px[i + 1]); sum += d * d; n++
+    }
+    return if (n == 0) 0.0 else sum / n
+  }
+
+  private class Rizado(val px: IntArray, val cat: ByteArray, val w: Int, val h: Int, val puntos: FloatArray, val f: TexturaDeCabeza.Forma)
+
+  /** Cabeza rizada que toca el borde de arriba (recortada), fondo de pared con una barra NEGRA del color del pelo. */
+  private fun rizado(): Rizado {
+    val caso = Fixtures.leer("avatar-preparado-caso1.json").getJSONObject("salidaEsperada")
+    val w0 = caso.getInt("ancho"); val h0 = caso.getInt("alto")
+    val v = Fixtures.floats(caso.getJSONArray("vertices"))
+    val p0 = v.copyOf(2 * Geometria.N_CARA)
+    val f0 = TexturaDeCabeza.Forma(p0)
+    val corte = maxOf(0, (f0.cy - 1.3 * f0.radioMaximo()).toInt())
+    val h = h0 - corte
+    val puntos = FloatArray(p0.size) { i -> if (i % 2 == 1) p0[i] - corte else p0[i] }
+    val f = TexturaDeCabeza.Forma(puntos)
+    val px = IntArray(w0 * h); val cat = ByteArray(w0 * h)
+    for (y in 0 until h) for (x in 0 until w0) {
+      val xd = x + 0.5; val yd = y + 0.5
+      val r = f.rho(xd, yd)
+      val i = y * w0 + x
+      when {
+        r <= 1.0 -> { px[i] = PIEL; cat[i] = MascaraDeCabeza.PIEL_CARA.toByte() }
+        f.arriba(xd, yd) > 0.1 && r <= 1.0 + 0.8 * (f.contorno(xd, yd) - 1.0) -> { px[i] = rizo(x, y); cat[i] = MascaraDeCabeza.PELO.toByte() }
+        x in (f.cx + 1.45 * f.radioMaximo()).toInt()..(f.cx + 1.6 * f.radioMaximo()).toInt() -> px[i] = rgb(40, 28, 22) // estantería negra
+        else -> px[i] = PARED
+      }
+    }
+    return Rizado(px, cat, w0, h, puntos, f)
+  }
+
+  @Test
+  fun elMargenSeCompletaConRizosYNoConRayas() {
+    val z = rizado()
+    val recortada = MascaraDeCabeza.recortarFoto(z.px, z.w, z.h, z.puntos, z.cat)!!
+    val l = TexturaDeCabeza.conMargen(recortada, z.w, z.h, z.puntos)
+    val izq = (l.puntos[0] - z.puntos[0]).toInt(); val arr = (l.puntos[1] - z.puntos[1]).toInt()
+    assertTrue("hay margen arriba", arr > 0)
+    val n = TexturaDeCabeza.completarMargen(l, intArrayOf(izq, arr, z.w, z.h))
+    assertTrue("se completó el margen: $n", n > 500)
+    val lf = TexturaDeCabeza.Forma(l.puntos)
+    val completados = ArrayList<Int>(); val pelo = ArrayList<Int>()
+    for (y in 0 until l.alto) for (x in 0 until l.ancho) {
+      val i = y * l.ancho + x
+      val enFoto = x >= izq && x < izq + z.w && y >= arr && y < arr + z.h
+      if (!enFoto && (l.px[i] ushr 24) == 255) completados.add(i)
+      if (enFoto && z.cat[(y - arr) * z.w + (x - izq)].toInt() == MascaraDeCabeza.PELO && lf.rho(x + 0.5, y + 0.5) < 1.3) pelo.add(i)
+    }
+    val vRelleno = varianzaLocal(l.px, l.ancho, completados)
+    val vPelo = varianzaLocal(l.px, l.ancho, pelo)
+    assertTrue("varianza del relleno ${vRelleno.toInt()} ≥ 50 % de la del pelo ${vPelo.toInt()}", vRelleno >= 0.5 * vPelo)
+  }
+
+  @Test
+  fun conSegmentacionLaEstanteriaNegraNoEsPelo() {
+    val z = rizado()
+    val recortada = MascaraDeCabeza.recortarFoto(z.px, z.w, z.h, z.puntos, z.cat)!!
+    val x0 = (z.f.cx + 1.47 * z.f.radioMaximo()).toInt(); val x1 = (z.f.cx + 1.58 * z.f.radioMaximo()).toInt()
+    var opacos = 0
+    for (y in 0 until z.h) for (x in x0..x1) if ((recortada[y * z.w + x] ushr 24) > 0) opacos++
+    assertEquals("píxeles de la barra negra conservados", 0, opacos)
+  }
+
+  @Test
+  fun sinSegmentacionElRellenoTambienEsRizo() {
+    val z = rizado()
+    val l = TexturaDeCabeza.conMargen(z.px, z.w, z.h, z.puntos)
+    val r = TexturaDeCabeza.preparar(l.px, l.ancho, l.alto, l.puntos)
+    val lf = TexturaDeCabeza.Forma(l.puntos)
+    val arr = (l.puntos[1] - z.puntos[1]).toInt()
+    val rell = ArrayList<Int>()
+    for (y in 0 until arr) for (x in 0 until l.ancho) {
+      val rho = lf.rho(x + 0.5, y + 0.5)
+      if (rho > 1.0 && rho <= lf.contorno(x + 0.5, y + 0.5)) rell.add(y * l.ancho + x)
+    }
+    assertTrue(rell.size > 200)
+    val pelo = ArrayList<Int>()
+    val izq = (l.puntos[0] - z.puntos[0]).toInt()
+    for (y in arr until arr + z.h) for (x in izq until izq + z.w) {
+      if (z.cat[(y - arr) * z.w + (x - izq)].toInt() == MascaraDeCabeza.PELO) pelo.add(y * l.ancho + x)
+    }
+    assertTrue("rizo y no rayas", varianzaLocal(r.px, l.ancho, rell) >= 0.5 * varianzaLocal(r.px, l.ancho, pelo))
+  }
 }

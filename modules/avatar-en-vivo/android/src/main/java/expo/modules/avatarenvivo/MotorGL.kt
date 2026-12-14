@@ -672,6 +672,11 @@ class MotorGL : MotorDeAvatar {
       Log.i(TAG, "head texture: ${if (recortada != null) "segmentation" else "color"}")
       val color = Composicion.colorMedio(pts, w, hh) { x, y -> px[y * w + x] }
       val lienzo = TexturaDeCabeza.conMargen(recortada ?: px, w, hh, pts)
+      if (recortada != null) {
+        // retrato ajustado: la cabeza sigue fuera de la foto; se completa con trozos de su pelo reflejados
+        val izq0 = (lienzo.puntos[0] - pts[0]).roundToInt(); val arr0 = (lienzo.puntos[1] - pts[1]).roundToInt()
+        TexturaDeCabeza.completarMargen(lienzo, intArrayOf(izq0, arr0, w, hh))
+      }
       val final = if (recortada != null) lienzo.px else TexturaDeCabeza.preparar(lienzo.px, lienzo.ancho, lienzo.alto, lienzo.puntos).px
       val nuevo = Bitmap.createBitmap(final, lienzo.ancho, lienzo.alto, Bitmap.Config.ARGB_8888)
       val izq = lienzo.puntos[0] - pts[0]; val arr = lienzo.puntos[1] - pts[1]
