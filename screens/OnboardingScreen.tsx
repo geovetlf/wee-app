@@ -262,7 +262,7 @@ const OnboardingScreen: React.FC = () => {
         return;
       }
       if (edad !== 'OK') {
-        notify(t('onboarding.underAgeTitle'), t('onboarding.birthDateHint', { edad: EDAD_MINIMA }));
+        notify(t('onboarding.underAgeTitle', { edad: EDAD_MINIMA }), t('onboarding.birthDateHint', { edad: EDAD_MINIMA }));
         return;
       }
       /* El género es OPCIONAL (decisión del dueño, 2026-11-27): no se exige para seguir; si no se elige, no se guarda. */
