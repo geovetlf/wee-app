@@ -127,4 +127,35 @@ class TexturaDeCabezaTest {
     assertEquals(px.size, r.px.size)
     assertTrue(r.conservados > 0)
   }
+
+  @Test
+  fun retratoAjustadoSinFranjaEstirada() {
+    // revisión experta A: la foto recortada justo por encima del pelo; la cúpula se sale de la imagen
+    val ft = foto(pelo = 0.9)
+    val f = ft.forma
+    val corte = maxOf(0, (f.cy - 1.15 * f.radioMaximo()).toInt())
+    val h = ft.h - corte
+    val px = IntArray(ft.w * h) { i -> ft.px[(i / ft.w + corte) * ft.w + i % ft.w] }
+    val pts = FloatArray(ft.puntos.size) { i -> if (i % 2 == 1) ft.puntos[i] - corte else ft.puntos[i] }
+    val l = TexturaDeCabeza.conMargen(px, ft.w, h, pts)
+    assertTrue("hay margen arriba", l.alto > h)
+    val uv = Intercambio.uvs(l.puntos, l.ancho, l.alto)
+    for (v in Geometria.N_CARA until Intercambio.C_DER) {
+      assertTrue("uv sin aplastar en $v", uv[2 * v] > 0f && uv[2 * v] < 1f && uv[2 * v + 1] > 0f && uv[2 * v + 1] < 1f)
+    }
+    val r = TexturaDeCabeza.preparar(l.px, l.ancho, l.alto, l.puntos)
+    // lo que pinta la malla por encima de la foto está relleno (opaco) y no es una sola fila repetida
+    val lf = TexturaDeCabeza.Forma(l.puntos)
+    var huecos = 0; val vistos = HashSet<Int>()
+    val arr = l.puntos[1] - pts[1]
+    for (y in 0 until arr.toInt()) for (x in 0 until l.ancho) {
+      val rho = lf.rho(x + 0.5, y + 0.5)
+      if (rho <= 1.0 || rho > lf.contorno(x + 0.5, y + 0.5) + Intercambio.BORDE) continue
+      val c = r.px[y * l.ancho + x]
+      if ((c ushr 24) < 255) huecos++
+      vistos.add(c)
+    }
+    assertEquals("sin huecos transparentes dentro de la cabeza", 0, huecos)
+    assertTrue("no es una franja de un color", vistos.size > 3)
+  }
 }

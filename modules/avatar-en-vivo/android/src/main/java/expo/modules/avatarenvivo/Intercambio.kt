@@ -74,7 +74,7 @@ object Intercambio {
 
   /**
    * Posiciones de los V vértices a partir de 468 puntos `pts` (px): cara = los puntos tal cual, anillos con forma de
-   * cabeza, centros de ojo. `escala` (ajuste del usuario, 1 = tal cual) agranda todo alrededor del centro del óvalo.
+   * cabeza, centros de ojo. `escala` (ajuste del usuario, 1 = tal cual) agranda la cabeza alrededor del centro del óvalo.
    * Sin asignaciones: `out` tiene 2·V posiciones; `tmp` 4 posiciones.
    */
   fun posiciones(pts: FloatArray, out: FloatArray, escala: Float = 1f, tmp: DoubleArray = DoubleArray(4)) {
@@ -99,8 +99,9 @@ object Intercambio {
     }
     centroDeOjo(out, C_DER, CONTORNO_DER)
     centroDeOjo(out, C_IZQ, CONTORNO_IZQ)
+    // Ajuste de tamaño de la persona: solo la cabeza (anillos 1–3); la cara se queda en sus puntos (revisión experta H).
     if (escala != 1f) {
-      for (v in 0 until V) {
+      for (v in N_CARA + N_OVALO until N_CARA + 4 * N_OVALO) {
         out[2 * v] = (cx + (out[2 * v] - cx) * escala).toFloat()
         out[2 * v + 1] = (cy + (out[2 * v + 1] - cy) * escala).toFloat()
       }
@@ -158,6 +159,9 @@ object Intercambio {
   const val DIENTES_INF = 0.12f
   /** Cuánto se meten los dientes por debajo del labio (para que no quede rendija), en anchos de boca. */
   const val DIENTES_BAJO_LABIO = 0.03f
+  /** Fracción del hueco central de la boca (13–14) que pueden ocupar los de arriba y los de abajo. */
+  const val HUECO_SUP = 0.6f
+  const val HUECO_INF = 0.35f
 
   /**
    * Dientes sintéticos (prueba del dueño: «solo un hueco oscuro»): dos tiras de 2 × 11 puntos pegadas al labio
@@ -172,18 +176,73 @@ object Intercambio {
     var nx = -ay / ancho; var ny = ax / ancho
     if (nx * (P[2 * 152] - P[2 * 13]) + ny * (P[2 * 152 + 1] - P[2 * 13 + 1]) < 0) { nx = -nx; ny = -ny }
     val n = LABIO_INT_SUP.size
+    // Con la boca apenas entreabierta los dientes no llenan el hueco (revisión experta H): como mucho una parte de él.
+    val hueco = hypot(P[2 * 14] - P[2 * 13], P[2 * 14 + 1] - P[2 * 13 + 1])
+    val altoSup = minOf(DIENTES_SUP * ancho, HUECO_SUP * hueco)
+    val altoInf = minOf(DIENTES_INF * ancho, HUECO_INF * hueco)
     for (j in 0 until n) {
       val u = 2f * j / (n - 1) - 1f
       val estrecha = 1f - 0.6f * u * u // los de los lados se ven menos
       val s = LABIO_INT_SUP[j]; val i = LABIO_INT_INF[j]
       val sx = P[2 * s] - nx * ancho * DIENTES_BAJO_LABIO; val sy = P[2 * s + 1] - ny * ancho * DIENTES_BAJO_LABIO
       sup[2 * j] = sx; sup[2 * j + 1] = sy
-      sup[2 * (n + j)] = sx + nx * ancho * DIENTES_SUP * estrecha
-      sup[2 * (n + j) + 1] = sy + ny * ancho * DIENTES_SUP * estrecha
+      sup[2 * (n + j)] = sx + nx * (ancho * DIENTES_BAJO_LABIO + altoSup * estrecha)
+      sup[2 * (n + j) + 1] = sy + ny * (ancho * DIENTES_BAJO_LABIO + altoSup * estrecha)
       val ix = P[2 * i] + nx * ancho * DIENTES_BAJO_LABIO; val iy = P[2 * i + 1] + ny * ancho * DIENTES_BAJO_LABIO
       inf[2 * j] = ix; inf[2 * j + 1] = iy
-      inf[2 * (n + j)] = ix - nx * ancho * DIENTES_INF * estrecha
-      inf[2 * (n + j) + 1] = iy - ny * ancho * DIENTES_INF * estrecha
+      inf[2 * (n + j)] = ix - nx * (ancho * DIENTES_BAJO_LABIO + altoInf * estrecha)
+      inf[2 * (n + j) + 1] = iy - ny * (ancho * DIENTES_BAJO_LABIO + altoInf * estrecha)
     }
+  }
+
+  // ---------------------------------------------------------------- párpado cerrado (revisión experta D)
+
+  /**
+   * Polígono del párpado cerrado de un ojo: su contorno ANTES de cerrar (llamar antes de [cerrarOjos]), agrandado ×1,18
+   * a lo largo del ojo y ×1,3 en vertical, más el centro al final. Se pinta encima de la cara con la piel de la foto
+   * entre el ojo y la ceja (uvParpado*) y la sombra del pliegue: así un ojo cerrado es un párpado y no la textura del
+   * ojo abierto aplastada en una raya.
+   */
+  fun parpado(P: FloatArray, cont: IntArray, out: FloatArray) {
+    val n = cont.size
+    var mx = 0.0; var my = 0.0
+    for (k in cont) { mx += P[2 * k]; my += P[2 * k + 1] }
+    mx /= n; my /= n
+    // eje del ojo: de una comisura a la otra (la otra comisura es el último punto del párpado de arriba)
+    val c1 = OJO_DER_SUP.size - 1
+    var ex = (P[2 * cont[c1]] - P[2 * cont[0]]).toDouble(); var ey = (P[2 * cont[c1] + 1] - P[2 * cont[0] + 1]).toDouble()
+    val el = hypot(ex, ey).takeIf { it > 1e-6 } ?: 1.0
+    ex /= el; ey /= el
+    for (i in 0 until n) {
+      val dx = P[2 * cont[i]] - mx; val dy = P[2 * cont[i] + 1] - my
+      val a = dx * ex + dy * ey; val b = -dx * ey + dy * ex
+      out[2 * i] = (mx + a * 1.18 * ex - b * 1.3 * ey).toFloat()
+      out[2 * i + 1] = (my + a * 1.18 * ey + b * 1.3 * ex).toFloat()
+    }
+    out[2 * n] = mx.toFloat(); out[2 * n + 1] = my.toFloat()
+  }
+
+  /** Opacidad del párpado cerrado según el cierre 0..1 (como la v2: aparece del 55 % al 92 %). */
+  fun alfaParpado(cierre: Float): Float = remap(cierre.toDouble(), 0.55, 0.92).toFloat()
+
+  // ---------------------------------------------------------------- caras traseras (revisión experta E)
+
+  /**
+   * Copia a `out` los triángulos de `tri` que miran a la cámara en `P` (mismo sentido que en la foto: orientarTriangulos
+   * los dejó con producto vectorial ≥ 0 en la imagen) y devuelve cuántos índices hay. Los plegados por un giro grande
+   * se quitan. Red de seguridad: si menos de la mitad miran a la cámara (puntos raros), se devuelven TODOS: nunca se
+   * deja de tapar la cara.
+   */
+  fun deFrente(P: FloatArray, tri: ShortArray, out: ShortArray): Int {
+    var n = 0
+    var t = 0
+    while (t + 2 < tri.size) {
+      val a = tri[t].toInt() and 0xffff; val b = tri[t + 1].toInt() and 0xffff; val c = tri[t + 2].toInt() and 0xffff
+      val cr = (P[2 * b] - P[2 * a]) * (P[2 * c + 1] - P[2 * a + 1]) - (P[2 * b + 1] - P[2 * a + 1]) * (P[2 * c] - P[2 * a])
+      if (cr >= 0f) { out[n] = tri[t]; out[n + 1] = tri[t + 1]; out[n + 2] = tri[t + 2]; n += 3 }
+      t += 3
+    }
+    if (2 * n < tri.size) { System.arraycopy(tri, 0, out, 0, tri.size); return tri.size }
+    return n
   }
 }

@@ -181,9 +181,68 @@ class IntercambioTest {
     val j = 5 // centro
     val dsx = (sup[2 * (11 + j)] - sup[2 * j]).toDouble(); val dsy = (sup[2 * (11 + j) + 1] - sup[2 * j + 1]).toDouble()
     val dix = (inf[2 * (11 + j)] - inf[2 * j]).toDouble(); val diy = (inf[2 * (11 + j) + 1] - inf[2 * j + 1]).toDouble()
-    assertEquals("alto de arriba", Intercambio.DIENTES_SUP * ancho.toDouble(), hypot(dsx, dsy), 0.01)
-    assertEquals("alto de abajo", Intercambio.DIENTES_INF * ancho.toDouble(), hypot(dix, diy), 0.01)
+    val hueco = hypot(P[2 * 14] - P[2 * 13], P[2 * 14 + 1] - P[2 * 13 + 1])
+    val bajo = Intercambio.DIENTES_BAJO_LABIO * ancho
+    assertEquals("alto de arriba", (bajo + minOf(Intercambio.DIENTES_SUP * ancho, Intercambio.HUECO_SUP * hueco)).toDouble(), hypot(dsx, dsy), 0.01)
+    assertEquals("alto de abajo", (bajo + minOf(Intercambio.DIENTES_INF * ancho, Intercambio.HUECO_INF * hueco)).toDouble(), hypot(dix, diy), 0.01)
     assertTrue("los de arriba bajan hacia el mentón", dsx * mx + dsy * my > 0.9 * hypot(dsx, dsy) * ml)
     assertTrue("los de abajo suben", dix * mx + diy * my < -0.9 * hypot(dix, diy) * ml)
+  }
+
+  @Test
+  fun conLaBocaApenasAbiertaLosDientesNoLlenanElHueco() {
+    val U = malla().vertices.copyOf(2 * Geometria.N_CARA)
+    // labio de abajo a 2 px del de arriba en el centro
+    U[2 * 14] = U[2 * 13]; U[2 * 14 + 1] = U[2 * 13 + 1] + 2f
+    val P = FloatArray(2 * Intercambio.V)
+    Intercambio.posiciones(U, P)
+    val sup = FloatArray(44); val inf = FloatArray(44)
+    Intercambio.dientes(P, sup, inf)
+    val ancho = hypot(P[2 * 308] - P[2 * 78], P[2 * 308 + 1] - P[2 * 78 + 1])
+    val j = 5
+    val alto = hypot(sup[2 * (11 + j)] - sup[2 * j], sup[2 * (11 + j) + 1] - sup[2 * j + 1]) - Intercambio.DIENTES_BAJO_LABIO * ancho
+    assertTrue("dientes de arriba ≤ 1,2 px: $alto", alto <= 1.2f + 1e-3f)
+  }
+
+  @Test
+  fun laEscalaDelUsuarioNoMueveLaCara() {
+    val U = malla().vertices.copyOf(2 * Geometria.N_CARA)
+    val P1 = FloatArray(2 * Intercambio.V); val P2 = FloatArray(2 * Intercambio.V)
+    Intercambio.posiciones(U, P1); Intercambio.posiciones(U, P2, 1.3f)
+    for (i in 0 until 2 * (Geometria.N_CARA + Geometria.N_OVALO)) assertEquals(P1[i], P2[i], 0f)
+    assertTrue((Geometria.N_CARA + Geometria.N_OVALO until Intercambio.C_DER).any { P1[2 * it] != P2[2 * it] })
+  }
+
+  @Test
+  fun ojoCerradoLlevaParpado() {
+    val U = malla().vertices.copyOf(2 * Geometria.N_CARA)
+    val P = FloatArray(2 * Intercambio.V)
+    Intercambio.posiciones(U, P)
+    val pol = FloatArray(2 * (Geometria.CONTORNO_DER.size + 1))
+    Intercambio.parpado(P, Geometria.CONTORNO_DER, pol)
+    assertEquals(1f, Intercambio.alfaParpado(1f), 0f)
+    assertEquals(0f, Intercambio.alfaParpado(0.3f), 0f)
+    val contorno = pol.copyOf(2 * Geometria.CONTORNO_DER.size)
+    // el polígono agrandado cubre todo el ojo (cada punto del contorno, un poco hacia dentro)
+    val cx = pol[2 * Geometria.CONTORNO_DER.size]; val cy = pol[2 * Geometria.CONTORNO_DER.size + 1]
+    for (k in Geometria.CONTORNO_DER) {
+      val x = cx + (P[2 * k] - cx) * 0.99; val y = cy + (P[2 * k + 1] - cy) * 0.99
+      assertTrue("punto $k del ojo", dentro(contorno, x, y))
+    }
+  }
+
+  @Test
+  fun losTriangulosPlegadosNoTapanYLaCaraNuncaDesaparece() {
+    val m = malla()
+    val U = m.vertices.copyOf(2 * Geometria.N_CARA)
+    val P = FloatArray(2 * Intercambio.V)
+    Intercambio.posiciones(U, P)
+    val out = ShortArray(m.triCabeza.size)
+    // de frente: todos los triángulos se pintan (están orientados en la foto)
+    val n = Intercambio.deFrente(P, m.triCabeza, out)
+    assertTrue("casi todos de frente: $n de ${m.triCabeza.size}", n >= m.triCabeza.size * 0.98)
+    // espejo total (puntos raros): red de seguridad, se pintan todos
+    val Pm = FloatArray(P.size) { i -> if (i % 2 == 0) -P[i] else P[i] }
+    assertEquals(m.triCabeza.size, Intercambio.deFrente(Pm, m.triCabeza, out))
   }
 }

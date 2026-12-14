@@ -119,6 +119,8 @@ object TexturaDeCabeza {
   private const val ZONA = 2
   private const val PERSONA = 3
   private const val FONDO = 4
+  /** Zona transparente (fuera de la foto, en el margen del lienzo, o PNG con transparencia): fondo sin clasificar. */
+  private const val FONDO_FIJO = 5
 
   /** Prepara la textura: `px` ARGB de ancho × alto (no se modifica) y los 468 puntos de la cara en px de esa imagen. */
   fun preparar(px: IntArray, ancho: Int, alto: Int, puntos: FloatArray): Resultado {
@@ -139,19 +141,20 @@ object TexturaDeCabeza {
       val c = f.contorno(xd, yd)
       val i = (y - y0) * bw + (x - x0)
       val col = px[y * ancho + x]
+      val transparente = (col ushr 24) < 16
       when {
         r <= 1.0 -> {
           m[i] = CARA
-          if (r in 0.55..0.9 && (x + y) % 3 == 0) muestrasPiel.add(col)
+          if (!transparente && r in 0.55..0.9 && (x + y) % 3 == 0) muestrasPiel.add(col)
         }
         r <= c + MARGEN_ZONA -> {
-          m[i] = ZONA
+          m[i] = if (transparente) FONDO_FIJO else ZONA
           val t = f.arriba(xd, yd)
-          if (t > 0.35 && r < 1.0 + 0.3 * (c - 1.0) && (x + y) % 2 == 0) muestrasPelo.add(col)
+          if (!transparente && t > 0.35 && r < 1.0 + 0.3 * (c - 1.0) && (x + y) % 2 == 0) muestrasPelo.add(col)
         }
         else -> {
           m[i] = FUERA
-          if (r <= c + MARGEN_ZONA + BANDA_FONDO && f.arriba(xd, yd) > -0.35 && (x + y) % 2 == 0) muestrasFondo.add(col)
+          if (!transparente && r <= c + MARGEN_ZONA + BANDA_FONDO && f.arriba(xd, yd) > -0.35 && (x + y) % 2 == 0) muestrasFondo.add(col)
         }
       }
     }
@@ -175,6 +178,7 @@ object TexturaDeCabeza {
     }
     mayoria(m, bw, bh)
     unirALaCara(m, bw, bh)
+    for (i in m.indices) if (m[i] == FONDO_FIJO) m[i] = FONDO
 
     // 4) relleno desde la persona más cercana (o, si no queda persona, desde el borde de la cara)
     var conservados = 0
@@ -205,6 +209,27 @@ object TexturaDeCabeza {
       repeat(2) { difuminar(out, ancho, x0, y0, bw, bh, rellenado) }
     }
     return Resultado(out, rellenados, conservados)
+  }
+
+  /** Foto puesta en un lienzo más grande (transparente fuera) para que la cabeza entera quepa: `puntos` ya movidos. */
+  class Lienzo(val px: IntArray, val ancho: Int, val alto: Int, val puntos: FloatArray)
+
+  /**
+   * Revisión experta A: en un retrato ajustado (el pelo toca el borde) la cúpula de la cabeza se sale de la foto y sus
+   * uv se aplastaban contra la fila 0 (franja estirada). Se amplía el lienzo con un margen transparente lo justo para
+   * que quepa la zona de la cabeza; [preparar] rellena esa parte con el pelo de la foto.
+   */
+  fun conMargen(px: IntArray, ancho: Int, alto: Int, puntos: FloatArray): Lienzo {
+    val f = Forma(puntos)
+    val alc = f.radioMaximo() * (f.contornoMaximo() + MARGEN_ZONA + 0.02)
+    val izq = max(0, ceil(alc - f.cx).toInt()); val arr = max(0, ceil(alc - f.cy).toInt())
+    val der = max(0, ceil(f.cx + alc - ancho).toInt()); val aba = max(0, ceil(f.cy + alc - alto).toInt())
+    val w2 = ancho + izq + der; val h2 = alto + arr + aba
+    val p2 = FloatArray(puntos.size) { i -> puntos[i] + if (i % 2 == 0) izq else arr }
+    if (izq == 0 && arr == 0 && der == 0 && aba == 0) return Lienzo(px, ancho, alto, p2)
+    val out = IntArray(w2 * h2) // 0 = transparente
+    for (y in 0 until alto) System.arraycopy(px, y * ancho, out, (y + arr) * w2 + izq, ancho)
+    return Lienzo(out, w2, h2, p2)
   }
 
   private val DX = intArrayOf(1, -1, 0, 0)
@@ -278,8 +303,10 @@ object TexturaDeCabeza {
       var r = 0; var g = 0; var b = 0; var n = 0
       for (yy in max(0, y - 2)..min(bh - 1, y + 2)) for (xx in max(0, x - 2)..min(bw - 1, x + 2)) {
         val c = copia[yy * bw + xx]
+        if ((c ushr 24) < 16) continue // fuera de la foto (lienzo con margen): no oscurece el borde
         r += (c shr 16) and 0xff; g += (c shr 8) and 0xff; b += c and 0xff; n++
       }
+      if (n == 0) continue
       px[(y0 + y) * ancho + x0 + x] = (0xff shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
     }
   }
