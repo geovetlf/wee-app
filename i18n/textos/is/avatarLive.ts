@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Bara andlit',
   modeOff: 'Engin sía',
   modesLabel: 'Myndavélaráhrif',
   recordStart: 'Taka upp',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Horfðu í myndavélina með lokaðan munn',
   hintNoFace: 'Við sjáum þig ekki',
-  simpleAvatarNote: 'Avatarinn þinn er ekki með þekkjanlegt andlit: hann hreyfist í heild',
+  photoWithoutFace: 'Myndin þín sýnir ekki greinanlegt andlit og getur því ekki verið lifandi avatarinn þinn',
   privacy: 'Andlitið þitt fer aldrei úr símanum',
   permissionNeeded: 'Til að taka upp með avatarnum þínum þurfum við myndavélina og hljóðnemann.',
   allow: 'Leyfa',

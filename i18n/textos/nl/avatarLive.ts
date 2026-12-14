@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Alleen gezicht',
   modeOff: 'Geen filter',
   modesLabel: 'Camera-effect',
   recordStart: 'Opnemen',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Kijk in de camera met je mond dicht',
   hintNoFace: 'We zien je niet',
-  simpleAvatarNote: 'Je avatar heeft geen herkenbaar gezicht: hij beweegt als geheel',
+  photoWithoutFace: 'Je foto heeft geen herkenbaar gezicht: hij kan niet je live-avatar zijn',
   privacy: 'Je gezicht verlaat je telefoon nooit',
   permissionNeeded: 'Om met je avatar op te nemen hebben we de camera en de microfoon nodig.',
   allow: 'Toestaan',

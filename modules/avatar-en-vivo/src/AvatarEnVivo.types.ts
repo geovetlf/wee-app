@@ -100,8 +100,8 @@ export interface AvatarPreparadoSimple extends AvatarPreparadoBase {
   recorteOvalo: boolean;
 }
 
-/** Qué se pinta encima de la cámara. Por defecto, con el Perfil Weë: 'avatar'. */
-export type ModoAvatar = 'avatar' | 'cara' | 'off';
+/** Decisión del dueño (2026-12-14): Avatar (toda la persona) o Sin filtro. «Solo cara» se quitó. */
+export type ModoAvatar = 'avatar' | 'off';
 
 export type CamaraAvatar = 'frontal' | 'trasera';
 

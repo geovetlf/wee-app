@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Bare ansikt',
   modeOff: 'Uten filter',
   modesLabel: 'Kameraeffekt',
   recordStart: 'Ta opp',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Se på kameraet med lukket munn',
   hintNoFace: 'Vi ser deg ikke',
-  simpleAvatarNote: 'Avataren din har ikke et gjenkjennelig ansikt: den beveger seg som en helhet',
+  photoWithoutFace: 'Bildet ditt har ikke et gjenkjennelig ansikt, så det kan ikke brukes som live-avatar',
   privacy: 'Ansiktet ditt forlater aldri telefonen',
   permissionNeeded: 'For å ta opp med avataren din trenger vi kameraet og mikrofonen.',
   allow: 'Tillat',

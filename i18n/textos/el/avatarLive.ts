@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Άβαταρ',
-  modeFace: 'Μόνο πρόσωπο',
   modeOff: 'Χωρίς φίλτρο',
   modesLabel: 'Εφέ κάμερας',
   recordStart: 'Εγγραφή',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Κοίτα την κάμερα με κλειστό στόμα',
   hintNoFace: 'Δεν σε βλέπουμε',
-  simpleAvatarNote: 'Το άβαταρ σου δεν έχει αναγνωρίσιμο πρόσωπο: κινείται ολόκληρο',
+  photoWithoutFace: 'Η φωτογραφία σου δεν έχει αναγνωρίσιμο πρόσωπο, οπότε δεν μπορεί να γίνει ζωντανό avatar',
   privacy: 'Το πρόσωπό σου δεν φεύγει από το κινητό',
   permissionNeeded: 'Για να γράψεις με το άβαταρ σου χρειαζόμαστε την κάμερα και το μικρόφωνο.',
   allow: 'Να επιτρέπεται',

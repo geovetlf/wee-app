@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'آواتار',
-  modeFace: 'فقط چهره',
   modeOff: 'بدون فیلتر',
   modesLabel: 'جلوهٔ دوربین',
   recordStart: 'ضبط',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'با دهان بسته به دوربین نگاه کنید',
   hintNoFace: 'شما را نمی‌بینیم',
-  simpleAvatarNote: 'آواتار شما چهرهٔ قابل‌تشخیصی ندارد: کل آن حرکت می‌کند',
+  photoWithoutFace: 'عکس تو چهرهٔ قابل‌تشخیصی ندارد، پس نمی‌تواند آواتار زندهٔ تو باشد',
   privacy: 'چهرهٔ شما از گوشی بیرون نمی‌رود',
   permissionNeeded: 'برای ضبط با آواتار به دوربین و میکروفون نیاز داریم.',
   allow: 'اجازه دادن',

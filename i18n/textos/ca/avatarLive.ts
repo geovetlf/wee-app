@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Només cara',
   modeOff: 'Sense filtre',
   modesLabel: 'Efecte de la càmera',
   recordStart: 'Grava',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Mira la càmera amb la boca tancada',
   hintNoFace: 'No et veiem',
-  simpleAvatarNote: 'El teu avatar no té una cara reconeixible: es mou sencer',
+  photoWithoutFace: 'La teva foto no té una cara reconeixible: no serveix com a avatar en directe',
   privacy: 'La teva cara no surt del telèfon',
   permissionNeeded: 'Per gravar amb el teu avatar necessitem la càmera i el micròfon.',
   allow: 'Permet',

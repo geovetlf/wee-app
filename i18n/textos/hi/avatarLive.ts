@@ -1,7 +1,6 @@
 /* Avatar en vivo. Tipado contra el español: si allí hay una clave que aquí falta, no compila. */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'अवतार',
-  modeFace: 'सिर्फ़ चेहरा',
   modeOff: 'कोई फ़िल्टर नहीं',
   modesLabel: 'कैमरा इफ़ेक्ट',
   recordStart: 'रिकॉर्ड करें',
@@ -11,7 +10,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'मुँह बंद रखकर कैमरे की ओर देखें',
   hintNoFace: 'हमें आप दिख नहीं रहे',
-  simpleAvatarNote: 'आपके अवतार में पहचाना जा सके ऐसा चेहरा नहीं है: वह पूरा एक साथ हिलता है',
+  photoWithoutFace: 'आपकी फ़ोटो में पहचानने लायक चेहरा नहीं है, इसलिए यह लाइव अवतार नहीं बन सकती',
   privacy: 'आपका चेहरा फ़ोन से बाहर नहीं जाता',
   permissionNeeded: 'अवतार के साथ रिकॉर्ड करने के लिए हमें कैमरा और माइक्रोफ़ोन चाहिए.',
   allow: 'अनुमति दें',

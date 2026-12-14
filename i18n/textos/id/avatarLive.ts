@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Wajah saja',
   modeOff: 'Tanpa filter',
   modesLabel: 'Efek kamera',
   recordStart: 'Rekam',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Lihat ke kamera dengan mulut tertutup',
   hintNoFace: 'Kami tidak melihat Anda',
-  simpleAvatarNote: 'Avatar Anda tidak punya wajah yang dikenali: avatar bergerak utuh',
+  photoWithoutFace: 'Fotomu tidak memiliki wajah yang bisa dikenali, jadi tidak bisa dipakai sebagai avatar langsung',
   privacy: 'Wajah Anda tidak keluar dari ponsel Anda',
   permissionNeeded: 'Untuk merekam dengan avatar Anda, kami perlu kamera dan mikrofon.',
   allow: 'Izinkan',

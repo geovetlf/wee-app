@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Chỉ khuôn mặt',
   modeOff: 'Không bộ lọc',
   modesLabel: 'Hiệu ứng camera',
   recordStart: 'Quay',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Hãy nhìn vào camera và ngậm miệng',
   hintNoFace: 'Chúng tôi không thấy bạn',
-  simpleAvatarNote: 'Avatar của bạn không có khuôn mặt nhận diện được: nó sẽ di chuyển cả khối',
+  photoWithoutFace: 'Ảnh của bạn không có khuôn mặt nhận diện được nên không thể làm avatar trực tiếp',
   privacy: 'Khuôn mặt của bạn không rời khỏi điện thoại',
   permissionNeeded: 'Để quay với avatar, chúng tôi cần camera và micrô.',
   allow: 'Cho phép',

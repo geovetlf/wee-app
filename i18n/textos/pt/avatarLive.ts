@@ -1,7 +1,6 @@
 /* Avatar en vivo. Tipado contra el español: si allí hay una clave que aquí falta, no compila. */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Só o rosto',
   modeOff: 'Sem filtro',
   modesLabel: 'Efeito da câmera',
   recordStart: 'Gravar',
@@ -11,7 +10,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Olhe para a câmera com a boca fechada',
   hintNoFace: 'Não estamos te vendo',
-  simpleAvatarNote: 'Seu avatar não tem um rosto reconhecível: ele se move inteiro',
+  photoWithoutFace: 'Sua foto não tem um rosto reconhecível: ela não serve como avatar ao vivo',
   privacy: 'Seu rosto não sai do celular',
   permissionNeeded: 'Para gravar com seu avatar, precisamos da câmera e do microfone.',
   allow: 'Permitir',

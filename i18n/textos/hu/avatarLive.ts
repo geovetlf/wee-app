@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Csak arc',
   modeOff: 'Szűrő nélkül',
   modesLabel: 'Kameraeffektus',
   recordStart: 'Felvétel',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Nézz a kamerába csukott szájjal',
   hintNoFace: 'Nem látunk',
-  simpleAvatarNote: 'Az avatarodnak nincs felismerhető arca: egyben mozog',
+  photoWithoutFace: 'A fotódon nincs felismerhető arc, ezért nem lehet élő avatár',
   privacy: 'Az arcod nem hagyja el a telefonodat',
   permissionNeeded: 'Az avatarral való felvételhez szükségünk van a kamerára és a mikrofonra.',
   allow: 'Engedélyezés',

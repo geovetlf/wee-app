@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'អវតារ',
-  modeFace: 'តែមុខ',
   modeOff: 'គ្មានតម្រង',
   modesLabel: 'បែបផែនកាមេរ៉ា',
   recordStart: 'ថត',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'សូមមើលកាមេរ៉ាដោយបិទមាត់',
   hintNoFace: 'យើងមើលមិនឃើញអ្នកទេ',
-  simpleAvatarNote: 'អវតាររបស់អ្នកគ្មានមុខដែលអាចស្គាល់បាន៖ វានឹងផ្លាស់ទីទាំងមូល',
+  photoWithoutFace: 'រូបថតរបស់អ្នកគ្មានមុខដែលអាចស្គាល់បាន ដូច្នេះមិនអាចធ្វើជាអាវ៉ាតារផ្ទាល់បានទេ',
   privacy: 'មុខរបស់អ្នកមិនចេញពីទូរសព្ទរបស់អ្នកទេ',
   permissionNeeded: 'ដើម្បីថតជាមួយអវតាររបស់អ្នក យើងត្រូវការកាមេរ៉ា និងមីក្រូហ្វូន។',
   allow: 'អនុញ្ញាត',

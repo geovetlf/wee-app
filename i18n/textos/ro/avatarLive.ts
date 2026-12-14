@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Doar fața',
   modeOff: 'Fără filtru',
   modesLabel: 'Efectul camerei',
   recordStart: 'Înregistrează',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Privește camera cu gura închisă',
   hintNoFace: 'Nu te vedem',
-  simpleAvatarNote: 'Avatarul tău nu are o față recognoscibilă: se mișcă în întregime',
+  photoWithoutFace: 'Fotografia ta nu are o față recognoscibilă, deci nu poate fi avatarul tău live',
   privacy: 'Fața ta nu iese din telefon',
   permissionNeeded: 'Ca să înregistrezi cu avatarul tău, avem nevoie de cameră și de microfon.',
   allow: 'Permite',

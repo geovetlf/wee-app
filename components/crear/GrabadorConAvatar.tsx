@@ -58,7 +58,6 @@ export const puedeGrabarConAvatar = (): boolean => avatarEnVivoDisponible();
 
 const MODOS: ReadonlyArray<{ id: ModoAvatar; clave: string }> = [
   { id: 'avatar', clave: 'avatarLive.modeAvatar' },
-  { id: 'cara', clave: 'avatarLive.modeFace' },
   { id: 'off', clave: 'avatarLive.modeOff' },
 ];
 
@@ -263,7 +262,7 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
             ) : null}
             {avatarSimple ? (
               <View style={s.aviso}>
-                <Text style={s.avisoTexto}>{t('avatarLive.simpleAvatarNote')}</Text>
+                <Text style={s.avisoTexto}>{t('avatarLive.photoWithoutFace')}</Text>
               </View>
             ) : null}
           </View>

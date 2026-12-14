@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'أفاتار',
-  modeFace: 'الوجه فقط',
   modeOff: 'بدون فلتر',
   modesLabel: 'تأثير الكاميرا',
   recordStart: 'تسجيل',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'انظر إلى الكاميرا وفمك مغلق',
   hintNoFace: 'لا نستطيع رؤيتك',
-  simpleAvatarNote: 'لا يملك الأفاتار وجهًا واضحًا: سيتحرك كله معًا',
+  photoWithoutFace: 'لا تحتوي صورتك على وجه واضح، لذا لا يمكن استخدامها كأفاتار مباشر',
   privacy: 'وجهك لا يغادر هاتفك',
   permissionNeeded: 'لنسجّل بالأفاتار نحتاج إلى الكاميرا والميكروفون.',
   allow: 'السماح',

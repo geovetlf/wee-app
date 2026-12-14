@@ -1,7 +1,6 @@
 /* Avatar en vivo. Tipado contra el español: si allí hay una clave que aquí falta, no compila. */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: '頭像',
-  modeFace: '僅臉部',
   modeOff: '無濾鏡',
   modesLabel: '相機效果',
   recordStart: '錄製',
@@ -11,7 +10,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: '閉上嘴巴，看向鏡頭',
   hintNoFace: '我們看不到你',
-  simpleAvatarNote: '你的頭像沒有可辨識的臉部：它會整體移動',
+  photoWithoutFace: '你的照片中沒有可辨識的臉，無法用作即時頭像',
   privacy: '你的臉不會離開手機',
   permissionNeeded: '要用頭像錄製，我們需要相機和麥克風權限。',
   allow: '允許',

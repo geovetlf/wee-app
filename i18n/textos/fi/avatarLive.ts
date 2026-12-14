@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Vain kasvot',
   modeOff: 'Ei suodatinta',
   modesLabel: 'Kameratehoste',
   recordStart: 'Tallenna',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Katso kameraan suu kiinni',
   hintNoFace: 'Emme näe sinua',
-  simpleAvatarNote: 'Avatarissasi ei ole tunnistettavia kasvoja: se liikkuu kokonaisena',
+  photoWithoutFace: 'Kuvassasi ei ole tunnistettavia kasvoja, joten sitä ei voi käyttää live-avatarina',
   privacy: 'Kasvosi eivät lähde puhelimestasi',
   permissionNeeded: 'Avatarilla kuvaamiseen tarvitsemme kameran ja mikrofonin.',
   allow: 'Salli',

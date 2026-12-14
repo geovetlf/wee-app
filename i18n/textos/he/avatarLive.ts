@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'אווטאר',
-  modeFace: 'פנים בלבד',
   modeOff: 'בלי פילטר',
   modesLabel: 'אפקט מצלמה',
   recordStart: 'הקלטה',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'כדאי להסתכל למצלמה עם פה סגור',
   hintNoFace: 'אנחנו לא רואים אותך',
-  simpleAvatarNote: 'לאווטאר אין פנים מזוהות: הוא זז כולו',
+  photoWithoutFace: 'בתמונה שלך אין פנים שאפשר לזהות, לכן היא לא יכולה לשמש כאווטאר חי',
   privacy: 'הפנים שלך לא יוצאות מהטלפון',
   permissionNeeded: 'כדי להקליט עם האווטאר צריך גישה למצלמה ולמיקרופון.',
   allow: 'לאפשר',

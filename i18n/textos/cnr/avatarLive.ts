@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Samo lice',
   modeOff: 'Bez filtera',
   modesLabel: 'Efekat kamere',
   recordStart: 'Snimaj',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Gledaj u kameru zatvorenih usta',
   hintNoFace: 'Ne vidimo te',
-  simpleAvatarNote: 'Tvoj avatar nema prepoznatljivo lice: pomjera se u cjelini',
+  photoWithoutFace: 'Tvoja fotografija nema prepoznatljivo lice, pa ne može biti tvoj avatar uživo',
   privacy: 'Tvoje lice ne napušta tvoj telefon',
   permissionNeeded: 'Za snimanje sa avatarom potrebni su nam kamera i mikrofon.',
   allow: 'Dozvoli',

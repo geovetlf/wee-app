@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Abhatár',
-  modeFace: 'Aghaidh amháin',
   modeOff: 'Gan scagaire',
   modesLabel: 'Maisíocht an cheamara',
   recordStart: 'Taifead',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Féach ar an gceamara agus do bhéal dúnta',
   hintNoFace: 'Ní fheicimid thú',
-  simpleAvatarNote: 'Níl aghaidh inaitheanta ag d’abhatár: bogann sé ina iomláine',
+  photoWithoutFace: 'Níl aghaidh inaitheanta i do ghrianghraf, mar sin ní féidir é a úsáid mar abhatár beo',
   privacy: 'Ní fhágann d’aghaidh do ghuthán',
   permissionNeeded: 'Chun taifeadadh le d’abhatár, teastaíonn an ceamara agus an micreafón uainn.',
   allow: 'Ceadaigh',

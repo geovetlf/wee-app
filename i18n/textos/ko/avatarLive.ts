@@ -1,7 +1,6 @@
 /* Avatar en vivo. Tipado contra el español: si allí hay una clave que aquí falta, no compila. */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: '아바타',
-  modeFace: '얼굴만',
   modeOff: '필터 없음',
   modesLabel: '카메라 효과',
   recordStart: '녹화',
@@ -11,7 +10,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: '입을 다물고 카메라를 바라보세요',
   hintNoFace: '얼굴이 보이지 않아요',
-  simpleAvatarNote: '아바타에서 알아볼 수 있는 얼굴이 없어서 전체가 함께 움직여요',
+  photoWithoutFace: '사진에서 얼굴을 인식할 수 없어 라이브 아바타로 사용할 수 없어요',
   privacy: '내 얼굴은 휴대폰 밖으로 나가지 않아요',
   permissionNeeded: '아바타로 녹화하려면 카메라와 마이크가 필요해요.',
   allow: '허용',

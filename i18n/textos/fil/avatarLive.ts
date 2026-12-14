@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Mukha lang',
   modeOff: 'Walang filter',
   modesLabel: 'Epekto ng camera',
   recordStart: 'I-record',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Tumingin sa camera nang nakasara ang bibig',
   hintNoFace: 'Hindi ka namin makita',
-  simpleAvatarNote: 'Walang makikilalang mukha ang avatar mo: gagalaw ito nang buo',
+  photoWithoutFace: 'Walang makikilalang mukha ang larawan mo, kaya hindi ito puwedeng maging live avatar mo',
   privacy: 'Hindi lumalabas sa phone mo ang mukha mo',
   permissionNeeded: 'Para mag-record gamit ang avatar mo, kailangan namin ang camera at mikropono.',
   allow: 'Payagan',

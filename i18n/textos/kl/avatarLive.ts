@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Kiinaa kisimi',
   modeOff: 'Filterequnngitsoq',
   modesLabel: 'Kamerap sunniutaa',
   recordStart: 'Immiuguk',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Kameramut qiviarit qarlit matullugit',
   hintNoFace: 'Takuneqanngilatit',
-  simpleAvatarNote: 'Avatarit kiinaqanngilaq ilisarnarsinnaasumik: tamarmi aalasarpoq',
+  photoWithoutFace: 'Assit kiinamik ilisarnarsinnaasumik ersersitsinngilaq, taamaattumik avatarinngorsinnaanngilaq',
   privacy: 'Kiinat oqarasuaatinnit anisanngilaq',
   permissionNeeded: 'Avatarit atorlugu immiussinissamut kamera mikrofonilu pisariaqartippavut.',
   allow: 'Akueriuk',

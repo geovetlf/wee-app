@@ -1,7 +1,6 @@
 /* Avatar en vivo. Tipado contra el español: si allí hay una clave que aquí falta, no compila. */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'アバター',
-  modeFace: '顔のみ',
   modeOff: 'フィルターなし',
   modesLabel: 'カメラエフェクト',
   recordStart: '撮影する',
@@ -11,7 +10,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: '口を閉じてカメラを見てください',
   hintNoFace: '顔が見えません',
-  simpleAvatarNote: 'アバターに認識できる顔がないため、全体が動きます',
+  photoWithoutFace: '写真に認識できる顔がないため、ライブアバターには使えません',
   privacy: '顔のデータはスマートフォンの外に出ません',
   permissionNeeded: 'アバターで録画するには、カメラとマイクが必要です。',
   allow: '許可',

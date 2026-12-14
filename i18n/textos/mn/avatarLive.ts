@@ -6,7 +6,6 @@
  */
 export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   modeAvatar: 'Аватар',
-  modeFace: 'Зөвхөн нүүр',
   modeOff: 'Шүүлтүүргүй',
   modesLabel: 'Камерын эффект',
   recordStart: 'Бичих',
@@ -16,7 +15,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Амаа хамхиад камер луу харна уу',
   hintNoFace: 'Бид таныг харахгүй байна',
-  simpleAvatarNote: 'Таны аватарт танигдахуйц нүүр алга: бүхэлдээ хөдөлнө',
+  photoWithoutFace: 'Таны зурагт танигдахуйц нүүр алга тул шууд аватар болж чадахгүй',
   privacy: 'Таны нүүр утаснаас тань гарахгүй',
   permissionNeeded: 'Аватараараа бичихийн тулд камер болон микрофон хэрэгтэй.',
   allow: 'Зөвшөөрөх',

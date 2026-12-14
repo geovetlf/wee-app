@@ -59,12 +59,15 @@ async function preparar(url: string): Promise<AvatarPreparado | null> {
   if (guardado) return guardado;
   try {
     let avatar = await leerDeDisco(url);
+    // Una foto sin cara reconocible («simple») no se pega entera ni se guarda (revisión experta R5): si mejora la
+    // detección o la persona cambia la foto, se vuelve a intentar. Las guardadas de antes también se ignoran.
+    if (avatar?.tipo === 'simple') avatar = null;
     if (!avatar) {
       const deteccion = await detectarAvatar(url);
       avatar = construirAvatarPreparado(deteccion);
-      await guardarEnDisco(url, avatar);
+      if (avatar.tipo !== 'simple') await guardarEnDisco(url, avatar);
     }
-    enMemoria.set(url, avatar);
+    if (avatar.tipo !== 'simple') enMemoria.set(url, avatar);
     return avatar;
   } catch {
     return null;

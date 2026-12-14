@@ -4,7 +4,6 @@
  */
 export const avatarLive = {
   modeAvatar: 'Avatar',
-  modeFace: 'Solo cara',
   modeOff: 'Sin filtro',
   modesLabel: 'Efecto de la cámara',
   recordStart: 'Grabar',
@@ -14,7 +13,7 @@ export const avatarLive = {
   counter: '{{transcurrido}} / {{maximo}}',
   hintCalibrating: 'Mira a la cámara con la boca cerrada',
   hintNoFace: 'No te vemos',
-  simpleAvatarNote: 'Tu avatar no tiene una cara reconocible: se mueve entero',
+  photoWithoutFace: 'Tu foto no tiene una cara reconocible: no sirve como avatar en vivo',
   privacy: 'Tu cara no sale del teléfono',
   permissionNeeded: 'Para grabar con tu avatar necesitamos la cámara y el micrófono.',
   allow: 'Permitir',
