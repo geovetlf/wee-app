@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Noe gikk galt med kameraet. Prøv igjen.',
   testTitle: 'Test av direkteavatar',
   testOpen: 'Åpne kameraet med avatar',
+  testDebug: 'Vis ansiktspunkter for feilsøking',
   testPickPhoto: 'Velg bilde fra galleriet',
   testPreparing: 'Forbereder avataren din …',
   testNoAvatar: 'Profilen din har ikke noe avatarbilde',

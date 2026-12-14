@@ -25,6 +25,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'कैमरे में कुछ गड़बड़ हो गई. फिर से कोशिश करें.',
   testTitle: 'लाइव अवतार का परीक्षण',
   testOpen: 'अवतार के साथ कैमरा खोलें',
+  testDebug: 'निदान के लिए चेहरे के बिंदु दिखाएँ',
   testPickPhoto: 'गैलरी से फ़ोटो चुनें',
   testPreparing: 'आपका अवतार तैयार हो रहा है…',
   testNoAvatar: 'आपकी प्रोफ़ाइल में अवतार की छवि नहीं है',

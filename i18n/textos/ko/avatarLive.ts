@@ -25,6 +25,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: '카메라에 문제가 생겼어요. 다시 시도해 주세요.',
   testTitle: '실시간 아바타 테스트',
   testOpen: '아바타로 카메라 열기',
+  testDebug: '진단용 얼굴 포인트 표시',
   testPickPhoto: '갤러리에서 사진 선택',
   testPreparing: '아바타를 준비하는 중…',
   testNoAvatar: '프로필에 아바타 이미지가 없어요',

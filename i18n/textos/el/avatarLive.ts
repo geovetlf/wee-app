@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Κάτι πήγε στραβά με την κάμερα. Δοκίμασε ξανά.',
   testTitle: 'Δοκιμή ζωντανού άβαταρ',
   testOpen: 'Άνοιγμα κάμερας με άβαταρ',
+  testDebug: 'Εμφάνιση σημείων προσώπου για διάγνωση',
   testPickPhoto: 'Επιλογή φωτογραφίας από τη συλλογή',
   testPreparing: 'Ετοιμάζουμε το άβαταρ σου…',
   testNoAvatar: 'Το προφίλ σου δεν έχει εικόνα άβαταρ',

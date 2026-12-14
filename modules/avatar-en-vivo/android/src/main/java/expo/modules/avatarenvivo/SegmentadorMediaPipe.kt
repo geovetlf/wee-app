@@ -32,11 +32,34 @@ class SegmentadorMediaPipe private constructor(private val seg: ImageSegmenter, 
   private val destinoR = Rect()
   private var ultimoMs = -1L
 
-  /** Fotograma derecho → categorías del fotograma reducido (misma proporción). Síncrono. null si falla. */
-  fun segmentarVivo(derecho: Bitmap, tiempoNs: Long): SegmentacionDePersona? {
+  /**
+   * Fotograma derecho (o el búfer con su afín a derecho, `af` en el orden de Matrix.setValues y el tamaño derecho
+   * dw × dh) → bitmap reducido a ANCHO_VIVO, PROPIO del segmentador. Se llama en el hilo de análisis; el reducido se
+   * reutiliza, así que solo puede haber una segmentación en vuelo (DetectorMediaPipe lo garantiza).
+   */
+  fun reducir(fuente: Bitmap, af: FloatArray?, dw: Int, dh: Int): Bitmap {
+    val w = ANCHO_VIVO
+    val h = Math.max(1, Math.round(dh.toFloat() * w / dw))
+    var b = reducido
+    if (b == null || b.width != w || b.height != h) { b?.recycle(); b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); reducido = b }
+    val c = Canvas(b!!)
+    if (af == null) {
+      origenR.set(0, 0, fuente.width, fuente.height); destinoR.set(0, 0, w, h)
+      c.drawBitmap(fuente, origenR, destinoR, paint)
+    } else {
+      val m = android.graphics.Matrix()
+      m.setValues(floatArrayOf(af[0], af[1], af[2], af[3], af[4], af[5], 0f, 0f, 1f))
+      m.postScale(w.toFloat() / dw, h.toFloat() / dh)
+      c.drawBitmap(fuente, m, paint)
+    }
+    return b
+  }
+
+  /** Bitmap reducido (de [reducir]) → categorías. Síncrono, en el hilo de la segmentación. null si falla. */
+  fun segmentarVivo(b: Bitmap, tiempoNs: Long, rotacion: Int): SegmentacionDePersona? {
     val t0 = System.nanoTime()
     try {
-      return segmentarVivo0(derecho, tiempoNs)
+      return segmentarVivo0(b, tiempoNs, rotacion)
     } finally {
       // presupuesto (revisión 3b1d13e4-5): p95 del tiempo de segmentación cada 60 llamadas, solo números
       tiempos[nTiempos++ % tiempos.size] = (System.nanoTime() - t0) / 1e6f
@@ -53,14 +76,9 @@ class SegmentadorMediaPipe private constructor(private val seg: ImageSegmenter, 
   private val tiempos = FloatArray(60)
   private var nTiempos = 0
 
-  private fun segmentarVivo0(derecho: Bitmap, tiempoNs: Long): SegmentacionDePersona? {
+  private fun segmentarVivo0(b: Bitmap, tiempoNs: Long, rotacion: Int): SegmentacionDePersona? {
     return try {
-      val w = ANCHO_VIVO
-      val h = Math.max(1, Math.round(derecho.height.toFloat() * w / derecho.width))
-      var b = reducido
-      if (b == null || b.width != w || b.height != h) { b?.recycle(); b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); reducido = b }
-      origenR.set(0, 0, derecho.width, derecho.height); destinoR.set(0, 0, w, h)
-      Canvas(b!!).drawBitmap(derecho, origenR, destinoR, paint)
+      val w = b.width; val h = b.height
       var ms = tiempoNs / 1_000_000L
       if (ms <= ultimoMs) ms = ultimoMs + 1
       ultimoMs = ms
@@ -73,7 +91,7 @@ class SegmentadorMediaPipe private constructor(private val seg: ImageSegmenter, 
         MascaraDeCabeza.miniatura(pxMini, cat, w, h, lum, fon)
         val err = MascaraDeCabeza.cambioDeFondo(miniAnt, fondoAnt, lum, fon)
         miniAnt = lum; fondoAnt = fon
-        SegmentacionDePersona(tiempoNs, w, h, cat, err > MascaraDeCabeza.UMBRAL_MOVIDA)
+        SegmentacionDePersona(tiempoNs, w, h, cat, err > MascaraDeCabeza.UMBRAL_MOVIDA, rotacion, lum)
       }
     } catch (t: Throwable) {
       Log.w(ETIQUETA, "segmentation failed: ${t.message}")

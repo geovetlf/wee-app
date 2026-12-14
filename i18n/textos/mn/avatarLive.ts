@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Камерт алдаа гарлаа. Дахин оролдоно уу.',
   testTitle: 'Шууд аватарын туршилт',
   testOpen: 'Аватартай камер нээх',
+  testDebug: 'Оношилгоонд нүүрний цэгүүдийг харуулах',
   testPickPhoto: 'Галерейгаас зураг сонгох',
   testPreparing: 'Таны аватарыг бэлдэж байна…',
   testNoAvatar: 'Таны профайлд аватарын зураг алга',

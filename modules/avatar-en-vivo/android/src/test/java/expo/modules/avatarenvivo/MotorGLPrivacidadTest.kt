@@ -34,4 +34,14 @@ class MotorGLPrivacidadTest {
     assertTrue(Composicion.caraCubierta(n))
     assertTrue(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = Composicion.caraCubiertaEnGrabacion(n), modo = ModoAvatar.AVATAR))
   }
+
+  @Test
+  fun sinOrientacionVerificadaLaGrabacionVaEnNegro() {
+    // prueba real b1e69b3e: el fondo girado enseñaba la cara real con el avatar «pintado» al lado
+    assertTrue(MotorGL.soloNegroEnGrabacion(true, ModoAvatar.AVATAR, orientacionVerificada = false))
+    assertFalse(MotorGL.soloNegroEnGrabacion(true, ModoAvatar.AVATAR, orientacionVerificada = true))
+    assertTrue(MotorGL.soloNegroEnGrabacion(false, ModoAvatar.AVATAR, orientacionVerificada = true))
+    // «Sin filtro» elegido a mano sigue siendo la cámara tal cual
+    assertFalse(MotorGL.soloNegroEnGrabacion(false, ModoAvatar.OFF, orientacionVerificada = false))
+  }
 }

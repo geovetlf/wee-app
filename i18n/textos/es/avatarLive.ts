@@ -28,6 +28,7 @@ export const avatarLive = {
   errGeneric: 'Algo salió mal con la cámara. Inténtalo de nuevo.',
   testTitle: 'Prueba del avatar en vivo',
   testOpen: 'Abrir la cámara con avatar',
+  testDebug: 'Ver los puntos de la cara para diagnosticar',
   testPickPhoto: 'Elegir foto de la galería',
   testPreparing: 'Preparando tu avatar…',
   testNoAvatar: 'Tu perfil no tiene imagen de avatar',

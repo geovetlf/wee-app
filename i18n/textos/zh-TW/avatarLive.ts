@@ -25,6 +25,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: '相機發生問題，請再試一次。',
   testTitle: '即時頭像測試',
   testOpen: '開啟帶頭像的相機',
+  testDebug: '顯示臉部點以便診斷',
   testPickPhoto: '從相簿選擇照片',
   testPreparing: '正在準備你的頭像…',
   testNoAvatar: '你的個人檔案沒有頭像圖片',

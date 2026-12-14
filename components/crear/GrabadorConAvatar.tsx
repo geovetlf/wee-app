@@ -48,6 +48,8 @@ export interface GrabadorConAvatarProps {
   imagenAvatar: string | null;
   /** Salida discreta hacia la cámara normal del teléfono. Solo se pinta si viene (quien llama cierra este grabador). */
   onCamaraNormal?: () => void;
+  /** HUD de depuración del avatar en la vista previa (solo la pantalla de prueba). */
+  depuracion?: boolean;
 }
 
 /** El avatar en vivo graba hasta 30 s (límite del módulo y decisión del dueño). */
@@ -77,7 +79,7 @@ function claveDeError(codigo: CodigoDeError): string {
 }
 
 const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
-  visible, onCerrar, onListo, onFallo, maxSegundos, avatar, imagenAvatar, onCamaraNormal,
+  visible, onCerrar, onListo, onFallo, maxSegundos, avatar, imagenAvatar, onCamaraNormal, depuracion,
 }) => {
   const tope = Math.max(1, Math.min(maxSegundos ?? TOPE_AVATAR_SEG, TOPE_AVATAR_SEG));
   const { t, locale } = useIdioma();
@@ -214,6 +216,7 @@ const GrabadorConAvatar: React.FC<GrabadorConAvatarProps> = ({
             modo={modo}
             avatar={imagenAvatar ? avatar : null}
             imagenAvatar={imagenAvatar}
+            depuracion={depuracion}
             onEstado={(e) => setEstado(e.nativeEvent)}
             onError={alError}
           />

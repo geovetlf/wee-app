@@ -54,7 +54,9 @@ object MapeoCamara {
    *   vista previa → inversa de afinDerecho → píxel del búfer → coordenada de textura.
    * `recorte` = [l, t, w, h] en px del búfer, o null (entero). Devuelve mat4 en columna mayor.
    */
-  fun matrizBuffer(bufAncho: Int, bufAlto: Int, rotacion: Int, lw: Int, lh: Int, recorte: IntArray?, m: FloatArray) {
+  fun matrizBuffer(
+    bufAncho: Int, bufAlto: Int, rotacion: Int, lw: Int, lh: Int, recorte: IntArray?, m: FloatArray, espejoU: Boolean = false,
+  ) {
     val bw = bufAncho.coerceAtLeast(1); val bh = bufAlto.coerceAtLeast(1)
     val r = recorte ?: intArrayOf(0, 0, bw, bh)
     val tam = IntArray(2)
@@ -71,7 +73,8 @@ object MapeoCamara {
     val a = af[0]; val b = af[1]; val tx = af[2]; val c = af[3]; val d = af[4]; val ty = af[5]
     val det = a * d - b * c
     val ia = d / det; val ib = -b / det; val ic = -c / det; val id = a / det
-    fun tex(u: Float, v: Float, out: FloatArray) {
+    fun tex(u0: Float, v: Float, out: FloatArray) {
+      val u = if (espejoU) 1f - u0 else u0
       val px = ox + u * vw; val py = oy + v * vh
       val x = ia * (px - tx) + ib * (py - ty); val y = ic * (px - tx) + id * (py - ty)
       out[0] = x / bw; out[1] = y / bh
@@ -186,4 +189,57 @@ object MapeoCamara {
     m[3] = -q / r; m[4] = p; m[5] = 0f
     m[6] = sim[2] / lw; m[7] = sim[3] / lh; m[8] = 1f
   }
+
+  /** Resultado de [mejorGiro]: el giro verdadero más probable del búfer, su error y el del segundo candidato. */
+  class Orientacion(val giro: Int, val error: Float, val segundo: Float) {
+    val clara: Boolean get() = error < 0.6f * segundo
+  }
+
+  /**
+   * Autocomprobación de la orientación del fondo (prueba real b1e69b3e). `pintado` = miniatura w × h del fondo tal
+   * y como se pinta con matrizBuffer(rotConf, espejoConf); `analisis` = miniatura del fotograma derecho del análisis,
+   * del mismo instante. Para cada giro candidato R se predice el fondo pintado desde el análisis (cuadro → búfer por
+   * la matriz configurada → fotograma derecho con R) y se mide 1 − correlación (insensible a la exposición). El fondo
+   * está bien cuando el mejor es R = rotConf, sin espejo, y claro frente al segundo.
+   */
+  fun mejorGiro(
+    pintado: FloatArray, analisis: FloatArray, w: Int, h: Int,
+    bufAncho: Int, bufAlto: Int, recorte: IntArray?, rotConf: Int, espejoConf: Boolean, lw: Int, lh: Int,
+  ): Orientacion {
+    val m = FloatArray(16)
+    matrizBuffer(bufAncho, bufAlto, rotConf, lw, lh, recorte, m, espejoConf)
+    val r = recorte ?: intArrayOf(0, 0, bufAncho, bufAlto)
+    val tam = IntArray(2)
+    val res = ArrayList<Pair<Int, Float>>()
+    val b = FloatArray(w * h)
+    for (g in intArrayOf(0, 90, 180, 270)) {
+      val af = afinDerecho(r[0], r[1], r[2], r[3], g, tam)
+      for (y in 0 until h) for (x in 0 until w) {
+        val u = (x + 0.5f) / w; val v = (y + 0.5f) / h
+        val bx = (m[0] * u + m[4] * v + m[12]) * bufAncho; val by = (m[1] * u + m[5] * v + m[13]) * bufAlto
+        val px = (af[0] * bx + af[1] * by + af[2]) / tam[0]; val py = (af[3] * bx + af[4] * by + af[5]) / tam[1]
+        val sx = (px * w).toInt().coerceIn(0, w - 1); val sy = (py * h).toInt().coerceIn(0, h - 1)
+        b[y * w + x] = analisis[sy * w + sx]
+      }
+      res.add(g to 1f - correlacion(pintado, b))
+    }
+    res.sortBy { it.second }
+    return Orientacion(res[0].first, res[0].second, res[1].second)
+  }
+
+  /** ¿El fondo configurado está verificado? El mejor giro es el configurado, sin espejo, y claro. */
+  fun verificada(o: Orientacion, rotConf: Int, espejoConf: Boolean): Boolean = o.clara && o.giro == rotConf && !espejoConf
+
+  private fun correlacion(a: FloatArray, b: FloatArray): Float {
+    var ma = 0.0; var mb = 0.0
+    for (i in a.indices) { ma += a[i]; mb += b[i] }
+    ma /= a.size; mb /= b.size
+    var sab = 0.0; var saa = 0.0; var sbb = 0.0
+    for (i in a.indices) { val da = a[i] - ma; val db = b[i] - mb; sab += da * db; saa += da * da; sbb += db * db }
+    return if (saa < 1e-9 || sbb < 1e-9) 0f else (sab / Math.sqrt(saa * sbb)).toFloat()
+  }
+
+  /** Corrección: con un resultado claro, el fondo pasa a pintarse con el giro medido y sin espejo. */
+  fun corregir(rotActual: Int, espejoActual: Boolean, o: Orientacion): Pair<Int, Boolean> =
+    if (o.clara) o.giro to false else rotActual to espejoActual
 }

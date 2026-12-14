@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'حدث خطأ في الكاميرا. حاول مرة أخرى.',
   testTitle: 'تجربة الأفاتار المباشر',
   testOpen: 'فتح الكاميرا بالأفاتار',
+  testDebug: 'عرض نقاط الوجه للتشخيص',
   testPickPhoto: 'اختيار صورة من المعرض',
   testPreparing: 'جارٍ تجهيز الأفاتار…',
   testNoAvatar: 'ليس في ملفك صورة أفاتار',

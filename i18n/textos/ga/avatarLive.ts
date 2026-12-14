@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Chuaigh rud éigin amú leis an gceamara. Bain triail eile as.',
   testTitle: 'Tástáil an abhatáir bheo',
   testOpen: 'Oscail an ceamara le habhatár',
+  testDebug: 'Taispeáin pointí an aghaidh le haghaidh diagnóise',
   testPickPhoto: 'Roghnaigh grianghraf ón ngailearaí',
   testPreparing: 'D’abhatár á ullmhú…',
   testNoAvatar: 'Níl íomhá abhatáir i do phróifíl',

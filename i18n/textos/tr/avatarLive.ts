@@ -25,6 +25,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Kamerayla ilgili bir sorun oldu. Tekrar dene.',
   testTitle: 'Canlı avatar testi',
   testOpen: 'Kamerayı avatarla aç',
+  testDebug: 'Teşhis için yüz noktalarını göster',
   testPickPhoto: 'Galeriden fotoğraf seç',
   testPreparing: 'Avatarın hazırlanıyor…',
   testNoAvatar: 'Profilinde avatar görseli yok',

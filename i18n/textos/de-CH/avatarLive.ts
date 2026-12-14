@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Mit der Kamera ist etwas schiefgelaufen. Versuche es noch einmal.',
   testTitle: 'Test des Live-Avatars',
   testOpen: 'Kamera mit Avatar öffnen',
+  testDebug: 'Gesichtspunkte zur Diagnose anzeigen',
   testPickPhoto: 'Foto aus der Galerie wählen',
   testPreparing: 'Dein Avatar wird vorbereitet …',
   testNoAvatar: 'Dein Profil hat kein Avatar-Bild',

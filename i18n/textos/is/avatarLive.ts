@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Eitthvað fór úrskeiðis með myndavélina. Reyndu aftur.',
   testTitle: 'Prófun á lifandi avatar',
   testOpen: 'Opna myndavél með avatar',
+  testDebug: 'Sýna andlitspunkta til greiningar',
   testPickPhoto: 'Velja mynd úr myndasafni',
   testPreparing: 'Undirbý avatarinn þinn…',
   testNoAvatar: 'Prófíllinn þinn er ekki með avatarmynd',

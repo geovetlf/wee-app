@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'مشکلی در دوربین پیش آمد. دوباره تلاش کنید.',
   testTitle: 'آزمایش آواتار زنده',
   testOpen: 'باز کردن دوربین با آواتار',
+  testDebug: 'نمایش نقاط چهره برای عیب‌یابی',
   testPickPhoto: 'انتخاب عکس از گالری',
   testPreparing: 'در حال آماده‌سازی آواتار…',
   testNoAvatar: 'پروفایل شما تصویر آواتار ندارد',

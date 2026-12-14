@@ -62,6 +62,7 @@ class AvatarEnVivoModule : Module() {
       Prop("imagenAvatar") { v: AvatarEnVivoView, uri: String? -> v.fijarImagenAvatar(uri) }
       Prop("intensidad") { v: AvatarEnVivoView, x: Double? -> v.fijarIntensidad(x) }
       Prop("escala") { v: AvatarEnVivoView, x: Double? -> v.fijarEscala(x) }
+      Prop("depuracion") { v: AvatarEnVivoView, x: Boolean? -> v.fijarDepuracion(x == true) }
 
       AsyncFunction("grabar") { v: AvatarEnVivoView, opciones: Map<String, Any?>?, promesa: Promise -> v.grabar(opciones, promesa) }
       AsyncFunction("pararGrabacion") { v: AvatarEnVivoView -> v.pararGrabacion() }

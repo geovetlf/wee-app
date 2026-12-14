@@ -2,6 +2,7 @@ package expo.modules.avatarenvivo
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /* Revisión experta P0-2 (recorte de CameraX en detector y motor) y R8 (cámara del mismo instante que los puntos). */
@@ -151,5 +152,82 @@ class MapeoCamaraTest {
     val s = m[0] * 0.5f + m[4] * 0f + m[12]; val t = m[1] * 0.5f + m[5] * 0f + m[13]
     assertEquals(1f, s, 1e-4f); assertEquals(0.5f, t, 1e-4f)
     // y la vista no depende de la matriz del SurfaceTexture: ni girada ni sin girar
+  }
+
+  // ---------------------------------------------------------------- autocomprobación de la orientación
+
+  private val MW = MascaraDeCabeza.MINI_W
+  private val MH = MascaraDeCabeza.MINI_H
+
+  /** Escena del búfer (px del búfer): asimétrica en todas las direcciones (degradado + mancha descentrada). */
+  private fun escenaBufer(x: Float, y: Float, bw: Int, bh: Int): Float {
+    val u = x / bw; val v = y / bh
+    val mancha = Math.exp(-(((u - 0.3) * (u - 0.3) + (v - 0.25) * (v - 0.25)) / 0.01)).toFloat()
+    return 0.3f * u + 0.15f * v + 0.6f * mancha
+  }
+
+  /** Miniatura del ANÁLISIS: fotograma derecho (afinDerecho con el giro verdadero) promediado por celdas. */
+  private fun miniAnalisis(bw: Int, bh: Int, rot: Int): FloatArray {
+    val tam = IntArray(2)
+    val af = MapeoCamara.afinDerecho(0, 0, bw, bh, rot, tam)
+    val a = af[0]; val b = af[1]; val tx = af[2]; val c = af[3]; val d = af[4]; val ty = af[5]
+    val det = a * d - b * c
+    val out = FloatArray(MW * MH)
+    for (cy in 0 until MH) for (cx in 0 until MW) {
+      var s = 0f
+      for (k in 0 until 16) {
+        val px = (cx + (k % 4 + 0.5f) / 4) / MW * tam[0]; val py = (cy + (k / 4 + 0.5f) / 4) / MH * tam[1]
+        val x = (d * (px - tx) - b * (py - ty)) / det; val y = (-c * (px - tx) + a * (py - ty)) / det
+        s += escenaBufer(x, y, bw, bh)
+      }
+      out[cy * MW + cx] = s / 16
+    }
+    return out
+  }
+
+  /** Miniatura del FONDO PINTADO con unos parámetros de matrizBuffer (lógico = fotograma derecho del análisis). */
+  private fun miniPintado(bw: Int, bh: Int, rotVerdadera: Int, rot: Int, espejo: Boolean): FloatArray {
+    val par = rotVerdadera % 180 == 0
+    val lw = if (par) bw else bh; val lh = if (par) bh else bw
+    val m = FloatArray(16)
+    MapeoCamara.matrizBuffer(bw, bh, rot, lw, lh, null, m, espejo)
+    val out = FloatArray(MW * MH)
+    for (cy in 0 until MH) for (cx in 0 until MW) {
+      var s = 0f
+      for (k in 0 until 16) {
+        val u = (cx + (k % 4 + 0.5f) / 4) / MW; val v = (cy + (k / 4 + 0.5f) / 4) / MH
+        val ts = m[0] * u + m[4] * v + m[12]; val tt = m[1] * u + m[5] * v + m[13]
+        s += escenaBufer(ts * bw, tt * bh, bw, bh)
+      }
+      out[cy * MW + cx] = s / 16
+    }
+    return out
+  }
+
+  @Test
+  fun laAutocomprobacionReconoceElFondoBienOrientado() {
+    for (rot in listOf(90, 270)) {
+      val (lw, lh) = 360 to 640
+      val o = MapeoCamara.mejorGiro(miniPintado(640, 360, rot, rot, false), miniAnalisis(640, 360, rot), MW, MH, 640, 360, null, rot, false, lw, lh)
+      assertTrue("rot $rot: ${o.giro} ${o.error}/${o.segundo}", MapeoCamara.verificada(o, rot, false))
+    }
+  }
+
+  @Test
+  fun laAutocomprobacionCorrigeCualquierGiroOEspejoEquivocado() {
+    // sensor frontal (270) y trasero (90); el fondo configurado con cualquier giro (doble, ausente, de más) ± espejo
+    for (verdadera in listOf(90, 270)) for (conf in listOf(0, 90, 180, 270)) for (esp in listOf(false, true)) {
+      var r = conf; var e = esp
+      // como en el motor: se comprueba, se corrige y se vuelve a comprobar (con una corrección basta)
+      var ok = false
+      for (intento in 0 until 2) {
+        val o = MapeoCamara.mejorGiro(miniPintado(640, 360, verdadera, r, e), miniAnalisis(640, 360, verdadera), MW, MH, 640, 360, null, r, e, 360, 640)
+        if (MapeoCamara.verificada(o, r, e)) { ok = true; break }
+        val c = MapeoCamara.corregir(r, e, o); r = c.first; e = c.second
+      }
+      assertTrue("verdadera $verdadera, configurada $conf espejo $esp → $r $e", ok)
+      assertEquals("giro final", verdadera, r)
+      assertEquals("espejo final", false, e)
+    }
   }
 }

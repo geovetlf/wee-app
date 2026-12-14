@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Ceva nu a mers bine cu camera. Încearcă din nou.',
   testTitle: 'Test pentru avatarul live',
   testOpen: 'Deschide camera cu avatar',
+  testDebug: 'Afișează punctele feței pentru diagnosticare',
   testPickPhoto: 'Alege o fotografie din galerie',
   testPreparing: 'Îți pregătim avatarul…',
   testNoAvatar: 'Profilul tău nu are o imagine de avatar',

@@ -185,6 +185,10 @@ class SegmentacionDePersona(
   val tiempoNs: Long, val ancho: Int, val alto: Int, val categorias: ByteArray,
   /** La cámara se movió desde la segmentación anterior (el fondo seguro cambió): la placa del fondo ya no vale. */
   val fondoMovido: Boolean = false,
+  /** Giro (grados horarios) con que el ANÁLISIS puso derecho este fotograma: la única fuente de verdad del giro. */
+  val rotacion: Int = -1,
+  /** Miniatura de luminancia MINI_W × MINI_H del fotograma derecho entero (autocomprobación de la orientación). */
+  val mini: FloatArray? = null,
 )
 
 /** Pose Landmarker (33 puntos de BlazePose, Apache 2.0) en px del fotograma derecho, sin espejo. */
@@ -245,6 +249,8 @@ interface MotorDeAvatar : DestinoDeVistaPrevia {
   fun fijarCapaDeCuerpo(capa: CapaDeCuerpo?) {}
   /** Segmenta la FOTO del avatar (hilo de preparación de la textura). null = sin segmentador: recorte por color. */
   fun fijarSegmentadorDeFoto(segmentar: ((Bitmap) -> ByteArray?)?) {}
+  /** HUD de depuración en la vista previa (nunca en la grabación): puntos de la cara y contorno de la máscara. */
+  fun fijarDepuracion(activa: Boolean) {}
   /**
    * Superficie de entrada del codificador (pieza 4). Mientras no sea null, el motor pinta cada fotograma también
    * ahí, a ANCHO_SALIDA×ALTO_SALIDA, con eglPresentationTimeANDROID(pts) donde pts está en el reloj de

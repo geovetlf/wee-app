@@ -25,6 +25,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: '相机出了点问题，请重试。',
   testTitle: '实时头像测试',
   testOpen: '打开带头像的相机',
+  testDebug: '显示面部点以便诊断',
   testPickPhoto: '从相册选择照片',
   testPreparing: '正在准备你的头像…',
   testNoAvatar: '你的个人资料没有头像图片',

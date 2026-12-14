@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Kamerassa tapahtui virhe. Yritä uudelleen.',
   testTitle: 'Live-avatarin testi',
   testOpen: 'Avaa kamera avatarilla',
+  testDebug: 'Näytä kasvopisteet vianmääritystä varten',
   testPickPhoto: 'Valitse kuva galleriasta',
   testPreparing: 'Avataria valmistellaan…',
   testNoAvatar: 'Profiilissasi ei ole avatar-kuvaa',

@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Er ging iets mis met de camera. Probeer het opnieuw.',
   testTitle: 'Test van de live-avatar',
   testOpen: 'Camera met avatar openen',
+  testDebug: 'Gezichtspunten tonen voor diagnose',
   testPickPhoto: 'Foto uit de galerij kiezen',
   testPreparing: 'Je avatar wordt voorbereid…',
   testNoAvatar: 'Je profiel heeft geen avatarafbeelding',

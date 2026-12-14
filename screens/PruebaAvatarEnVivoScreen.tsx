@@ -4,7 +4,7 @@
  * Sirve para probar en el teléfono el grabador con avatar sin pasar por el compositor de Weëls.
  */
 import React, { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { ResizeMode, Video } from 'expo-av';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
@@ -32,6 +32,8 @@ const PruebaAvatarEnVivoScreen: React.FC = () => {
   const disponible = avatarEnVivoDisponible();
   const [abierto, setAbierto] = useState(false);
   const [video, setVideo] = useState<VideoGrabado | null>(null);
+  /* HUD de depuración del motor (puntos de la cara y contorno de la máscara), solo en la vista previa. */
+  const [depuracion, setDepuracion] = useState(false);
 
   const puedeAbrir = disponible && !!imagenAvatar && estado !== 'preparando';
 
@@ -82,6 +84,11 @@ const PruebaAvatarEnVivoScreen: React.FC = () => {
         <Text style={s.botonTexto}>{t('avatarLive.testOpen')}</Text>
       </TouchableOpacity>
 
+      <View style={s.filaInterruptor}>
+        <Text style={s.aviso}>{t('avatarLive.testDebug')}</Text>
+        <Switch value={depuracion} onValueChange={setDepuracion} accessibilityLabel={t('avatarLive.testDebug')} />
+      </View>
+
       {video ? (
         <View style={s.resultado}>
           <Text style={s.dato}>
@@ -108,6 +115,7 @@ const PruebaAvatarEnVivoScreen: React.FC = () => {
         visible={abierto}
         avatar={avatar}
         imagenAvatar={imagenAvatar}
+        depuracion={depuracion}
         maxSegundos={30}
         onCerrar={() => setAbierto(false)}
         onListo={(uri, segundos) => {
@@ -126,6 +134,7 @@ const s = StyleSheet.create({
   titulo: { fontSize: 20, fontWeight: '700', color: '#1F2937' },
   dato: { fontSize: 14, color: '#1F2937' },
   aviso: { fontSize: 14, color: '#B45309' },
+  filaInterruptor: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   uri: { fontSize: 11, color: '#6B7280' },
   boton: { borderRadius: 12, paddingVertical: 14, alignItems: 'center', overflow: 'hidden' },
   botonInactivo: { opacity: 0.4 },

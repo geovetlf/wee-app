@@ -35,7 +35,6 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
 
   /** Segmentación de la persona (revisión experta P0-4). null = modelo no disponible: el motor usa la cúpula. */
   private val segmentador: SegmentadorMediaPipe? = SegmentadorMediaPipe.crear(context, vivo = true)
-  private var cuentaSeg = 0
   /** Pose del cuerpo: solo cuando hay capa de cuerpo (hoy nunca). Se crea al activarla. */
   private val contexto = context.applicationContext
   private var pose: PoseMediaPipe? = null
@@ -61,6 +60,10 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
   // Búferes reutilizados (solo se tocan desde el hilo de análisis, dentro de `candado`).
   private var bitmapOrigen: Bitmap? = null
   private var bitmapDerecho: Bitmap? = null
+  private var bitmapOrigenSeg: Bitmap? = null
+  private val tamSeg = IntArray(2)
+  private val segOcupado = AtomicBoolean(false)
+  private val hiloSeg = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "avatar-segmentacion") }
   private var filaTemporal: ByteBuffer? = null
   private val matriz = Matrix()
   private val valores = FloatArray(9)
@@ -117,42 +120,58 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
   override fun analizar(imagen: ImageProxy) {
     try {
       if (cerrado.get()) return
-      // Un fotograma a la vez: si el anterior sigue dentro de MediaPipe, este se descarta (sin acumular latencia).
-      if (!enCurso.compareAndSet(false, true)) return
+      // Un fotograma a la vez en cada modelo: si el anterior sigue dentro, este no entra en ESE modelo. La segmentación
+      // va en su propio hilo y no espera a la cara (prueba real b1e69b3e: síncrona y 1 de cada 2, su periodo real era
+      // de 130–250 ms y la máscara de emergencia estaba activa casi siempre).
+      val caraLibre = enCurso.compareAndSet(false, true)
+      val seg = segmentador
+      val segLibre = seg != null && alSegmentar != null && !cerrado.get() && segOcupado.compareAndSet(false, true)
+      if (!caraLibre && !segLibre) return
       var enviado = false
+      var segEnviada = false
       try {
         synchronized(candado) {
           if (cerrado.get()) return
-          val derecho = prepararBitmapDerecho(imagen) ?: return
-          // Diagnóstico de alineación (revisión experta P0-1), una línea por tamaño: geometría, nunca datos de imagen.
-          val firma = imagen.width * 31 + imagen.height + imagen.imageInfo.rotationDegrees * 7 + imagen.cropRect.hashCode()
-          if (firma != firmaRegistrada) {
-            firmaRegistrada = firma
-            Log.i(ETIQUETA, "analysis ${imagen.width}x${imagen.height} crop=${imagen.cropRect.toShortString()} rot=${imagen.imageInfo.rotationDegrees} upright=${derecho.width}x${derecho.height}")
-          }
-          // Marca de tiempo en ms, estrictamente creciente.
-          var ms = imagen.imageInfo.timestamp / 1_000_000L
-          if (ms <= ultimoMs) ms = ultimoMs + 1
-          ultimoMs = ms
-          tiempoNsEnCurso = imagen.imageInfo.timestamp
-          anchoEnCurso = derecho.width
-          altoEnCurso = derecho.height
-          inicioNs = System.nanoTime()
-          landmarker.detectAsync(BitmapImageBuilder(derecho).build(), ms)
-          enviado = true
-          // Mismo fotograma: segmentación (uno de cada dos) y, si hay capa de cuerpo, pose. Síncronas, en este hilo.
-          val seg = segmentador
-          if (seg != null && alSegmentar != null && (cuentaSeg++ and 1) == 0) {
-            seg.segmentarVivo(derecho, imagen.imageInfo.timestamp)?.let { s -> alSegmentar?.invoke(s) }
-          }
-          if (conPose && alPose != null) {
-            if (pose == null) pose = PoseMediaPipe.crear(contexto)
-            pose?.detectar(derecho, imagen.imageInfo.timestamp)?.let { p -> alPose?.invoke(p) }
+          val ts = imagen.imageInfo.timestamp
+          val grados = ((imagen.imageInfo.rotationDegrees % 360) + 360) % 360
+          if (caraLibre) {
+            val derecho = prepararBitmapDerecho(imagen) ?: return
+            // Diagnóstico de alineación (revisión experta P0-1), una línea por tamaño: geometría, nunca datos de imagen.
+            val firma = imagen.width * 31 + imagen.height + imagen.imageInfo.rotationDegrees * 7 + imagen.cropRect.hashCode()
+            if (firma != firmaRegistrada) {
+              firmaRegistrada = firma
+              Log.i(ETIQUETA, "analysis ${imagen.width}x${imagen.height} crop=${imagen.cropRect.toShortString()} rot=${imagen.imageInfo.rotationDegrees} upright=${derecho.width}x${derecho.height}")
+            }
+            // Marca de tiempo en ms, estrictamente creciente.
+            var ms = ts / 1_000_000L
+            if (ms <= ultimoMs) ms = ultimoMs + 1
+            ultimoMs = ms
+            tiempoNsEnCurso = ts
+            anchoEnCurso = derecho.width
+            altoEnCurso = derecho.height
+            inicioNs = System.nanoTime()
+            landmarker.detectAsync(BitmapImageBuilder(derecho).build(), ms)
+            enviado = true
+            if (segLibre) { lanzarSegmentacion(seg!!, seg.reducir(derecho, null, derecho.width, derecho.height), ts, grados); segEnviada = true }
+            if (conPose && alPose != null) {
+              if (pose == null) pose = PoseMediaPipe.crear(contexto)
+              pose?.detectar(derecho, ts)?.let { p -> alPose?.invoke(p) }
+            }
+          } else {
+            // la cara sigue ocupada: se segmenta este fotograma desde una copia aparte del búfer (la de la cara puede
+            // seguir leyéndose dentro de MediaPipe)
+            val o = copiarOrigen(imagen, aparte = true) ?: return
+            val cr = imagen.cropRect
+            val rec = MapeoCamara.recorteValido(cr.left, cr.top, cr.right, cr.bottom, o.width, o.height)
+            val af = MapeoCamara.afinDerecho(rec[0], rec[1], rec[2], rec[3], grados, tamSeg)
+            lanzarSegmentacion(seg!!, seg.reducir(o, af, tamSeg[0], tamSeg[1]), ts, grados)
+            segEnviada = true
           }
         }
       } finally {
         // Si no llegó a MediaPipe no habrá resultado que libere la bandera.
-        if (!enviado) enCurso.set(false)
+        if (caraLibre && !enviado) enCurso.set(false)
+        if (segLibre && !segEnviada) segOcupado.set(false)
       }
     } catch (e: Throwable) {
       Log.w(ETIQUETA, "Fotograma descartado: ${e.message}")
@@ -161,8 +180,22 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
     }
   }
 
-  /** Copia el RGBA de la imagen a un Bitmap reutilizado y lo gira a derecho. */
-  private fun prepararBitmapDerecho(imagen: ImageProxy): Bitmap? {
+  private fun lanzarSegmentacion(seg: SegmentadorMediaPipe, reducido: Bitmap, ts: Long, grados: Int) {
+    try {
+      hiloSeg.execute {
+        try {
+          if (!cerrado.get()) seg.segmentarVivo(reducido, ts, grados)?.let { s -> alSegmentar?.invoke(s) }
+        } finally {
+          segOcupado.set(false)
+        }
+      }
+    } catch (_: java.util.concurrent.RejectedExecutionException) {
+      segOcupado.set(false)
+    }
+  }
+
+  /** Copia el RGBA de la imagen a un Bitmap reutilizado (`aparte` = el de la segmentación con la cara ocupada). */
+  private fun copiarOrigen(imagen: ImageProxy, aparte: Boolean): Bitmap? {
     val w = imagen.width
     val h = imagen.height
     if (w <= 0 || h <= 0) return null
@@ -171,15 +204,15 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
     val rowStride = plano.rowStride
     val anchoBytes = w * 4
 
-    var origen = bitmapOrigen
+    var origen = if (aparte) bitmapOrigenSeg else bitmapOrigen
     if (origen == null || origen.width != w || origen.height != h) {
       origen?.recycle()
       origen = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-      bitmapOrigen = origen
+      if (aparte) bitmapOrigenSeg = origen else bitmapOrigen = origen
     }
     buffer.rewind()
     if (rowStride == anchoBytes) {
-      origen.copyPixelsFromBuffer(buffer)
+      origen!!.copyPixelsFromBuffer(buffer)
     } else {
       // Hay relleno al final de cada fila: se compacta fila a fila.
       var tmp = filaTemporal
@@ -187,7 +220,7 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
         tmp = ByteBuffer.allocateDirect(anchoBytes * h)
         filaTemporal = tmp
       }
-      tmp.clear()
+      tmp!!.clear()
       val fila = ByteArray(anchoBytes)
       for (y in 0 until h) {
         buffer.position(y * rowStride)
@@ -195,8 +228,16 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
         tmp.put(fila)
       }
       tmp.rewind()
-      origen.copyPixelsFromBuffer(tmp)
+      origen!!.copyPixelsFromBuffer(tmp)
     }
+    return origen
+  }
+
+  /** Copia el RGBA de la imagen a un Bitmap reutilizado y lo gira a derecho. */
+  private fun prepararBitmapDerecho(imagen: ImageProxy): Bitmap? {
+    val origen = copiarOrigen(imagen, aparte = false) ?: return null
+    val w = origen.width
+    val h = origen.height
 
     // Revisión experta P0-2: solo el RECORTE de CameraX (ViewPort 9:16 compartido con la vista previa), girado a
     // derecho. Sin recorte (o recorte = búfer entero y sin giro) se usa el búfer tal cual, como antes.
@@ -303,12 +344,16 @@ class DetectorMediaPipe(context: Context) : DetectorDeCara {
       } catch (e: Throwable) {
         Log.w(ETIQUETA, "Error al cerrar el detector: ${e.message}")
       }
-      segmentador?.cerrar()
       pose?.cerrar(); pose = null
       bitmapOrigen?.recycle(); bitmapOrigen = null
+      bitmapOrigenSeg?.recycle(); bitmapOrigenSeg = null
       bitmapDerecho?.recycle(); bitmapDerecho = null
       filaTemporal = null
     }
+    // el segmentador se cierra en SU hilo, después de la segmentación en vuelo (si la hay)
+    val sgm = segmentador
+    try { hiloSeg.execute { sgm?.cerrar() } } catch (_: Throwable) { sgm?.cerrar() }
+    hiloSeg.shutdown()
     alResultado = null
     alSegmentar = null
     alPose = null

@@ -114,6 +114,41 @@ object Intercambio {
    * Refuerzo del parpadeo (el detector a veces no cierra del todo los puntos): el párpado de arriba baja hacia el de
    * abajo una fracción del hueco que queda (nunca lo cruza). `cierre*` = 0..1 de [cierreDeOjoVivo].
    */
+  /** Apertura de cada ojo (alto medio entre párpados / ancho entre comisuras): [derecho, izquierdo]. */
+  fun aperturaOjos(P: FloatArray): FloatArray = floatArrayOf(apertura(P, OJO_DER_SUP, OJO_DER_INF), apertura(P, OJO_IZQ_SUP, OJO_IZQ_INF))
+
+  private fun apertura(P: FloatArray, sup: IntArray, inf: IntArray): Float {
+    val a = sup.first(); val b = sup.last()
+    val ancho = kotlin.math.hypot(P[2 * b] - P[2 * a], P[2 * b + 1] - P[2 * a + 1])
+    if (ancho < 1e-3f) return 0f
+    var s = 0f
+    for (j in 1 until sup.size - 1) s += kotlin.math.hypot(P[2 * inf[j]] - P[2 * sup[j]], P[2 * inf[j] + 1] - P[2 * sup[j] + 1])
+    return s / (sup.size - 2) / ancho
+  }
+
+  /**
+   * Ojo ABIERTO con la apertura de la FOTO (prueba real b1e69b3e; excepción explícita a «la forma se adapta a quien
+   * graba», solo para la apertura vertical): en un selfi en contrapicado la apertura en vivo es estrecha y el avatar
+   * parecía dormido. Los párpados de cada ojo se separan o se juntan alrededor de su punto medio hasta la apertura de la
+   * foto (factor acotado 0,6–1,8); el cierre en vivo ([cerrarOjos]) se aplica después sobre esa apertura.
+   */
+  fun abrirComoLaFoto(P: FloatArray, foto: FloatArray?) {
+    if (foto == null) return
+    abrir(P, OJO_DER_SUP, OJO_DER_INF, foto[0]); abrir(P, OJO_IZQ_SUP, OJO_IZQ_INF, foto[1])
+  }
+
+  private fun abrir(P: FloatArray, sup: IntArray, inf: IntArray, objetivo: Float) {
+    val a = apertura(P, sup, inf)
+    if (a < 1e-3f || objetivo <= 0f) return
+    val k = (objetivo / a).coerceIn(0.6f, 1.8f)
+    for (j in 1 until sup.size - 1) {
+      val s = sup[j]; val i = inf[j]
+      val mx = (P[2 * s] + P[2 * i]) / 2; val my = (P[2 * s + 1] + P[2 * i + 1]) / 2
+      P[2 * s] = mx + (P[2 * s] - mx) * k; P[2 * s + 1] = my + (P[2 * s + 1] - my) * k
+      P[2 * i] = mx + (P[2 * i] - mx) * k; P[2 * i + 1] = my + (P[2 * i + 1] - my) * k
+    }
+  }
+
   fun cerrarOjos(P: FloatArray, cierreDer: Float, cierreIzq: Float) {
     cerrar(P, OJO_DER_SUP, OJO_DER_INF, cierreDer)
     cerrar(P, OJO_IZQ_SUP, OJO_IZQ_INF, cierreIzq)

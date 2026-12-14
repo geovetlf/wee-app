@@ -25,6 +25,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Something went wrong with the camera. Try again.',
   testTitle: 'Live avatar test',
   testOpen: 'Open the camera with avatar',
+  testDebug: 'Show face points for diagnosis',
   testPickPhoto: 'Choose photo from gallery',
   testPreparing: 'Preparing your avatar…',
   testNoAvatar: 'Your profile has no avatar image',

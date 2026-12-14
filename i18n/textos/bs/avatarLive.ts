@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Nešto je pošlo po zlu s kamerom. Pokušaj ponovo.',
   testTitle: 'Test avatara uživo',
   testOpen: 'Otvori kameru s avatarom',
+  testDebug: 'Prikaži tačke lica za dijagnostiku',
   testPickPhoto: 'Odaberi fotografiju iz galerije',
   testPreparing: 'Pripremamo tvoj avatar…',
   testNoAvatar: 'Tvoj profil nema sliku avatara',

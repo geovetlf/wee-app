@@ -165,6 +165,9 @@ export interface AvatarEnVivoViewProps {
   intensidad?: number;
   /** Escala de la cabeza del avatar respecto a la real, 1..1,5 (nunca más pequeña: asomaría la real). Por defecto 1. */
   escala?: number;
+  /** HUD de depuración en la vista previa (nunca en el vídeo): puntos de la cara y contorno de la máscara. Solo la
+   *  pantalla de prueba lo activa. */
+  depuracion?: boolean;
   onEstado?: (e: { nativeEvent: EstadoAvatarEnVivo }) => void;
   onError?: (e: { nativeEvent: ErrorAvatarEnVivo }) => void;
 }

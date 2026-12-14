@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Hiba történt a kamerával. Próbáld újra.',
   testTitle: 'Élő avatar teszt',
   testOpen: 'Kamera megnyitása avatarral',
+  testDebug: 'Arcpontok megjelenítése hibakereséshez',
   testPickPhoto: 'Fotó választása a galériából',
   testPreparing: 'Az avatarod előkészítése…',
   testNoAvatar: 'A profilodnak nincs avatarképe',

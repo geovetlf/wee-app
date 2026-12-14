@@ -292,4 +292,19 @@ class IntercambioTest {
   fun deEspaldasConMenosDel5PorCientoDePielDeCara() {
     assertTrue(Intercambio.deEspaldas(0.02f)); assertFalse(Intercambio.deEspaldas(0.3f))
   }
+
+  @Test
+  fun elOjoAbiertoTomaLaAperturaDeLaFoto() {
+    val P = malla().vertices.copyOf(2 * Geometria.N_CARA)
+    val foto = Intercambio.aperturaOjos(P)
+    // en vivo, ojos estrechados (contrapicado): los párpados a la mitad de su separación
+    val vivo = P.copyOf()
+    Intercambio.abrirComoLaFoto(vivo, floatArrayOf(foto[0] * 0.5f, foto[1] * 0.5f)) // simula el ojo estrecho
+    val estrecho = Intercambio.aperturaOjos(vivo)
+    assertTrue(estrecho[0] < foto[0] * 0.7f)
+    Intercambio.abrirComoLaFoto(vivo, foto)
+    val abierto = Intercambio.aperturaOjos(vivo)
+    assertEquals(foto[0], abierto[0], foto[0] * 0.02f)
+    assertEquals(foto[1], abierto[1], foto[1] * 0.02f)
+  }
 }

@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Nagkaproblema sa camera. Subukan ulit.',
   testTitle: 'Pagsubok sa live avatar',
   testOpen: 'Buksan ang camera na may avatar',
+  testDebug: 'Ipakita ang mga punto ng mukha para sa diagnosis',
   testPickPhoto: 'Pumili ng larawan sa gallery',
   testPreparing: 'Inihahanda ang avatar mo…',
   testNoAvatar: 'Walang larawan ng avatar ang profile mo',

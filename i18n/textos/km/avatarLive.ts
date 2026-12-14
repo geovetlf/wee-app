@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'មានបញ្ហាជាមួយកាមេរ៉ា។ សូមព្យាយាមម្ដងទៀត។',
   testTitle: 'ការសាកល្បងអវតារផ្ទាល់',
   testOpen: 'បើកកាមេរ៉ាជាមួយអវតារ',
+  testDebug: 'បង្ហាញចំណុចមុខសម្រាប់ការវិនិច្ឆ័យ',
   testPickPhoto: 'ជ្រើសរើសរូបថតពីវិចិត្រសាល',
   testPreparing: 'កំពុងរៀបចំអវតាររបស់អ្នក…',
   testNoAvatar: 'ប្រវត្តិរូបរបស់អ្នកគ្មានរូបភាពអវតារ',

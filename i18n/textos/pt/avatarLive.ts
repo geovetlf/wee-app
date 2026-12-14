@@ -25,6 +25,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Algo deu errado com a câmera. Tente de novo.',
   testTitle: 'Teste do avatar ao vivo',
   testOpen: 'Abrir a câmera com avatar',
+  testDebug: 'Mostrar os pontos do rosto para diagnóstico',
   testPickPhoto: 'Escolher foto da galeria',
   testPreparing: 'Preparando seu avatar…',
   testNoAvatar: 'Seu perfil não tem imagem de avatar',

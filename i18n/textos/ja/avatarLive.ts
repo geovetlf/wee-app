@@ -25,6 +25,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'カメラで問題が発生しました。もう一度お試しください。',
   testTitle: 'ライブアバターのテスト',
   testOpen: 'アバター付きでカメラを開く',
+  testDebug: '診断用に顔のポイントを表示',
   testPickPhoto: 'ギャラリーから写真を選ぶ',
   testPreparing: 'アバターを準備中…',
   testNoAvatar: 'プロフィールにアバター画像がありません',

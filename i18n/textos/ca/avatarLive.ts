@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Alguna cosa ha fallat amb la càmera. Torna-ho a provar.',
   testTitle: 'Prova de l’avatar en directe',
   testOpen: 'Obre la càmera amb avatar',
+  testDebug: 'Mostra els punts de la cara per diagnosticar',
   testPickPhoto: 'Tria una foto de la galeria',
   testPreparing: 'Preparant el teu avatar…',
   testNoAvatar: 'El teu perfil no té imatge d’avatar',

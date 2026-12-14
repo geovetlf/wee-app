@@ -128,6 +128,14 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
     motor?.fijarAjustes(intensidad, escala)
   }
 
+  private var depuracion = false
+
+  /** HUD de depuración en la vista previa (pantalla de prueba): puntos de la cara y contorno de la máscara. */
+  fun fijarDepuracion(v: Boolean) {
+    depuracion = v
+    motor?.fijarDepuracion(v)
+  }
+
   // ---------------------------------------------------------------- ciclo de vida
 
   private var segmentadorFoto: SegmentadorMediaPipe? = null
@@ -138,6 +146,7 @@ class AvatarEnVivoView(context: Context, appContext: AppContext) : ExpoView(cont
     m.alFallar = { e -> emitirError(e) }
     m.fijarModo(modo)
     m.fijarAjustes(intensidad, escala)
+    m.fijarDepuracion(depuracion)
     // La foto del avatar se recorta por SU segmentación (revisión experta P0-5). El segmentador de fotos se crea la
     // primera vez que hace falta, en el hilo de preparación de la textura del motor.
     m.fijarSegmentadorDeFoto { bmp ->

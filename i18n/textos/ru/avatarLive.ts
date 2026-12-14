@@ -25,6 +25,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'С камерой что-то пошло не так. Попробуйте ещё раз.',
   testTitle: 'Проверка живого аватара',
   testOpen: 'Открыть камеру с аватаром',
+  testDebug: 'Показать точки лица для диагностики',
   testPickPhoto: 'Выбрать фото из галереи',
   testPreparing: 'Готовим ваш аватар…',
   testNoAvatar: 'В вашем профиле нет изображения аватара',

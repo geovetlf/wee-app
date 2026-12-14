@@ -25,6 +25,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Qualcosa è andato storto con la fotocamera. Riprova.',
   testTitle: 'Prova dell’avatar dal vivo',
   testOpen: 'Apri la fotocamera con l’avatar',
+  testDebug: 'Mostra i punti del viso per la diagnosi',
   testPickPhoto: 'Scegli una foto dalla galleria',
   testPreparing: 'Preparazione del tuo avatar…',
   testNoAvatar: 'Il tuo profilo non ha un’immagine avatar',

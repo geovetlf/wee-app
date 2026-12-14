@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'משהו השתבש במצלמה. כדאי לנסות שוב.',
   testTitle: 'בדיקת האווטאר החי',
   testOpen: 'פתיחת המצלמה עם אווטאר',
+  testDebug: 'הצגת נקודות הפנים לאבחון',
   testPickPhoto: 'בחירת תמונה מהגלריה',
   testPreparing: 'האווטאר בהכנה…',
   testNoAvatar: 'בפרופיל אין תמונת אווטאר',

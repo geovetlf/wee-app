@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Camera gặp sự cố. Hãy thử lại.',
   testTitle: 'Thử avatar trực tiếp',
   testOpen: 'Mở camera với avatar',
+  testDebug: 'Hiện các điểm trên khuôn mặt để chẩn đoán',
   testPickPhoto: 'Chọn ảnh từ thư viện',
   testPreparing: 'Đang chuẩn bị avatar của bạn…',
   testNoAvatar: 'Hồ sơ của bạn chưa có ảnh avatar',

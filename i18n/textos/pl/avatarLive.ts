@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Coś poszło nie tak z kamerą. Spróbuj ponownie.',
   testTitle: 'Test awatara na żywo',
   testOpen: 'Otwórz kamerę z awatarem',
+  testDebug: 'Pokaż punkty twarzy do diagnostyki',
   testPickPhoto: 'Wybierz zdjęcie z galerii',
   testPreparing: 'Przygotowujemy twój awatar…',
   testNoAvatar: 'Twój profil nie ma obrazu awatara',

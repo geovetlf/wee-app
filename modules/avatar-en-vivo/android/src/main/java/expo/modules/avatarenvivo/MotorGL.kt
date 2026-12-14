@@ -109,6 +109,7 @@ class MotorGL : MotorDeAvatar {
     val pielAvatar = GLES20.glGetUniformLocation(id, "u_pielAvatar")
     val pasoPiel = GLES20.glGetUniformLocation(id, "u_pasoPiel")
     val cabeza = GLES20.glGetUniformLocation(id, "u_cabeza")
+    val hud = GLES20.glGetUniformLocation(id, "u_hud")
   }
   private var pMalla: Prog? = null
   private var pOes: Prog? = null
@@ -192,6 +193,33 @@ class MotorGL : MotorDeAvatar {
   private var av: AvatarPreparadoNativo? = null
   private var texAv = 0
   private var texNuca = 0
+  // Orientación del fondo (prueba real b1e69b3e): el giro sale del ANÁLISIS y se verifica con miniaturas.
+  @Volatile private var rotAnalisis = -1
+  private var rotFondo = -1
+  private var espejoFondo = false
+  @Volatile private var orientacionVerificada = false
+  private var comprobadaNs = 0L
+  private val rotAnillo = IntArray(N_ANILLO)
+  private val espAnillo = BooleanArray(N_ANILLO)
+  private var fboMini = 0
+  private var texMini = 0
+  private val miniBuf: ByteBuffer = ByteBuffer.allocateDirect(MINI_LADO_X * MINI_LADO_Y * 4).order(ByteOrder.nativeOrder())
+  private val miniPintado = FloatArray(MascaraDeCabeza.MINI_W * MascaraDeCabeza.MINI_H)
+  // periodo medido de la segmentación (antigüedad máxima de la máscara relativa a él)
+  private val periodosSeg = LongArray(16)
+  private var nPeriodos = 0
+  private var ultimaSegNs = 0L
+  // centro de la cabeza segmentada respecto al del óvalo (relleno radial centrado en la máscara)
+  private var desplCabezaU = 0f
+  private var desplCabezaV = 0f
+  // apertura de los ojos de la foto (alto/ancho), para el ojo abierto
+  private var aperturaFoto: FloatArray? = null
+  // HUD de depuración (solo vista previa)
+  @Volatile private var hud = false
+  private var hudNs = 0L
+  private var hudFrames = 0
+  private var hudMs = 0f
+  private var texHud = 0
   /** Centro y radio de la cabeza en uv (relleno sin placa). */
   private val cabezaUv = floatArrayOf(0.5f, 0.4f, 0.15f)
   private var texBoca = 0
@@ -294,7 +322,25 @@ class MotorGL : MotorDeAvatar {
     historial.filterNotNull().minByOrNull { kotlin.math.abs(it.first - ts) }
       ?.takeIf { kotlin.math.abs(it.first - ts) <= MapeoCamara.TOLERANCIA_NS }?.second
   }
-  override fun actualizarSegmentacion(s: SegmentacionDePersona) { segPend.set(s) }
+  override fun actualizarSegmentacion(s: SegmentacionDePersona) {
+    val ahora = System.nanoTime()
+    synchronized(periodosSeg) {
+      if (ultimaSegNs != 0L) periodosSeg[nPeriodos++ % periodosSeg.size] = ahora - ultimaSegNs
+      ultimaSegNs = ahora
+    }
+    if (s.rotacion >= 0) rotAnalisis = s.rotacion
+    segPend.set(s)
+  }
+
+  /** Antigüedad máxima de la máscara: 2,5 × la mediana del periodo de segmentación medido, entre 150 y 400 ms. */
+  private fun edadMaxMascara(): Long = synchronized(periodosSeg) {
+    val n = minOf(nPeriodos, periodosSeg.size)
+    if (n < 4) return MASCARA_GRABACION_NS
+    val o = periodosSeg.copyOf(n).sorted()
+    (o[n / 2] * 5 / 2).coerceIn(MASCARA_GRABACION_NS, MASCARA_MAX_NS)
+  }
+
+  override fun fijarDepuracion(activa: Boolean) { hud = activa }
   override fun actualizarPose(p: PoseDeCuerpo) { poseUlt.set(p) }
   override fun fijarCapaDeCuerpo(capa: CapaDeCuerpo?) {
     enGL { val vieja = capaCuerpo; capaCuerpo = capa; if (vieja !== capa) vieja?.liberar() }
@@ -333,6 +379,7 @@ class MotorGL : MotorDeAvatar {
       asegurarContexto()
       retirarCamara()
       matStRegistrada = false
+      rotFondo = -1; espejoFondo = false; orientacionVerificada = false; comprobadaNs = 0L
       val t = IntArray(1)
       GLES20.glGenTextures(1, t, 0)
       GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, t[0])
@@ -670,6 +717,7 @@ class MotorGL : MotorDeAvatar {
     var uvCuello: FloatArray? = null
     /** Cabeza de espaldas: la misma textura con el óvalo de la cara relleno de pelo (o de piel si es calva). */
     var nuca: Bitmap? = null
+    var apertura: FloatArray? = null
     fun reciclar() { bmp.recycle(); nuca?.recycle() }
     /** Foto dentro del lienzo, en uv: [izquierda, arriba, ancho, alto]. Sin margen, la foto entera. */
     var uvFoto: FloatArray = floatArrayOf(0f, 0f, 1f, 1f)
@@ -703,6 +751,7 @@ class MotorGL : MotorDeAvatar {
     texW = lista.bmp.width; texH = lista.bmp.height
     texAv = subirTextura(lista.bmp)
     texNuca = lista.nuca?.let { subirTextura(it) } ?: 0
+    aperturaFoto = lista.apertura
     av = avatar
   }
 
@@ -773,6 +822,7 @@ class MotorGL : MotorDeAvatar {
       for (k in 0 until Intercambio.N_CUELLO) { cu[2 * k] = (cu[2 * k] / lienzo.ancho).coerceIn(0f, 1f); cu[2 * k + 1] = (cu[2 * k + 1] / lienzo.alto).coerceIn(0f, 1f) }
       return TexturaLista(nuevo, color, Intercambio.uvs(lienzo.puntos, lienzo.ancho, lienzo.alto)).also {
         it.nuca = bmpNuca
+        it.apertura = Intercambio.aperturaOjos(lienzo.puntos)
         it.uvCuello = if (recortada != null) cu else null // sin segmentación no hay cuello de la foto en la textura
         it.uvFoto = floatArrayOf(izq / lienzo.ancho, arr / lienzo.alto, w.toFloat() / lienzo.ancho, hh.toFloat() / lienzo.alto)
       }
@@ -924,10 +974,11 @@ class MotorGL : MotorDeAvatar {
       MapeoCamara.recorteValido(r[0], r[1], r[2], r[3], bufAncho, bufAlto) else null
     // Sin la matriz del SurfaceTexture: puede traer ya la orientación de la cámara (hasCameraTransform) y se giraba
     // dos veces (prueba real b1e69b3e). Misma geometría que el detector (MapeoCamara.matrizBuffer).
-    MapeoCamara.matrizBuffer(bufAncho, bufAlto, rotacion, lw, lh, rec, matTex)
+    if (rotFondo < 0) rotFondo = if (rotAnalisis >= 0) rotAnalisis else rotacion
+    MapeoCamara.matrizBuffer(bufAncho, bufAlto, rotFondo, lw, lh, rec, matTex, espejoFondo)
     if (!matStRegistrada) {
       matStRegistrada = true
-      Log.i(TAG, "surface texture matrix ${matSt.take(2)} ${matSt.slice(4..5)} ${matSt.slice(12..13)} rot=$rotacion buf=${bufAncho}x$bufAlto crop=${rec?.toList()}")
+      Log.i(TAG, "surface texture matrix ${matSt.take(2)} ${matSt.slice(4..5)} ${matSt.slice(12..13)} previewRot=$rotacion analysisRot=$rotAnalisis background=$rotFondo buf=${bufAncho}x$bufAlto crop=${rec?.toList()}")
     }
   }
   private var matStRegistrada = false
@@ -964,6 +1015,7 @@ class MotorGL : MotorDeAvatar {
     dibujarCamaraDirecta(oes, 1f)
     GLES20.glEnable(GLES20.GL_BLEND)
     tsAnillo[i] = tsCam
+    rotAnillo[i] = rotFondo; espAnillo[i] = espejoFondo
     ultimoAnillo = i
     val e = estado.get()
     val objetivo = e?.tiempoNs ?: 0L
@@ -985,6 +1037,7 @@ class MotorGL : MotorDeAvatar {
       GLES20.glClearColor(0f, 0f, 0f, 0f)
       GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
     }
+    if (sg != null) comprobarOrientacion(sg, oes)
     if (sg != null) {
       segUlt = sg
       subirMascara(sg, e)
@@ -1016,7 +1069,7 @@ class MotorGL : MotorDeAvatar {
     }
     // máscara caducada con avatar pintándose: la de emergencia (óvalo de ahora muy dilatado); nunca la cámara sin tapar
     if (av != null && modo == ModoAvatar.AVATAR && e?.puntos != null && Composicion.caraCubierta(e.sinCara) &&
-      (texMasc == 0 || System.nanoTime() - mascNs >= MASCARA_GRABACION_NS)) {
+      (texMasc == 0 || System.nanoTime() - mascNs >= edadMaxMascara())) {
       subirEmergencia(e)
     }
     // llevar la máscara al fotograma pintado: similitud del óvalo de la segmentación al de ahora
@@ -1032,7 +1085,74 @@ class MotorGL : MotorDeAvatar {
     GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
   }
 
-  private fun mascaraFresca(edadNs: Long = MASCARA_GRABACION_NS): Boolean = texMasc != 0 && System.nanoTime() - mascNs < edadNs
+  /**
+   * Red de seguridad de la orientación (prueba real b1e69b3e): al arrancar (cada 300 ms hasta verificarla) y luego
+   * cada 2 s, el fotograma del anillo del instante de la segmentación se reduce a 72×128, se lee (≈ 37 KB) y se
+   * compara con la miniatura del análisis en los 4 giros (MapeoCamara.mejorGiro). Con un desajuste claro se corrige;
+   * mientras no esté verificada, la grabación va en negro. Un resultado dudoso (escena lisa) no cambia nada.
+   */
+  private fun comprobarOrientacion(sg: SegmentacionDePersona, oes: Prog) {
+    val mini = sg.mini ?: return
+    val ahora = System.nanoTime()
+    if (ahora - comprobadaNs < (if (orientacionVerificada) 2_000_000_000L else 300_000_000L)) return
+    val h = if (relojesDistintos) ultimoAnillo else MapeoCamara.elegirHueco(tsAnillo, -1, sg.tiempoNs)
+    if (h < 0 || (!relojesDistintos && kotlin.math.abs(tsAnillo[h] - sg.tiempoNs) > MapeoCamara.TOLERANCIA_NS)) return
+    val pl = pPlaca ?: return
+    comprobadaNs = ahora
+    if (fboMini == 0) {
+      val t = IntArray(1); GLES20.glGenTextures(1, t, 0); texMini = t[0]
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texMini)
+      parametrosLineales(false)
+      GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, MINI_LADO_X, MINI_LADO_Y, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+      val f = IntArray(1); GLES20.glGenFramebuffers(1, f, 0); fboMini = f[0]
+      GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboMini)
+      GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, texMini, 0)
+    }
+    // el anillo se guarda con v volteada: el programa de la placa lo pinta derecho (sin máscara: alfa 1 en todo)
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboMini)
+    GLES20.glViewport(0, 0, MINI_LADO_X, MINI_LADO_Y)
+    GLES20.glDisable(GLES20.GL_BLEND)
+    val fo = pFondo ?: return
+    GLES20.glUseProgram(fo.id)
+    GLES20.glUniform2f(fo.res, lw.toFloat(), lh.toFloat())
+    GLES20.glUniform1f(fo.espejo, 1f)
+    GLES20.glUniform1i(fo.tex, 0)
+    GLES20.glUniform1f(fo.conMasc, 0f)
+    GLES20.glUniform4f(fo.hud, 0f, 0f, 0f, 0f)
+    GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texAnillo[h])
+    trazar(bFondo, bQuadUv, bUnos, bQuadIdx, 6)
+    GLES20.glEnable(GLES20.GL_BLEND)
+    miniBuf.clear()
+    GLES20.glReadPixels(0, 0, MINI_LADO_X, MINI_LADO_Y, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, miniBuf)
+    val mw = MascaraDeCabeza.MINI_W; val mh = MascaraDeCabeza.MINI_H
+    val kx = MINI_LADO_X / mw; val ky = MINI_LADO_Y / mh
+    java.util.Arrays.fill(miniPintado, 0f)
+    for (y in 0 until MINI_LADO_Y) for (x in 0 until MINI_LADO_X) {
+      val o = 4 * (y * MINI_LADO_X + x)
+      val l = 0.299f * (miniBuf.get(o).toInt() and 0xff) + 0.587f * (miniBuf.get(o + 1).toInt() and 0xff) + 0.114f * (miniBuf.get(o + 2).toInt() and 0xff)
+      val yl = MINI_LADO_Y - 1 - y // glReadPixels empieza por abajo
+      miniPintado[(yl / ky) * mw + x / kx] += l / (kx * ky)
+    }
+    val r = recorteCam
+    val rec = if (r[2] > r[0] && r[3] > r[1] && bufAncho > 0 && bufAlto > 0) MapeoCamara.recorteValido(r[0], r[1], r[2], r[3], bufAncho, bufAlto) else null
+    val o = MapeoCamara.mejorGiro(miniPintado, mini, mw, mh, bufAncho, bufAlto, rec, rotAnillo[h], espAnillo[h], lw, lh)
+    val bien = MapeoCamara.verificada(o, rotAnillo[h], espAnillo[h])
+    if (bien) {
+      if (!orientacionVerificada) Log.i(TAG, "background orientation verified rot=${rotAnillo[h]} err=${"%.2f".format(o.error)}/${"%.2f".format(o.segundo)}")
+      orientacionVerificada = true
+    } else if (o.clara) {
+      val c = MapeoCamara.corregir(rotFondo, espejoFondo, o)
+      Log.w(TAG, "background orientation mismatch: painted rot=${rotAnillo[h]} mirror=${espAnillo[h]} measured rot=${o.giro} err=${"%.2f".format(o.error)}/${"%.2f".format(o.segundo)}: corrected")
+      rotFondo = c.first; espejoFondo = c.second
+      orientacionVerificada = false
+      comprobadaNs = 0L
+    }
+    // dudoso: nada cambia (una escena lisa no basta para decidir)
+    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+  }
+
+  private fun mascaraFresca(edadNs: Long = edadMaxMascara()): Boolean = texMasc != 0 && System.nanoTime() - mascNs < edadNs
 
   private fun subirMascara(sg: SegmentacionDePersona, e: EstadoDeCara?, ptsFijos: FloatArray? = null, extraFijo: Int = 0) {
     val w = sg.ancho; val h = sg.alto
@@ -1066,7 +1186,15 @@ class MotorGL : MotorDeAvatar {
     if (Useg != null) {
       ovaloSeg = FloatArray(2 * Geometria.N_OVALO) { j -> Useg[2 * Geometria.OVALO[j / 2] + j % 2] }
       ultimaCara = floatArrayOf(Useg[2 * 1] * kx, Useg[2 * 1 + 1] * ky)
-      if (cab != null) { refCabeza = cab; refU = Useg.copyOf() }
+      if (cab != null) {
+        refCabeza = cab; refU = Useg.copyOf()
+        // relleno radial centrado en la cabeza segmentada (pelo incluido), no en el óvalo de la cara
+        var ox = 0f; var oy = 0f
+        for (k in Geometria.OVALO) { ox += Useg[2 * k]; oy += Useg[2 * k + 1] }
+        ox /= Geometria.N_OVALO; oy /= Geometria.N_OVALO
+        desplCabezaU = (cab.cx / w - ox / lw.coerceAtLeast(1)).coerceIn(-0.2f, 0.2f)
+        desplCabezaV = (cab.cy / h - oy / lh.coerceAtLeast(1)).coerceIn(-0.2f, 0.2f)
+      }
       cabezaPerdida = null
     } else {
       ovaloSeg = null
@@ -1186,6 +1314,9 @@ class MotorGL : MotorDeAvatar {
     borrarTextura(texPlaca); texPlaca = 0; fboPlaca = 0
     borrarTextura(texMasc); texMasc = 0; mascW = 0; mascH = 0
     borrarTextura(texPiel); texPiel = 0; borrarTextura(texCero); texCero = 0
+    if (fboMini != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(fboMini), 0)
+    borrarTextura(texMini); texMini = 0; fboMini = 0
+    borrarTextura(texHud); texHud = 0
     anilloW = 0; anilloH = 0; huecoPintar = -1; placaFrontal = null
   }
 
@@ -1208,7 +1339,7 @@ class MotorGL : MotorDeAvatar {
       // Revisión 5971d517-1: con la máscara vigente nunca una persona sin cabeza. El avatar sigue en su última
       // postura, llevado a la cabeza segmentada de ahora (centro y anchura frente a los de la última cara vista).
       val ref = refCabeza; val ru = refU; val cp = cabezaPerdida
-      if (ref == null || ru == null || cp == null || !mascaraFresca(MASCARA_GRABACION_NS) || mascEmergencia) return
+      if (ref == null || ru == null || cp == null || !mascaraFresca(edadMaxMascara()) || mascEmergencia) return
       val sc = (cp.ancho / ref.ancho).coerceIn(0.7f, 1.4f)
       val kx = lw.toFloat() / mascW.coerceAtLeast(1); val ky = lh.toFloat() / mascH.coerceAtLeast(1)
       for (k in 0 until Geometria.N_CARA) {
@@ -1225,6 +1356,7 @@ class MotorGL : MotorDeAvatar {
         val bp = bP ?: return
         // Malla foto → cámara: la cara en los puntos en vivo (misma escala, posición y giro), anillos con forma de cabeza.
         Intercambio.posiciones(U, posV, escala, tmpV)
+        Intercambio.abrirComoLaFoto(posV, aperturaFoto)
         // sin gestos (cara perdida) no se toca la base
         val cDer = if (bs.isEmpty()) 0f else parpDer.cierre(bs["eyeBlinkRight"] ?: 0f)
         val cIzq = if (bs.isEmpty()) 0f else parpIzq.cierre(bs["eyeBlinkLeft"] ?: 0f)
@@ -1341,14 +1473,14 @@ class MotorGL : MotorDeAvatar {
     // del teléfono, no. Única excepción: «Sin filtro» elegido a mano (ver soloNegroEnGrabacion).
     // Persona completa (revisión experta 1): con la máscara de la persona vigente la cabeza real se rellena con el fondo
     // aunque se haya perdido la cara, así que el negro queda solo cuando tampoco hay máscara.
-    val cubierto = (plan != PLAN_NADA && Composicion.caraCubiertaEnGrabacion(sinCaraPlan)) || (av != null && mascaraFresca(MASCARA_GRABACION_NS))
-    if (grabando && soloNegroEnGrabacion(cubierto, modo)) return
+    val cubierto = (plan != PLAN_NADA && Composicion.caraCubiertaEnGrabacion(sinCaraPlan)) || (av != null && mascaraFresca(edadMaxMascara()))
+    if (grabando && soloNegroEnGrabacion(cubierto, modo, orientacionVerificada)) return
 
     // 1) fondo: cámara del mismo instante que los puntos, con la cabeza real rellenada por el fondo (si hay máscara)
     val fo = pFondo
     if (fo != null && huecoPintar >= 0) {
       // con avatar cargado (aunque se haya perdido la cara: entonces la máscara tapa toda cabeza segmentada)
-      val tapar = modo == ModoAvatar.AVATAR && av != null && mascaraFresca(MASCARA_GRABACION_NS) && texPlaca != 0
+      val tapar = modo == ModoAvatar.AVATAR && av != null && mascaraFresca(edadMaxMascara()) && texPlaca != 0
       GLES20.glUseProgram(fo.id)
       GLES20.glUniform2f(fo.res, lw.toFloat(), lh.toFloat())
       GLES20.glUniform1f(fo.espejo, signo)
@@ -1368,7 +1500,8 @@ class MotorGL : MotorDeAvatar {
         r /= Geometria.N_OVALO
         cabezaUv[0] = cx / lw.coerceAtLeast(1); cabezaUv[1] = cy / lh.coerceAtLeast(1); cabezaUv[2] = r / lh.coerceAtLeast(1)
       }
-      GLES20.glUniform4f(fo.cabeza, cabezaUv[0], cabezaUv[1], cabezaUv[2], lw.toFloat() / lh.coerceAtLeast(1))
+      GLES20.glUniform4f(fo.cabeza, cabezaUv[0] + desplCabezaU, cabezaUv[1] + desplCabezaV, cabezaUv[2], lw.toFloat() / lh.coerceAtLeast(1))
+      GLES20.glUniform4f(fo.hud, 1f, 0.2f, 0.9f, if (hud && !grabando) 1f else 0f)
       val pm = estado.get()?.colorCara; val pa = colorFoto
       val recolor = tapar && pm != null && pa != null && texPiel != 0 && !mascEmergencia
       GLES20.glUniform3f(fo.pielMedia, pm?.get(0) ?: 0.5f, pm?.get(1) ?: 0.4f, pm?.get(2) ?: 0.35f)
@@ -1394,8 +1527,37 @@ class MotorGL : MotorDeAvatar {
       }
     }
 
-    if (plan == PLAN_NADA) return
-    pintarAvatar(mal, signo)
+    if (plan != PLAN_NADA) pintarAvatar(mal, signo)
+    if (hud && !grabando) pintarHud(mal, signo)
+  }
+
+  /** HUD: 12 puntos de la cara (amarillo de Weë) sobre todo. Si no caen en la cara real, se ve al instante. */
+  private fun pintarHud(mal: Prog, signo: Float) {
+    val U = estado.get()?.puntos ?: return
+    if (texHud == 0) {
+      val b = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888); b.eraseColor(0xFFF5B731.toInt())
+      texHud = subirTextura(b)
+    }
+    val lado = 0.008f * lh
+    for ((j, k) in PUNTOS_HUD.withIndex()) {
+      val x = U[2 * k]; val y = U[2 * k + 1]
+      hudArr[8 * j] = x - lado; hudArr[8 * j + 1] = y - lado; hudArr[8 * j + 2] = x + lado; hudArr[8 * j + 3] = y - lado
+      hudArr[8 * j + 4] = x - lado; hudArr[8 * j + 5] = y + lado; hudArr[8 * j + 6] = x + lado; hudArr[8 * j + 7] = y + lado
+    }
+    bHud.cargar(hudArr)
+    GLES20.glUseProgram(mal.id)
+    GLES20.glUniform2f(mal.res, lw.toFloat(), lh.toFloat())
+    GLES20.glUniform1f(mal.espejo, signo)
+    GLES20.glUniform3f(mal.tinte, 1f, 1f, 1f)
+    capa(texHud, bHud, bHudUv, bHudUnos, bHudIdx, 6 * PUNTOS_HUD.size, 1f, false)
+  }
+
+  private val hudArr = FloatArray(8 * PUNTOS_HUD.size)
+  private val bHud = bufF(8 * PUNTOS_HUD.size)
+  private val bHudUv = bufF(8 * PUNTOS_HUD.size).also { it.cargar(FloatArray(8 * PUNTOS_HUD.size) { 0.5f }) }
+  private val bHudUnos = bufF(4 * PUNTOS_HUD.size).also { it.cargar(FloatArray(4 * PUNTOS_HUD.size) { 1f }) }
+  private val bHudIdx = bufS(6 * PUNTOS_HUD.size).also { b ->
+    b.cargar(ShortArray(6 * PUNTOS_HUD.size) { i -> val q = i / 6; val o = intArrayOf(0, 1, 2, 2, 1, 3)[i % 6]; (4 * q + o).toShort() })
   }
 
   private fun dibujarCamaraDirecta(oes: Prog, signo: Float) {
@@ -1496,8 +1658,8 @@ class MotorGL : MotorDeAvatar {
      * ¿El fotograma GRABADO debe ir en negro? Sí, siempre que no se pinte avatar, salvo que la persona haya elegido
      * «Sin filtro» a mano. Pura y probada en MotorGLPrivacidadTest.
      */
-    fun soloNegroEnGrabacion(hayAvatarPintado: Boolean, modo: ModoAvatar): Boolean =
-      !hayAvatarPintado && modo != ModoAvatar.OFF
+    fun soloNegroEnGrabacion(hayAvatarPintado: Boolean, modo: ModoAvatar, orientacionVerificada: Boolean = true): Boolean =
+      modo != ModoAvatar.OFF && (!hayAvatarPintado || !orientacionVerificada)
 
     private const val TAG = "AvatarGL"
     /** Lado mayor de la textura del avatar (de sobra para una cara a pantalla completa). */
@@ -1510,6 +1672,12 @@ class MotorGL : MotorDeAvatar {
     private const val N_ANILLO = 4
     /** Edad máxima de la máscara para grabar sin cara (segmentación cada 2 fotogramas a 15–30 fps). */
     private const val MASCARA_GRABACION_NS = 150_000_000L
+    private const val MASCARA_MAX_NS = 400_000_000L
+    /** Frente, barbilla, nariz, comisuras de ojos y boca, labio, mejillas. */
+    private val PUNTOS_HUD = intArrayOf(10, 152, 1, 33, 133, 362, 263, 61, 291, 13, 234, 454)
+    /** Miniatura del fondo para la autocomprobación (se promedia a MINI_W × MINI_H en la CPU). */
+    private const val MINI_LADO_X = 72
+    private const val MINI_LADO_Y = 128
     /** Lo que queda de la placa del fondo en cada actualización (revisión 3b1d13e4-2). */
     private const val CADUCIDAD_PLACA = 0.97f
     /** Placa del fondo: potencia de dos (mipmaps en GLES 2), 9:16 aproximado. */

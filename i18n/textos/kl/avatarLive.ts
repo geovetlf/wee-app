@@ -30,6 +30,7 @@ export const avatarLive: typeof import('../es/avatarLive').avatarLive = {
   errGeneric: 'Kamerami kukkusoqarpoq. Misileqqiguk.',
   testTitle: 'Avatarip toqqaannartup misiligutaa',
   testOpen: 'Kamera avatarilik ammaruk',
+  testDebug: 'Kiinap ilaasa takutikkit misissuinissamut',
   testPickPhoto: 'Assi assilisanit toqqaruk',
   testPreparing: 'Avatarit piareersarneqarpoq…',
   testNoAvatar: 'Profilit avatarimik assiliaqanngilaq',
