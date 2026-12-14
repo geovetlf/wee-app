@@ -212,3 +212,16 @@ export const motivosContraElCierreDeUsers = ({ reglas, manifiesto, contiene } = 
   }
   return motivos;
 };
+
+/**
+ * En qué fase está `firestore.rules` (paquete B3, decisión del dueño 2026-12-14): el archivo puede ser la FASE 2
+ * (el cierre) o la FASE 1 compuesta EXACTAMENTE sobre ella (la que se publica mientras no se cumplan las tres
+ * condiciones de `cierreDeUsers`). Cualquier otra cosa es `fase: null`. Devuelve también las dos fases compuestas,
+ * para que quien comprueba el cierre lo haga siempre sobre la FASE 2. `leer(ruta)` lee un archivo del repositorio.
+ */
+export const faseDelArchivo = (reglas, leer) => {
+  const fase2 = componerFase2(reglas, leer(RUTA_FASE_2));
+  const fase1 = componerFase1(fase2, leer(RUTA_FASE_1));
+  const fase = reglas === fase2 ? 2 : reglas === fase1 ? 1 : null;
+  return { fase, fase1, fase2 };
+};

@@ -31,7 +31,9 @@ const { comandoDeSuite } = await imp('functions/test/_emuladores.mjs');
 let ok = 0; let mal = 0;
 const check = (n, c, extra = '') => { if (c) { ok++; console.log(`✔ ${n}`); } else { mal++; console.log(`✘ ${n} ${extra}`); } };
 
-const reglasDelArchivo = leer('firestore.rules');
+/* Paquete B3 (dueño 2026-12-14): el archivo es la FASE 2 o la FASE 1 compuesta EXACTAMENTE sobre ella; el cierre se comprueba siempre sobre la FASE 2. */
+const archivo = C.faseDelArchivo(leer('firestore.rules'), leer);
+const reglasDelArchivo = archivo.fase2;
 const fase2 = reglasDelArchivo;
 const fase1 = C.componerFase1(reglasDelArchivo, leer(C.RUTA_FASE_1));
 const manifiesto = JSON.parse(leer('ops/produccion.json'));
@@ -42,7 +44,8 @@ const sinBloque = (r) => r.slice(0, r.indexOf(C.MARCA_INICIO) + C.MARCA_INICIO.l
 const bloque = (r) => r.slice(r.indexOf(C.MARCA_INICIO) + C.MARCA_INICIO.length, r.indexOf(C.MARCA_FIN));
 
 /* ── A. Las dos fases ── */
-check('1) firestore.rules ES la fase 2: cierra la lectura de users, y su bloque marcado es exactamente users-cierre.fase2.rules',
+check('0) firestore.rules es la FASE 2 o la FASE 1 compuesta exactamente sobre ella (nada más entre las marcas ni fuera)', archivo.fase === 2 || archivo.fase === 1, `fase ${archivo.fase}`);
+check('1) la FASE 2 del archivo cierra la lectura de users, y su bloque marcado es exactamente users-cierre.fase2.rules',
   C.lecturaDeUsersAbierta(reglasDelArchivo) === false && C.componerFase2(reglasDelArchivo, leer(C.RUTA_FASE_2)) === reglasDelArchivo);
 check('1b) la VUELTA ATRÁS (fase 1 compuesta) reabre la lectura, y volver a componer la fase 2 devuelve firestore.rules exacto',
   C.lecturaDeUsersAbierta(fase1) === true && /allow read: if true;/.test(bloque(fase1)) && C.componerFase2(fase1, leer(C.RUTA_FASE_2)) === reglasDelArchivo);

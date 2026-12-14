@@ -17,7 +17,7 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const leer = (r) => fs.readFileSync(path.join(RAIZ, r), 'utf8');
 const PP = require(path.join(RAIZ, 'functions/lib/identity/perfilPublico.js'));
 const { proyectarPerfilPublico, CAMPOS_PUBLICOS_DEL_PERFIL, COLECCION_PERFILES_PUBLICOS } = PP;
-const { componerFase1, RUTA_FASE_1, MARCA_INICIO, MARCA_FIN } = await import(pathToFileURL(path.join(RAIZ, 'ops/despliegue/cierre-users.mjs')).href);
+const { componerFase1, faseDelArchivo, RUTA_FASE_1, MARCA_INICIO, MARCA_FIN } = await import(pathToFileURL(path.join(RAIZ, 'ops/despliegue/cierre-users.mjs')).href);
 
 let ok = 0; let mal = 0;
 const check = (n, c, extra = '') => { if (c) { ok++; console.log(`✔ ${n}`); } else { mal++; console.log(`✘ ${n} ${extra}`); } };
@@ -47,7 +47,9 @@ check('6b) cuenta desactivada → sin copia pública (y `cuentaEstado` nunca ent
   && proyectarPerfilPublico({ ...completo, cuentaEstado: 'activa' })?.uid === 'hidi_abc');
 
 /* Re-anclado el 2026-12-12 (cierre/users-privado, hallazgo C1): firestore.rules pasa a ser la fase 2 y la fase 1 es la vuelta atrás. */
-const reglas = leer('firestore.rules');
+/* Paquete B3 (dueño 2026-12-14): el archivo puede ser la FASE 1 compuesta; lo de users se comprueba sobre la FASE 2. */
+const archivoDeReglas = faseDelArchivo(leer('firestore.rules'), leer);
+const reglas = archivoDeReglas.fase2;
 const reglasFase1 = componerFase1(reglas, leer(RUTA_FASE_1));
 const bloqueMarcado = (r) => r.slice(r.indexOf(MARCA_INICIO), r.indexOf(MARCA_FIN));
 check('7a) VUELTA ATRÁS (fase 1 compuesta): la lectura de users se reabre entre las marcas, sin get/list cerrados',
