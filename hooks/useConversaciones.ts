@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { messagesService, Conversation } from '../services/messagesService';
 import { useAuth } from '../contexts/AuthContext';
 import { useUserProfile } from '../contexts/UserProfileContext';
+import { useBloqueados } from './useBloqueados';
 
 /**
  * LAS CONVERSACIONES DE LA CARA ACTIVA, ESCUCHADAS UNA SOLA VEZ (Fase 11.x-6).
@@ -105,4 +106,16 @@ export const useConversaciones = (): EstadoDeConversaciones => {
 };
 
 /** Solo el número, para quien únicamente pinta el punto rojo. */
-export const useSinLeer = (): number => useConversaciones().sinLeer;
+/*
+ * El aviso de la pestaña Mensajes cuenta lo mismo que enseña la bandeja: sin las conversaciones con alguien bloqueado.
+ * Antes contaba todas y quedaba un «1» sin ninguna conversación a la vista (QA funcional, 2026-12-14).
+ */
+export const useSinLeer = (): number => {
+  const { conversaciones } = useConversaciones();
+  const { estaBloqueado } = useBloqueados();
+  const { user } = useAuth();
+  const { userProfile } = useUserProfile();
+  const identidad = userProfile?.uid || user?.uid || null;
+  if (!identidad) return 0;
+  return contarSinLeer(conversaciones.filter((c) => !estaBloqueado(c.participants?.find((id) => id !== identidad))), identidad);
+};
