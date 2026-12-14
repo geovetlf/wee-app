@@ -66,4 +66,13 @@ object Composicion {
 
   /** ¿Se sigue pintando el avatar (en la última postura conocida) con `sinCara` fotogramas seguidos sin cara? */
   fun caraCubierta(sinCara: Int): Boolean = sinCara <= MARGEN_SIN_CARA
+
+  /**
+   * En la GRABACIÓN el margen es mucho más corto (revisión experta R9, 2026-12-14): un avatar congelado en su sitio no
+   * tapa una cabeza que se mueve, así que pasados ~200 ms sin cara el fotograma grabado va en negro. La vista previa
+   * (que solo ve la persona) conserva [MARGEN_SIN_CARA].
+   */
+  const val MARGEN_SIN_CARA_GRABACION = 6
+
+  fun caraCubiertaEnGrabacion(sinCara: Int): Boolean = sinCara <= MARGEN_SIN_CARA_GRABACION
 }

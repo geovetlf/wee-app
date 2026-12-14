@@ -148,6 +148,8 @@ class MotorGL : MotorDeAvatar {
   private var planCara = false
   private var planOvalo = false
   private var planBoca = false
+  /** Fotogramas seguidos sin cara del estado con el que se calculó el plan (margen corto de la grabación). */
+  private var sinCaraPlan = 0
 
   // Búferes directos reutilizados (arrays de vértices del lado cliente; sin VBO)
   private val bBoca = bufF(2 * (Geometria.BOCA_INT.size + 1))
@@ -746,6 +748,7 @@ class MotorGL : MotorDeAvatar {
     val U = e.puntos ?: return
     // Cara perdida (mano, giro brusco, fuera de cuadro): el avatar SIGUE en la última postura durante el margen de
     // Composicion.caraCubierta, para que la cara real no asome; el seguimiento conserva U y gestos mientras tanto.
+    sinCaraPlan = e.sinCara
     if (!Composicion.caraCubierta(e.sinCara) || modo == ModoAvatar.OFF) return
     planCara = modo == ModoAvatar.CARA
     val bs = e.blendshapes
@@ -858,7 +861,7 @@ class MotorGL : MotorDeAvatar {
     // queda en negro. Si no, el MP4 de un Weël del Perfil Weë enseñaría la cara real de la persona en cuanto girara la
     // cabeza o tapara la cara. La vista previa sí sigue viendo la cámara (la persona se ve a sí misma); lo que sale
     // del teléfono, no. Única excepción: «Sin filtro» elegido a mano (ver soloNegroEnGrabacion).
-    if (grabando && soloNegroEnGrabacion(plan != PLAN_NADA, modo)) return
+    if (grabando && soloNegroEnGrabacion(plan != PLAN_NADA && Composicion.caraCubiertaEnGrabacion(sinCaraPlan), modo)) return
 
     // 1) fondo: cámara
     GLES20.glUseProgram(oes.id)

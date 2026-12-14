@@ -26,4 +26,14 @@ class MotorGLPrivacidadTest {
   fun sinFiltroElegidoAManoGrabaLaCamara() {
     assertFalse(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = false, modo = ModoAvatar.OFF))
   }
+
+  @Test
+  fun laGrabacionNoCongelaElAvatarMasDe200ms() {
+    // revisión experta R9: la vista previa aguanta MARGEN_SIN_CARA; la grabación solo MARGEN_SIN_CARA_GRABACION
+    assertTrue(Composicion.MARGEN_SIN_CARA_GRABACION < Composicion.MARGEN_SIN_CARA)
+    for (n in 0..Composicion.MARGEN_SIN_CARA_GRABACION) assertTrue(Composicion.caraCubiertaEnGrabacion(n))
+    val n = Composicion.MARGEN_SIN_CARA_GRABACION + 1
+    assertTrue(Composicion.caraCubierta(n))
+    assertTrue(MotorGL.soloNegroEnGrabacion(hayAvatarPintado = Composicion.caraCubiertaEnGrabacion(n), modo = ModoAvatar.AVATAR))
+  }
 }
