@@ -219,6 +219,8 @@ const PostCard: React.FC<PostCardProps> = ({
     return resto;
   }), []);
   const [originalPost, setOriginalPost] = useState<Post | null>(null);
+  /* Borrada por su autor desde esta tarjeta: deja de pintarse al momento, sin esperar a que el muro se recargue. */
+  const [borrada, setBorrada] = useState(false);
   const [loadingOriginal, setLoadingOriginal] = useState(isRepost);
 
   // Autor del repost (quien reposteó)
@@ -779,6 +781,7 @@ const PostCard: React.FC<PostCardProps> = ({
       if (post.id) {
         await postsService.delete(post.id);
         console.log('✅ Post eliminado exitosamente');
+        setBorrada(true);
       }
     } catch (error) {
       console.error('❌ Error eliminando post:', error);
@@ -1282,6 +1285,8 @@ const PostCard: React.FC<PostCardProps> = ({
   if (!displayPost) {
     return null;
   }
+
+  if (borrada) return null;
 
   /* Lo de una identidad bloqueada por esta cuenta no se pinta: ni su publicación ni el repost de ella. */
   if (estaBloqueado(displayPost.userId) || estaBloqueado(post.userId)) {
