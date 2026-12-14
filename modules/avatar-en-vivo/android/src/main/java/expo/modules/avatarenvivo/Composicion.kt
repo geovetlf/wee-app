@@ -81,10 +81,12 @@ object Composicion {
    * (≈ 32 px, del orden de 0,1–0,2 radios a 720p) y solo un [DETALLE_PIEL] del píxel. Un tatuaje o una marca pierden
    * su forma; la luz grande (sombras, mejillas de luz) se conserva. `lum(dx, dy)` = luminancia a ese desplazamiento.
    */
-  fun luzDePiel(lum: (Float, Float) -> Float): Float {
-    var s = 0f
-    for (oy in OFFS_PIEL) for (ox in OFFS_PIEL) s += lum(ox, oy)
-    return s / 16f * (1f - DETALLE_PIEL) + lum(0f, 0f) * DETALLE_PIEL
+  fun luzDePiel(lum: (Float, Float) -> Float, piel: (Float, Float) -> Float = { _, _ -> 1f }): Float {
+    // ponderada por la máscara de piel (revisión b1e69b3e): lo que no es piel no entra en la media (sin halos)
+    var s = 0f; var w = 0f
+    for (oy in OFFS_PIEL) for (ox in OFFS_PIEL) { val k = piel(ox, oy); s += k * lum(ox, oy); w += k }
+    if (w <= 0.05f) return lum(0f, 0f)
+    return s / w * (1f - DETALLE_PIEL) + lum(0f, 0f) * DETALLE_PIEL
   }
 
   val OFFS_PIEL = floatArrayOf(-12f, -4f, 4f, 12f)

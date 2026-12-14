@@ -156,13 +156,26 @@ class ComposicionYOclusionTest {
       fun lum(x: Float, y: Float): Float = if ((Math.floor((if (vertical) x else y) / 8.0).toInt() and 1) == 0) 0.3f else 0.7f
       var mn = 1f; var mx = 0f
       for (p in 0 until 32) {
-        val r = Composicion.luzDePiel { dx, dy -> lum(p + 0.5f + dx, p + 0.5f + dy) }
+        val r = Composicion.luzDePiel(lum = { dx, dy -> lum(p + 0.5f + dx, p + 0.5f + dy) })
         mn = minOf(mn, r); mx = maxOf(mx, r)
       }
       assertTrue("contraste ${mx - mn} < 15 % del original 0,4", (mx - mn) < 0.15f * 0.4f)
     }
     // la luz grande se conserva: un degradado lineal pasa igual
-    val r = Composicion.luzDePiel { dx, _ -> 0.5f + 0.001f * dx }
+    val r = Composicion.luzDePiel(lum = { dx, _ -> 0.5f + 0.001f * dx })
     assertEquals(0.5f, r, 1e-4f)
+  }
+
+  @Test
+  fun elBordePielCamisaNoTieneHalo() {
+    // piel (0,6) a la izquierda de x = 0; camisa negra (0,05) a la derecha
+    val lum = { x: Float -> if (x < 0f) 0.6f else 0.05f }
+    val piel = { x: Float -> if (x < 0f) 1f else 0f }
+    val centro = Composicion.luzDePiel({ dx, _ -> lum(-40f + dx) }, { dx, _ -> piel(-40f + dx) })
+    val borde = Composicion.luzDePiel({ dx, _ -> lum(-4f + dx) }, { dx, _ -> piel(-4f + dx) })
+    assertTrue("a 4 px del borde $borde frente a $centro", kotlin.math.abs(borde - centro) < 0.08f * centro)
+    // sin ponderar sí habría halo (control)
+    val sinPeso = Composicion.luzDePiel(lum = { dx, _ -> lum(-4f + dx) })
+    assertTrue(kotlin.math.abs(sinPeso - centro) > 0.08f * centro)
   }
 }

@@ -88,14 +88,19 @@ void main() {
       // (No mipmaps del anillo: es NPOT y GLES 2 no los garantiza.)
       vec3 Y = vec3(0.299, 0.587, 0.114);
       float l = dot(c, Y);
+      // ponderada por la máscara de piel (revisión b1e69b3e): la camisa negra o el fondo vecinos no oscurecen ni
+      // aclaran el borde de la piel (halo)
       float lb = 0.0;
+      float wb = 0.0;
       for (int iy = 0; iy < 4; iy++) {
         for (int ix = 0; ix < 4; ix++) {
           vec2 o = vec2(float(ix) * 2.0 - 3.0, float(iy) * 2.0 - 3.0) * u_pasoPiel;
-          lb += dot(texture2D(u_tex, f + o).rgb, Y);
+          float wk = texture2D(u_mascPiel, (u_matMasc * vec3(v_uv.x + o.x, v_uv.y - o.y, 1.0)).xy).r;
+          lb += wk * dot(texture2D(u_tex, f + o).rgb, Y);
+          wb += wk;
         }
       }
-      float lr = mix(lb / 16.0, l, 0.1);
+      float lr = wb > 0.05 ? mix(lb / wb, l, 0.1) : l;
       c = mix(c, u_pielAvatar * clamp(lr / lm, 0.4, 1.6), k);
     }
     float t = texture2D(u_masc, m).r;
