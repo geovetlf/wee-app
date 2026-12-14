@@ -544,7 +544,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuPress, onBackPress, transparent, 
                         accessibilityState={{ selected: puesta }}
                         aria-selected={puesta}
                         accessibilityLabel={opcion.id === 'hidi' && weeProfile?.displayName
-                          ? t(puesta ? 'menu.profileActive' : 'menu.switchToProfile', { perfil: weeProfile.displayName })
+                          ? (puesta ? t('menu.profileActive', { perfil: weeProfile.displayName }) : t('alterEgo.switchTo', { nombre: weeProfile.displayName }))
                           : t(puesta ? 'menu.profileActive' : 'menu.switchToProfile', { perfil: t(opcion.clave) })}
                         accessibilityHint={opcion.id === 'hidi' && puesta ? t('alterEgo.switchFace') : undefined}
                         /* El atenuado del dedo encima, como lo daba la pastilla; la puesta no se atenúa. */

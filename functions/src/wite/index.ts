@@ -36,7 +36,7 @@ import { escenaPorId, figuraPorId } from './escenas';
 import { sanitizeForLog } from '../engine/sanitize';
 import {
   BYTES_MAXIMOS, BYTES_MAXIMOS_DE_FOTO, COLECCION_WITE, FORMATO_DE_FOTO, SEGUNDOS_DE_ANIMACION, TIPOS_ANIMABLES, validarEscena, DOC_DE_LA_PUERTA, ETAPAS_DE_WITE, EstadoDeWite, MODOS_POR_PROVEEDOR, ModeloDeEdicion, PeticionDeWite, ProveedorDeWite, duracionValida, esRutaDeOriginal,
-  activoParaElOriginal, proveedorDelModeloDeFoto, esTerminal, idDelOriginal, idDelTrabajo, leerPuertaDeWite, puedePasar, puertaAbiertaPara, requestIdDelVideo, revisarResultado, validarPeticion,
+  activoParaElOriginal, proveedorDelModeloDeFoto, esTerminal, FORMA_DE_JOB_ID, huellaDeCuentaWite, idDelOriginal, idDelTrabajo, leerPuertaDeWite, puedePasar, puertaAbiertaPara, requestIdDelVideo, revisarResultado, validarPeticion,
   DURACION_MAXIMA_SEEDANCE_20_SEC, modeloDeEdicionPara,
 } from './modelo';
 import { DecisionDeCalidad, RasgosDelVideo, decidirResolucion } from './calidad';
@@ -201,12 +201,36 @@ const prepararParaWaveSpeed = async (
     : { resolucion: '480p', preferidaPorElProducto: '480p', motivos: ['la_mas_barata_del_modelo'], siguiente: null };
   await loadCostOverrides();
   const modelId = MODELO_DE_WAVESPEED[peticion.modo];
-  const usd = costeDeWaveSpeed(modelId, duracionSec, decision.resolucion === 'fuente' ? '480p' : decision.resolucion);
+  /* M-3: se reserva con HOLGURA_DE_MEDIDA_SEC de margen sobre lo medido (lo que sobre se devuelve al cerrar), para poder cobrar siempre 2× lo real. */
+  const usd = costeDeWaveSpeed(modelId, duracionSec + HOLGURA_DE_MEDIDA_SEC, decision.resolucion === 'fuente' ? '480p' : decision.resolucion);
   const service = SERVICIO_POR_MODO[peticion.modo];
   return {
     ok: true,
     p: { peticion, personaje, objectKey, credits: creditosDeUnCoste(service, usd, settings), usd, service, proveedor: 'wavespeed', modelId, modelo, decision, sonda, rasgos, duracionSec, activo: null },
   };
+};
+
+/*
+ * M-3 (auditoría ronda 1 M2 y ronda 2 M-3): WAVESPEED SE COBRA POR LO REAL Y NUNCA POR DEBAJO DE 2× SU COSTE.
+ *   · La duración que vale es la MEDIDA por FFmpeg: la del original (sin ella no se cotiza: NOT_MEASURED) y, al terminar,
+ *     la del resultado. Se factura la mayor de las dos (WaveSpeed cobra por segundo, redondeado hacia arriba, mínimo 3 s).
+ *   · El coste real es el mayor entre lo que dice el adaptador y lo que sale de la duración medida.
+ *   · Para poder cobrar 2× lo real sin pasarse de lo reservado (el Credit Engine nunca cobra más de lo apartado), la
+ *     reserva lleva HOLGURA_DE_MEDIDA_SEC de margen sobre lo medido; lo que sobre se devuelve en el mismo cierre.
+ *   · Si aun así lo real pidiera más que lo reservado, se cobra lo reservado (no se puede más sin otra cotización) y
+ *     queda ALERTA en el registro y en el trabajo (`alertaDeCoste`), para revisarlo: nunca en silencio.
+ */
+export const HOLGURA_DE_MEDIDA_SEC = 1;
+/** Los segundos que factura WaveSpeed: la mayor duración medida (original o resultado). Pura. */
+export const segundosFacturables = (medidaOriginal: number, medidaResultado: number | null | undefined): number =>
+  Math.max(medidaOriginal, typeof medidaResultado === 'number' && Number.isFinite(medidaResultado) && medidaResultado > 0 ? medidaResultado : 0);
+/** Lo que se cobra de una reserva: 2× lo real (la fórmula de Credits), nunca más de lo reservado; y si no cabe, se dice. Pura. */
+export const cobroDeLaReserva = (reservado: number, creditosReales: number): { cobrado: number; insuficiente: boolean } =>
+  ({ cobrado: Math.min(reservado, creditosReales), insuficiente: creditosReales > reservado });
+const alertarCoste = (jobId: string, requestId: string, reservado: number, creditosReales: number, costUSD: number) => {
+  console.error('WITE: ALERTA de coste — lo real pide más Credits que la reserva', JSON.stringify({ jobId, requestId, reservado, creditosReales, costUSD }));
+  return trabajos().doc(jobId).set({ alertaDeCoste: { reservado, creditosReales, costUSD, en: Date.now() } }, { merge: true })
+    .catch((e) => console.error('WITE: no se pudo anotar la alerta de coste', jobId, sanitizeForLog(e, 200)));
 };
 
 /**
@@ -215,7 +239,7 @@ const prepararParaWaveSpeed = async (
  * patrón que la puerta del vídeo, sin duplicar el Credit Engine: solo lo llama. Devuelve la misma forma que
  * `porVideo`, así que el resto de WITE (audio original, material, calidad) no distingue de dónde vino.
  */
-const transformarPorWaveSpeed = async (accountId: string, p: Preparada, jobId: string, sourceAssetId: string): Promise<Respuesta> => {
+const transformarPorWaveSpeed = async (accountId: string, p: Preparada, jobId: string, sourceAssetId: string, medios: MediosDeWite): Promise<Respuesta> => {
   const { settings } = await loadConfig();
   const requestId = requestIdDelVideo(p.peticion.requestId);
   await limiter.reserve(accountId, { video: 1 }, settings.limits, requestId);
@@ -259,8 +283,13 @@ const transformarPorWaveSpeed = async (accountId: string, p: Preparada, jobId: s
       provenance: { createdAt: Date.now(), generationId: result.generationId, requestId, jobId, provider: result.provider, model: result.modelId, capability: 'video.reference', sourceAssetIds: [sourceAssetId] },
       metadata: { experiencia: 'weels', wite: 'intermedio' },
     }).catch((e) => { console.error('WITE: no se pudo crear la ficha del resultado', jobId, sanitizeForLog(e, 200)); return null; });
-    const cobrado = Math.min(spend.amount, creditosDeUnCoste(p.service as CreditService, result.costUSD, settings));
-    await creditEngine.completeCredits({ userId: accountId, requestId, ...(cobrado !== spend.amount ? { finalAmount: cobrado } : {}), meta: { generationId: result.generationId, videoUrl: result.output.url } });
+    /* M-3: la duración REAL del resultado, medida; se factura la mayor medida, y el coste real es el mayor de los dos cálculos. */
+    const medidaDelResultado = await medios.sondear(result.output.url).then((s) => s?.duracionSec ?? null).catch(() => null);
+    const facturables = segundosFacturables(p.duracionSec, medidaDelResultado);
+    const costeReal = Math.max(Number(result.costUSD) || 0, costeDeWaveSpeed(p.modelId, facturables, p.decision.resolucion === 'fuente' ? '480p' : p.decision.resolucion));
+    const { cobrado, insuficiente } = cobroDeLaReserva(spend.amount, creditosDeUnCoste(p.service as CreditService, costeReal, settings));
+    if (insuficiente) await alertarCoste(jobId, requestId, spend.amount, creditosDeUnCoste(p.service as CreditService, costeReal, settings), costeReal);
+    await creditEngine.completeCredits({ userId: accountId, requestId, ...(cobrado !== spend.amount ? { finalAmount: cobrado } : {}), meta: { generationId: result.generationId, videoUrl: result.output.url, costeRealUsd: costeReal, segundosFacturados: facturables, medidaDelResultadoSec: medidaDelResultado } });
     await firestoreLedger.settle({ creditTransactionId: usageTransactionId(requestId), finalAmount: cobrado })
       .catch((e) => console.error('WITE: no se pudo liquidar el libro', requestId, sanitizeForLog(e, 200)));
     return {
@@ -336,7 +365,7 @@ const analizarOriginal = async (objectKey: string): Promise<string | null> => {
 };
 
 /** El material del resultado final: determinista, como el del original (repetir nunca crea dos fichas). */
-export const idDelResultado = (requestId: string): string => `asset_wite_out_${requestId.replace(/[^A-Za-z0-9]/g, '').slice(0, 64)}`;
+export const idDelResultado = (accountId: string, requestId: string): string => `asset_wite_out_${huellaDeCuentaWite(accountId)}_${requestId.replace(/[^A-Za-z0-9]/g, '').slice(0, 64)}`;
 
 const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite): Promise<Respuesta> => {
   const medios = ctx.medios ?? mediosDeWee();
@@ -346,7 +375,7 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
   /* Se ejecuta por lo que se enseñó: si el precio cambió, no se reserva nada y se vuelve a cotizar. */
   if (Number((crudo as Respuesta).creditosCotizados) !== credits) return rechazo('price_changed', { credits });
 
-  const jobId = idDelTrabajo(peticion.requestId);
+  const jobId = idDelTrabajo(accountId, peticion.requestId);
   const ref = trabajos().doc(jobId);
   const at = Date.now();
   const creado = await getFirestore().runTransaction(async (tx) => {
@@ -419,7 +448,7 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
   }
   const original = await crearMaterialDesdeUrl({
     ownerAccountId: accountId,
-    assetId: idDelOriginal(peticion.requestId),
+    assetId: idDelOriginal(accountId, peticion.requestId),
     url: peticion.sourceUrl,
     kind: 'video',
     durationSec: duracionSec,
@@ -458,7 +487,7 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
   const activosAutorizados = [activoDelVideo, referencia].filter((a): a is string => typeof a === 'string' && a.startsWith('asset://'));
   let resultado: Respuesta;
   try {
-    resultado = proveedor === 'wavespeed' ? await transformarPorWaveSpeed(accountId, prep.p, jobId, original.assetId) : (await ctx.porVideo({
+    resultado = proveedor === 'wavespeed' ? await transformarPorWaveSpeed(accountId, prep.p, jobId, original.assetId, medios) : (await ctx.porVideo({
       prompt: video.prompt,
       requestId: requestIdDelVideo(peticion.requestId),
       references: { images: video.references?.images, videos: video.references?.videos },
@@ -495,7 +524,7 @@ const ejecutar = async (accountId: string, crudo: unknown, ctx: ContextoDeWite):
         const url = await saveGeneratedFile(accountId, bytes, 'video/mp4', `wite-${peticion.requestId.slice(-24)}`);
         const final = await crearMaterialDesdeUrl({
           ownerAccountId: accountId,
-          assetId: idDelResultado(peticion.requestId),
+          assetId: idDelResultado(accountId, peticion.requestId),
           url,
           kind: 'video',
           ...(sondaDelResultado?.duracionSec !== undefined ? { durationSec: sondaDelResultado.duracionSec } : {}),
@@ -651,7 +680,10 @@ const analizarFoto = async (objectKey: string): Promise<{ defecto: string | null
 /** Cobrar lo real (nunca más de lo reservado) o devolverlo todo: el mismo cierre para imagen y animación. */
 const cerrarDinero = async (accountId: string, requestId: string, service: string, spend: { amount: number }, costUSD: number, meta: Record<string, unknown>) => {
   const { settings } = await loadConfig();
-  const cobrado = Math.min(spend.amount, creditosDeUnCoste(service as CreditService, costUSD, settings));
+  const reales = creditosDeUnCoste(service as CreditService, costUSD, settings);
+  const { cobrado, insuficiente } = cobroDeLaReserva(spend.amount, reales);
+  /* M-3: si lo real no cabe en lo reservado, se cobra lo reservado y queda la alerta (nunca en silencio). */
+  if (insuficiente) console.error('WITE: ALERTA de coste — lo real pide más Credits que la reserva', JSON.stringify({ requestId, reservado: spend.amount, creditosReales: reales, costUSD }));
   await creditEngine.completeCredits({ userId: accountId, requestId, ...(cobrado !== spend.amount ? { finalAmount: cobrado } : {}), meta });
   await firestoreLedger.settle({ creditTransactionId: usageTransactionId(requestId), finalAmount: cobrado })
     .catch((e) => console.error('WITE: no se pudo liquidar el libro', requestId, sanitizeForLog(e, 200)));
@@ -668,7 +700,7 @@ const ejecutarImagen = async (accountId: string, plan: PlanDeImagen, cotizados: 
   const { requestId: req, credits, usd, service, modelId, personaje } = plan;
   if (Number(cotizados) !== credits) return rechazo('price_changed', { credits });
 
-  const jobId = idDelTrabajo(req);
+  const jobId = idDelTrabajo(accountId, req);
   const ref = trabajos().doc(jobId);
   const at = Date.now();
   const creado = await getFirestore().runTransaction(async (tx) => {
@@ -701,7 +733,7 @@ const ejecutarImagen = async (accountId: string, plan: PlanDeImagen, cotizados: 
     return { status: 'FAILED', jobId, reason: defecto };
   }
   const original = await crearMaterialDesdeUrl({
-    ownerAccountId: accountId, assetId: idDelOriginal(req), url: plan.sourceUrl, kind: 'image',
+    ownerAccountId: accountId, assetId: idDelOriginal(accountId, req), url: plan.sourceUrl, kind: 'image',
     ...(tipo ? { mimeType: tipo } : {}),
     provenance: { createdAt: at }, metadata: { experiencia: 'weels', wite: 'original', tipo: plan.tipo },
   }).catch((e) => { console.error('WITE imagen: no se pudo crear la ficha del original', jobId, sanitizeForLog(e, 200)); return null; });
@@ -740,7 +772,7 @@ const ejecutarImagen = async (accountId: string, plan: PlanDeImagen, cotizados: 
         /* Ronda 2 (L6): sin URL no hay entrega, así que no se cobra: el catch de abajo devuelve la reserva entera. */
         if (!url) throw new EngineError('GENERATION_FAILED');
         const final = url ? await crearMaterialDesdeUrl({
-          ownerAccountId: accountId, assetId: idDelResultado(req), url, kind: 'image',
+          ownerAccountId: accountId, assetId: idDelResultado(accountId, req), url, kind: 'image',
           provenance: { createdAt: Date.now(), jobId, requestId, generationId: result.generationId, provider: result.provider, model: result.modelId, capability: 'image.edit', sourceAssetIds: [original.assetId] },
           metadata: { experiencia: 'weels', sintetico: true, tipo: plan.tipo, ...plan.metadata },
         }).catch((e) => { console.error('WITE imagen: no se pudo crear la ficha del resultado', jobId, sanitizeForLog(e, 200)); return null; }) : null;
@@ -800,7 +832,7 @@ const prepararAnimacion = async (accountId: string, d: Respuesta): Promise<{ ok:
   const puerta = await leerPuerta();
   if (!puertaAbiertaPara(puerta, accountId)) return { ok: false, r: rechazo('not_available') };
   if (typeof d.requestId !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(d.requestId)) return { ok: false, r: rechazo('bad_request') };
-  if (typeof d.jobId !== 'string' || !/^wite_[A-Za-z0-9_-]{8,128}$/.test(d.jobId)) return { ok: false, r: rechazo('bad_request') };
+  if (typeof d.jobId !== 'string' || !FORMA_DE_JOB_ID.test(d.jobId)) return { ok: false, r: rechazo('bad_request') };
   const snap = await trabajos().doc(d.jobId).get();
   const fuente = snap.data() as Respuesta | undefined;
   if (!fuente || fuente.accountId !== accountId) return { ok: false, r: rechazo('not_found') };
@@ -826,7 +858,7 @@ export const SERVICIO_DE_ANIMACION: CreditService = 'ai_identity_animate';
 const ejecutarAnimacion = async (accountId: string, plan: PlanDeAnimacion, cotizados: unknown): Promise<Respuesta> => {
   const { requestId: req, fuente, credits, usd } = plan;
   if (Number(cotizados) !== credits) return rechazo('price_changed', { credits });
-  const jobId = idDelTrabajo(req);
+  const jobId = idDelTrabajo(accountId, req);
   const ref = trabajos().doc(jobId);
   const at = Date.now();
   const conFigura = !!(fuente.transformacion as Record<string, unknown> | undefined)?.figuraId;
@@ -885,7 +917,7 @@ const ejecutarAnimacion = async (accountId: string, plan: PlanDeAnimacion, cotiz
         /* Ronda 2 (L6): sin URL no hay entrega, así que no se cobra: el catch de abajo devuelve la reserva entera. */
         if (!url) throw new EngineError('GENERATION_FAILED');
         const final = url ? await crearMaterialDesdeUrl({
-          ownerAccountId: accountId, assetId: idDelResultado(req), url, kind: 'video', durationSec: result.output.durationSec ?? SEGUNDOS_DE_ANIMACION,
+          ownerAccountId: accountId, assetId: idDelResultado(accountId, req), url, kind: 'video', durationSec: result.output.durationSec ?? SEGUNDOS_DE_ANIMACION,
           provenance: { createdAt: Date.now(), jobId, requestId, generationId: result.generationId, provider: result.provider, model: result.modelId, capability: 'video.image_to_video', ...(fuente.outputAssetId ? { sourceAssetIds: [fuente.outputAssetId as string] } : {}) },
           metadata: { experiencia: 'weels', sintetico: true, tipo: 'animacion', de: String(fuente.tipo) },
         }).catch((e) => { console.error('WITE animar: no se pudo crear la ficha', jobId, sanitizeForLog(e, 200)); return null; }) : null;
@@ -915,7 +947,7 @@ const ejecutarAnimacion = async (accountId: string, plan: PlanDeAnimacion, cotiz
 };
 
 const cancelar = async (accountId: string, jobId: unknown): Promise<Respuesta> => {
-  if (typeof jobId !== 'string' || !/^wite_[A-Za-z0-9_-]{8,128}$/.test(jobId)) return rechazo('bad_request');
+  if (typeof jobId !== 'string' || !FORMA_DE_JOB_ID.test(jobId)) return rechazo('bad_request');
   const ref = trabajos().doc(jobId);
   const r = await getFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -930,7 +962,7 @@ const cancelar = async (accountId: string, jobId: unknown): Promise<Respuesta> =
 };
 
 const decidir = async (accountId: string, jobId: unknown, decision: unknown): Promise<Respuesta> => {
-  if (typeof jobId !== 'string' || !/^wite_[A-Za-z0-9_-]{8,128}$/.test(jobId)) return rechazo('bad_request');
+  if (typeof jobId !== 'string' || !FORMA_DE_JOB_ID.test(jobId)) return rechazo('bad_request');
   if (decision !== 'aceptado' && decision !== 'descartado') return rechazo('bad_request');
   const ref = trabajos().doc(jobId);
   const r = await getFirestore().runTransaction(async (tx) => {

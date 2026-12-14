@@ -178,9 +178,10 @@ console.log('\n── 2 · Publicaciones, reposts, comentarios y votos: la autor
   await espera('28) ni mueve su fecha para colarse arriba del muro', 'DENIEGA', escribir('/posts/p1', A, { createdAt: new Date(Date.now() + 86400000) }));
   await espera('29) desde su Perfil Weë edita lo que publicó su Perfil Weë', 'PERMITE', escribir('/posts/p2', A, { content: 'editado' }));
   await espera('30) pero no lo firma con la cuenta', 'DENIEGA', escribir('/posts/p2', A, { userId: A }));
-  /* Re-anclado (auditoría correctiva 2026-11-29, A2): el acuerdo va con el voto de Beto, en el mismo lote. */
-  await espera('31) Beto suma un acuerdo (con su voto, en el mismo lote)', 'PERMITE',
-    lote(B, [crearEn(`/votes/${B}_p1`, { userId: B, postId: 'p1', type: 'agree', createdAt: ahora }), sumarEn('/posts/p1', { agreementCount: 1 })]));
+  /* Re-anclado (auditoría correctiva 2026-11-29, A2): el acuerdo va con el voto de Beto, en el mismo lote.
+     Re-anclado otra vez (ronda 2, A-5): votar es escribir SOLO el voto; el contador lo suma el servidor a los fragmentos. */
+  await espera('31) Beto da su acuerdo (solo su voto: el contador lo suma el servidor)', 'PERMITE',
+    lote(B, [crearEn(`/votes/${B}_p1`, { userId: B, postId: 'p1', type: 'agree', createdAt: ahora })]));
   await espera('32) pero no toca el texto', 'DENIEGA', escribir('/posts/p1', B, { content: 'hackeado' }));
   await espera('33) ni el autor', 'DENIEGA', escribir('/posts/p1', B, { userId: B }));
 
@@ -204,18 +205,18 @@ console.log('\n── 2 · Publicaciones, reposts, comentarios y votos: la autor
   await espera('47) pero no firmando como Ana', 'DENIEGA', crear('/comments/c3', B, { postId: 'p2', userId: A, content: 'hola', likes: 0, createdAt: ahora }));
 
   const voto = (userId, postId, type = 'agree') => ({ userId, postId, type, createdAt: ahora });
-  await espera(`48) Ana vota en su documento {cuenta}_{publicación}`, 'PERMITE', lote(A, [crearEn(`/votes/${A}_p1`, voto(A, 'p1')), sumarEn('/posts/p1', { agreementCount: 1 })]));
+  await espera(`48) Ana vota en su documento {cuenta}_{publicación}`, 'PERMITE', lote(A, [crearEn(`/votes/${A}_p1`, voto(A, 'p1'))]));
   await espera('49) no abre otro voto con otro id para la misma publicación', 'DENIEGA', crear('/votes/otroVoto', A, voto(A, 'p1')));
   await espera('50) ni un id que dice otra publicación', 'DENIEGA', crear(`/votes/${A}_p2`, A, voto(A, 'p1')));
   await espera('51) ni un tipo que no existe', 'DENIEGA', crear(`/votes/${A}_p9`, A, voto(A, 'p9', 'love')));
-  await espera('52) cambia su voto', 'PERMITE', lote(A, [cambiarEn(`/votes/${A}_p1`, { type: 'disagree' }), sumarEn('/posts/p1', { agreementCount: -1, disagreementCount: 1 })]));
+  await espera('52) cambia su voto', 'PERMITE', lote(A, [cambiarEn(`/votes/${A}_p1`, { type: 'disagree' })]));
   await espera('53) pero no lo muda a otra publicación', 'DENIEGA', escribir(`/votes/${A}_p1`, A, { postId: 'p2' }));
   await espera('54) ni se lo pasa a otra persona', 'DENIEGA', escribir(`/votes/${A}_p1`, A, { userId: B }));
   await espera('55) Beto no toca el voto de Ana', 'DENIEGA', escribir(`/votes/${A}_p1`, B, { type: 'agree' }));
   await espera('56) ni lo borra', 'DENIEGA', pedir('DELETE', `/votes/${A}_p1`, { uid: B }));
   await sembrar(`/votes/${WA}_p7`, voto(WA, 'p7'));
   await sembrar('/posts/p7', post(B, { agreementCount: 1 }));
-  await espera('57) un voto antiguo con la cara Weë lo sigue cambiando su dueña', 'PERMITE', lote(A, [cambiarEn(`/votes/${WA}_p7`, { type: 'disagree' }), sumarEn('/posts/p7', { agreementCount: -1, disagreementCount: 1 })]));
+  await espera('57) un voto antiguo con la cara Weë lo sigue cambiando su dueña', 'PERMITE', lote(A, [cambiarEn(`/votes/${WA}_p7`, { type: 'disagree' })]));
   await espera('58) pero no lo convierte en uno de la cuenta', 'DENIEGA', escribir(`/votes/${WA}_p7`, A, { userId: A }));
   await espera('59) voto de comentario en su documento', 'PERMITE', lote(A, [crearEn(`/commentVotes/comment_${A}_c1`, { userId: A, commentId: 'c1', type: 'agree', createdAt: ahora }), sumarEn('/comments/c1', { agreementCount: 1 })]));
   await espera('60) y no en otro', 'DENIEGA', crear('/commentVotes/otroVotoDeComentario', A, { userId: A, commentId: 'c1', type: 'agree', createdAt: ahora }));

@@ -237,16 +237,15 @@ console.log('\n── B · Un contador se mueve de uno en uno, o no se mueve ─
 console.log('\n── C · Una cuenta, un voto ──');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  /* Con su contador en el mismo lote, como voteService.vote (auditoría correctiva 2026-11-29, A2). */
+  /* Solo el voto, como voteService.vote (ronda 2 de la auditoría correctiva, A-5: el contador lo suma el servidor). */
   const nombre = (ruta) => `projects/${PROY}/databases/(default)/documents${ruta}`;
   const lote16 = await fetch(`${base}:commit`, {
     method: 'POST', headers: { Authorization: `Bearer ${sesion(ANA)}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ writes: [
       { update: { name: nombre(`/votes/${ANA}_p1`), ...doc({ postId: 'p1', userId: ANA, type: 'agree' }) }, currentDocument: { exists: false } },
-      { update: { name: nombre('/posts/p1'), fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'agreementCount', increment: { integerValue: '1' } }], currentDocument: { exists: true } },
     ] }),
   });
-  check('16) Ana vota con su cuenta (y su acuerdo en el mismo lote)', lote16.status < 400, `HTTP ${lote16.status}`);
+  check('16) Ana vota con su cuenta (solo su voto: el contador lo suma el servidor)', lote16.status < 400, `HTTP ${lote16.status}`);
 
   /* 17 · EL AGUJERO: el segundo voto, con la otra cara. */
   await esperar('17) y NO puede votar otra vez con su Perfil Weë', 'DENIEGA', 'PATCH', `/votes/${WEE_ANA}_p1`, {
@@ -478,7 +477,10 @@ console.log('\n── F-06 · El saldo de Credits es de su dueña, y de nadie m�
   await sembrar(`/creditAccounts/${ANON}`, { uid: ANON, creditsBalance: 240, creditsLifetimeEarned: 240, creditsLifetimeSpent: 0 });
   const saldo = doc({ uid: ANA, creditsBalance: 999999, creditsLifetimeEarned: 999999, creditsLifetimeSpent: 0 });
 
-  await debe('F1) sin sesión, el muro lee el perfil público (nombre y foto)', 'PERMITE', 'nadie', 'GET', '/users/perfilAnaF06');
+  /* Re-anclada el 2026-12-12 (cierre de users, hallazgo C1): users solo lo lee su dueño; el muro pinta con publicProfiles. */
+  await sembrar('/publicProfiles/perfilAnaF06', { uid: ANA, displayName: 'Ana', photoURL: 'https://res.cloudinary.com/wee/ana.jpg', profileType: 'real' });
+  await debe('F1) sin sesión, el muro lee el perfil público (nombre y foto) de publicProfiles', 'PERMITE', 'nadie', 'GET', '/publicProfiles/perfilAnaF06');
+  await debe('F1b) sin sesión, users (con lo de la cuenta) ya NO se lee', 'DENIEGA', 'nadie', 'GET', '/users/perfilAnaF06');
   await debe('F2) sin sesión, el saldo NO', 'DENIEGA', 'nadie', 'GET', `/creditAccounts/${ANA}`);
   await debe('F3) una sesión anónima de otra cuenta, tampoco', 'DENIEGA', { anonima: ANON }, 'GET', `/creditAccounts/${ANA}`);
   await debe('F4) otra cuenta autenticada, tampoco', 'DENIEGA', BETO, 'GET', `/creditAccounts/${ANA}`);

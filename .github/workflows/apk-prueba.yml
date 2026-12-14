@@ -1,0 +1,101 @@
+# APK de PRUEBA de Weë (hitos H0…H3 del lanzamiento), construido en GitHub Actions y no en el portátil del dueño
+# (8 GB de RAM: era el cuello de botella).
+#
+# Construye scripts/apk-prueba.mjs: toma la configuración PÚBLICA de Firebase get-wee (/__/firebase/init.json de
+# Hosting y google-services.json versionado), nunca .env; SIN EXPO_PUBLIC_PRUEBA_AVATAR (el avatar está aparcado);
+# hace assembleRelease firmado con la clave de depuración (la de la plantilla de prebuild), con --max-workers=1; y
+# comprueba que el bundle lleva el projectId antes de dar el APK por bueno. OJO: habla con PRODUCCIÓN (get-wee).
+#
+# Nada real: sin secretos, sin credenciales, sin despliegue. Solo lee el repositorio y sube el APK como artefacto
+# (7 días). Las acciones son solo las de GitHub (actions/*), fijadas por SHA como en ci.yml.
+name: APK de prueba
+
+on:
+  push:
+    branches:
+      - integracion/lanzamiento
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un push nuevo a la misma rama deja viejo al APK anterior: se cancela.
+concurrency:
+  group: apk-prueba-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
+  # Las dos arquitecturas del APK de prueba: teléfonos (arm64) y emulador (x86_64).
+  APK_ARCHS: arm64-v8a,x86_64
+
+jobs:
+  apk:
+    name: APK de prueba (release, clave debug)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: 17
+      # La caché de Gradle se ata a package-lock.json: android/ no se versiona (sale de prebuild), así que no hay
+      # *.gradle que hashear antes de generarlo.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-apk-prueba-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            gradle-apk-prueba-${{ runner.os }}-
+      - name: Sin claves ni credenciales en el entorno
+        run: node scripts/ci-sin-secretos.mjs
+      - name: Dependencias
+        run: npm ci --no-audit --no-fund
+      # La plantilla de prebuild deja -Xmx2048m -XX:MaxMetaspaceSize=512m y el daemon muere en lintVitalAnalyzeRelease
+      # con «OutOfMemoryError: Metaspace» (primer intento, run 49078239709). El runner tiene 16 GB: se sube la memoria
+      # del daemon en ~/.gradle/gradle.properties, que manda sobre el de android/ sin tocar lo que genera prebuild.
+      - name: Memoria del daemon de Gradle
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" >> ~/.gradle/gradle.properties
+      - name: Prebuild de Android
+        run: npx expo prebuild --platform android --no-install
+      - name: assembleRelease (apk-prueba.mjs)
+        run: node scripts/apk-prueba.mjs "$RUNNER_TEMP/wee-prueba.apk"
+      - name: Huella SHA-256 y tamaño
+        id: huella
+        run: |
+          APK="$RUNNER_TEMP/wee-prueba.apk"
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          BYTES=$(stat -c %s "$APK")
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "SHA-256: $SHA"
+          echo "Tamaño: $BYTES bytes"
+          {
+            echo "### APK de prueba"
+            echo ""
+            echo "- Commit: \`${GITHUB_SHA}\` (${GITHUB_REF_NAME})"
+            echo "- Arquitecturas: \`${APK_ARCHS}\`"
+            echo "- Tamaño: $((BYTES / 1024 / 1024)) MiB ($BYTES bytes)"
+            echo "- SHA-256: \`$SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$SHA  wee-prueba-${GITHUB_SHA::8}.apk" > "$RUNNER_TEMP/wee-prueba.apk.sha256"
+          mv "$APK" "$RUNNER_TEMP/wee-prueba-${GITHUB_SHA::8}.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wee-prueba-apk-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/wee-prueba-*.apk
+            ${{ runner.temp }}/wee-prueba.apk.sha256
+          retention-days: 7
+          if-no-files-found: error

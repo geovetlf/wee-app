@@ -23,14 +23,21 @@ const pieza = leer('components/TemaDelPerfil.tsx');
 const app = leer('App.tsx');
 const tema = leer('contexts/ThemeContext.tsx');
 
+/*
+ * Re-anclados 1, 2 y 4 (decisión del dueño, 2026-12-14: al cerrar y abrir la app sigue la cara que estaba puesta, y su
+ * tema, sin parpadeo; utils/caraActiva.ts, test/cara-activa-persistente.test.mjs). La regla no cambia —Real claro, Weë
+ * oscuro, venga el cambio de donde venga—; ahora el tema espera a que la cuenta esté decidida para no pintar un
+ * fotograma claro con el Real provisional del arranque, y el primer fotograma usa el tema con el que se cerró.
+ */
 check('1) el tema sale del perfil activo: Weë oscuro, Real claro',
-  /setThemeMode\(activeProfileType === 'hidi' \? 'dark' : 'light'\)/.test(pieza));
-check('2) y se vuelve a decidir cada vez que cambia el perfil, venga de donde venga',
-  /useEffect\(\(\) => \{[\s\S]*?\}, \[activeProfileType\]\)/.test(pieza));
+  /const modo = activeProfileType === 'hidi' \? 'dark' : 'light';\s*setThemeMode\(modo\);/.test(pieza));
+check('2) y se vuelve a decidir cada vez que cambia el perfil, venga de donde venga (en cuanto la cuenta está decidida)',
+  /useEffect\(\(\) => \{\s*if \(!decidido\) return;[\s\S]*?\}, \[decidido, activeProfileType, user\?\.uid\]\)/.test(pieza));
 check('3) la pieza está montada dentro del proveedor del perfil',
   /<UserProfileProvider>[\s\S]*<TemaDelPerfil \/>[\s\S]*<\/UserProfileProvider>/.test(app));
-check('4) la app arranca clara y el tema no se guarda en el dispositivo',
-  /useState<ThemeMode>\('light'\)/.test(tema) && !/AsyncStorage/.test(tema));
+check('4) la app arranca clara salvo que la cuenta cerrara con su Perfil Weë; el tema no se guarda por su cuenta: lo apunta el perfil',
+  /modoInicial = 'light'/.test(tema) && /useState<ThemeMode>\(modoInicial\)/.test(tema) && !/AsyncStorage/.test(tema)
+  && /apuntarTemaDeArranque\(AsyncStorage, user\?\.uid \?\? null, modo\)/.test(pieza));
 check('5) nadie pide el tema del sistema: el modo oscuro del teléfono no cambia la app',
   ['components', 'screens', 'navigation', 'App.tsx'].every((d) => {
     const mirar = (p) => (fs.statSync(p).isDirectory()

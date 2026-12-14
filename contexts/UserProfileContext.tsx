@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import { usersService, UserProfile } from '../services/firestoreService';
@@ -6,6 +6,7 @@ import { alterEgosService } from '../services/alterEgosService';
 import { Timestamp } from 'firebase/firestore';
 import { updateUserCache } from '../hooks/useUserById';
 import { apuntarMisCaras } from '../utils/misCaras';
+import { caraAlArrancar, guardarCara, leerCaraGuardada } from '../utils/caraActiva';
 
 /*
  * LAS CARAS DE UNA CUENTA: un Perfil Real y sus Perfiles Weë (alter egos).
@@ -96,6 +97,12 @@ export const UserProfileProvider: React.FC<UserProfileProviderProps> = ({ childr
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  /*
+   * LA CARA GUARDADA SE DEVUELVE UNA VEZ POR SESIÓN (decisión del dueño, 2026-12-14; utils/caraActiva.ts): en la
+   * primera carga de los perfiles de cada cuenta. Las recargas posteriores (refreshProfile) no la vuelven a aplicar:
+   * mandaría una cara que la persona ya dejó.
+   */
+  const caraRestauradaDe = useRef<string | null>(null);
 
   const alterEgoActivo = alterEgoPuesto ? alterEgos.find((a) => a.uid === alterEgoPuesto) ?? null : null;
   const activeProfileType: ProfileType = alterEgoActivo ? 'hidi' : 'real';
@@ -130,6 +137,7 @@ export const UserProfileProvider: React.FC<UserProfileProviderProps> = ({ childr
     let vivo = true;
     const loadUserProfiles = async () => {
       if (!user) {
+        caraRestauradaDe.current = null;
         setRealProfile(null);
         setAlterEgos([]);
         setAlterEgoPuesto(null);
@@ -171,12 +179,14 @@ export const UserProfileProvider: React.FC<UserProfileProviderProps> = ({ childr
          * El Real y los alter egos se piden A LA VEZ: son consultas independientes. Si los alter egos fallan se
          * ignora, como siempre se hizo con el Perfil Weë: la persona entra con su Perfil Real.
          */
-        const [asegurado, perfilesWee] = await Promise.all([
+        const [asegurado, perfilesWee, caraGuardada] = await Promise.all([
           usersService.ensureRealProfile(user.uid, nuevoPerfilReal),
           alterEgosService.listar(user.uid).catch((err) => {
             console.log('🎭 [UserProfileContext] Error cargando los alter egos (ignorado):', err);
             return [] as UserProfile[];
           }),
+          /* La cara que tenía puesta al cerrar la app, si este aparato la recuerda. */
+          caraRestauradaDe.current === user.uid ? Promise.resolve(null) : leerCaraGuardada(AsyncStorage, user.uid),
         ]);
         if (!vivo) return;
 
@@ -195,8 +205,19 @@ export const UserProfileProvider: React.FC<UserProfileProviderProps> = ({ childr
         console.log(`🎭 [UserProfileContext] Alter egos cargados: ${perfilesWee.length}`);
         setAlterEgos(perfilesWee);
         for (const p of perfilesWee) if (p.uid) updateUserCache(p.uid, p);
-        /* Si el alter ego puesto ya no está (retirado desde otro aparato), se vuelve al Real. */
-        setAlterEgoPuesto((puesto) => (puesto && perfilesWee.some((p) => p.uid === puesto) ? puesto : null));
+        if (caraRestauradaDe.current !== user.uid) {
+          /*
+           * Primera carga de esta cuenta: se pone la cara con la que cerró, en el MISMO lote que los perfiles, así que
+           * no hay ningún fotograma con la cara equivocada. Si ese alter ego ya no existe, el Perfil Real.
+           */
+          caraRestauradaDe.current = user.uid;
+          const restaurada = caraAlArrancar(caraGuardada, perfilesWee);
+          setAlterEgoPuesto(restaurada);
+          if (restaurada) setUltimoAlterEgo(restaurada);
+        } else {
+          /* Si el alter ego puesto ya no está (retirado desde otro aparato), se vuelve al Real. */
+          setAlterEgoPuesto((puesto) => (puesto && perfilesWee.some((p) => p.uid === puesto) ? puesto : null));
+        }
       } catch (err) {
         console.error('❌ [UserProfileContext] Error loading user profile:', err);
         if (!vivo) return;
@@ -215,6 +236,17 @@ export const UserProfileProvider: React.FC<UserProfileProviderProps> = ({ childr
       vivo = false;
     };
   }, [user, refreshTrigger]);
+
+  /*
+   * SE GUARDA LA CARA PUESTA, por cuenta, cada vez que cambia —venga del selector, de retirar un alter ego o de
+   * volver al Real—. Solo con los perfiles de ESTA cuenta ya cargados: antes, la cara del arranque (el Real) pisaría
+   * la guardada antes de devolverla.
+   */
+  const perfilesDeEstaCuenta = !!user && realProfile?.uid === user.uid && caraRestauradaDe.current === user.uid;
+  useEffect(() => {
+    if (!user || !perfilesDeEstaCuenta) return;
+    guardarCara(AsyncStorage, user.uid, alterEgoActivo?.uid ?? null);
+  }, [user, perfilesDeEstaCuenta, alterEgoActivo?.uid]);
 
   /* Pone al día, en memoria y en la caché, la cara que se acaba de cambiar. */
   const reemplazarCara = useCallback((nuevo: UserProfile, cambios?: Partial<UserProfile>) => {

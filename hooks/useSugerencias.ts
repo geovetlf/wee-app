@@ -50,7 +50,7 @@ export const useSugerencias = (activas: boolean) => {
     (async () => {
       try {
         const [personas, paginas, contactos, descartadas, propias] = await Promise.all([
-          sugerenciasService.personas(tipo, comunidadesDeLaCara).catch(() => []),
+          sugerenciasService.personas(tipo).catch(() => []),
           sugerenciasService.paginas().catch(() => []),
           econtactService.misContactos(identidad).catch(() => [] as string[]),
           sugerenciasService.descartadas(identidad).catch(() => ({} as Record<string, number>)),

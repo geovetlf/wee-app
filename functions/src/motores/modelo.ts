@@ -42,6 +42,11 @@ export interface Fuente {
   /** Los dominios a los que pueden apuntar sus enlaces (el del medio y sus subdominios). */
   dominios: readonly string[];
   /**
+   * Los hosts DECLARADOS de los que puede venir su imagen además de `dominios` (su CDN de imágenes, p. ej.), auditoría L1.
+   * Lo que no esté en `dominios` ∪ `dominiosDeImagen` no se guarda: la noticia se publica sin imagen.
+   */
+  dominiosDeImagen: readonly string[];
+  /**
    * TITULARES POR ZONA (decisión del dueño, 2026-11-27): un medio NACIONAL se enseña solo a quien está en su país
    * (El Comercio en Perú, Marca en España…); uno INTERNACIONAL (BBC Mundo, DW, IGN…) a todo el mundo. Por defecto,
    * nacional si tiene país.
@@ -102,7 +107,8 @@ export const leerFuente = (id: string, d: unknown): Fuente | null => {
   if (!medio || !idioma) return null;
   const pais = typeof o.pais === 'string' && /^[A-Z]{2}$/.test(o.pais) ? o.pais : null;
   const alcance = o.alcance === 'internacional' || !pais ? 'internacional' : 'nacional';
-  return { id, seccion, medio, idioma, pais, rss, dominios, alcance };
+  const dominiosDeImagen = textos(o.dominiosDeImagen).filter((x) => FORMA_DE_DOMINIO.test(x));
+  return { id, seccion, medio, idioma, pais, rss, dominios, dominiosDeImagen, alcance };
 };
 
 /**
@@ -138,6 +144,18 @@ export const dominioDe = (url: string): string | null => {
 const dentroDe = (host: string, dominios: readonly string[]): boolean => dominios.some((d) => host === d || host.endsWith(`.${d}`));
 
 export type MotivoDeDescarte = 'sin_https' | 'dominio_ajeno' | 'antigua' | 'palabra_bloqueada' | 'titular_raro';
+
+/**
+ * LA IMAGEN, SOLO DE HOSTS DECLARADOS (auditoría L1). La app la pide desde el aparato de cada lector: una imagen de
+ * cualquier host convertía un feed comprometido en un píxel de rastreo (la IP y el agente de cada persona). Ahora solo se
+ * guarda si es https y su host está en los dominios del medio o en los de imagen que Weë declaró para esa fuente
+ * (`dominiosDeImagen`); si no, null y la noticia sale sin imagen. Pura.
+ */
+export const imagenPermitida = (url: string | null | undefined, fuente: Pick<Fuente, 'dominios' | 'dominiosDeImagen'>): string | null => {
+  if (!url) return null;
+  const host = dominioDe(url);
+  return host && dentroDe(host, [...fuente.dominios, ...(fuente.dominiosDeImagen ?? [])]) ? url : null;
+};
 
 /** ¿Se puede publicar esta entrada? Solo https, solo hacia el dominio del medio, reciente y sin palabras bloqueadas. */
 export const revisarEntrada = (e: EntradaDeFeed, fuente: Fuente, cfg: ConfigDeMotores, ahora: number): MotivoDeDescarte | null => {
@@ -179,7 +197,7 @@ export const publicacionDeEntrada = (e: EntradaDeFeed, fuente: Fuente, ahora: nu
     userId: CUENTA_DE_MOTORES,
     pageId: fuente.seccion.pageId,
     content: e.titulo,
-    enlace: { url, fuente: fuente.medio, dominio: dominioDe(url), publicadoEn: e.fecha, imagen: e.imagen ?? null },
+    enlace: { url, fuente: fuente.medio, dominio: dominioDe(url), publicadoEn: e.fecha, imagen: imagenPermitida(e.imagen, fuente) },
     /* `pais` = a quién se enseña: el país del medio si es nacional; null (todo el mundo) si es internacional. */
     motor: { seccion: fuente.seccion.id, fuenteId: fuente.id, idioma: fuente.idioma, pais: fuente.alcance === 'nacional' ? fuente.pais : null },
     tags: [fuente.seccion.id],

@@ -5,22 +5,24 @@
  * Perfil Weë (`users/hidi_abc`, con `linkedAccountId`), más sus copias públicas, y prueba cada lectura con: sin
  * sesión, la cuenta dueña y otra cuenta. Datos SINTÉTICOS en un proyecto `demo-*`.
  *
- * DOS FASES (correcciones 1–5): las comprobaciones 1–21 cargan la FASE 2 (el archivo dado con el cierre de
- * ops/despliegue/reglas/users-cierre.fase2.rules compuesto); las 22–25, la FASE 1 tal cual (lo que se puede
- * publicar hoy: `users` legible como en producción, `publicProfiles` igual de cerrada a escritura).
+ * DOS FASES (correcciones 1–5; re-anclado el 2026-12-12, cierre/users-privado): las comprobaciones 1–21 cargan la
+ * FASE 2, que desde el cierre en código ES el archivo dado (se recompone con users-cierre.fase2.rules, idempotente);
+ * las 22–25, la FASE 1 = la VUELTA ATRÁS (ops/despliegue/reglas/users-lectura.fase1.rules compuesto con
+ * componerFase1: `users` legible como estaba en producción, `publicProfiles` igual de cerrada a escritura).
  *
  *   firebase emulators:exec --only firestore --project demo-wee \
  *     "node functions/test/users-privado.emulator.mjs firestore.rules"
  */
 import fs from 'node:fs';
 import { proyectoDeEmulador } from './_emulador.mjs';
-import { componerFase2, RUTA_FASE_2 } from '../../ops/despliegue/cierre-users.mjs';
+import { componerFase1, componerFase2, RUTA_FASE_1, RUTA_FASE_2 } from '../../ops/despliegue/cierre-users.mjs';
 
 const PROY = proyectoDeEmulador();
 const host = process.env.FIRESTORE_EMULATOR_HOST || 'localhost:8080';
 const base = `http://${host}/v1/projects/${PROY}/databases/(default)/documents`;
-const reglasFase1 = fs.readFileSync(process.argv[2] || 'firestore.rules', 'utf8');
-const reglasFase2 = componerFase2(reglasFase1, fs.readFileSync(RUTA_FASE_2, 'utf8'));
+const reglasDelArchivo = fs.readFileSync(process.argv[2] || 'firestore.rules', 'utf8');
+const reglasFase2 = componerFase2(reglasDelArchivo, fs.readFileSync(RUTA_FASE_2, 'utf8'));
+const reglasFase1 = componerFase1(reglasDelArchivo, fs.readFileSync(RUTA_FASE_1, 'utf8'));
 
 const cargar = async (reglas) => {
   const put = await fetch(`http://${host}/emulator/v1/projects/${PROY}:securityRules`, {

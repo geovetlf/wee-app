@@ -50,10 +50,9 @@ const CLAVE_DE_REVISION: Record<string, string> = {
 /*
  * El nombre público de un perfil AJENO (el destinatario). Vacío mientras carga o si no hay.
  *
- * Se lee de `publicProfiles/{id}` —la cara pública con lista blanca, mismo id que en `users`— y solo si aún no hay
- * copia se cae a `users/{id}`, igual que `perfilesPublicos` en firestoreService. Es un paso del cierre de `users`
- * (wee-trabajo/_auditoria-correctiva-2026-11-29/PLAN-CIERRE-USERS.md): cuando `users` deje de leerse en público, la
- * caída se deniega, se ignora y esto sigue funcionando con la copia.
+ * Se lee SOLO de `publicProfiles/{id}` —la cara pública con lista blanca, mismo id que en `users`—, igual que
+ * `perfilesPublicos` en firestoreService. La caída a `users/{id}` se retiró con el cierre de `users` (PLAN-CIERRE-USERS.md,
+ * paso 4): un `users` ajeno solo lo lee su dueño.
  */
 const nombreDeLosDatos = (d: Record<string, unknown> | undefined): string => String(d?.displayName || d?.username || '');
 function useNombreDe(perfilId?: string): string {
@@ -63,9 +62,7 @@ function useNombreDe(perfilId?: string): string {
     if (!perfilId) { setNombre(''); return; }
     (async () => {
       const publico = await getDoc(doc(db, 'publicProfiles', perfilId)).catch(() => null);
-      if (publico?.exists()) return nombreDeLosDatos(publico.data());
-      const perfil = await getDoc(doc(db, 'users', perfilId)).catch(() => null);
-      return nombreDeLosDatos(perfil?.data());
+      return publico?.exists() ? nombreDeLosDatos(publico.data()) : '';
     })().then((n) => { if (vivo) setNombre(n); }).catch(() => undefined);
     return () => { vivo = false; };
   }, [perfilId]);

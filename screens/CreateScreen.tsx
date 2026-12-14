@@ -295,13 +295,24 @@ const CreateScreen: React.FC = () => {
    */
   const [miComunidades, setMiComunidades] = useState<Community[]>([]);
   const [comunidadElegida, setComunidadElegida] = useState<Community | null>(null);
+  /* La comunidad de entrada está en la lista: desde ahí manda lo que la persona marque o desmarque. */
+  const presetEnLista = useRef(false);
   useEffect(() => {
     const uid = userProfile?.uid;
     if (!uid) return;
     let vivo = true;
     import('../services/communityService')
       .then(({ communityService }) => communityService.getJoinedCommunities(uid))
-      .then((lista) => { if (vivo) setMiComunidades(lista); })
+      .then((lista) => {
+        if (!vivo) return;
+        setMiComunidades(lista);
+        /*
+         * Si se llegó desde una comunidad (`communitySlug`), sale ya marcada en «Publicar en»: antes la lista enseñaba
+         * solo «Wäll general» marcado aunque la publicación iba igualmente a la comunidad (QA funcional, 2026-12-14).
+         */
+        const deEntrada = presetCommunitySlug ? lista.find((c) => c.slug === presetCommunitySlug) : undefined;
+        if (deEntrada) { presetEnLista.current = true; setComunidadElegida(deEntrada); }
+      })
       .catch(() => { /* sin comunidades que ofrecer: se publica en el Wall */ });
     return () => { vivo = false; };
   }, [userProfile?.uid]);
@@ -979,13 +990,13 @@ const CreateScreen: React.FC = () => {
       };
 
       // Comunidad elegida en «Publicar en»: la misma forma de siempre (communityId + communitySlug).
-      if (comunidadElegida?.id && !presetCommunitySlug) {
+      if (comunidadElegida?.id && (!presetCommunitySlug || presetEnLista.current)) {
         postData.communityId = comunidadElegida.id;
         postData.communitySlug = comunidadElegida.slug;
       }
 
       // If posting from a community, resolve and attach communityId
-      if (presetCommunitySlug) {
+      if (presetCommunitySlug && !presetEnLista.current) {
         try {
           const { communityService } = await import('../services/communityService');
           const comm = await communityService.getCommunityBySlug(presetCommunitySlug);

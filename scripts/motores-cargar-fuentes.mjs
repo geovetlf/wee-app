@@ -42,6 +42,8 @@ export const documentoDeFuente = (f, activar) => ({
   alcance: f.alcance === 'internacional' || !f.pais ? 'internacional' : 'nacional',
   rss: f.rss,
   dominios: f.dominios,
+  /* L1: los hosts declarados de los que puede venir su imagen (además de `dominios`); vacío = solo los del medio. */
+  dominiosDeImagen: Array.isArray(f.dominiosDeImagen) ? f.dominiosDeImagen : [],
   activa: activar.has(f.id),
 });
 

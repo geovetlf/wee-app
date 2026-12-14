@@ -4,10 +4,12 @@
  * Las reglas viven en utils/sugerencias.ts y las vigila functions/test/sugerencias-privacidad.test.mjs. Aquí solo se
  * leen datos PÚBLICOS y se descartan:
  *
- *  · Personas: perfiles públicos del MISMO tipo que la cara puesta (Real → `profileType == 'real'`; Weë → el valor
- *    guardado del Perfil Weë), y si la cara está en comunidades, los que comparten alguna (`array-contains-any`, índice
- *    `profileType + joinedCommunities`). De cada perfil se copian solo nombre, foto, comunidades y su referencia
- *    pública: el vínculo con la cuenta no se lee ni se guarda.
+ *  · Personas: perfiles públicos (`publicProfiles`, la copia con lista blanca: `users` solo lo lee su dueño desde el
+ *    cierre de users) del MISMO tipo que la cara puesta (Real → `profileType == 'real'`; Weë → el valor guardado del
+ *    Perfil Weë), los más recientes (índice `profileType + createdAt`). De cada perfil se copian solo nombre, foto y su
+ *    referencia pública: el vínculo con la cuenta no se lee ni se guarda. Las comunidades de OTRA persona no son
+ *    públicas (`joinedCommunities` no está en la lista blanca y los miembros de una comunidad no se leen desde el
+ *    cliente), así que ya no se cruzan aquí: si el dueño quiere esa señal, la calcula el servidor.
  *  · Una cara Weë sin referencia de entidad no se sugiere: su `uid` lleva la cuenta dentro (utils/identidadPublica.ts).
  *  · Páginas: las publicadas (`pages.status == 'published'`), lo único que las reglas dejan consultar.
  *  · «No me interesa»: `sugerenciasDescartadas/{cara}__{objetivo}`, uno por cara; solo lo lee y lo escribe esa cara
@@ -22,6 +24,8 @@ import { pagesService } from './pagesService';
 /** Lo que `profileType` guarda para cada cara (el valor heredado del Perfil Weë no se renombra sin migración). */
 const VALOR_DEL_TIPO: Record<TipoDeCara, string> = { real: 'real', wee: 'hidi' };
 const COLECCION_DESCARTES = 'sugerenciasDescartadas';
+/** La cara pública de cada perfil (functions/src/identity/perfilPublico.ts). `users` ya no se lista. */
+const COLECCION_PERFILES_PUBLICOS = 'publicProfiles';
 const CANDIDATAS_POR_CONSULTA = 25;
 
 const idDelDescarte = (cara: string, objetivo: string) => `${cara}__${objetivo}`;
@@ -48,13 +52,10 @@ const aCandidata = (datos: Record<string, unknown>, tipo: TipoDeCara): Candidata
 };
 
 export const sugerenciasService = {
-  /** Personas del MISMO tipo que la cara puesta; si tiene comunidades, las que comparten alguna. */
-  personas: async (tipo: TipoDeCara, comunidadesDeLaCara: readonly string[]): Promise<Candidata[]> => {
-    const base = collection(db, 'users');
-    const comunes = comunidadesDeLaCara.filter(Boolean).slice(0, 10);
-    const q = comunes.length > 0
-      ? query(base, where('profileType', '==', VALOR_DEL_TIPO[tipo]), where('joinedCommunities', 'array-contains-any', comunes), limit(CANDIDATAS_POR_CONSULTA))
-      : query(base, where('profileType', '==', VALOR_DEL_TIPO[tipo]), orderBy('createdAt', 'desc'), limit(CANDIDATAS_POR_CONSULTA));
+  /** Personas del MISMO tipo que la cara puesta, de su copia pública (las más recientes). */
+  personas: async (tipo: TipoDeCara): Promise<Candidata[]> => {
+    const base = collection(db, COLECCION_PERFILES_PUBLICOS);
+    const q = query(base, where('profileType', '==', VALOR_DEL_TIPO[tipo]), orderBy('createdAt', 'desc'), limit(CANDIDATAS_POR_CONSULTA));
     const snap = await getDocs(q);
     return snap.docs.map((d) => aCandidata(d.data() as Record<string, unknown>, tipo)).filter((c): c is Candidata => !!c);
   },

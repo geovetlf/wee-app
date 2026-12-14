@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { repostsService } from '../services/firestoreService';
 import { useIdentidadActiva } from './useEContact';
+import { leerFragmentos } from '../services/contadoresService';
 
 /*
  * UN REPOST LO FIRMA LA CARA CON LA QUE SE ESTÁ ACTUANDO (Fase 11.x-4A).
@@ -17,12 +18,28 @@ import { useIdentidadActiva } from './useEContact';
  * social, no propiedad: el repost no guarda ninguna cuenta y el material sigue
  * siendo de quien lo publicó originalmente.
  */
-export const useReposts = (postId: string, initialRepostsCount: number) => {
+/*
+ * `contadoresSumados`: si `initialRepostsCount` ya incluye los fragmentos del original (lo pone el muro al cargar). Si
+ * no, se leen y se suman (ronda 2 de la auditoría correctiva, A-5: el servidor cuenta los reposts en
+ * `posts/{id}/contadores`, únicos por cuenta, y ya no en el documento del post).
+ */
+export const useReposts = (postId: string, initialRepostsCount: number, contadoresSumados = false) => {
   const { identidad } = useIdentidadActiva();
   const [hasReposted, setHasReposted] = useState(false);
   const [repostsCount, setRepostsCount] = useState(initialRepostsCount || 0);
   const [repostId, setRepostId] = useState<string | undefined>();
   const [loading, setLoading] = useState(false);
+
+  // Los fragmentos se SUMAN a lo que ya se enseña (también a un repost optimista que se adelantó).
+  useEffect(() => {
+    let vivo = true;
+    if (postId && !contadoresSumados) {
+      leerFragmentos(postId).then((suma) => {
+        if (vivo && suma && suma.reposts !== 0) setRepostsCount(prev => Math.max(0, prev + suma.reposts));
+      });
+    }
+    return () => { vivo = false; };
+  }, [postId, contadoresSumados]);
 
   // ¿Esta cara ya lo reposteó? Se vuelve a mirar al cambiar de cara.
   useEffect(() => {

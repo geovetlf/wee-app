@@ -79,7 +79,7 @@ const WebLandingScreen: React.FC = () => {
   const { sugerencias, nombresDeComunidades, descartar } = useSugerencias(!!user);
   const { isDesktop } = useResponsive();
   /* Al bajar, el cabezal se recoge y quedan las pestañas (96 → 44); al subir, vuelve. El mismo gesto que aparta la barra de abajo. */
-  const { isScrollingDown } = useScroll();
+  const { isScrollingDown, refreshTrigger } = useScroll();
   const [altoDelCabezal, setAltoDelCabezal] = useState(0);
   const recogido = !isDesktop && isScrollingDown;
   const muroRef = useRef<HTMLDivElement | null>(null);
@@ -105,20 +105,30 @@ const WebLandingScreen: React.FC = () => {
 
   // Publicaciones
   useEffect(() => {
+    /* Una carga vieja no pisa a la nueva: con dos publicaciones seguidas, la respuesta que llega tarde ya no escribe. */
+    let vivo = true;
     const loadPosts = async () => {
       try {
         const pagina = await postsService.getMuroGeneralPaginado(VISIBLES_POR_TANDA);
+        if (!vivo) return;
         setPosts(pagina.visibles);
         setLastDoc(pagina.lastDoc || null);
         setHayMas(pagina.hayMas);
       } catch (error) {
         console.error('Error loading posts:', error);
       } finally {
-        setLoading(false);
+        if (vivo) setLoading(false);
       }
     };
     loadPosts();
-  }, []);
+    /*
+     * También al publicar: el compositor llama a `triggerRefresh` al volver, como en la portada nativa. Sin esto, la
+     * publicación recién hecha no salía en el muro hasta recargar la página (QA funcional, 2026-12-14).
+     */
+    return () => {
+      vivo = false;
+    };
+  }, [refreshTrigger]);
 
   /*
    * Una tanda más. El cursor se guarda pase lo que pase —aunque no deje ni una

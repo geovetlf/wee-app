@@ -47,27 +47,34 @@ const bloque = (desde, hasta) => reglas.slice(reglas.indexOf(desde), reglas.inde
 /* ── A2 · Reglas ── */
 console.log('── A2 · contadores: reglas ──');
 const posts = bloque('match /posts/{postId}', 'match /pollVotes/');
-const caminoDeContadores = (posts.match(/\.hasOnly\(\[([^\]]*)\]\)/) || [])[1] || '';
-check('A1 · por el camino de los contadores de un post solo pasan las cuatro reacciones (ni views, ni likes, ni comments, ni shares, ni reposts, ni updatedAt)',
-  caminoDeContadores.replace(/\s/g, '') === "'agreementCount','disagreementCount','fireCount','laughCount'", caminoDeContadores);
-check('A2 · y cuadrando con el voto de esta cuenta (antes/después del voto, en la misma escritura)',
-  /reaccionesCuadranConMiVoto\(postId\)/.test(posts) && /function reaccionesCuadranConMiVoto\(postId\)[\s\S]{0,400}votes\/\$\(request\.auth\.uid \+ '_' \+ postId\)[\s\S]{0,200}votes\/\$\('hidi_' \+ request\.auth\.uid \+ '_' \+ postId\)/.test(reglas)
+/*
+ * Re-anclado (ronda 2 de la auditoría correctiva, A-5): el camino de las reacciones del post y su cuadre con el voto
+ * (`reaccionesCuadranConMiVoto`) se RETIRAN: la app ya no escribe ningún contador del post, ni con su voto; el servidor
+ * suma el voto a los fragmentos `posts/{id}/contadores` (contadores-fragmentados.test.mjs y contadores-rules.emulator.mjs).
+ */
+check('A1 · ya no hay camino de contadores en un post: solo el del autor, que no los toca',
+  !/\.hasOnly\(\[\s*'agreementCount'/.test(posts) && !/contadorSano\(/.test(posts));
+check('A2 · y el cuadre con el voto se retiró (ni la función ni su uso): el post no recibe una escritura por voto',
+  !/reaccionesCuadranConMiVoto/.test(reglas) && !/laPublicacionAcompanaAlVoto/.test(reglas)
   && /function tipoDeVotoDespues\(ruta\) \{\s*return existsAfter\(ruta\) \? getAfter\(ruta\)/.test(reglas));
 check('A3 · el autor no mueve sus contadores por el camino del dueño, y una publicación nace a cero',
   /ownsPost\(\)[\s\S]{0,400}\.hasAny\(camposDeContadoresDelPost\(\)\)/.test(posts) && /allow create:[^;]*publicacionNaceACero\(\)/.test(posts)
   && /function camposDeContadoresDelPost\(\) \{\s*return \['views', 'likes', 'comments', 'shares', 'reposts', 'agreementCount', 'disagreementCount', 'fireCount', 'laughCount'\];/.test(reglas));
 const votos = bloque('match /votes/{voteId}', 'match /commentVotes/');
-check('A4 · un voto no se crea, cambia ni borra sin mover su contador en la misma escritura',
-  (votos.match(/laPublicacionAcompanaAlVoto\(/g) || []).length === 3 && /sinPublicacion\(resource\.data\.postId\)/.test(votos));
+check('A4 · un voto se crea sobre una publicación que existe, sin campos de más y sin el heredado de la cara Weë (B-1)',
+  /exists\(\/databases\/\$\(database\)\/documents\/posts\/\$\(request\.resource\.data\.postId\)\)/.test(votos)
+  && /!exists\(\/databases\/\$\(database\)\/documents\/votes\/\$\('hidi_' \+ request\.auth\.uid \+ '_' \+ request\.resource\.data\.postId\)\)/.test(votos)
+  && /keys\(\)\.hasOnly\(\['postId', 'userId', 'type', 'createdAt'\]\)/.test(votos));
 const votosC = bloque('match /commentVotes/{voteId}', 'match /comments/');
 const comentarios = bloque('match /comments/{commentId}', 'match /postViewBatches/');
 check('A5 · lo mismo en los comentarios: su voto con su contador, `likes` del servidor, nacen a cero',
   (votosC.match(/elComentarioAcompanaAlVoto\(/g) || []).length === 3 && /votosDeComentarioCuadran\(commentId\)/.test(comentarios)
   && /\.hasOnly\(\['agreementCount', 'disagreementCount'\]\)/.test(comentarios) && /comentarioNaceACero\(\)/.test(comentarios));
 const lotes = bloque('match /postViewBatches/{loteId}', 'match /likes/');
-check('A6 · las vistas por lotes: de quien las manda, hora del servidor, sin repetidos, ≤50, y nadie las lee',
+/* Re-anclado (cierre de M-1): hasta 100 ids por lote, uno por persona y minuto. */
+check('A6 · las vistas por lotes: de quien las manda, hora del servidor, sin repetidos, ≤100, y nadie las lee',
   /request\.resource\.data\.uid == request\.auth\.uid/.test(lotes) && /createdAt == request\.time/.test(lotes)
-  && /postIds\.toSet\(\)\.size\(\) == request\.resource\.data\.postIds\.size\(\)/.test(lotes) && /postIds\.size\(\) <= 50/.test(lotes)
+  && /postIds\.toSet\(\)\.size\(\) == request\.resource\.data\.postIds\.size\(\)/.test(lotes) && /postIds\.size\(\) <= 100/.test(lotes)
   && /allow read, update, delete: if false;/.test(lotes) && /&& ranuraDeVistas\(loteId\)/.test(lotes));
 
 /* ── A2 · App ── */
@@ -82,8 +89,12 @@ check('A10 · las vistas salen en UN documento por lote a postViewBatches/<uid>_
   /setDoc\(doc\(db, 'postViewBatches', id\), \{ uid, postIds: lote, createdAt: serverTimestamp\(\) \}\)/.test(vistas) && !/addDoc\(/.test(vistas)
   && /const id = idDelLoteDeVistas\(uid, ranura\);/.test(vistas));
 const votoSvc = sinComentarios(leer('services/voteService.ts'));
-check('A11 · el voto y su contador siguen yendo en el mismo lote (writeBatch), como exige la regla',
-  /batch\.set\(voteRef[\s\S]{0,200}batch\.update\(postRef, \{ \[CONTADOR_DE_VOTO\[type\]\]: increment\(1\) \}\)/.test(votoSvc) && /batch\.delete\(voteRef\)/.test(votoSvc));
+/* Re-anclado (ronda 2, A-5): votar ya NO va en un lote con el post; es escribir solo el voto. */
+const votar = votoSvc.slice(votoSvc.indexOf('vote: async'), votoSvc.indexOf('voteAgree: async'));
+const quitar = votoSvc.slice(votoSvc.indexOf('removeVote: async'), votoSvc.indexOf('getUserVote: async'));
+check('A11 · votar y quitar el voto escriben SOLO el voto (ni lote ni increment sobre el post)',
+  /setDoc\(voteRef, \{ postId, userId, type, createdAt: Timestamp\.now\(\) \}\)/.test(votar) && /updateDoc\(voteRef, \{ type, createdAt: Timestamp\.now\(\) \}\)/.test(votar)
+  && /deleteDoc\(voteRef\)/.test(quitar) && ![votar, quitar].some((b) => /postRef|increment\(|writeBatch|batch\./.test(b)));
 {
   const { crearColaDeVistas, MAXIMO_POR_LOTE } = moduloDeLaApp('utils/colaDeVistas.ts');
   const c = crearColaDeVistas();
@@ -94,7 +105,8 @@ check('A11 · el voto y su contador siguen yendo en el mismo lote (writeBatch), 
   check('A13 · volver a ver lo ya contado no suma', c.pendientes() === 0);
   let lleno = false;
   for (let i = 0; i < MAXIMO_POR_LOTE; i++) lleno = c.apuntar(`q${i}`);
-  check('A14 · al llegar a 50 pide mandar, y un lote nunca pasa de 50', lleno && MAXIMO_POR_LOTE === 50 && c.sacarLote().length === 50);
+  /* Re-anclado (cierre de M-1): 100 por lote. */
+  check('A14 · al llegar a 100 pide mandar, y un lote nunca pasa de 100', lleno && MAXIMO_POR_LOTE === 100 && c.sacarLote().length === 100);
   c.apuntar('r1'); const l = c.sacarLote(); c.devolver(l); c.apuntar('r2');
   check('A15 · un lote que no salió vuelve a la cola sin duplicarse', JSON.stringify(c.sacarLote()) === '["r1","r2"]');
 }
@@ -116,19 +128,27 @@ const K = lib('social/contadores.js');
   const memoria = K.memoriaNueva();
   K.contarVistas([{ uid: 'a', postIds: ['p1'] }], 20, memoria);
   check('A18 · la memoria de la pasada vale entre páginas: la misma cuenta no vuelve a sumar', K.contarVistas([{ uid: 'a', postIds: ['p1'] }], 20, memoria).size === 0);
-  check('A19 · restar no baja de cero (los contadores heredados pueden venir descuadrados)', K.restarUno(0) === 0 && K.restarUno(5) === 4 && K.restarUno(undefined) === 0 && K.restarUno('3') === 2);
+  /* Re-anclado (ronda 2, A-5): ya no se resta sobre el post; lo enseñado (post + fragmentos) no baja de cero. */
+  const F = lib('social/fragmentos.js');
+  const t = F.totalesDeLaPublicacion({ comments: 1, reposts: '2' }, [{ comments: -3 }, { reposts: -1 }]);
+  check('A19 · lo que se enseña no baja de cero (los contadores heredados pueden venir descuadrados)', t.comments === 0 && t.reposts === 1 && t.fireCount === 0, JSON.stringify(t));
   const idx = leer('functions/src/index.ts');
   /* Re-anclada el 2026-12-13 (opción C del dueño): las cinco salen de `no_se_despliegan` y pasan a su primer despliegue
-     declarado, `c2-contadores`, que va SOLO y antes de las reglas de main. Sigue exigiendo que estén decididas en el mapa. */
+     declarado, `c2-contadores`, que va SOLO y antes de las reglas de main. Sigue exigiendo que estén decididas en el mapa.
+     Re-anclada otra vez (ronda 2, A-5 y B-3; integracion/lanzamiento): + alEscribirVoto y medirVideoPublicado, sin desplegar
+     (en `no_se_despliegan`). */
   const gruposA20 = JSON.parse(leer('ops/despliegue/grupos.json'));
   const c2 = (gruposA20.primeros_despliegues || []).find((g) => g.id === 'c2-contadores');
-  check('A20 · las cinco funciones exportadas y en el mapa de despliegue (primer despliegue declarado c2-contadores)',
-    /export \{ alCrearComentario, alBorrarComentario, alCrearPublicacion, alBorrarPublicacion, agregarVistas \} from '\.\/social\/contadores';/.test(idx)
+  check('A20 · las siete funciones exportadas y en el mapa de despliegue (cinco en el primer despliegue c2-contadores; alEscribirVoto y medirVideoPublicado sin desplegar)',
+    /export \{ alEscribirVoto, alCrearComentario, alBorrarComentario, alCrearPublicacion, medirVideoPublicado, alBorrarPublicacion, agregarVistas \} from '\.\/social\/contadores';/.test(idx)
     && !!c2 && ['alCrearComentario', 'alBorrarComentario', 'alCrearPublicacion', 'alBorrarPublicacion', 'agregarVistas'].every((f) => c2.funciones.includes(f)
-      && !gruposA20.no_se_despliegan.some((n) => n.funcion === f)));
+      && !gruposA20.no_se_despliegan.some((n) => n.funcion === f))
+    && ['alEscribirVoto', 'medirVideoPublicado'].every((f) => gruposA20.no_se_despliegan.some((n) => n.funcion === f)));
   const src = sinComentarios(leer('functions/src/social/contadores.ts'));
-  check('A21 · los disparadores no reintentan (un increment repetido contaría dos veces) y la agregación va en una sola instancia',
-    (src.match(/retry: false/g) || []).length === 4 && /schedule: 'every 1 minutes'[^}]*maxInstances: 1/.test(src));
+  /* Re-anclado (ronda 2, B-2): reintentan porque ahora son idempotentes por event.id; solo la medición de FFmpeg no reintenta. */
+  check('A21 · los disparadores de contadores reintentan (idempotentes), FFmpeg no, y la agregación va en una sola instancia',
+    /retry: true,/.test(src) && (src.match(/retry: false/g) || []).length === 1 && /medirVideoPublicado = onDocumentCreated\(\s*\{[\s\S]{0,120}?retry: false/.test(src)
+    && /schedule: 'every 1 minutes'[^}]*maxInstances: 1/.test(src));
 }
 
 /* ── M1 · Motores ── */
@@ -301,12 +321,82 @@ console.log('\n── L5 · M2 · L6 · WITE ──');
     && !/peticion\.sourceDurationSec/.test(prep));
   check('L6-1 · un resultado sin URL no se cobra: imagen, animación y WaveSpeed lanzan antes de cobrar, y el catch devuelve',
     (src.match(/if \(!url\) throw new EngineError\('GENERATION_FAILED'\);/g) || []).length === 2 && /if \(!result\.output\.url\) throw new EngineError\('GENERATION_FAILED'\);/.test(src)
-    && src.indexOf("if (!result.output.url) throw new EngineError('GENERATION_FAILED');") < src.indexOf('const cobrado = Math.min(spend.amount'));
+    /* Re-anclado (M-3, 2026-12-13): el cobro de WaveSpeed ya no es `const cobrado = Math.min(spend.amount…` sino `cobroDeLaReserva(spend.amount…)` (2× lo real medido, nunca más de lo reservado). Lo que se vigila es lo mismo: que sin URL se lanza ANTES de cobrar. */
+    && src.indexOf("if (!result.output.url) throw new EngineError('GENERATION_FAILED');") > 0
+    && src.indexOf("if (!result.output.url) throw new EngineError('GENERATION_FAILED');") < src.indexOf('= cobroDeLaReserva(spend.amount'));
   /*
    * PENDIENTE (no se toca aquí): el vídeo de Seedance de WITE va por la puerta del vídeo (`creator/video.ts`,
    * `generateVideo`), que completa el cobro antes de devolver y no mira la URL. Esa rama está fijada byte a byte por
    * video-asincrono (H1) y puente-pre-f1d, que hoy edita el agente del Credit Engine: se cierra con él.
    */
+}
+
+/* ── Ronda 2 · endurecimiento antes de WITE: L1, L2, L4, L5 (id ligado a la cuenta) y M-3 ── */
+console.log('\n── Ronda 2 · L1 · L2 · L4 · L5 · M-3 ──');
+{
+  /* L1 · la imagen del feed, solo de hosts declarados por Weë para esa fuente. */
+  const MM = lib('motores/modelo.js');
+  const f = { dominios: ['elpais.com'], dominiosDeImagen: ['imagenes.example-cdn.com'] };
+  check('L1-1 · imagen del dominio del medio o de un subdominio suyo: se guarda', MM.imagenPermitida('https://static.elpais.com/a.jpg', f) === 'https://static.elpais.com/a.jpg');
+  check('L1-2 · imagen de un host de imagen declarado: se guarda', MM.imagenPermitida('https://imagenes.example-cdn.com/x.webp', f) === 'https://imagenes.example-cdn.com/x.webp');
+  check('L1-3 · imagen de cualquier otro host (píxel de rastreo): null', MM.imagenPermitida('https://rastreo.example.net/p.gif', f) === null && MM.imagenPermitida('https://elpais.com.rastreo.net/p.gif', f) === null);
+  check('L1-4 · http o vacía: null', MM.imagenPermitida('http://static.elpais.com/a.jpg', f) === null && MM.imagenPermitida(null, f) === null && MM.imagenPermitida('', f) === null);
+  check('L1-5 · leerFuente lee `dominiosDeImagen` (solo dominios con forma) y la publicación pasa por imagenPermitida',
+    /imagen: imagenPermitida\(e\.imagen, fuente\)/.test(leer('functions/src/motores/modelo.ts'))
+    && /dominiosDeImagen: Array\.isArray\(f\.dominiosDeImagen\)/.test(leer('scripts/motores-cargar-fuentes.mjs')));
+
+  /* L2 · fetchText ya no sigue redirecciones a ciegas. */
+  const H = lib('engine/http.js');
+  const ini = 'https://feeds.elpais.com/rss.xml';
+  check('L2-1 · redirección al mismo host: se sigue', H.destinoDeRedireccion(ini, '/otro.xml', ini) === 'https://feeds.elpais.com/otro.xml');
+  check('L2-2 · redirección a otro host sin permiso: no', H.destinoDeRedireccion(ini, 'https://169.254.169.254/latest', ini) === null && H.destinoDeRedireccion(ini, 'https://malo.example.com/x', ini) === null);
+  check('L2-3 · redirección a http (bajada de protocolo): no', H.destinoDeRedireccion(ini, 'http://feeds.elpais.com/rss.xml', ini) === null);
+  check('L2-4 · con hostsPermitidos, solo esos (y sus subdominios)', H.destinoDeRedireccion(ini, 'https://www.elpais.com/rss', ini, ['elpais.com']) === 'https://www.elpais.com/rss' && H.destinoDeRedireccion(ini, 'https://otro.com/rss', ini, ['elpais.com']) === null);
+  check('L2-5 · sin Location: no', H.destinoDeRedireccion(ini, null, ini) === null);
+  // Sin quitar comentarios: la cabecera Accept lleva «asterisco-barra-asterisco» y el recorte ingenuo se la comería.
+  const http = leer('functions/src/engine/http.ts');
+  const ft = http.slice(http.indexOf('export async function fetchText'));
+  check('L2-6 · fetchText pide redirect: manual, con tope de saltos, y no usa follow', /redirect: 'manual'/.test(ft) && !/redirect: 'follow'/.test(ft.slice(0, ft.indexOf('\nexport ') > 0 ? ft.indexOf('\nexport ') : undefined)) && /saltos < MAX_REDIRECCIONES/.test(ft) && H.MAX_REDIRECCIONES === 3);
+  const mi = leer('functions/src/motores/index.ts');
+  check('L2-7 · los motores pasan los hosts permitidos (feed: su host + dominios; página: dominios)',
+    /descargar\(fuente\.rss, \[new URL\(fuente\.rss\)\.hostname\.toLowerCase\(\), \.\.\.fuente\.dominios\]\)/.test(mi) && /pagina\(entrada\.url, fuente\.dominios\)/.test(mi));
+
+  /* L4 · cupo de Storage por cuenta. */
+  const C = lib('storage/cupoModelo.js');
+  check('L4-1 · cuentan las carpetas que la persona escribe y pesan; el resto no',
+    C.rutaConCupo('videos/posts/hidi_abc/v.mp4')?.carpeta === 'videos-publicaciones' && C.rutaConCupo('videos/posts/hidi_abc/v.mp4')?.esLaCuenta === false
+    && C.rutaConCupo('users/u1/identity-sources/a.mp4')?.propietario === 'u1' && C.rutaConCupo('users/u1/identity-sources/a.mp4')?.esLaCuenta === true
+    && C.rutaConCupo('users/u1/creator-inputs/f.jpg')?.carpeta === 'entradas-weeai' && C.rutaConCupo('images/posts/u1/f.jpg')?.carpeta === 'imagenes-publicaciones'
+    && C.rutaConCupo('users/u1/character-material/x.pdf') === null && C.rutaConCupo('videos/posts/a/b/c.mp4') === null && C.rutaConCupo(7) === null);
+  const cupo = C.cupoDeStorage({});
+  check('L4-2 · cupo por defecto 10 GB y 5 000 archivos; configurable y con límites', cupo.bytes === 10 * 1024 * C.MB && cupo.archivos === 5000
+    && C.cupoDeStorage({ WEE_STORAGE_CUPO_MB: '500', WEE_STORAGE_CUPO_ARCHIVOS: '20' }).bytes === 500 * C.MB && C.cupoDeStorage({ WEE_STORAGE_CUPO_MB: '1' }).bytes === cupo.bytes);
+  check('L4-3 · cabe / no cabe (por bytes y por número de archivos)', C.cabeEnElCupo({ bytes: 0, archivos: 0 }, 100, { bytes: 100, archivos: 1 })
+    && !C.cabeEnElCupo({ bytes: 1, archivos: 0 }, 100, { bytes: 100, archivos: 5 }) && !C.cabeEnElCupo({ bytes: 0, archivos: 1 }, 1, { bytes: 100, archivos: 1 }) && !C.cabeEnElCupo({ bytes: 0, archivos: 0 }, NaN, cupo));
+  const cs = sinComentarios(leer('functions/src/storage/cupo.ts'));
+  check('L4-4 · el disparador comprueba y suma en UNA transacción, es idempotente (apunte por objeto) y borra lo que no cabe',
+    /runTransaction/.test(cs) && /if \(a\.exists\) return true;/.test(cs) && /tx\.create\(apunte/.test(cs) && /if \(!cabeEnElCupo\(actual, bytes, cupo\)\) return false;/.test(cs) && /\.file\(ruta\)\.delete\(\{ ignoreNotFound: true \}\)/.test(cs));
+  check('L4-5 · el cupo es de la carpeta (cuenta o cara de la sesión), sin deducir la cuenta del prefijo; al borrar se resta', !/cuentaDeIdentidadLeida|replace\(\/\^hidi_/.test(cs) && /onObjectDeleted/.test(cs) && /increment\(-bytes\)/.test(cs));
+
+  /* L5 · el id del trabajo de WITE lleva la cuenta. */
+  const WM = lib('wite/modelo.js');
+  check('L5-3 · el mismo requestId en dos cuentas es OTRO trabajo (y otro original): no se puede nombrar un trabajo ajeno',
+    WM.idDelTrabajo('acct1', 'peticion_0001') !== WM.idDelTrabajo('acct2', 'peticion_0001') && WM.idDelOriginal('acct1', 'peticion_0001') !== WM.idDelOriginal('acct2', 'peticion_0001')
+    && WM.FORMA_DE_JOB_ID.test(WM.idDelTrabajo('acct1', 'peticion_0001')) && !WM.idDelTrabajo('acct1', 'peticion_0001').includes('acct1'));
+  check('L5-4 · la forma del jobId acepta el de ahora y el de antes (de quién es lo dice accountId), y nada más', WM.FORMA_DE_JOB_ID.test('wite_demo12345') && !WM.FORMA_DE_JOB_ID.test('wite_../x') && !WM.FORMA_DE_JOB_ID.test('otro_demo12345'));
+  const ws = sinComentarios(leer('functions/src/wite/index.ts'));
+  check('L5-5 · los tres caminos crean el trabajo con idDelTrabajo(accountId, …)', (ws.match(/idDelTrabajo\(accountId, /g) || []).length === 3 && !/idDelTrabajo\((peticion\.requestId|req)\)/.test(ws));
+
+  /* M-3 · WaveSpeed: lo real medido, nunca por debajo de 2× el coste real. */
+  const W = lib('wite/index.js');
+  check('M3-1 · se factura la mayor duración medida (original o resultado)', W.segundosFacturables(8, 9.4) === 9.4 && W.segundosFacturables(8, null) === 8 && W.segundosFacturables(8, 2) === 8 && W.segundosFacturables(8, NaN) === 8);
+  check('M3-2 · se cobra lo real (2× el coste) si cabe en lo reservado; si no cabe, lo reservado y se avisa', JSON.stringify(W.cobroDeLaReserva(10, 7)) === '{"cobrado":7,"insuficiente":false}' && JSON.stringify(W.cobroDeLaReserva(10, 12)) === '{"cobrado":10,"insuficiente":true}');
+  check('M3-3 · la reserva lleva holgura sobre lo medido para poder cobrar 2× lo real', W.HOLGURA_DE_MEDIDA_SEC >= 1 && /costeDeWaveSpeed\(modelId, duracionSec \+ HOLGURA_DE_MEDIDA_SEC,/.test(ws));
+  const tw = ws.slice(ws.indexOf('const transformarPorWaveSpeed'), ws.indexOf('export const SERVICIO_POR_MODO') > ws.indexOf('const transformarPorWaveSpeed') ? ws.indexOf('export const SERVICIO_POR_MODO') : undefined);
+  check('M3-4 · al terminar se MIDE el resultado y el coste real es el mayor entre el del adaptador y el de lo medido',
+    /medios\.sondear\(result\.output\.url\)/.test(tw) && /Math\.max\(Number\(result\.costUSD\) \|\| 0, costeDeWaveSpeed\(p\.modelId, facturables,/.test(tw) && /cobroDeLaReserva\(spend\.amount, creditosDeUnCoste\(p\.service as CreditService, costeReal, settings\)\)/.test(tw)
+    && /if \(insuficiente\) await alertarCoste\(/.test(tw));
+  check('M3-5 · sin medida del original no se cotiza (sigue M2-1) y el adaptador rechaza sin duración', /falta la duración medida del vídeo/.test(leer('functions/src/engine/providers/wavespeed.ts')));
 }
 
 console.log(failures ? `\n✘ ${failures} fallos` : '\n✔ todo bien');

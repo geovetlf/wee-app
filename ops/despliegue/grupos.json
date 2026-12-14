@@ -58,7 +58,7 @@
         "4. Verificar users == publicProfiles > 0 (el propio relleno los cuenta) y escribirlo en ops/produccion.json → cierreDeUsers.relleno { verificado, fecha, users, publicProfiles }.",
         "5. Publicar los clientes que leen publicProfiles: hosting:wee-app y la versión nativa mínima; anotarlos en cierreDeUsers.cliente { web: commit completo, nativoMinimo: x.y.z }.",
         "6. Comprobar las tres condiciones por código: ops/despliegue/cierre-users.mjs (motivosContraElCierreDeUsers), que ops/permitido.mjs aplica en despliegue.yml y el Guardian con las reglas del candidato.",
-        "7. Solo entonces publicar el cierre: ops/despliegue/reglas/users-cierre.fase2.rules compuesto sobre firestore.rules (componerFase2) y desplegado como firestore:rules."
+        "7. Solo entonces publicar el cierre: firestore.rules ya lleva ops/despliegue/reglas/users-cierre.fase2.rules en su bloque <lectura-de-users> (cierre/users-privado, 2026-12-12); se despliega como firestore:rules. Vuelta atrás: users-lectura.fase1.rules compuesto con componerFase1."
       ]
     },
     {
@@ -170,8 +170,24 @@
       "porque": "Motores de contenido (2026-11-26): tarea programada que publica titulares con enlace a su fuente como cuentas oficiales de Weë. Está en el código y NO en producción: es nueva, su puerta contentEngine/global está cerrada, necesita las fuentes aprobadas por el dueño y se despliega solo con su decisión."
     },
     {
+      "funcion": "alEscribirVoto",
+      "porque": "Contadores fragmentados (ronda 2 de la auditoría correctiva, A-5 y B-2; functions/src/social/contadores.ts y fragmentos.ts): disparador onDocumentWritten de votes que suma la diferencia de cada voto (crear, cambiar, quitar) a un fragmento al azar de posts/{id}/contadores/{0..N-1}, con la marca del evento (contadoresAplicados/{event.id}, TTL 7 días) en el mismo lote: idempotente y con reintentos. La app deja de escribir el post al votar y las reglas de cuadre se retiran. Sin IA ni Credits. Está en el código y NO en producción: se despliega JUSTO DESPUÉS de las reglas que cierran el post al cliente y ANTES de la web que deja de escribirlo (orden en functions/src/social/fragmentos.ts, «Orden de despliegue»), solo con decisión del dueño."
+    },
+    {
+      "funcion": "medirVideoPublicado",
+      "porque": "Weël medido aparte (ronda 2 de la auditoría correctiva, B-3): disparador onDocumentCreated de posts que mide con el FFmpeg de Weë la duración del vídeo publicado desde el Storage de Weë y, si pasa de 30 s, lo marca videoFueraDeTope y le quita isWeel. Antes iba dentro de alCrearPublicacion compartiendo el techo de instancias con los contadores; ahora tiene el suyo (10 instancias, una petición cada una, 512 MiB) y una ráfaga de Weëls no retrasa votos ni comentarios. Sin IA ni Credits. Está en el código y NO en producción: va con alCrearPublicacion, solo con decisión del dueño."
+    },
+    {
       "funcion": "estadisticasDeCredits",
       "porque": "Estadísticas del Credit Engine en fragmentos (auditoría correctiva ronda 2, C-1, 2026-11-29; functions/src/credits/estadisticas.ts): disparador onDocumentCreated de creditTransactions que suma el statsDelta de cada movimiento a un fragmento al azar de creditStats/global/shards y del día, FUERA de la transacción del saldo e idempotente (statsAplicadas). Quita el techo de ~1 operación por segundo de todo Weë. No cobra ni devuelve nada. Está en el código y NO en producción: se despliega JUNTO con las Functions de Credits que ya no escriben creditStats en su transacción (si no, las estadísticas no avanzan), solo con decisión del dueño."
+    },
+    {
+      "funcion": "apuntarEnElCupo",
+      "porque": "Cupo de Storage por cuenta (auditoría correctiva L4, 2026-12-13; functions/src/storage/cupo.ts): disparadores onObjectFinalized/onObjectDeleted que apuntan en storageUsage/{cuenta} los bytes y archivos subidos a videos/posts, images/posts, identity-sources y creator-inputs, en una transacción idempotente, y BORRAN lo que pasa del cupo (WEE_STORAGE_CUPO_MB, WEE_STORAGE_CUPO_ARCHIVOS). Sin IA ni Credits. Está en el código y NO en producción: se despliega solo con decisión del dueño; lo subido antes del despliegue no está apuntado (el cupo empieza en cero)."
+    },
+    {
+      "funcion": "restarDelCupo",
+      "porque": "Cupo de Storage por cuenta (auditoría correctiva L4, 2026-12-13; functions/src/storage/cupo.ts): disparadores onObjectFinalized/onObjectDeleted que apuntan en storageUsage/{cuenta} los bytes y archivos subidos a videos/posts, images/posts, identity-sources y creator-inputs, en una transacción idempotente, y BORRAN lo que pasa del cupo (WEE_STORAGE_CUPO_MB, WEE_STORAGE_CUPO_ARCHIVOS). Sin IA ni Credits. Está en el código y NO en producción: se despliega solo con decisión del dueño; lo subido antes del despliegue no está apuntado (el cupo empieza en cero)."
     },
     {
       "funcion": "retirarAlterEgo",

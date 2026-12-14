@@ -327,7 +327,8 @@ const FUNCTIONS = {
   /* Motores de contenido (2026-11-26): titulares con enlace a su fuente, como cuentas oficiales de Weë. Programado, puerta cerrada, sin desplegar. */
   './motores': ['motoresDeContenido'],
   /* Contadores del servidor (auditoría correctiva 2026-11-29, A2 y M5): comentarios y reposts por disparador, vistas por lotes (programada) y la duración del vídeo al publicar. Sin IA ni Credits, sin desplegar. */
-  './social/contadores': ['alCrearComentario', 'alBorrarComentario', 'alCrearPublicacion', 'alBorrarPublicacion', 'agregarVistas'],
+  /* + alEscribirVoto (A-5: el voto mueve su contador en el servidor) y medirVideoPublicado (B-3: FFmpeg aparte), ronda 2 de la auditoría correctiva. */
+  './social/contadores': ['alEscribirVoto', 'alCrearComentario', 'alBorrarComentario', 'alCrearPublicacion', 'medirVideoPublicado', 'alBorrarPublicacion', 'agregarVistas'],
   './public/postPage': ['publicPostPage'],
   './engine/admin': ['engineAdmin'],
   /*
@@ -394,6 +395,8 @@ const FUNCTIONS = {
   './cuenta': ['eliminarCuenta', 'reactivarCuenta', 'borrarCuentasVencidas'],
   /* + estadisticasDeCredits (auditoría ronda 2, C-1, 2026-11-29): el disparador que suma las estadísticas fuera de la transacción del saldo. */
   './credits': ['getCreditsBalance', 'getCreditHistory', 'getCreditCost', 'spendCredits', 'grantCredits', 'refundCredits', 'validatePurchase', 'restorePurchase', 'creditsAdmin', 'estadisticasDeCredits'],
+  /* + el cupo de Storage por cuenta (auditoría correctiva L4, 2026-12-13): apuntar al subir y restar al borrar, sin IA ni Credits. */
+  './storage/cupo': ['apuntarEnElCupo', 'restarDelCupo'],
   '(index)': ['sendPushNotification', 'sendMessagePushNotification'],
 };
 
@@ -452,7 +455,7 @@ console.log('\n── B · Las Functions que producción expone ──');
   const declaradas = Object.values(FUNCTIONS).flat();
   const reales = Object.values(porModulo).flat();
   check('4) son exactamente las declaradas en el mapa: ninguna Function nace sin clasificar', igual(declaradas, reales), diferencia(declaradas, reales));
-  check('5) y son sesenta y tres: las treinta y cinco de antes (hasta Productions, F1-B), evalRun (F2-C1, de administración, sin desplegar), generateWorld (misión mundo3d, sin desplegar), savePage/followPage (WeëPages, sin desplegar), boost/boostSweep (Boost, sin desplegar), las nueve de Comunidades por identidad (sin desplegar) y espejoDelPerfilPublico (seguridad de users, sin desplegar); más las nueve de la autonomía del personaje (pase, nivel al guardar la ficha, ciclo, WeeTalk, comentarios, las dos del material, encargos y la campanita) y las tres de la cuenta (desactivar, reactivar, borrar las vencidas), y las dos de los alter egos (crear y retirar, F4), todas sin desplegar, witeVerificacion (WITE, la vuelta de la prueba de vida de BytePlus, sin desplegar) y motoresDeContenido (los motores de contenido, programado, sin desplegar): sesenta y siete; y las cinco de los contadores del servidor (auditoría correctiva 2026-11-29: dos de comentarios, dos de publicaciones y la agregación de vistas, sin desplegar): setenta y dos; y estadisticasDeCredits (auditoría ronda 2, C-1: las estadísticas de Credits en fragmentos, fuera de la transacción, sin desplegar): setenta y tres. Las cuatro nuevas de Filmmaker NO están: archivado (docs/ARCHIVO.md)', reales.length === 73, `${reales.length}`);
+  check('5) y son sesenta y tres: las treinta y cinco de antes (hasta Productions, F1-B), evalRun (F2-C1, de administración, sin desplegar), generateWorld (misión mundo3d, sin desplegar), savePage/followPage (WeëPages, sin desplegar), boost/boostSweep (Boost, sin desplegar), las nueve de Comunidades por identidad (sin desplegar) y espejoDelPerfilPublico (seguridad de users, sin desplegar); más las nueve de la autonomía del personaje (pase, nivel al guardar la ficha, ciclo, WeeTalk, comentarios, las dos del material, encargos y la campanita) y las tres de la cuenta (desactivar, reactivar, borrar las vencidas), y las dos de los alter egos (crear y retirar, F4), todas sin desplegar, witeVerificacion (WITE, la vuelta de la prueba de vida de BytePlus, sin desplegar) y motoresDeContenido (los motores de contenido, programado, sin desplegar): sesenta y siete; y las cinco de los contadores del servidor (auditoría correctiva 2026-11-29: dos de comentarios, dos de publicaciones y la agregación de vistas, sin desplegar): setenta y dos; y estadisticasDeCredits (auditoría ronda 2, C-1: las estadísticas de Credits en fragmentos, fuera de la transacción, sin desplegar): setenta y tres; y las dos del cupo de Storage por cuenta (auditoría correctiva L4: apuntar y restar, sin desplegar): setenta y cinco; y alEscribirVoto y medirVideoPublicado (auditoría ronda 2, A-5 y B-3: el voto suma su contador a los fragmentos del post, y FFmpeg con su propio techo; sin desplegar): setenta y siete. Las cuatro nuevas de Filmmaker NO están: archivado (docs/ARCHIVO.md)', reales.length === 77, `${reales.length}`);
   /*
    * ── LA PRUEBA DE QUE ESTA GUARDA SIGUE MORDIENDO (S5) ────────────────────
    *

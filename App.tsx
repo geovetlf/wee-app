@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, DarkTheme, getPathFromState as rutaDesdeEstado } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Alert, Platform, View } from 'react-native';
@@ -55,6 +56,7 @@ import EntradaDemo from './components/EntradaDemo';
 import { AuthProvider } from './contexts/AuthContext';
 import { UserProfileProvider } from './contexts/UserProfileContext';
 import TemaDelPerfil from './components/TemaDelPerfil';
+import { leerTemaDeArranque, ModoDeArranque } from './utils/caraActiva';
 import { ScrollProvider } from './contexts/ScrollContext';
 import { PushNotificationProvider } from './contexts/PushNotificationContext';
 import { LocationProvider } from './contexts/LocationContext';
@@ -442,6 +444,19 @@ export default function App() {
   });
 
   /*
+   * EL TEMA DEL PRIMER FOTOGRAMA (decisión del dueño, 2026-12-14): el de la cara con la que se cerró la app. Se lee a la
+   * vez que cargan las fuentes, así que no añade espera; si el almacén tarda o falla, claro, como siempre. Luego manda
+   * el perfil (TemaDelPerfil).
+   */
+  const [modoInicial, setModoInicial] = useState<ModoDeArranque | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const respaldo = setTimeout(() => { if (vivo) setModoInicial((m) => m ?? 'light'); }, 400);
+    void leerTemaDeArranque(AsyncStorage).then(({ modo }) => { if (vivo) setModoInicial((m) => m ?? modo); });
+    return () => { vivo = false; clearTimeout(respaldo); };
+  }, []);
+
+  /*
    * LA ESPERA DE LAS FUENTES SE PINTA DEL COLOR DEL SPLASH.
    *
    * Estaba en blanco, y el splash es `#0A0A0A`: al arrancar salía oscuro, luego
@@ -455,6 +470,10 @@ export default function App() {
   if (!fuentesListas && !errorDeFuentes) {
     return <View style={{ flex: 1, backgroundColor: CustomDarkTheme.colors.background }} />;
   }
+  /* Lo mismo mientras se lee el tema del primer fotograma (unas milésimas; con respaldo de 400 ms). */
+  if (!modoInicial) {
+    return <View style={{ flex: 1, backgroundColor: CustomDarkTheme.colors.background }} />;
+  }
 
   return (
     <ErrorBoundary>
@@ -465,7 +484,7 @@ export default function App() {
         */}
         <IdiomaProvider>
         {/* StatusBar se controla dinámicamente desde ThemeContext */}
-        <ThemeProvider>
+        <ThemeProvider modoInicial={modoInicial}>
           <AuthProvider>
             <UserProfileProvider>
               {/*

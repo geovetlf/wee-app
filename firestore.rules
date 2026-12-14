@@ -284,13 +284,14 @@ service cloud.firestore {
     // === USUARIOS ===
     //
     // ⚠ DEUDA CONOCIDA: ESTE DOCUMENTO MEZCLA LA CUENTA Y EL PERFIL.
-    // (2026-10-07: la copia pública ya existe —ver PERFILES PÚBLICOS, arriba—; el
-    // cierre de la lectura es la FASE 2, retenida hasta espejo + relleno + cliente;
-    // los campos de cuenta siguen aquí hasta la limpieza, que va con autorización.)
+    // (2026-10-07: la copia pública ya existe —ver PERFILES PÚBLICOS, arriba—.
+    // 2026-12-12: la lectura ya está CERRADA en este archivo —FASE 2, solo su
+    // dueño—, y su publicación espera espejo + relleno + cliente; los campos de
+    // cuenta siguen aquí hasta la limpieza, que va con autorización.)
     //
-    // `allow read: if true` es correcto para un perfil público —nombre, foto,
-    // bio— y es lo que el muro necesita para pintar a quien publicó, incluso
-    // sin sesión. El problema es lo que comparte documento con eso: `email`,
+    // La antigua `allow read: if true` servía para pintar a quien publicó, incluso
+    // sin sesión; eso lo hace ahora `publicProfiles`. El problema era lo que
+    // comparte documento con el perfil público: `email`,
     // `realName`, `birthDate`, `gender`, `creditsBalance` y `linkedAccountId`
     // están en el MISMO documento, y Firestore no sabe ocultar campos: quien
     // puede leer un documento lo lee entero.
@@ -321,20 +322,34 @@ service cloud.firestore {
     // cablea Identity a producción, que es justo donde el modelo canónico
     // (Account ≠ Perfil) deja de ser contrato y pasa a ser esquema.
     match /users/{userId} {
-      // LECTURA DE `users` — FASE 1: COMO EN PRODUCCIÓN (seguridad de `users`, 2026-10-07).
+      // LECTURA DE `users` — FASE 2: SOLO SU DUEÑO (cierre de users, hallazgo C1
+      // de la auditoría correctiva; en código desde el 2026-12-12).
       //
-      // El cierre de `users` (solo su dueño lo lee; los demás, `publicProfiles`)
-      // NO va en este archivo: vive en `ops/despliegue/reglas/users-cierre.fase2.rules`
-      // y sustituye EXACTAMENTE el bloque marcado de abajo. Cerrarlo antes de que
-      // el espejo esté desplegado, el relleno verificado y el cliente nuevo
+      // El bloque marcado es EXACTAMENTE `ops/despliegue/reglas/users-cierre.fase2.rules`
+      // (lo vigila functions/test/users-fases.test.mjs). La vuelta atrás —la
+      // lectura abierta de antes— es `ops/despliegue/reglas/users-lectura.fase1.rules`,
+      // compuesta con `componerFase1`. Publicar este cierre antes de que el
+      // espejo esté desplegado, el relleno verificado y el cliente nuevo
       // publicado dejaría vacíos el muro, los perfiles ajenos y el buscador; por
-      // eso `ops/permitido.mjs` (`cierreDeUsers`) no deja publicar unas reglas
-      // que cierren `users` sin esas tres condiciones escritas en
-      // `ops/produccion.json` → `cierreDeUsers`. Mientras tanto la exposición es
-      // la de hoy en producción (ruleset de c3515b3): ni mejor ni peor.
-      // <fase-1:lectura-de-users>
-      allow read: if true;
-      // </fase-1:lectura-de-users>
+      // eso `ops/permitido.mjs` (`cierreDeUsers`) no deja desplegar estas reglas
+      // sin esas tres condiciones escritas en `ops/produccion.json` → `cierreDeUsers`.
+      // <lectura-de-users>
+      // SOLO SU DUEÑO LO LEE (seguridad de `users`, FASE 2). Lo que ven los
+      // demás —con sesión o sin ella— es `publicProfiles/{id}`, la copia con
+      // lista blanca que mantiene el servidor. Aquí siguen el saldo, el país,
+      // el idioma, `linkedAccountId` y lo heredado: nada de eso es de nadie más.
+      // El dueño es la CUENTA de cualquiera de sus dos caras (el campo `uid`);
+      // un documento que aún no existe solo lo «lee» la cuenta cuyo id lleva,
+      // que es lo que hace la creación idempotente dentro de su transacción.
+      // El listado solo vale para consultas que se restringen a sus propias caras
+      // (`where('uid', '==', <la suya>)`). El servidor lee con Admin, por encima.
+      // Solo se publica cuando `ops/produccion.json` → `cierreDeUsers` cumple
+      // las tres condiciones (ops/despliegue/cierre-users.mjs).
+      allow get: if isAuthenticated() &&
+        ((resource == null && (userId == request.auth.uid || userId == ('hidi_' + request.auth.uid))) ||
+         (resource != null && esCaraDeLaCuenta(resource.data)));
+      allow list: if isAuthenticated() && esCaraDeLaCuenta(resource.data);
+      // </lectura-de-users>
 
       // Solo el dueño puede crear/actualizar su perfil
       // Permite crear perfil real (uid == auth.uid) o Perfil Weë (uid == "hidi_" + auth.uid).
@@ -644,16 +659,18 @@ service cloud.firestore {
     // de uno en uno (`contadorSano`) pero sin que existiera ningún voto: un bucle de `increment(1)` inflaba el
     // ranking y uno de `-1` hundía a un rival. Y cada vista era una escritura sobre el documento del post.
     //
-    // Ahora:
-    //   · las REACCIONES (`agreementCount`, `disagreementCount`, `fireCount`, `laughCount`) solo se mueven en la
-    //     MISMA escritura que el voto de esta cuenta (`votes/{cuenta}_{post}`, o el heredado `hidi_…`), y
-    //     exactamente lo que ese voto cambia (antes con `get`, después con `getAfter`). Y al revés: un voto no se
-    //     crea, cambia ni borra sin mover su contador. Un voto por cuenta, y el contador es la suma de los votos;
-    //   · `views`, `likes`, `comments`, `shares` y `reposts` ya NO los toca el cliente: los escribe el servidor
-    //     (`functions/src/social/contadores.ts`: comentarios y reposts por disparador, vistas agregadas por lotes
-    //     desde `postViewBatches`, sin una escritura por vista sobre el post);
-    //   · al crear, todos nacen a cero, y el autor tampoco los cambia por el camino del dueño.
-    // Lo mismo en los comentarios con `commentVotes`.
+    // Ahora (ronda 2 de la auditoría correctiva, A-5: los contadores SALEN del documento del post):
+    //   · NINGÚN contador de una publicación lo toca el cliente. La app escribe SOLO el voto (`votes/{cuenta}_{post}`)
+    //     y el servidor suma su diferencia a un fragmento de `posts/{id}/contadores/{0..N-1}` (`alEscribirVoto`,
+    //     functions/src/social/contadores.ts y fragmentos.ts); igual los comentarios y los reposts, y las vistas por
+    //     lotes desde `postViewBatches`. Lo que se enseña es lo que el post ya tenía más la suma de sus fragmentos.
+    //     Así un post viral ya no recibe una escritura por voto (contención, `ABORTED`), y un voto ya no paga las 3-5
+    //     lecturas de reglas del cuadre (`get`/`getAfter` del post y de dos votos): se retiraron con él;
+    //   · al crear, todos nacen a cero, y el autor tampoco los cambia por el camino del dueño;
+    //   · un voto por cuenta: el id es `{cuenta}_{post}` y no se puede abrir si ya existe el heredado
+    //     `hidi_{cuenta}_{post}` (B-1: antes se podía votar dos veces, una con cada id).
+    // Los comentarios siguen con su cuadre (`commentVotes` mueve el contador del comentario en la misma escritura):
+    // no son documentos virales como un post, y su arreglo es el mismo cuando haga falta.
     function unoSi(condicion) {
       return condicion ? 1 : 0;
     }
@@ -671,18 +688,6 @@ service cloud.firestore {
       return cambioDelContador(campo) ==
         unoSi(despues1 == tipo) - unoSi(antes1 == tipo) + unoSi(despues2 == tipo) - unoSi(antes2 == tipo);
     }
-    function reaccionesCuadranConMiVoto(postId) {
-      let nuevo = /databases/$(database)/documents/votes/$(request.auth.uid + '_' + postId);
-      let viejo = /databases/$(database)/documents/votes/$('hidi_' + request.auth.uid + '_' + postId);
-      let a1 = tipoDeVotoAntes(nuevo);
-      let d1 = tipoDeVotoDespues(nuevo);
-      let a2 = tipoDeVotoAntes(viejo);
-      let d2 = tipoDeVotoDespues(viejo);
-      return contadorCuadra('agreementCount', 'agree', a1, d1, a2, d2)
-        && contadorCuadra('disagreementCount', 'disagree', a1, d1, a2, d2)
-        && contadorCuadra('fireCount', 'fire', a1, d1, a2, d2)
-        && contadorCuadra('laughCount', 'laugh', a1, d1, a2, d2);
-    }
     function votosDeComentarioCuadran(commentId) {
       let nuevo = /databases/$(database)/documents/commentVotes/$('comment_' + request.auth.uid + '_' + commentId);
       let viejo = /databases/$(database)/documents/commentVotes/$('comment_hidi_' + request.auth.uid + '_' + commentId);
@@ -697,24 +702,13 @@ service cloud.firestore {
     function cuadraEn(datosAntes, datosDespues, campo, tipo, antes, despues) {
       return datosDespues.get(campo, 0) - datosAntes.get(campo, 0) == unoSi(despues == tipo) - unoSi(antes == tipo);
     }
-    function laPublicacionAcompanaAlVoto(postId, antes, despues) {
-      let ruta = /databases/$(database)/documents/posts/$(postId);
-      return exists(ruta) && existsAfter(ruta)
-        && cuadraEn(get(ruta).data, getAfter(ruta).data, 'agreementCount', 'agree', antes, despues)
-        && cuadraEn(get(ruta).data, getAfter(ruta).data, 'disagreementCount', 'disagree', antes, despues)
-        && cuadraEn(get(ruta).data, getAfter(ruta).data, 'fireCount', 'fire', antes, despues)
-        && cuadraEn(get(ruta).data, getAfter(ruta).data, 'laughCount', 'laugh', antes, despues);
-    }
     function elComentarioAcompanaAlVoto(commentId, antes, despues) {
       let ruta = /databases/$(database)/documents/comments/$(commentId);
       return exists(ruta) && existsAfter(ruta)
         && cuadraEn(get(ruta).data, getAfter(ruta).data, 'agreementCount', 'agree', antes, despues)
         && cuadraEn(get(ruta).data, getAfter(ruta).data, 'disagreementCount', 'disagree', antes, despues);
     }
-    // Borrar un voto de una publicación (o comentario) que ya no existe no mueve nada: es limpieza.
-    function sinPublicacion(postId) {
-      return !existsAfter(/databases/$(database)/documents/posts/$(postId));
-    }
+    // Borrar un voto de un comentario que ya no existe no mueve nada: es limpieza.
     function sinComentario(commentId) {
       return !existsAfter(/databases/$(database)/documents/comments/$(commentId));
     }
@@ -773,7 +767,7 @@ service cloud.firestore {
         publicacionNaceACero() && videoBienFormado() &&
         esMia(request.resource.data.userId);
 
-      // El autor puede actualizar su post, o cualquier usuario autenticado puede actualizar contadores.
+      // Solo el autor puede actualizar su post (los contadores son del servidor: ver abajo).
       // `poll` queda fuera de los dos caminos: los votos solo los escribe el servidor.
       //
       // `visibilidadDeclarada()` mira el documento RESULTANTE, no el cambio: de
@@ -789,21 +783,15 @@ service cloud.firestore {
       // creación para colarse arriba del muro. Real y Weë siguen publicando y
       // editando igual: esto no mira con qué cara se firmó, solo que no cambie.
       //
-      // LOS CONTADORES (auditoría correctiva 2026-11-29, A2): el autor no los toca por su camino, y por el de las
-      // reacciones solo se mueven las cuatro de un voto, en la misma escritura que ese voto de esta cuenta
-      // (`reaccionesCuadranConMiVoto`). `views`, `likes`, `comments`, `shares` y `reposts` son del servidor.
+      // LOS CONTADORES (auditoría correctiva 2026-11-29, A2; ronda 2, A-5): NADIE los toca desde la app, ni el autor
+      // por su camino ni nadie por otro. Las reacciones, los comentarios y los reposts van a los fragmentos de
+      // `contadores` (abajo) y las vistas por lotes: todo lo escribe el servidor. Solo queda el camino del autor.
       allow update: if isAuthenticated() && !touchesPoll() && visibilidadDeclarada() && (
-        (ownsPost() && !request.resource.data.diff(resource.data).affectedKeys()
+        ownsPost() && !request.resource.data.diff(resource.data).affectedKeys()
           .hasAny(['userId', 'isRepost', 'originalPostId', 'createdAt'])
-         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposDeContadoresDelPost())
-         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['videoUrl', 'isWeel']) || videoBienFormado())
-         && marcaIntacta(['content', 'imageUrls', 'imageUrlsThumbnails', 'videoUrl', 'isWeel'])) ||
-        // Las reacciones de un voto: de uno en uno (`contadorSano`) y cuadrando con el voto de esta cuenta.
-        (request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['agreementCount', 'disagreementCount', 'fireCount', 'laughCount'])
-         && contadorSano('agreementCount') && contadorSano('disagreementCount')
-         && contadorSano('fireCount') && contadorSano('laughCount')
-         && reaccionesCuadranConMiVoto(postId))
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposDeContadoresDelPost())
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['videoUrl', 'isWeel']) || videoBienFormado())
+        && marcaIntacta(['content', 'imageUrls', 'imageUrlsThumbnails', 'videoUrl', 'isWeel'])
       );
 
       // Solo el autor puede eliminar su post
@@ -816,6 +804,23 @@ service cloud.firestore {
         allow read: if isAuthenticated() && request.auth.uid == voterUid;
         allow write: if false;
       }
+
+      // === LOS CONTADORES FRAGMENTADOS (ronda 2 de la auditoría correctiva, A-5) ===
+      // `contadores/{0..N-1}`: reacciones, comentarios y reposts de la publicación, repartidos para que un post viral
+      // no sea un documento caliente. Públicos como la publicación (son números); solo el servidor los escribe.
+      match /contadores/{fragmento} {
+        allow read: if true;
+        allow write: if false;
+      }
+    }
+
+    // Las marcas de los disparadores de contadores (un evento ya aplicado, B-2) y el registro de reposts únicos por
+    // (cuenta, original) (M-5): solo del servidor. El segundo lleva la cuenta de cada cara: nadie lo lee desde la app.
+    match /contadoresAplicados/{eventoId} {
+      allow read, write: if false;
+    }
+    match /repostsUnicos/{registro} {
+      allow read, write: if false;
     }
 
     // === VOTOS ===
@@ -879,29 +884,29 @@ service cloud.firestore {
     function listoMisVotos() {
       return isAuthenticated() && resource.data.get('userId', '') in misIdentidadesHeredadas();
     }
+    // El contador lo mueve el SERVIDOR al ver el voto (ronda 2, A-5: `alEscribirVoto`): el voto ya no va con una
+    // escritura sobre el post. Se vota sobre una publicación que existe, y no se abre un voto nuevo si la cuenta ya
+    // tiene el heredado `hidi_{cuenta}_{post}` (B-1): ese se cambia o se quita, y así sigue habiendo uno por cuenta.
     match /votes/{voteId} {
       allow get: if leoMiVoto(voteId, '');
       allow list: if listoMisVotos();
 
-      // Y el voto va SIEMPRE con su contador, en la misma escritura (auditoría correctiva 2026-11-29, A2): sin
-      // esto, crear el voto sin sumar y borrarlo restando hundía el contador de uno en uno.
       allow create: if isAuthenticated() &&
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.postId is string &&
         voteId == request.auth.uid + '_' + request.resource.data.postId &&
         tipoDeVotoValido() &&
-        laPublicacionAcompanaAlVoto(request.resource.data.postId, '', request.resource.data.type);
+        request.resource.data.keys().hasOnly(['postId', 'userId', 'type', 'createdAt']) &&
+        exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)) &&
+        !exists(/databases/$(database)/documents/votes/$('hidi_' + request.auth.uid + '_' + request.resource.data.postId));
       allow update: if isAuthenticated() &&
         (resource.data.userId == request.auth.uid ||
          resource.data.userId == ("hidi_" + request.auth.uid)) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['type', 'createdAt']) &&
-        tipoDeVotoValido() &&
-        laPublicacionAcompanaAlVoto(resource.data.postId, resource.data.type, request.resource.data.type);
+        tipoDeVotoValido();
       allow delete: if isAuthenticated() &&
         (resource.data.userId == request.auth.uid ||
-         resource.data.userId == ("hidi_" + request.auth.uid)) &&
-        (sinPublicacion(resource.data.postId) ||
-         laPublicacionAcompanaAlVoto(resource.data.postId, resource.data.get('type', ''), ''));
+         resource.data.userId == ("hidi_" + request.auth.uid));
     }
 
     // === VOTOS DE COMENTARIOS ===
@@ -915,6 +920,8 @@ service cloud.firestore {
         request.resource.data.commentId is string &&
         voteId == 'comment_' + request.auth.uid + '_' + request.resource.data.commentId &&
         tipoDeVotoDeComentarioValido() &&
+        // B-1, igual que en `votes`: con el heredado `comment_hidi_{cuenta}_…` no se abre un segundo voto.
+        !exists(/databases/$(database)/documents/commentVotes/$('comment_hidi_' + request.auth.uid + '_' + request.resource.data.commentId)) &&
         elComentarioAcompanaAlVoto(request.resource.data.commentId, '', request.resource.data.type);
       allow update: if isAuthenticated() &&
         (resource.data.userId == request.auth.uid ||
@@ -961,10 +968,11 @@ service cloud.firestore {
     // Una vista ya no es una escritura sobre el post (un post viral eran miles por segundo sobre UN documento). La
     // app junta las publicaciones que vio y manda UN lote cada cierto tiempo; el servidor (`agregarVistas`, cada
     // minuto) cuenta una vista por cuenta y publicación en cada pasada, la suma de una vez a `posts.views` y borra
-    // el lote. El lote es de quien lo manda, nace con la hora del servidor, sin repetidos y con 50 como mucho;
+    // el lote. El lote es de quien lo manda, nace con la hora del servidor, sin repetidos y con 100 como mucho;
     // nadie lo lee ni lo cambia desde la app (lleva el uid: es un historial efímero, solo del servidor).
     // Ronda 2 (M-1): el id es `<uid>_<ranura>`, con DIEZ ranuras (0-9), y solo se crea, nunca se reescribe: una
     // cuenta tiene como mucho diez lotes en la cola, así que no puede llenarla y dejar fuera las vistas de los demás.
+    // Cierre de M-1: hasta 100 ids por lote (la app manda uno por minuto como mucho): menos documentos por vista.
     function ranuraDeVistas(loteId) {
       return loteId in [request.auth.uid + '_0', request.auth.uid + '_1', request.auth.uid + '_2', request.auth.uid + '_3',
         request.auth.uid + '_4', request.auth.uid + '_5', request.auth.uid + '_6', request.auth.uid + '_7',
@@ -977,7 +985,7 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.postIds is list
         && request.resource.data.postIds.size() > 0
-        && request.resource.data.postIds.size() <= 50
+        && request.resource.data.postIds.size() <= 100
         && request.resource.data.postIds.toSet().size() == request.resource.data.postIds.size()
         && request.resource.data.createdAt == request.time;
       allow read, update, delete: if false;

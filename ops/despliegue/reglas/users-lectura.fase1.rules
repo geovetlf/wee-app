@@ -1,0 +1,7 @@
+      // VUELTA ATRÁS — FASE 1: la lectura de `users` COMO ESTABA EN PRODUCCIÓN
+      // (ruleset de c3515b3): cualquiera, con sesión o sin ella, lee y lista
+      // `users` entero. Solo se compone (ops/despliegue/cierre-users.mjs →
+      // componerFase1) para volver atrás si el cierre rompe algo, o para publicar
+      // un arreglo urgente de reglas mientras no se cumplan las tres condiciones
+      // de `cierreDeUsers`. Reabre el hallazgo C1: no es un estado de llegada.
+      allow read: if true;

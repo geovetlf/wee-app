@@ -80,6 +80,7 @@
         "alter-egos-core",
         "alter-egos-puertas",
         "alter-egos-cliente",
+        "cara-activa-persistente",
         "cuenta-eliminar",
         "personaje-ficha",
         "wite",
@@ -407,6 +408,7 @@
         "personaje-app",
         "motores",
         "auditoria-correctiva",
+        "contadores-fragmentados",
         "apple-ugc-legal",
         "mywees"
       ]

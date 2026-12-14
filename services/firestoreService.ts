@@ -27,6 +27,7 @@ import { identidadWeeDe } from '../utils/econtactModel';
 import { campoQueResuelve } from '../utils/identidadPublica';
 import { ErrorConClave } from '../i18n/servidor';
 import { vistasService } from './vistasService';
+import { conContadoresEnLista } from './contadoresService';
 
 // Tipos para las colecciones principales
 /*
@@ -635,12 +636,19 @@ export const postsService = {
    * del cursor todavía quedan documentos. Es la diferencia entre una página corta
    * y el final del muro, y confundirlas esconde publicaciones.
    */
-  getMuroGeneralPaginado: async (visiblesQueQueremos = 15, lastDoc?: DocumentSnapshot) =>
-    paginaDelMuroGeneral(
+  /*
+   * Y CON SUS CONTADORES SUMADOS (ronda 2 de la auditoría correctiva, A-5): reacciones, comentarios y reposts viven en
+   * los fragmentos de cada publicación; el muro los suma al cargar la tanda (en paralelo) para que ordenar por
+   * participación y pintar las tarjetas vean el número real. Las tarjetas ven la marca y no los vuelven a leer.
+   */
+  getMuroGeneralPaginado: async (visiblesQueQueremos = 15, lastDoc?: DocumentSnapshot) => {
+    const pagina = await paginaDelMuroGeneral(
       (desde) => postsService.getPublicPostsPaginated(sobreconsulta(visiblesQueQueremos), desde as DocumentSnapshot | undefined),
       visiblesQueQueremos,
       lastDoc
-    ),
+    );
+    return { ...pagina, visibles: await conContadoresEnLista(pagina.visibles) };
+  },
 
   /*
    * No hay método para el muro de una SECCIÓN porque ya no hay muros de
@@ -767,7 +775,8 @@ export const postsService = {
       'createdAt',
       'desc'
     );
-    return result;
+    // Con sus contadores sumados, como el muro general (A-5).
+    return { ...result, documents: await conContadoresEnLista(result.documents) };
   },
 
   // Obtener posts de múltiples comunidades (para feed "Mis comunidades")
@@ -840,7 +849,8 @@ export const postsService = {
     const fusion = fusionarLotes(tandas, cuantos);
     const nuevosCursores = tandas.map((t, i) => (fusion.ultimoConsumido[i] >= 0 ? t.docs[fusion.ultimoConsumido[i]].item.snap : cursores[i]));
     return {
-      visibles: fusion.visibles.map((v) => v.post).filter((p) => visibleParaLosDemas(p as unknown as DocumentData)),
+      // Con sus contadores sumados, como el muro general (A-5).
+      visibles: await conContadoresEnLista(fusion.visibles.map((v) => v.post).filter((p) => visibleParaLosDemas(p as unknown as DocumentData))),
       hayMas: fusion.hayMas,
       estado: { lotes, cursores: nuevosCursores, agotados: fusion.agotado.map((a, i) => a || agotados[i]) },
     };
@@ -938,33 +948,23 @@ const perfilRealPorUid = async (uid: string): Promise<UserProfile | null> => {
  * (`functions/src/identity/perfilPublico.ts`) a `publicProfiles/{id}`, y de ahí leen tarjetas, perfil ajeno,
  * buscador, avisos y ËContact. Lo propio sigue leyéndose de `users` (`perfilRealPorUid`).
  *
- * TRANSICIÓN: mientras la copia no esté rellena, una consulta vacía cae a `users` como antes. Con las reglas
- * nuevas esa caída la deniega Firestore para lo ajeno y aquí se queda en «no hay», nunca en un error en pantalla.
- * Se retira cuando el relleno esté hecho (scratchpad/users/INFORME.md, «migración pendiente»).
+ * SIN CAÍDA A `users` (cierre de users, PLAN-CIERRE-USERS.md paso 4). Antes, una consulta vacía caía a `users`
+ * mientras la copia no estuviera rellena; esa caída se retira: con las reglas de cierre Firestore la deniega para lo
+ * ajeno, y con el relleno verificado no hace falta. Si `publicProfiles` falla, aquí se queda en «no hay», nunca en un
+ * error en pantalla. ORDEN de despliegue: espejo → relleno verificado → este cliente → reglas que cierran `users`.
  */
 export const COLECCION_PERFILES_PUBLICOS = 'publicProfiles';
 type FiltroDePerfil = { field: 'uid' | 'entityId'; operator: '==' | 'in'; value: string | string[] };
-/** true cuando las reglas desplegadas aún no abren `publicProfiles`: entonces se lee directamente `users`. */
-let publicProfilesCerrada = false;
 const perfilesPublicos = async (filtros: FiltroDePerfil[], limite: number): Promise<UserProfile[]> => {
-  /*
-   * Mientras las reglas desplegadas no tengan `publicProfiles` (las de producción aún no la abren), su lectura
-   * falla con permission-denied: eso no puede tumbar el perfil; se cae a `users`, igual que si estuviera vacía.
-   */
-  let publicos: UserProfile[] = [];
-  if (!publicProfilesCerrada) {
-    try {
-      let q: any = collection(db, COLECCION_PERFILES_PUBLICOS);
-      for (const f of filtros) q = query(q, where(f.field, f.operator, f.value));
-      const snap = await getDocs(query(q, limit(limite)));
-      publicos = snap.docs.map((d) => ({ id: d.id, ...(d.data() as object) } as UserProfile));
-    } catch (e: any) {
-      // Sin registrar como error (en desarrollo nativo cada console.error abre una alerta) y sin reintentar.
-      if (e?.code === 'permission-denied') publicProfilesCerrada = true;
-    }
+  try {
+    let q: any = collection(db, COLECCION_PERFILES_PUBLICOS);
+    for (const f of filtros) q = query(q, where(f.field, f.operator, f.value));
+    const snap = await getDocs(query(q, limit(limite)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as object) } as UserProfile));
+  } catch {
+    // Sin registrar como error (en desarrollo nativo cada console.error abre una alerta) y sin reintentar.
+    return [];
   }
-  if (publicos.length > 0) return publicos;
-  return firestoreService.getMany<UserProfile>('users', filtros, undefined, 'desc', limite).catch(() => [] as UserProfile[]);
 };
 
 /*

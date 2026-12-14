@@ -754,7 +754,7 @@ console.log('\n── H · Legacy, F1-A y productions: intactos ──');
     'functions/src/creator/index.ts': '352\t94', // WeëAI sencillo (2026-11-23, decisión del dueño; +34 −4, antes 318/90): creatorQuote cotiza SIN trabajo y los presets se validan con `preguntasDe` — nada de creatorRun, del reclamo ni del cobro (igual en puente F4)
     'functions/src/engine/capacidadesDeVideo.ts': '29\t0', // porte de Filmmaker (69032159, 2026-11-18): `generateVideo` capacidades devuelve las opciones por modelo
     'functions/src/engine/embeddings.ts': '189\t0', // embeddings de BytePlus (2026-11-23, en 88dd9ec0): desactivados y fuera de las cadenas
-    'functions/src/engine/http.ts': '270\t24', // + `fetchText` (motores de contenido, d4cb7f02), `putBytes` (subida a WaveSpeed de WITE, ad9b4b05) y `direccionDeLaPagina` (WeëPages); la regla del Storage, igual (urls-del-storage)
+    'functions/src/engine/http.ts': '302\t24', // + `fetchText` (motores de contenido, d4cb7f02), `putBytes` (subida a WaveSpeed de WITE, ad9b4b05) y `direccionDeLaPagina` (WeëPages); la regla del Storage, igual (urls-del-storage); + L2 (2026-12-13, endurecimiento antes de WITE): fetchText con redirect manual, ≤ 3 saltos y solo hosts permitidos (+32)
     'functions/src/engine/preferenciasDeModelo.ts': '69\t0', // porte de Filmmaker (61703602): modelo, variantes y semilla validados contra CapacidadesDeModelo
     'functions/src/engine/providers/byteplusActivos.ts': '154\t0', // WITE (208d453b): la biblioteca de activos de persona real de BytePlus, llavero dormido
     'functions/src/engine/providers/byteplusEmbedding.ts': '137\t0', // embeddings de BytePlus (2026-11-23): adaptador desactivado

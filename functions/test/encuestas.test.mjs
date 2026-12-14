@@ -485,7 +485,9 @@ check('81) ningún update de un post puede tocar poll', /allow update: if isAuth
 const lineaUpdate = (bloquePosts.match(/allow update:[^;]*;/) || [''])[0];
 check('82) y también se lo prohíbe al autor', lineaUpdate.indexOf('!touchesPoll()') < lineaUpdate.indexOf('ownsPost()'));
 /* Re-anclado (auditoría correctiva 2026-11-29, A2): por ese camino solo pasan las cuatro reacciones, y cuadrando con el voto de la cuenta. */
-check('83) los contadores de acuerdos siguen permitidos', /hasOnly\(\['agreementCount', 'disagreementCount', 'fireCount', 'laughCount'\]\)/.test(lineaUpdate) && /reaccionesCuadranConMiVoto\(postId\)/.test(lineaUpdate));
+/* Re-anclado (ronda 2 de la auditoría correctiva, A-5): el camino de los contadores de acuerdo se retiró; la app vota escribiendo
+   solo el voto y el servidor suma a los fragmentos `posts/{id}/contadores`. Lo que importa aquí sigue: poll no entra por ningún camino. */
+check('83) ya no hay camino de contadores en el update del post (los suma el servidor a sus fragmentos)', !/hasOnly\(\['agreementCount'/.test(lineaUpdate) && !/reaccionesCuadranConMiVoto/.test(lineaUpdate));
 check('84) poll NO está en esa lista de contadores', !/hasOnly\([^)]*'poll'/.test(lineaUpdate));
 
 check('85) existe la subcolección de votos', /match \/pollVotes\/\{voterUid\}/.test(bloquePosts));
