@@ -4,7 +4,7 @@ import { fetchText } from '../engine/http';
 import { sanitizeForLog } from '../engine/sanitize';
 import { imagenDeLaPagina, leerFeed } from './rss';
 import {
-  COLECCION_FUENTES, ConfigDeMotores, DOC_GLOBAL, Fuente, claveDeTope, claveDeTopeDeFuente, idDePublicacion, leerConfig, leerFuente, publicacionDeEntrada, revisarEntrada,
+  COLECCION_FUENTES, ConfigDeMotores, DOC_GLOBAL, Fuente, claveDeTope, claveDeTopeDeFuente, fuenteEnZona, idDePublicacion, leerConfig, leerFuente, publicacionDeEntrada, revisarEntrada,
 } from './modelo';
 
 /**
@@ -20,6 +20,8 @@ import {
  *   · Filtros sin coste: solo https, solo hacia el dominio del medio, recientes, sin palabras bloqueadas, y un tope por
  *     fuente y corrida y por sección, país y día para no inundar el feed (lo internacional, con su cupo aparte).
  *   · Una fuente que falla no tumba a las demás.
+ *   · ZONAS (2026-12-14): `paises[]` y `idiomas[]` de contentEngine/global acotan qué fuentes publican (vacío = todas),
+ *     para que lo publicado sea lo que alguien va a ver: el filtro por país del cliente actúa después de leer el muro.
  */
 export interface ResumenDeCorrida { abierto: boolean; fuentes: number; publicadas: number; repetidas: number; descartadas: Record<string, number>; fallidas: number }
 
@@ -53,7 +55,9 @@ export const correrMotores = async (
 
   const fuentes = (await db.collection(COLECCION_FUENTES).get()).docs
     .map((d) => leerFuente(d.id, d.data()))
-    .filter((f): f is Fuente => !!f && !cfg.seccionesPausadas.includes(f.seccion.id) && !(f.seccion.sensible && cfg.seccionesPausadas.includes('sensibles')));
+    .filter((f): f is Fuente => !!f && !cfg.seccionesPausadas.includes(f.seccion.id) && !(f.seccion.sensible && cfg.seccionesPausadas.includes('sensibles')))
+    /* Zonas de lanzamiento (2026-12-14): solo los países e idiomas configurados; sin listas, todos. */
+    .filter((f) => fuenteEnZona(f, cfg));
   resumen.fuentes = fuentes.length;
   const hoy = await publicadasHoy(ahora);
 
