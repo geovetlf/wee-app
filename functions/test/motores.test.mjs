@@ -252,5 +252,37 @@ check('F4 · exportada, en el mapa de funciones y SIN desplegar', /export \{ mot
     /if \(!entrada\.imagen\) \{\s*try \{ entrada\.imagen = imagenDeLaPagina\(await pagina\(entrada\.url\)\); \} catch \{ entrada\.imagen = null; \}/.test(leer('functions/src/motores/index.ts')));
 }
 
+/* ── N. Zonas de lanzamiento en el SERVIDOR (2026-12-14): se publica solo lo que alguien va a ver ── */
+{
+  const nacPE = M.leerFuente('pais-elcomercio-es', { activa: true, seccion: 'pais', medio: 'El Comercio', idioma: 'es', pais: 'PE', rss: 'https://elcomercio.pe/rss', dominios: ['elcomercio.pe'] });
+  const nacES = M.leerFuente('pais-elpais-es', { activa: true, seccion: 'pais', medio: 'El País', idioma: 'es', pais: 'ES', rss: 'https://elpais.com/rss', dominios: ['elpais.com'] });
+  const intlEs = M.leerFuente('mundo-dw-es', { activa: true, seccion: 'mundo', medio: 'DW', idioma: 'es', pais: 'DE', alcance: 'internacional', rss: 'https://rss.dw.com/x', dominios: ['dw.com'] });
+  const intlEn = M.leerFuente('mundo-aje-en', { activa: true, seccion: 'mundo', medio: 'AJE', idioma: 'en', pais: null, rss: 'https://aljazeera.com/rss', dominios: ['aljazeera.com'] });
+  const intlZh = M.leerFuente('mundo-x-zh', { activa: true, seccion: 'mundo', medio: 'X', idioma: 'zh-TW', pais: null, rss: 'https://x.tw/rss', dominios: ['x.tw'] });
+  const sinListas = M.leerConfig({ abierto: true });
+  check('N1 · sin listas (lo de hoy): publican todas las fuentes, nacionales e internacionales',
+    sinListas.paises.length === 0 && sinListas.idiomas.length === 0 && [nacPE, nacES, intlEs, intlEn, intlZh].every((f) => M.fuenteEnZona(f, sinListas)));
+  const lanzamiento = M.leerConfig({ abierto: true, paises: ['pe', 'XX', 'PER', 3, 'PE'], idiomas: ['es-PE', 'EN', 'español', ''] });
+  check('N2 · la configuración se normaliza: países ISO-2 en mayúsculas sin repetidos, idiomas base; lo inválido se ignora',
+    JSON.stringify(lanzamiento.paises) === '["PE","XX"]' && JSON.stringify(lanzamiento.idiomas) === '["es","en"]', JSON.stringify([lanzamiento.paises, lanzamiento.idiomas]));
+  const pe = M.leerConfig({ paises: ['PE'], idiomas: ['es', 'en'] });
+  check('N3 · paises [PE] + idiomas [es, en]: Perú sí, España no; internacionales en español e inglés sí, en chino no',
+    M.fuenteEnZona(nacPE, pe) && !M.fuenteEnZona(nacES, pe) && M.fuenteEnZona(intlEs, pe) && M.fuenteEnZona(intlEn, pe) && !M.fuenteEnZona(intlZh, pe));
+  check('N4 · las dos listas son independientes: solo países → todos los internacionales; solo idiomas → todos los nacionales',
+    M.fuenteEnZona(intlZh, M.leerConfig({ paises: ['PE'] })) && M.fuenteEnZona(nacES, M.leerConfig({ idiomas: ['en'] })) && !M.fuenteEnZona(intlEs, M.leerConfig({ idiomas: ['en'] })));
+  check('N5 · el idioma base es el mismo criterio que el del cliente (zh-TW → zh, sr-Latn → sr, pt-BR → pt)',
+    M.idiomaBase('zh-TW') === 'zh' && M.idiomaBase('sr-Latn') === 'sr' && M.idiomaBase('pt-BR') === 'pt' && M.fuenteEnZona(intlZh, M.leerConfig({ idiomas: ['zh'] })));
+  const idx2 = leer('functions/src/motores/index.ts');
+  check('N6 · la corrida aplica las zonas ANTES de descargar ningún feed',
+    /\.filter\(\(f\) => fuenteEnZona\(f, cfg\)\)/.test(idx2) && idx2.indexOf('fuenteEnZona(f, cfg)') < idx2.indexOf('descargar(fuente.rss)'));
+  /* Con la lista real: cuántas fuentes quedarían para un lanzamiento en Perú (español + inglés internacional). */
+  const lista = JSON.parse(leer('ops/motores/fuentes.json')).map((x) => M.leerFuente(x.id, { ...x, activa: true })).filter(Boolean);
+  const enPeru = lista.filter((x) => M.fuenteEnZona(x, pe));
+  check('N7 · con la lista real, Perú + internacional es/en deja solo fuentes de Perú o internacionales en es/en, y ninguna sección vacía',
+    enPeru.length > 0 && enPeru.length < lista.length && enPeru.every((x) => (x.alcance === 'nacional' ? x.pais === 'PE' : ['es', 'en'].includes(M.idiomaBase(x.idioma))))
+    && [...new Set(lista.map((x) => x.seccion.id))].filter((sec) => sec !== 'pais').every((sec) => enPeru.some((x) => x.seccion.id === sec)),
+    `${enPeru.length}/${lista.length}`);
+}
+
 console.log(failures ? `\n✘ ${failures} fallo(s)` : '\n✔ Motores de contenido: todo en orden');
 process.exit(failures ? 1 : 0);
