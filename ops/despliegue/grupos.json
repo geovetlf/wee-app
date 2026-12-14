@@ -1,45 +1,93 @@
 {
-  "regla": "Orden del dueño (FASE 9): por grupos pequeños, nunca las 34 de golpe; primero la seguridad, después lo de menor riesgo, luego la IA y al final lo crítico. El riesgo se mide, no se supone: cuánto cambia el código PROPIO de cada función (su cierre de imports) entre su commit vivo y main, y a quién afecta si falla (docs/COMPARACION-PRODUCCION-MAIN.md). Un grupo no se despliega hasta que el anterior pasó su observación. Cada despliegue queda en el registro (función → commit → tag → revisión → digest).",
+  "regla": "Orden del dueño (FASE 9): por grupos pequeños, nunca las 34 de golpe; primero la seguridad, después lo de menor riesgo, luego la IA y al final lo crítico. El riesgo se mide, no se supone: cuánto cambia el código PROPIO de cada función (su cierre de imports) entre su commit vivo y main, y a quién afecta si falla (docs/COMPARACION-PRODUCCION-MAIN.md). Un grupo no se despliega hasta que el anterior pasó su observación. Cada despliegue queda en el registro (función → commit → tag → revisión → digest). Despliegue de Weë AI aprobado por el dueño el 2026-12-14, desde un commit de main que lleva el Credit Engine con el saldo en creditAccounts (F-06, fase «cuenta» por defecto: manda creditAccounts y se espeja el perfil). Todo lo vivo corre el motor de septiembre, que solo escribe el perfil. Mientras convivan los dos, un movimiento del motor viejo sobre una cuenta que ya tiene creditAccounts se pierde en el siguiente movimiento del nuevo; por eso las funciones que crean o mueven creditAccounts con tráfico de personas van en dos despliegues SEGUIDOS (g5 → g6, misma sesión), y antes solo va lo que nadie llama o lo que no toca el saldo. Medido el 2026-12-14 (solo lectura): creditAccounts = 0 documentos, 24 movimientos en total, 0 desde el 2026-11-14 y 0 reservas pendientes.",
   "grupos": [
     {
       "id": "g0-seguridad",
-      "porque": "El arreglo de seguridad pendiente (H0 #24, assertAdmin). Ningún cliente la usa, su humo esperado es 401 y su marcha atrás a la revisión sin arreglo está bloqueada por diseño. Ojo: su código trae también lo que cambió en el Credit Engine desde bfc622d (61d2cdf incluido), y es la primera función que lo estrena fuera de generateVideo; como nadie la llama, es el sitio más seguro para estrenarlo.",
-      "funciones": ["spendCredits"]
+      "porque": "Estreno del Credit Engine de main donde nadie llama: spendCredits es solo de administración (assertAdmin, H0 #24) y está cerrada por IAM (privada en ops/despliegue/invocadores.json). Su humo esperado es 403. Si el motor nuevo no arranca en producción, se ve aquí sin tocar a nadie.",
+      "funciones": [
+        "spendCredits"
+      ]
     },
     {
       "id": "g1-cambio-minimo",
-      "porque": "Su código casi no cambia: encuestas, ËContact y la página pública solo ganan el techo de instancias (opciones.ts, 21 líneas); Denunciar y la moderación, 2 archivos. Sin IA y sin mover Credits.",
-      "funciones": ["votePoll", "acceptEContact", "requestEContact", "publicPostPage", "reportContent", "moderationAdmin"]
+      "porque": "Fuera del despliegue de Weë AI del 2026-12-14. Su código casi no cambia: encuestas, ËContact y la página pública solo ganan el techo de instancias (opciones.ts); Denunciar y la moderación, 2 archivos. Sin IA y sin mover Credits.",
+      "funciones": [
+        "votePoll",
+        "acceptEContact",
+        "requestEContact",
+        "publicPostPage",
+        "reportContent",
+        "moderationAdmin"
+      ]
     },
     {
-      "id": "g2-credits-lectura-y-admin",
-      "porque": "Leer saldo, historial y precio, y los ajustes de administración. Su código sí cambia (unos 47 archivos desde bfc622d: el Credit Engine de 61d2cdf y el Core que carga), pero ya lo habrá estrenado spendCredits en g0. No llaman a IA.",
-      "funciones": ["getCreditsBalance", "getCreditHistory", "getCreditCost", "creditsAdmin", "grantCredits", "refundCredits"]
+      "id": "g2-admin-sin-trafico",
+      "porque": "Lo de administración, que ninguna app llama: otorgar y reembolsar Credits y el panel de Credits (privadas por IAM, 403) y el panel del WEË AI ENGINE (assertAdmin). Mueven Credits solo si un admin lo pide: el motor nuevo sigue sin tráfico. Las tres privadas tienen que seguir privadas: lo comprueba la cerca del humo.",
+      "funciones": [
+        "grantCredits",
+        "refundCredits",
+        "creditsAdmin",
+        "engineAdmin"
+      ]
     },
     {
       "id": "g3-contenido-y-avisos",
-      "porque": "Mensajes efímeros, borrar un material propio, las notificaciones push y el panel del motor (solo administración). Sin cobrar; su código cambia bastante (Content Core y Media Cloud), por eso van después de lo mínimo.",
-      "funciones": ["burnViewOnce", "deleteAsset", "sendPushNotification", "sendMessagePushNotification", "engineAdmin"]
+      "porque": "Fuera del despliegue de Weë AI del 2026-12-14. Mensajes efímeros, borrar un material propio y las notificaciones push. Sin cobrar; su código cambia bastante (Content Core y Media Cloud).",
+      "funciones": [
+        "burnViewOnce",
+        "deleteAsset",
+        "sendPushNotification",
+        "sendMessagePushNotification"
+      ]
     },
     {
-      "id": "g4-ia-sin-cobro",
-      "porque": "IA que no cobra Credits a la persona: cotizar (brainQuote, creatorQuote: sin llamar a ningún modelo) y planificar (creatorChat sí llama al modelo, con su cupo diario). Primer contacto de los arreglos del motor (interruptor, topes, cupos) con tráfico real, sin mover Credits.",
-      "funciones": ["brainQuote", "creatorQuote", "creatorChat"]
+      "id": "g4-cotizar",
+      "porque": "Cotizar sin llamar a ningún modelo y sin tocar el saldo: brainQuote y creatorQuote no leen ni crean creditAccounts. Primer contacto del Router, del catálogo de precios de main (aiPricing) y de los secretos montados por WIF con tráfico real, sin mover Credits.",
+      "funciones": [
+        "brainQuote",
+        "creatorQuote"
+      ]
     },
     {
-      "id": "g5-ia-con-gasto",
-      "porque": "IA que cobra Credits: Weë Brain y los trabajos de Weë AI (el reclamo atómico de H0 #9) y el avatar (H0 #11). Aquí se mira el libro: cada cobro con su generación y nada sin liquidar.",
-      "funciones": ["brainChat", "creatorRun", "generateAvatarWithGemini", "avatarReplacement"]
+      "id": "g5-giro-1-lectura",
+      "porque": "EL GIRO DEL DINERO, 1 de 2: las lecturas de saldo, historial y precio, la conversación de creación y el cambio de avatar. getCreditsBalance y creatorChat crean creditAccounts (migración perezosa): desde aquí un cobro del motor viejo sobre esa cuenta se perdería, así que g6 se lanza INMEDIATAMENTE después, en la misma sesión. El orden lectura antes que IA es el de la FASE 9 (despliegue-workflow 49).",
+      "funciones": [
+        "getCreditsBalance",
+        "getCreditHistory",
+        "getCreditCost",
+        "creatorChat",
+        "avatarReplacement"
+      ]
     },
     {
-      "id": "g6-video-y-filmmaker",
-      "porque": "El vídeo y Filmmaker: generateVideo, el aviso del proveedor (H0 #21), el barrido que liquida y las producciones. Su código cambia poco (ya corre la rama de producción; entran los arreglos del Harness), pero es lo más caro por llamada y va junto porque se sostiene entre sí.",
-      "funciones": ["generateVideo", "seedanceCallback", "barridoDeLiquidacion", "productions", "shots"]
+      "id": "g6-giro-2-ia",
+      "porque": "EL GIRO DEL DINERO, 2 de 2, justo tras g5: todo lo de Weë AI que cobra, reserva o liquida: Weë Brain (reclamo por intento), los trabajos (reclamo atómico, H0 #9), el vídeo con su aviso del proveedor (H0 #21), el barrido que liquida y el avatar (H0 #11). Van juntos porque se sostienen entre sí: una reserva de generateVideo la cierran seedanceCallback y barridoDeLiquidacion. Aquí se mira el libro: cada cobro con su generación y nada sin liquidar.",
+      "funciones": [
+        "brainChat",
+        "creatorRun",
+        "generateVideo",
+        "seedanceCallback",
+        "barridoDeLiquidacion",
+        "generateAvatarWithGemini"
+      ]
     },
     {
-      "id": "g7-critico",
-      "porque": "Lo crítico al final: el nacimiento de las cuentas (la billetera de cada persona nueva), las compras y su restauración (dinero real) y el canario de medios (R2, tras su rotación).",
-      "funciones": ["nacimientoDeCuenta", "validatePurchase", "restorePurchase", "mediaCanary"]
+      "id": "g7-filmmaker-y-medios",
+      "porque": "Fuera del despliegue de Weë AI del 2026-12-14: Filmmaker está archivado (docs/ARCHIVO.md) y la app de main no llama a productions ni a shots; el canario de medios (R2) espera su rotación. Siguen vivas con su código de septiembre y se redesplegarán con una decisión aparte del dueño.",
+      "funciones": [
+        "productions",
+        "shots",
+        "mediaCanary"
+      ]
+    },
+    {
+      "id": "g8-critico",
+      "porque": "Lo crítico al final: el nacimiento de las cuentas (la billetera de cada persona nueva), las compras y su restauración (dinero real; restorePurchase privada por IAM). Hoy no hay compras (sin Mercado Pago ni compra nativa en el cliente), así que el rato entre g5 y este grupo no pierde ninguna; nacimientoDeCuenta no usa el Credit Engine.",
+      "funciones": [
+        "nacimientoDeCuenta",
+        "validatePurchase",
+        "restorePurchase"
+      ]
     }
   ],
   "primeros_despliegues": [
@@ -130,6 +178,143 @@
         "2. Desplegar firestore:rules de main (cierran views, likes, comments, shares y reposts al cliente y abren postViewBatches).",
         "3. Anotarlas en ops/produccion.json, pasarlas a un grupo de las vivas y quitar esta entrada."
       ]
+    },
+    {
+      "id": "k1-estadisticas-credits",
+      "fase": "credits-estadisticas-c1",
+      "paso": 1,
+      "funciones": [
+        "estadisticasDeCredits"
+      ],
+      "porque": "Estadísticas del Credit Engine en fragmentos (auditoría correctiva ronda 2, C-1; functions/src/credits/estadisticas.ts): disparador onDocumentCreated de creditTransactions que suma el statsDelta de cada movimiento a un fragmento de creditStats, fuera de la transacción del saldo e idempotente (statsAplicadas). No cobra ni devuelve nada, sin IA y sin secretos. El motor de main ya no escribe creditStats dentro de su transacción: sin este disparador las estadísticas dejan de avanzar. NUEVA: su PRIMER DESPLIEGUE va SOLO, antes de g5 (el primer grupo con tráfico de Credits), dentro del despliegue de Weë AI del 2026-12-14; necesita el sí explícito del dueño a esta función.",
+      "secuencia": [
+        "1. Desplegar estadisticasDeCredits SOLA (despliegue.yml, objetivo functions:estadisticasDeCredits), después de g0 y g2, que estrenan el motor nuevo sin tráfico.",
+        "2. Verificar: es de eventos y no tiene humo HTTP; basta con que su revisión esté lista, con su invocador privado (la cerca del humo) y la observación sin subida de 5xx.",
+        "3. Seguir con g4 y el giro del dinero (g5 → g6). Después, anotarla en ops/produccion.json, pasarla a un grupo de las vivas y quitar esta entrada."
+      ]
+    },
+    {
+      "id": "b3-1-motores",
+      "fase": "b3-lanzamiento",
+      "paso": 1,
+      "funciones": [
+        "motoresDeContenido"
+      ],
+      "porque": "Motores de contenido con L1/L2 (endurecimiento antes de WITE, #56): imagen solo de hosts declarados y fetchText sin redirecciones a otros hosts. Desplegada por primera vez el 2026-12-14 desde 0c1a173e, sin L1/L2, con la puerta contentEngine/global abierta para PE/BR (#66): este despliegue la pone al día. No se apunta todavía en ops/produccion.json (eso es del mapa, PR #64), así que permitido la sigue viendo como nueva. Sí del dueño al paquete B3 (2026-12-14, vía coordinador). Es NUEVA (no está en ops/produccion.json): su PRIMER DESPLIEGUE va SOLO, como este grupo, por despliegue.yml desde el commit de main del paquete B3; permitido.mjs bloquea mezclarla con otra función u otro objetivo.",
+      "secuencia": [
+        "1. Desplegar functions:motoresDeContenido (este grupo, solo).",
+        "2. Verificar: programada: revisión lista, invocador privado y el siguiente ciclo publica sin errores en los registros.",
+        "3. Seguir con firestore:indexes (B3-2). Después, anotarla en ops/produccion.json, pasarla a un grupo de las vivas y quitar esta entrada."
+      ]
+    },
+    {
+      "id": "b3-3-contadores-voto",
+      "fase": "b3-lanzamiento",
+      "paso": 1,
+      "funciones": [
+        "alEscribirVoto",
+        "medirVideoPublicado"
+      ],
+      "porque": "Contadores en fragmentos (#57, A-5/B-2/B-3): alEscribirVoto suma cada voto a un fragmento, idempotente; medirVideoPublicado mide con FFmpeg el vídeo publicado (512 MiB). Juntas no cuentan doble. Sí del dueño al paquete B3 (2026-12-14, vía coordinador). Es NUEVA (no está en ops/produccion.json): su PRIMER DESPLIEGUE va SOLO, como este grupo, por despliegue.yml desde el commit de main del paquete B3; permitido.mjs bloquea mezclarla con otra función u otro objetivo.",
+      "secuencia": [
+        "1. Desplegar functions:alEscribirVoto,functions:medirVideoPublicado (este grupo, solo).",
+        "2. Verificar: eventos: revisiones listas e invocadores privados; con el APK H1 después de las reglas FASE 1 (B3-5), un voto mueve los fragmentos y no el post.",
+        "3. Seguir con c2-contadores (B3-4). Después, anotarla en ops/produccion.json, pasarla a un grupo de las vivas y quitar esta entrada."
+      ]
+    },
+    {
+      "id": "b3-6-cupo",
+      "fase": "b3-lanzamiento",
+      "paso": 1,
+      "funciones": [
+        "apuntarEnElCupo",
+        "restarDelCupo"
+      ],
+      "porque": "Cupo de Storage por cuenta (L4, #56): onObjectFinalized/onObjectDeleted apuntan en storageUsage/{cuenta}; lo que no cabe se borra al subir. Son los PRIMEROS disparadores de Storage del proyecto: el agente de Cloud Storage necesita roles/pubsub.publisher (lo concede el dueño, no la cuenta de despliegue). Sí del dueño al paquete B3 (2026-12-14, vía coordinador). Es NUEVA (no está en ops/produccion.json): su PRIMER DESPLIEGUE va SOLO, como este grupo, por despliegue.yml desde el commit de main del paquete B3; permitido.mjs bloquea mezclarla con otra función u otro objetivo.",
+      "secuencia": [
+        "1. Desplegar functions:apuntarEnElCupo,functions:restarDelCupo (este grupo, solo).",
+        "2. Verificar: revisiones listas e invocadores privados; con H1, subir una foto y ver storageUsage/{cuenta}.",
+        "3. Seguir con b3-7-cuenta. Después, anotarla en ops/produccion.json, pasarla a un grupo de las vivas y quitar esta entrada."
+      ]
+    },
+    {
+      "id": "b3-7-cuenta",
+      "fase": "b3-lanzamiento",
+      "paso": 1,
+      "funciones": [
+        "eliminarCuenta",
+        "reactivarCuenta",
+        "borrarCuentasVencidas"
+      ],
+      "porque": "Eliminar la cuenta (lo exigen Apple y Google; functions/src/cuenta): desactiva y da 30 días para volver; borrarCuentasVencidas, cada 24 h, borra las vencidas con getAuth().deleteUser. Hoy no hay ninguna cuenta desactivada. Sí del dueño al paquete B3 (2026-12-14, vía coordinador). Es NUEVA (no está en ops/produccion.json): su PRIMER DESPLIEGUE va SOLO, como este grupo, por despliegue.yml desde el commit de main del paquete B3; permitido.mjs bloquea mezclarla con otra función u otro objetivo.",
+      "secuencia": [
+        "1. Desplegar functions:eliminarCuenta,functions:reactivarCuenta,functions:borrarCuentasVencidas (este grupo, solo).",
+        "2. Verificar: callables públicas con 401 sin sesión, la programada privada; con H1 y una cuenta de PRUEBA: eliminar → Activar cuenta → reactivar.",
+        "3. Seguir con b3-8-retirar-alter-ego. Después, anotarla en ops/produccion.json, pasarla a un grupo de las vivas y quitar esta entrada."
+      ]
+    },
+    {
+      "id": "b3-8-retirar-alter-ego",
+      "fase": "alter-egos-f4",
+      "paso": 1,
+      "funciones": [
+        "retirarAlterEgo"
+      ],
+      "porque": "Alter egos (F4; identity/alterEgos.ts): retirar un Perfil Weë por el núcleo de identidad, en una transacción e idempotente; borra en el acto los datos de esa cara. Gratis, sin IA ni Credits. Accesible en el APK H1 (Configuración). Sí del dueño al paquete B3 (2026-12-14, vía coordinador). Es NUEVA (no está en ops/produccion.json): su PRIMER DESPLIEGUE va SOLO, como este grupo, por despliegue.yml desde el commit de main del paquete B3; permitido.mjs bloquea mezclarla con otra función u otro objetivo.",
+      "secuencia": [
+        "1. Desplegar functions:retirarAlterEgo (este grupo, solo).",
+        "2. Verificar: callable pública, 401 sin sesión; con H1 y un alter ego de PRUEBA.",
+        "3. Seguir con el espejo (f2-1-espejo). Después, anotarla en ops/produccion.json, pasarla a un grupo de las vivas y quitar esta entrada."
+      ]
+    },
+    {
+      "id": "b3-14a-boost",
+      "fase": "b3-lanzamiento",
+      "paso": 1,
+      "funciones": [
+        "boost",
+        "boostSweep"
+      ],
+      "porque": "Boost (docs/BOOST.md), con la PUERTA CERRADA: boostSettings/config.enabled es false por defecto y falta social_boost en el catálogo del Credit Engine, así que desplegada no contrata nada; existe para que el ⋯ de PostCard en H1 diga «no disponible» en vez de fallar. Sí del dueño al paquete B3 (2026-12-14, vía coordinador). Es NUEVA (no está en ops/produccion.json): su PRIMER DESPLIEGUE va SOLO, como este grupo, por despliegue.yml desde el commit de main del paquete B3; permitido.mjs bloquea mezclarla con otra función u otro objetivo.",
+      "secuencia": [
+        "1. Desplegar functions:boost,functions:boostSweep (este grupo, solo).",
+        "2. Verificar: callable pública con 401 sin sesión, barrido privado; boostSettings/config sin enabled=true en producción (solo lectura).",
+        "3. Seguir con b3-14b-autonomia. Después, anotarla en ops/produccion.json, pasarla a un grupo de las vivas y quitar esta entrada."
+      ]
+    },
+    {
+      "id": "b3-14b-autonomia",
+      "fase": "autonomia-personaje",
+      "paso": 1,
+      "funciones": [
+        "autonomiaPersonaje",
+        "nivelDelPaseAlGuardarLaFicha",
+        "cicloDeAutonomia",
+        "personajeRespondeWeeTalk",
+        "personajeRespondeComentario"
+      ],
+      "porque": "Autonomía del personaje (docs/AUTONOMIA.md), con la PUERTA CERRADA: aiSettings/autonomia no existe en producción (cerrada por defecto); con ella cerrada nadie programa un pase y las acciones salen en la primera línea sin leer nada. Existe para que la ficha del personaje en H1 diga «no disponible» en vez de fallar. encargoDelPersonaje NO va: monta los ocho secretos de modelo y el token del webhook, y la rotación de secretos (functions/test/rotacion-secretos.test.mjs) la cuenta como no desplegada; con la puerta cerrada no hay encargos que atender. Sí del dueño al paquete B3 (2026-12-14, vía coordinador). Es NUEVA (no está en ops/produccion.json): su PRIMER DESPLIEGUE va SOLO, como este grupo, por despliegue.yml desde el commit de main del paquete B3; permitido.mjs bloquea mezclarla con otra función u otro objetivo.",
+      "secuencia": [
+        "1. Desplegar functions:autonomiaPersonaje,functions:nivelDelPaseAlGuardarLaFicha,functions:cicloDeAutonomia,functions:personajeRespondeWeeTalk,functions:personajeRespondeComentario (este grupo, solo).",
+        "2. Verificar: callables públicas con 401 sin sesión, disparadores y programada privados; aiSettings/autonomia sigue sin abrir (solo lectura).",
+        "3. Seguir con b3-14c-material. Después, anotarla en ops/produccion.json, pasarla a un grupo de las vivas y quitar esta entrada."
+      ]
+    },
+    {
+      "id": "b3-14c-material",
+      "fase": "autonomia-personaje",
+      "paso": 1,
+      "funciones": [
+        "procesarMaterialDelPersonaje",
+        "materialPersonaje",
+        "campanitaDelPersonaje"
+      ],
+      "porque": "Material del personaje (libro, biografía; gratis y sin IA, docs/AUTONOMIA.md § 1b) y la campanita del dueño (sin IA ni Credits). No dependen del pase. Sí del dueño al paquete B3 (2026-12-14, vía coordinador). Es NUEVA (no está en ops/produccion.json): su PRIMER DESPLIEGUE va SOLO, como este grupo, por despliegue.yml desde el commit de main del paquete B3; permitido.mjs bloquea mezclarla con otra función u otro objetivo.",
+      "secuencia": [
+        "1. Desplegar functions:procesarMaterialDelPersonaje,functions:materialPersonaje,functions:campanitaDelPersonaje (este grupo, solo).",
+        "2. Verificar: callable pública con 401 sin sesión, disparadores privados.",
+        "3. Queda Páginas (savePage/followPage), que no tiene puerta: decisión aparte. Después, anotarla en ops/produccion.json, pasarla a un grupo de las vivas y quitar esta entrada."
+      ]
     }
   ],
   "no_se_despliegan": [
@@ -150,14 +335,6 @@
       "porque": "WeëPages (2026-11-02): seguir o dejar de seguir una Página desde el Perfil Real o el Perfil Weë; no toca ËContact/ẄContact. Nueva y de producto, se despliega solo con decisión del dueño, junto con savePage. No usa IA ni Credits. Detalle en docs/WEEPAGES.md."
     },
     {
-      "funcion": "boost",
-      "porque": "Boost (2026-11-04): promocionar publicaciones propias dentro de Weë; reserva y liquida SOLO por el Credit Engine. Está en el código y NO en producción: sería una función nueva y de producto, y se despliega solo con decisión del dueño. Desplegada no contrata nada: boostSettings/config.enabled es false por defecto y falta el servicio social_boost en el catálogo del Credit Engine. Detalle en docs/BOOST.md."
-    },
-    {
-      "funcion": "boostSweep",
-      "porque": "Boost (2026-11-04): barrido programado que cierra campañas vencidas, liquida las que quedaron a medias y devuelve reservas huérfanas, siempre por el Credit Engine (completeCredits/refundCredits, idempotentes). Nueva y de producto: se despliega solo con decisión del dueño, junto con boost. Detalle en docs/BOOST.md."
-    },
-    {
       "funcion": "generateWorld",
       "porque": "«Crear mundo 3D» (Weë Studio → 3D World), misión mundo3d 2026-10-05: la TERCERA puerta del conductor. Está en el código de main y NO en producción: sería una función nueva y de producto, y se despliega solo con decisión del dueño. Desplegada no hace nada: la puerta aiSettings/runtime está CERRADA por defecto (sin la entrada world.generate en porCapacidad, con su lista de cuentas, todo mundo es «no disponible»), no monta la clave de ningún proveedor (sin ella fal no está configurado) y ningún modelo de mundo es elegible hoy (Hunyuan World, DISABLED y en revisión legal). Activarla son tres decisiones del dueño, en este orden: aprobación legal y activación de un modelo, montar su clave en esta función, y abrir la puerta para una cuenta de prueba. Detalle en docs/3D-EXPERIENCIA.md."
     },
@@ -166,80 +343,8 @@
       "porque": "WITE con BytePlus empresarial (2026-11-26): página HTTP a la que BytePlus devuelve a la persona tras su prueba de vida (CallbackURL); confirma la verificación con GetVisualValidateResult. Está en el código y NO en producción: es nueva, necesita las llaves AK/SK de BytePlus en Secret Manager y se despliega solo con decisión del dueño."
     },
     {
-      "funcion": "motoresDeContenido",
-      "porque": "Motores de contenido (2026-11-26): tarea programada que publica titulares con enlace a su fuente como cuentas oficiales de Weë. Está en el código y NO en producción: es nueva, su puerta contentEngine/global está cerrada, necesita las fuentes aprobadas por el dueño y se despliega solo con su decisión."
-    },
-    {
-      "funcion": "alEscribirVoto",
-      "porque": "Contadores fragmentados (ronda 2 de la auditoría correctiva, A-5 y B-2; functions/src/social/contadores.ts y fragmentos.ts): disparador onDocumentWritten de votes que suma la diferencia de cada voto (crear, cambiar, quitar) a un fragmento al azar de posts/{id}/contadores/{0..N-1}, con la marca del evento (contadoresAplicados/{event.id}, TTL 7 días) en el mismo lote: idempotente y con reintentos. La app deja de escribir el post al votar y las reglas de cuadre se retiran. Sin IA ni Credits. Está en el código y NO en producción: se despliega JUSTO DESPUÉS de las reglas que cierran el post al cliente y ANTES de la web que deja de escribirlo (orden en functions/src/social/fragmentos.ts, «Orden de despliegue»), solo con decisión del dueño."
-    },
-    {
-      "funcion": "medirVideoPublicado",
-      "porque": "Weël medido aparte (ronda 2 de la auditoría correctiva, B-3): disparador onDocumentCreated de posts que mide con el FFmpeg de Weë la duración del vídeo publicado desde el Storage de Weë y, si pasa de 30 s, lo marca videoFueraDeTope y le quita isWeel. Antes iba dentro de alCrearPublicacion compartiendo el techo de instancias con los contadores; ahora tiene el suyo (10 instancias, una petición cada una, 512 MiB) y una ráfaga de Weëls no retrasa votos ni comentarios. Sin IA ni Credits. Está en el código y NO en producción: va con alCrearPublicacion, solo con decisión del dueño."
-    },
-    {
-      "funcion": "estadisticasDeCredits",
-      "porque": "Estadísticas del Credit Engine en fragmentos (auditoría correctiva ronda 2, C-1, 2026-11-29; functions/src/credits/estadisticas.ts): disparador onDocumentCreated de creditTransactions que suma el statsDelta de cada movimiento a un fragmento al azar de creditStats/global/shards y del día, FUERA de la transacción del saldo e idempotente (statsAplicadas). Quita el techo de ~1 operación por segundo de todo Weë. No cobra ni devuelve nada. Está en el código y NO en producción: se despliega JUNTO con las Functions de Credits que ya no escriben creditStats en su transacción (si no, las estadísticas no avanzan), solo con decisión del dueño."
-    },
-    {
-      "funcion": "apuntarEnElCupo",
-      "porque": "Cupo de Storage por cuenta (auditoría correctiva L4, 2026-12-13; functions/src/storage/cupo.ts): disparadores onObjectFinalized/onObjectDeleted que apuntan en storageUsage/{cuenta} los bytes y archivos subidos a videos/posts, images/posts, identity-sources y creator-inputs, en una transacción idempotente, y BORRAN lo que pasa del cupo (WEE_STORAGE_CUPO_MB, WEE_STORAGE_CUPO_ARCHIVOS). Sin IA ni Credits. Está en el código y NO en producción: se despliega solo con decisión del dueño; lo subido antes del despliegue no está apuntado (el cupo empieza en cero)."
-    },
-    {
-      "funcion": "restarDelCupo",
-      "porque": "Cupo de Storage por cuenta (auditoría correctiva L4, 2026-12-13; functions/src/storage/cupo.ts): disparadores onObjectFinalized/onObjectDeleted que apuntan en storageUsage/{cuenta} los bytes y archivos subidos a videos/posts, images/posts, identity-sources y creator-inputs, en una transacción idempotente, y BORRAN lo que pasa del cupo (WEE_STORAGE_CUPO_MB, WEE_STORAGE_CUPO_ARCHIVOS). Sin IA ni Credits. Está en el código y NO en producción: se despliega solo con decisión del dueño; lo subido antes del despliegue no está apuntado (el cupo empieza en cero)."
-    },
-    {
-      "funcion": "retirarAlterEgo",
-      "porque": "Alter egos (F4, 2026-11-23; identity/alterEgos.ts): retirar un Perfil Weë de la cuenta por el núcleo de identidad (core/account-identity.ts), en una transacción e idempotente; borra en el acto los datos de esa cara. Gratis: sin IA ni Credits; retirar apaga antes el pase de autonomía y es inmediato. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño. Su pareja crearAlterEgo tiene su primer despliegue declarado aparte (primeros_despliegues → f4-1-crear-alter-ego, autorizado por el dueño el 2026-12-13); retirar NO entra en esa autorización."
-    },
-    {
-      "funcion": "autonomiaPersonaje",
-      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): callable con la que el dueño activa, programa o detiene el pase de autonomía; el pase se cobra SOLO por el Credit Engine (wee_autonomy_pass). Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
-    },
-    {
-      "funcion": "nivelDelPaseAlGuardarLaFicha",
-      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador de Firestore sobre users/{perfil}/character/ficha que ajusta el nivel del pase vigente cuando el dueño guarda la ficha; no llama a ninguna IA. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
-    },
-    {
-      "funcion": "cicloDeAutonomia",
-      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): tarea programada cada 10 minutos que recorre los pases activos y decide las acciones del bloque, dentro del tope de 30 por bloque y de la matriz de aprobación. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
-    },
-    {
-      "funcion": "personajeRespondeWeeTalk",
-      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador de mensajes de WeeTalk para que el personaje con pase responda; WeeTalk sigue gratis y el coste es el del pase, en su propio módulo; no responde a otro personaje autónomo ni a texto escrito por IA. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
-    },
-    {
-      "funcion": "personajeRespondeComentario",
-      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador de comentarios para que el personaje con pase responda, con la etiqueta «Personaje Weë» que solo pone el servidor y revisarTexto antes de publicar. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
-    },
-    {
-      "funcion": "procesarMaterialDelPersonaje",
-      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador de Storage que extrae e indexa por palabras (BM25) el material subido del personaje y borra el original; gratis, sin IA ni API de pago. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
-    },
-    {
-      "funcion": "materialPersonaje",
-      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): callable con la que el dueño borra un archivo del material del personaje (su índice y su estado); gratis, sin IA. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
-    },
-    {
       "funcion": "encargoDelPersonaje",
       "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador que atiende los encargos del personaje a Weë AI (imágenes, vídeos cortos, búsquedas), cobrados APARTE por el camino y precio de Weë AI dentro del tope diario del dueño (0 = no encarga); monta los secretos de modelo y el token del webhook de Seedance, así que antes de desplegarla hay que revisar la rotación de secretos (functions/test/rotacion-secretos.test.mjs). Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
-    },
-    {
-      "funcion": "campanitaDelPersonaje",
-      "porque": "Autonomía del Perfil Weë (dueño, 2026-11-22; docs/AUTONOMIA.md): disparador que avisa al dueño en su campanita de lo que el personaje hizo o necesita aprobar (SIEMPRE_PERSONA); sin IA. Está en el código y NO en producción: es nueva y de producto, y se despliega solo con decisión del dueño, junto con las demás del personaje. Desplegada no actúa: la puerta aiSettings/autonomia.abierta está CERRADA por defecto y sin pase pagado el personaje no hace nada solo."
-    },
-    {
-      "funcion": "eliminarCuenta",
-      "porque": "Eliminar la cuenta (Configuración → Zona de peligro; regla 11 de CLAUDE.md): callable que programa el borrado de todo Weë de esa persona —sus dos caras, su personaje y su avatar— conservando desvinculados los registros contables. Está en el código y NO en producción: es nueva, borra datos de personas y se despliega solo con decisión del dueño, después de revisar su orden con las reglas vigentes."
-    },
-    {
-      "funcion": "reactivarCuenta",
-      "porque": "Eliminar la cuenta (Configuración → Zona de peligro; regla 11 de CLAUDE.md): callable que anula el borrado programado mientras dura el plazo de gracia. Está en el código y NO en producción: es nueva, borra datos de personas y se despliega solo con decisión del dueño, después de revisar su orden con las reglas vigentes."
-    },
-    {
-      "funcion": "borrarCuentasVencidas",
-      "porque": "Eliminar la cuenta (Configuración → Zona de peligro; regla 11 de CLAUDE.md): tarea programada diaria que ejecuta los borrados cuyo plazo venció. Está en el código y NO en producción: es nueva, borra datos de personas y se despliega solo con decisión del dueño, después de revisar su orden con las reglas vigentes."
     }
   ]
 }

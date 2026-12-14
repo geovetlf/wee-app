@@ -139,11 +139,12 @@ const K = lib('social/contadores.js');
      (en `no_se_despliegan`). */
   const gruposA20 = JSON.parse(leer('ops/despliegue/grupos.json'));
   const c2 = (gruposA20.primeros_despliegues || []).find((g) => g.id === 'c2-contadores');
-  check('A20 · las siete funciones exportadas y en el mapa de despliegue (cinco en el primer despliegue c2-contadores; alEscribirVoto y medirVideoPublicado sin desplegar)',
+  check('A20 · las siete funciones exportadas y en el mapa de despliegue (cinco en el primer despliegue c2-contadores; alEscribirVoto y medirVideoPublicado en su primer despliegue b3-3-contadores-voto, paquete B3 del dueño 2026-12-14)',
     /export \{ alEscribirVoto, alCrearComentario, alBorrarComentario, alCrearPublicacion, medirVideoPublicado, alBorrarPublicacion, agregarVistas \} from '\.\/social\/contadores';/.test(idx)
     && !!c2 && ['alCrearComentario', 'alBorrarComentario', 'alCrearPublicacion', 'alBorrarPublicacion', 'agregarVistas'].every((f) => c2.funciones.includes(f)
       && !gruposA20.no_se_despliegan.some((n) => n.funcion === f))
-    && ['alEscribirVoto', 'medirVideoPublicado'].every((f) => gruposA20.no_se_despliegan.some((n) => n.funcion === f)));
+    && ['alEscribirVoto', 'medirVideoPublicado'].every((f) => (gruposA20.primeros_despliegues || []).some((g) => g.id === 'b3-3-contadores-voto' && g.funciones.length === 2 && g.funciones.includes(f))
+      && !gruposA20.no_se_despliegan.some((n) => n.funcion === f)));
   const src = sinComentarios(leer('functions/src/social/contadores.ts'));
   /* Re-anclado (ronda 2, B-2): reintentan porque ahora son idempotentes por event.id; solo la medición de FFmpeg no reintenta. */
   check('A21 · los disparadores de contadores reintentan (idempotentes), FFmpeg no, y la agregación va en una sola instancia',
