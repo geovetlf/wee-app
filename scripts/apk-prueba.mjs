@@ -40,6 +40,20 @@ const env = {
 // Nada de emuladores ni puertas de prueba en un APK que va a un teléfono.
 for (const k of Object.keys(env)) if (/^EXPO_PUBLIC_.*EMULATOR/.test(k) || k === 'EXPO_PUBLIC_PRUEBA_AVATAR') delete env[k];
 
+/*
+ * LA MISMA FIRMA EN TODOS LOS APK DE PRUEBA (decisión del dueño, 2026-12-14): cada APK nuevo se instala ENCIMA del
+ * anterior, sin desinstalar ni perder la sesión, solo si lo firma la MISMA clave. Es la clave de depuración pública de
+ * la plantilla de React Native que copia expo prebuild (android/app/debug.keystore, contraseña «android»): la misma en
+ * cada máquina y en cada run, sin secretos. Si un día la plantilla trae otra, aquí se para antes de entregar un APK
+ * que obligaría a desinstalar.
+ */
+const SHA1_DE_LA_FIRMA_DE_PRUEBA = '5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25';
+const keystore = path.join(RAIZ, 'android', 'app', 'debug.keystore');
+const certificado = execFileSync('keytool', ['-list', '-v', '-keystore', keystore, '-storepass', 'android', '-alias', 'androiddebugkey'], { encoding: 'utf8' });
+const sha1 = (certificado.match(/SHA1:\s*([0-9A-F:]{59})/i) || [])[1]?.toUpperCase();
+if (sha1 !== SHA1_DE_LA_FIRMA_DE_PRUEBA) throw new Error(`La clave de firma de prueba no es la de siempre (${sha1 || 'ilegible'}): el APK no se podría instalar encima del anterior.`);
+console.log('Firma de prueba', sha1, '✓');
+
 const archs = process.env.APK_ARCHS || 'arm64-v8a';
 const gradlew = path.join(RAIZ, 'android', process.platform === 'win32' ? 'gradlew.bat' : 'gradlew');
 console.log(`assembleRelease (${archs}) con Firebase ${init.projectId}, Google ${web ? 'sí' : 'no'}…`);
