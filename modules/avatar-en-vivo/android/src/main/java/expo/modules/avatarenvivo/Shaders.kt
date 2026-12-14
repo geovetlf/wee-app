@@ -71,7 +71,7 @@ uniform mat3 u_matMasc;   // uv pintada -> uv de la máscara (la cabeza se movi�
 uniform sampler2D u_mascPiel; // piel real del cuerpo (cuello, escote): se recolorea al tono del avatar
 uniform vec3 u_pielMedia;  // color medio de la piel real
 uniform vec3 u_pielAvatar; // color medio de la piel del avatar
-uniform vec2 u_pasoPiel;   // 3 px de pantalla en uv (paso bajo de la luminancia de la piel)
+uniform vec2 u_pasoPiel;   // 4 px de pantalla en uv (paso bajo de la luminancia de la piel)
 varying vec2 v_uv;
 varying float v_alfa;
 void main() {
@@ -83,13 +83,19 @@ void main() {
     if (k > 0.004) {
       // la luz real (luminancia relativa a la media) con el tono del avatar: sin huecos, sin piel real identificable
       float lm = max(dot(u_pielMedia, vec3(0.299, 0.587, 0.114)), 0.05);
-      // Paso bajo (revisión ec43d1c9-475a05a2-017eb9ee-2): un tatuaje o una marca no deben seguir viéndose con su
-      // forma. Cruz de 5 muestras a ±3 px: 65 % luz suave + 35 % detalle.
+      // Paso bajo (revisión 25ccf21a-2; gemela en Composicion.luzDePiel): un tatuaje o una marca no deben seguir
+      // viéndose con su forma. Caja de 4×4 muestras a ±1 y ±3 pasos de 4 px (≈ 32 px) y solo un 10 % de detalle.
+      // (No mipmaps del anillo: es NPOT y GLES 2 no los garantiza.)
       vec3 Y = vec3(0.299, 0.587, 0.114);
       float l = dot(c, Y);
-      float lb = (l + dot(texture2D(u_tex, f + vec2(u_pasoPiel.x, 0.0)).rgb, Y) + dot(texture2D(u_tex, f - vec2(u_pasoPiel.x, 0.0)).rgb, Y)
-        + dot(texture2D(u_tex, f + vec2(0.0, u_pasoPiel.y)).rgb, Y) + dot(texture2D(u_tex, f - vec2(0.0, u_pasoPiel.y)).rgb, Y)) * 0.2;
-      float lr = mix(lb, l, 0.35);
+      float lb = 0.0;
+      for (int iy = 0; iy < 4; iy++) {
+        for (int ix = 0; ix < 4; ix++) {
+          vec2 o = vec2(float(ix) * 2.0 - 3.0, float(iy) * 2.0 - 3.0) * u_pasoPiel;
+          lb += dot(texture2D(u_tex, f + o).rgb, Y);
+        }
+      }
+      float lr = mix(lb / 16.0, l, 0.1);
       c = mix(c, u_pielAvatar * clamp(lr / lm, 0.4, 1.6), k);
     }
     float t = texture2D(u_masc, m).r;

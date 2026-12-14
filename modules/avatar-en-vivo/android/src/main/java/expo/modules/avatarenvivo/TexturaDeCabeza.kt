@@ -5,7 +5,9 @@ import expo.modules.avatarenvivo.Geometria.OVALO
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.sin
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -52,8 +54,8 @@ object TexturaDeCabeza {
   class Forma(puntos: FloatArray) {
     val cx: Double
     val cy: Double
-    private val ux: Double
-    private val uy: Double
+    val ux: Double
+    val uy: Double
     private val radio = DoubleArray(BINS)
     private val contorno = DoubleArray(BINS)
 
@@ -324,50 +326,69 @@ object TexturaDeCabeza {
    * cara y sin un hueco en medio. Si casi no hay pelo (foto calva), el óvalo se rellena con `piel`.
    * Devuelve cuántos píxeles del óvalo salieron de pelo.
    */
-  fun rellenarOvaloConPelo(px: IntArray, ancho: Int, alto: Int, puntos: FloatArray, piel: Int): Int {
+  fun rellenarOvaloConPelo(px: IntArray, ancho: Int, alto: Int, puntos: FloatArray, piel: Int, cat: ByteArray? = null): Int {
     val f = Forma(puntos)
     val src = px.copyOf()
     val rmax = f.radioMaximo()
     val banda = max(2.0, BANDA_REFLEJO * rmax)
-    val esPelo = { x: Int, y: Int -> x in 0 until ancho && y in 0 until alto && (src[y * ancho + x] ushr 24) >= 200 && f.rho(x + 0.5, y + 0.5) > BORDE_NUCA }
+    // Revisión 25ccf21a-1: pelo DE VERDAD. Con las categorías de la foto, solo PELO (nunca el cuello, la barba de
+    // piel ni las orejas, que también son opacos); sin ellas, solo lo de la mitad de arriba de la cabeza.
+    val conCat = cat != null && cat.size == ancho * alto
+    val pelo = BooleanArray(ancho * alto)
+    for (y in 0 until alto) for (x in 0 until ancho) {
+      val i = y * ancho + x
+      if ((src[i] ushr 24) < 200 || f.rho(x + 0.5, y + 0.5) <= BORDE_NUCA) continue
+      pelo[i] = if (conCat) cat!![i].toInt() == MascaraDeCabeza.PELO else f.arriba(x + 0.5, y + 0.5) > 0.15
+    }
     val x0 = max(0, (f.cx - 1.1 * rmax).toInt()); val x1 = min(ancho - 1, (f.cx + 1.1 * rmax).toInt())
     val y0 = max(0, (f.cy - 1.1 * rmax).toInt()); val y1 = min(alto - 1, (f.cy + 1.1 * rmax).toInt())
-    val dentro = ArrayList<Int>()
+    val dentro = IntArray((x1 - x0 + 1).coerceAtLeast(0) * (y1 - y0 + 1).coerceAtLeast(0))
+    val origen = IntArray(dentro.size)
+    var nd = 0
     var conPelo = 0
-    val origen = HashMap<Int, Int>()
+    // «arriba» de la cara: los rayos sin categorías se limitan a ±75° de ahí (nunca hacia la barbilla)
+    val ax = f.ux; val ay = f.uy
+    val cos75 = cos(Math.toRadians(75.0))
     for (y in y0..y1) for (x in x0..x1) {
       if (f.rho(x + 0.5, y + 0.5) > BORDE_NUCA) continue
       val i = y * ancho + x
-      dentro.add(i)
+      dentro[nd] = i; origen[nd] = -1
       var dx = x + 0.5 - f.cx; var dy = y + 0.5 - f.cy
       var d = hypot(dx, dy)
-      if (d < 1.0) { dx = 0.0; dy = -1.0; d = 1.0 }
+      if (d < 1.0) { dx = ax; dy = ay; d = 1.0 }
       var ux = dx / d; var uy = dy / d
+      if (!conCat && ux * ax + uy * ay < cos75) {
+        // inclinar hacia arriba hasta el límite de 75°, por el lado del píxel
+        val lado = if (ux * -ay + uy * ax >= 0) 1.0 else -1.0
+        val s75 = sin(Math.toRadians(75.0))
+        ux = ax * cos75 + (-ay) * s75 * lado; uy = ay * cos75 + ax * s75 * lado
+      }
       var t = 0.0; var bx = -1; var by = -1
-      // primero hacia fuera desde el centro; si por ahí no hay pelo (la barbilla de la foto), hacia arriba, que de
-      // espaldas también es pelo
       for (intento in 0..1) {
-        if (intento == 1) { if (bx >= 0) break; ux = 0.0; uy = -1.0; t = 0.0 }
+        if (intento == 1) { if (bx >= 0) break; ux = ax; uy = ay; t = 0.0 }
         while (t < 2.5 * rmax) {
           t += 1.0
           val ix = floor(x + 0.5 + ux * t).toInt(); val iy = floor(y + 0.5 + uy * t).toInt()
           if (ix !in 0 until ancho || iy !in 0 until alto) break
-          if (esPelo(ix, iy)) { bx = ix; by = iy; break }
+          if (pelo[iy * ancho + ix]) { bx = ix; by = iy; break }
         }
       }
-      if (bx < 0) continue
-      val pl = floor(t / banda).toInt()
-      var s = t % (2 * banda)
-      if (s > banda) s = 2 * banda - s
-      val jt = ruidoSuave(x, y) * 4.0 + pl * 5.0
-      val sx = floor(bx + 0.5 + ux * s - uy * jt).toInt(); val sy = floor(by + 0.5 + uy * s + ux * jt).toInt()
-      origen[i] = if (esPelo(sx, sy)) sy * ancho + sx else by * ancho + bx
-      conPelo++
+      if (bx >= 0) {
+        val pl = floor(t / banda).toInt()
+        var s = t % (2 * banda)
+        if (s > banda) s = 2 * banda - s
+        val jt = ruidoSuave(x, y) * 4.0 + pl * 5.0
+        val sx = floor(bx + 0.5 + ux * s - uy * jt).toInt(); val sy = floor(by + 0.5 + uy * s + ux * jt).toInt()
+        origen[nd] = if (sx in 0 until ancho && sy in 0 until alto && pelo[sy * ancho + sx]) sy * ancho + sx else by * ancho + bx
+        conPelo++
+      }
+      nd++
     }
-    val calva = dentro.isEmpty() || conPelo < 0.3 * dentro.size
-    for (i in dentro) {
-      val o = origen[i]
-      px[i] = if (calva || o == null) (piel or (0xff shl 24)) else (src[o] or (0xff shl 24))
+    val calva = nd == 0 || conPelo < 0.3 * nd
+    val pielOpaca = piel or (0xff shl 24)
+    for (k in 0 until nd) {
+      val o = origen[k]
+      px[dentro[k]] = if (calva || o < 0) pielOpaca else (src[o] or (0xff shl 24))
     }
     return if (calva) 0 else conPelo
   }

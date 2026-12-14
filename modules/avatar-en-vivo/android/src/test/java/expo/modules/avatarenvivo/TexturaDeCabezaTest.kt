@@ -308,4 +308,50 @@ class TexturaDeCabezaTest {
     assertEquals(0, TexturaDeCabeza.rellenarOvaloConPelo(calva, l.ancho, l.alto, l.puntos, PIEL))
     for (i in calva.indices) if (f.rho(i % l.ancho + 0.5, i / l.ancho + 0.5) <= 1.0) assertEquals(255, calva[i] ushr 24)
   }
+
+  @Test
+  fun laNucaNoTomaElCuelloNiLasOrejas() {
+    val w = 400; val h = 480
+    val p0 = Fixtures.floats(Fixtures.leer("avatar-preparado-caso1.json").getJSONObject("salidaEsperada").getJSONArray("vertices"))
+    val f0 = TexturaDeCabeza.Forma(p0.copyOf(2 * Geometria.N_CARA))
+    // la cara del caso, escalada y centrada en el lienzo
+    val k = 110.0 / f0.radioMaximo()
+    val puntos = FloatArray(2 * Geometria.N_CARA) { i -> if (i % 2 == 0) (200 + (p0[i] - f0.cx) * k).toFloat() else (220 + (p0[i] - f0.cy) * k).toFloat() }
+    val f = TexturaDeCabeza.Forma(puntos)
+    val CUELLO = rgb(230, 180, 150); val OREJA = rgb(225, 170, 140)
+    val px = IntArray(w * h); val cat = ByteArray(w * h)
+    for (y in 0 until h) for (x in 0 until w) {
+      val xd = x + 0.5; val yd = y + 0.5; val i = y * w + x
+      val r = f.rho(xd, yd); val up = f.arriba(xd, yd)
+      when {
+        r <= 1.0 -> { px[i] = PIEL; cat[i] = MascaraDeCabeza.PIEL_CARA.toByte() }
+        r <= 1.35 && up > 0.0 -> { px[i] = rizo(x, y); cat[i] = MascaraDeCabeza.PELO.toByte() }
+        r <= 1.2 && kotlin.math.abs(up) <= 0.3 -> { px[i] = OREJA; cat[i] = MascaraDeCabeza.PIEL_CARA.toByte() }
+        up < -0.6 && kotlin.math.abs(xd - f.cx) < 0.45 * f.radioMaximo() -> { px[i] = CUELLO; cat[i] = MascaraDeCabeza.PIEL_CUERPO.toByte() }
+      }
+    }
+    for (conCat in listOf(true, false)) {
+      val nuca = px.copyOf()
+      val n = TexturaDeCabeza.rellenarOvaloConPelo(nuca, w, h, puntos, PIEL, if (conCat) cat else null)
+      assertTrue("pelo en la nuca ($conCat): $n", n > 0)
+      var malos = 0
+      for (i in nuca.indices) {
+        if (f.rho(i % w + 0.5, i / w + 0.5) > 1.0) continue
+        val c = nuca[i] and 0xffffff
+        if (c == CUELLO and 0xffffff || c == OREJA and 0xffffff || c == PIEL and 0xffffff) malos++
+      }
+      assertEquals("nuca con cuello, orejas o cara (categorías: $conCat)", 0, malos)
+    }
+  }
+
+  @Test
+  fun prepararLaNucaEsRapida() {
+    // presupuesto en el teléfono: < 600 ms con las dos texturas; aquí solo se registra (la JVM no es el Z Flip3)
+    val z = rizado()
+    val recortada = MascaraDeCabeza.recortarFoto(z.px, z.w, z.h, z.puntos, z.cat)!!
+    val l = TexturaDeCabeza.conMargen(recortada, z.w, z.h, z.puntos)
+    val t0 = System.nanoTime()
+    TexturaDeCabeza.rellenarOvaloConPelo(l.px.copyOf(), l.ancho, l.alto, l.puntos, PIEL)
+    println("nuca ${l.ancho}x${l.alto}: ${(System.nanoTime() - t0) / 1_000_000} ms")
+  }
 }

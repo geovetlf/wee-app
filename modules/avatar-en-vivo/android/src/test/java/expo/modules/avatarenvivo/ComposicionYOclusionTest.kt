@@ -148,4 +148,21 @@ class ComposicionYOclusionTest {
     val e = s.procesar(resultado(nu, nuZ, mapOf("eyeBlinkLeft" to 0.7f)))
     assertEquals(0.7f, e.blendshapes["eyeBlinkLeft"]!!, 1e-6f)
   }
+
+  @Test
+  fun unTatuajeDeRayasDe8PxPierdeSuForma() {
+    // rayas de 8 px (periodo 16) de luminancia 0,3 / 0,7 sobre la piel del cuello, en vertical y en horizontal
+    for (vertical in listOf(true, false)) {
+      fun lum(x: Float, y: Float): Float = if ((Math.floor((if (vertical) x else y) / 8.0).toInt() and 1) == 0) 0.3f else 0.7f
+      var mn = 1f; var mx = 0f
+      for (p in 0 until 32) {
+        val r = Composicion.luzDePiel { dx, dy -> lum(p + 0.5f + dx, p + 0.5f + dy) }
+        mn = minOf(mn, r); mx = maxOf(mx, r)
+      }
+      assertTrue("contraste ${mx - mn} < 15 % del original 0,4", (mx - mn) < 0.15f * 0.4f)
+    }
+    // la luz grande se conserva: un degradado lineal pasa igual
+    val r = Composicion.luzDePiel { dx, _ -> 0.5f + 0.001f * dx }
+    assertEquals(0.5f, r, 1e-4f)
+  }
 }

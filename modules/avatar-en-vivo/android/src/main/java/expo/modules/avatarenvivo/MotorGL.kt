@@ -742,7 +742,16 @@ class MotorGL : MotorDeAvatar {
       val nuevo = Bitmap.createBitmap(final, lienzo.ancho, lienzo.alto, Bitmap.Config.ARGB_8888)
       val pxNuca = final.copyOf()
       val pielArgb = color?.let { c -> (0xff shl 24) or ((c[0] * 255).roundToInt().coerceIn(0, 255) shl 16) or ((c[1] * 255).roundToInt().coerceIn(0, 255) shl 8) or (c[2] * 255).roundToInt().coerceIn(0, 255) } ?: 0xff8a6a55.toInt()
-      TexturaDeCabeza.rellenarOvaloConPelo(pxNuca, lienzo.ancho, lienzo.alto, lienzo.puntos, pielArgb)
+      // categorías de la foto en el lienzo (el margen completado con pelo reflejado es pelo): la nuca solo toma PELO
+      val catLienzo = if (recortada != null && cat != null) {
+        val izq1 = (lienzo.puntos[0] - pts[0]).roundToInt(); val arr1 = (lienzo.puntos[1] - pts[1]).roundToInt()
+        ByteArray(lienzo.ancho * lienzo.alto) { i ->
+          val x = i % lienzo.ancho - izq1; val y = i / lienzo.ancho - arr1
+          if (x in 0 until w && y in 0 until hh) cat[y * w + x]
+          else if ((final[i] ushr 24) >= 200) MascaraDeCabeza.PELO.toByte() else MascaraDeCabeza.FONDO.toByte()
+        }
+      } else null
+      TexturaDeCabeza.rellenarOvaloConPelo(pxNuca, lienzo.ancho, lienzo.alto, lienzo.puntos, pielArgb, catLienzo)
       val bmpNuca = Bitmap.createBitmap(pxNuca, lienzo.ancho, lienzo.alto, Bitmap.Config.ARGB_8888)
       val izq = lienzo.puntos[0] - pts[0]; val arr = lienzo.puntos[1] - pts[1]
       val cu = FloatArray(2 * Intercambio.N_CUELLO)
@@ -1332,7 +1341,7 @@ class MotorGL : MotorDeAvatar {
       GLES20.glUniform1f(fo.conMasc, if (tapar) 1f else 0f)
       GLES20.glUniformMatrix3fv(fo.matMasc, 1, false, matMasc, 0)
       GLES20.glUniform1i(fo.mascPiel, 3)
-      GLES20.glUniform2f(fo.pasoPiel, 3f / lw.coerceAtLeast(1), 3f / lh.coerceAtLeast(1))
+      GLES20.glUniform2f(fo.pasoPiel, 4f / lw.coerceAtLeast(1), 4f / lh.coerceAtLeast(1))
       val pm = estado.get()?.colorCara; val pa = colorFoto
       val recolor = tapar && pm != null && pa != null && texPiel != 0 && !mascEmergencia
       GLES20.glUniform3f(fo.pielMedia, pm?.get(0) ?: 0.5f, pm?.get(1) ?: 0.4f, pm?.get(2) ?: 0.35f)

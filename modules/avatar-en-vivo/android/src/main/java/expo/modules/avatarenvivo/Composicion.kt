@@ -75,4 +75,18 @@ object Composicion {
   const val MARGEN_SIN_CARA_GRABACION = 6
 
   fun caraCubiertaEnGrabacion(sinCara: Int): Boolean = sinCara <= MARGEN_SIN_CARA_GRABACION
+
+  /**
+   * Luz de la piel recoloreada (revisión 25ccf21a-2), gemela en CPU de FRAG_FONDO: caja de 4×4 muestras a ±4 y ±12 px
+   * (≈ 32 px, del orden de 0,1–0,2 radios a 720p) y solo un [DETALLE_PIEL] del píxel. Un tatuaje o una marca pierden
+   * su forma; la luz grande (sombras, mejillas de luz) se conserva. `lum(dx, dy)` = luminancia a ese desplazamiento.
+   */
+  fun luzDePiel(lum: (Float, Float) -> Float): Float {
+    var s = 0f
+    for (oy in OFFS_PIEL) for (ox in OFFS_PIEL) s += lum(ox, oy)
+    return s / 16f * (1f - DETALLE_PIEL) + lum(0f, 0f) * DETALLE_PIEL
+  }
+
+  val OFFS_PIEL = floatArrayOf(-12f, -4f, 4f, 12f)
+  const val DETALLE_PIEL = 0.1f
 }
