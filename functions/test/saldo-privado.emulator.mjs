@@ -281,7 +281,9 @@ await vaciar();
 console.log('\n── C · tras P5 + P6, un extraño solo ve el perfil público ──');
 await vaciar();
 {
-  const reglas = fs.readFileSync(path.resolve(RAIZ, process.argv[2] || 'firestore.rules'), 'utf8');
+  /* Paquete B3 (dueño 2026-12-14): firestore.rules puede ser la FASE 1 compuesta; lo que ve un extraño se prueba sobre la FASE 2. */
+  const { faseDelArchivo } = await import(pathToFileURL(path.join(RAIZ, 'ops/despliegue/cierre-users.mjs')).href);
+  const reglas = faseDelArchivo(fs.readFileSync(path.resolve(RAIZ, process.argv[2] || 'firestore.rules'), 'utf8'), (r) => fs.readFileSync(path.resolve(RAIZ, r), 'utf8')).fase2;
   const carga = await fetch(`http://${host}/emulator/v1/projects/${PROY}:securityRules`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content: reglas }] } }),

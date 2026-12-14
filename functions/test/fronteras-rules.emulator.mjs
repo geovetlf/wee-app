@@ -113,7 +113,10 @@ const ANA = 'ana000000000000000000000001';
 const BETO = 'beto00000000000000000000002';
 const WEE_ANA = `hidi_${ANA}`;
 
-const estado = await cargarReglas(fs.readFileSync(process.argv[2] || 'firestore.rules', 'utf8'));
+/* Paquete B3 (dueño 2026-12-14): firestore.rules puede ser la FASE 1 compuesta; las fronteras de users se prueban sobre la FASE 2. */
+const { faseDelArchivo } = await import(new URL('../../ops/despliegue/cierre-users.mjs', import.meta.url).href);
+const reglasFase2 = faseDelArchivo(fs.readFileSync(process.argv[2] || 'firestore.rules', 'utf8'), (r) => fs.readFileSync(new URL(`../../${r}`, import.meta.url), 'utf8')).fase2;
+const estado = await cargarReglas(reglasFase2);
 if (estado !== 200) { console.error('✘ las reglas no compilaron:', estado); process.exit(1); }
 console.log('reglas cargadas en el emulador\n');
 
