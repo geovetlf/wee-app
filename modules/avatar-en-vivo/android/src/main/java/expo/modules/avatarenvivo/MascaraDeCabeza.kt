@@ -77,6 +77,42 @@ object MascaraDeCabeza {
     for (c in lum.indices) { lum[c] = if (cnt[c] == 0) 0f else (sum[c] / cnt[c]).toFloat(); fondo[c] = cnt[c] > 0 && fon[c] * 10 >= cnt[c] * 9 }
   }
 
+  /**
+   * Borde sin escalera (prueba real b1e69b3e): la máscara es de 144×256 y en pantalla cada píxel son ~7 px, así que
+   * el borde binario salía en peldaños. Se dilata 2 px el canal L (tapar) y se pasa dos veces una caja de 3×3: lo que
+   * ya se tapaba sigue a 255 y el borde es una rampa de ~4 px de máscara (suave también al ampliarla). El canal A
+   * (fondo seguro) no se toca.
+   */
+  fun suavizarBorde(out: ByteArray, w: Int, h: Int) {
+    val n = w * h
+    var a = IntArray(n) { out[2 * it].toInt() and 0xff }
+    repeat(2) {
+      val b = IntArray(n)
+      for (y in 0 until h) for (x in 0 until w) {
+        var m = 0
+        for (dy in -1..1) for (dx in -1..1) {
+          val xx = x + dx; val yy = y + dy
+          if (xx in 0 until w && yy in 0 until h) m = max(m, a[yy * w + xx])
+        }
+        b[y * w + x] = m
+      }
+      a = b
+    }
+    repeat(2) {
+      val b = IntArray(n)
+      for (y in 0 until h) for (x in 0 until w) {
+        var s = 0; var c = 0
+        for (dy in -1..1) for (dx in -1..1) {
+          val xx = x + dx; val yy = y + dy
+          if (xx in 0 until w && yy in 0 until h) { s += a[yy * w + xx]; c++ }
+        }
+        b[y * w + x] = (s + c / 2) / c
+      }
+      a = b
+    }
+    for (i in 0 until n) out[2 * i] = a[i].toByte()
+  }
+
   class Cabeza(val cx: Float, val cy: Float, val ancho: Float) {
     /** Parte de la cabeza que es piel de la cara (≈ 0 de espaldas). */
     var fraccionCara: Float = 1f

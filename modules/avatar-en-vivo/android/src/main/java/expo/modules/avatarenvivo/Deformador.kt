@@ -80,6 +80,29 @@ fun cierreDeOjo(blink: Float): Float = remap(blink.toDouble(), 0.12, 0.6).toFloa
  */
 fun cierreDeOjoVivo(blink: Float): Float = remap(blink.toDouble(), 0.06, 0.42).toFloat()
 
+/**
+ * Parpadeo relativo a la línea base de CADA persona y postura (prueba real b1e69b3e: los ojos del avatar se quedaban
+ * entrecerrados todo el rato). Mirando hacia abajo al teléfono, eyeBlink se queda en 0,2–0,4 sin parpadear, y con los
+ * umbrales fijos de [cierreDeOjoVivo] eso ya era medio cierre. La base sigue rápido hacia abajo y despacio hacia arriba
+ * (~3 s a 30 fps), así que un parpadeo (< 0,4 s) no la mueve y una postura sostenida sí.
+ */
+class ParpadoAdaptativo {
+  private var base = -1f
+  fun cierre(blink: Float): Float {
+    if (base < 0f) base = blink.coerceAtMost(BASE_MAX)
+    base = if (blink < base) base + (blink - base) * 0.5f else base + (blink - base) * SUBIDA_BASE
+    base = base.coerceAtMost(BASE_MAX)
+    return remap((blink - base).toDouble(), 0.10, 0.40).toFloat()
+  }
+  fun reiniciar() { base = -1f }
+
+  companion object {
+    /** Un ojo cerrado sostenido no se convierte en «abierto». */
+    const val BASE_MAX = 0.45f
+    const val SUBIDA_BASE = 0.012f
+  }
+}
+
 // ---------------------------------------------------------------- pose pseudo-3D (v2)
 
 /** Guiñada y cabeceo en RADIANES. */

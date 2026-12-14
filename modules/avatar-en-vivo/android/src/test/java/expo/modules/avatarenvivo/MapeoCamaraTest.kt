@@ -114,4 +114,42 @@ class MapeoCamaraTest {
     assertEquals(((c * px - sn * py + 5) / lw).toFloat(), mu, 1e-5f)
     assertEquals(((sn * px + c * py - 3) / lh).toFloat(), mv, 1e-5f)
   }
+
+  /** Un punto del búfer → fotograma derecho del DETECTOR (afinDerecho) → cuadro lógico; y del cuadro lógico → búfer
+   *  por la matriz de la VISTA PREVIA. Tienen que caer en el mismo píxel del búfer: la cara real queda donde los puntos. */
+  private fun comprobarVistaPreviaYDetector(bw: Int, bh: Int, rot: Int, crop: IntArray?) {
+    val r = crop ?: intArrayOf(0, 0, bw, bh)
+    val tam = IntArray(2)
+    val af = MapeoCamara.afinDerecho(r[0], r[1], r[2], r[3], rot, tam)
+    val lw = tam[0]; val lh = tam[1] // el cuadro lógico es el fotograma derecho del detector
+    val m = FloatArray(16)
+    MapeoCamara.matrizBuffer(bw, bh, rot, lw, lh, crop, m)
+    for ((x, y) in listOf(r[0] + 10f to r[1] + 20f, r[0] + r[2] * 0.7f to r[1] + r[3] * 0.3f, r[0] + r[2] - 5f to r[1] + r[3] - 9f)) {
+      val px = af[0] * x + af[1] * y + af[2]; val py = af[3] * x + af[4] * y + af[5]
+      val u = px / lw; val v = py / lh
+      val s = m[0] * u + m[4] * v + m[12]; val t = m[1] * u + m[5] * v + m[13]
+      assertEquals("rot $rot x", x, s * bw, 0.05f)
+      assertEquals("rot $rot y", y, t * bh, 0.05f)
+    }
+  }
+
+  @Test
+  fun laVistaPreviaYElDetectorVenLoMismoEnCualquierOrientacion() {
+    // sensor 270 (frontal del Z Flip3) y 90 (trasera), y los otros giros; búfer apaisado; con y sin recorte 9:16
+    for (rot in listOf(0, 90, 180, 270)) {
+      comprobarVistaPreviaYDetector(1920, 1080, rot, null)
+      comprobarVistaPreviaYDetector(1920, 1080, rot, intArrayOf(0, 0, 1920, 1080))
+      comprobarVistaPreviaYDetector(1440, 1080, rot, intArrayOf(116, 0, 1208, 1080).let { intArrayOf(it[0], it[1], it[2] - it[0], it[3] - it[1]) })
+    }
+  }
+
+  @Test
+  fun conLaFrontalA270LaParteDeArribaDeLaPantallaEsElLadoDerechoDelBufer() {
+    // giro horario de 270° (= 90° antihorario): la fila de arriba del fotograma derecho sale de la columna derecha del búfer
+    val m = FloatArray(16)
+    MapeoCamara.matrizBuffer(1920, 1080, 270, 1080, 1920, null, m)
+    val s = m[0] * 0.5f + m[4] * 0f + m[12]; val t = m[1] * 0.5f + m[5] * 0f + m[13]
+    assertEquals(1f, s, 1e-4f); assertEquals(0.5f, t, 1e-4f)
+    // y la vista no depende de la matriz del SurfaceTexture: ni girada ni sin girar
+  }
 }

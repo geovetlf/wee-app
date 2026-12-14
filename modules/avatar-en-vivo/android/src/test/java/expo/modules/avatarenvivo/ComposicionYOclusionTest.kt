@@ -189,4 +189,32 @@ class ComposicionYOclusionTest {
     )
     assertEquals(0.5f * 0.7f + 0.9f * 0.3f, r, 1e-5f)
   }
+
+  @Test
+  fun sinPlacaNuncaHayUnColorPlanoDeRelleno() {
+    // 1) el shader no tiene ningún color constante de relleno (vec3 con solo números)
+    val literal = Regex("""vec3\(\s*-?[0-9.]+\s*(,\s*-?[0-9.]+\s*){0,2}\)""")
+    val enFondo = literal.findAll(Shaders.FRAG_FONDO).map { it.value }
+      .filterNot { it.replace(" ", "") == "vec3(0.299,0.587,0.114)" } // pesos de luminancia, no un color
+      .toList()
+    assertTrue("colores constantes en FRAG_FONDO: $enFondo", enFondo.isEmpty())
+    // 2) el relleno sin placa sale del fondo REAL de fuera de la cabeza: en un fotograma sintético (degradado de
+    //    fondo, cabeza en el centro), los píxeles tapados toman colores del fondo, variados y nunca de la cabeza
+    val lw = 360; val lh = 640
+    val cab = floatArrayOf(0.5f, 0.4f, 0.12f, lw.toFloat() / lh)
+    fun enCabeza(u: Float, v: Float) = kotlin.math.hypot((u - cab[0]) * cab[3], v - cab[1]) < 1.6f * cab[2]
+    fun fondo(u: Float, v: Float) = (u * 200).toInt() * 256 + (v * 200).toInt() // color distinto en cada sitio
+    val colores = HashSet<Int>()
+    val q = FloatArray(2)
+    var tapados = 0
+    for (y in 0 until lh step 4) for (x in 0 until lw step 4) {
+      val u = (x + 0.5f) / lw; val v = (y + 0.5f) / lh
+      if (!enCabeza(u, v)) continue
+      tapados++
+      Composicion.puntoDeRelleno(u, v, cab, q)
+      assertTrue("el relleno no sale de la cabeza ($u, $v) → (${q[0]}, ${q[1]})", !enCabeza(q[0], q[1]))
+      colores.add(fondo(q[0], q[1]))
+    }
+    assertTrue("relleno variado: ${colores.size} colores en $tapados píxeles", colores.size > tapados / 10)
+  }
 }

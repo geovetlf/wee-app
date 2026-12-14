@@ -72,6 +72,7 @@ uniform sampler2D u_mascPiel; // piel real del cuerpo (cuello, escote): se recol
 uniform vec3 u_pielMedia;  // color medio de la piel real
 uniform vec3 u_pielAvatar; // color medio de la piel del avatar
 uniform vec2 u_pasoPiel;   // 4 px de pantalla en uv (paso bajo de la luminancia de la piel)
+uniform vec4 u_cabeza;     // centro (uv), radio de la cabeza (en v) y proporción lw/lh: relleno sin placa
 varying vec2 v_uv;
 varying float v_alfa;
 void main() {
@@ -110,7 +111,17 @@ void main() {
       vec4 p0 = texture2D(u_placa, f, 0.0);
       vec4 pc = texture2D(u_placa, f, 2.0) * 4.0 + texture2D(u_placa, f, 4.0) * 2.0 + texture2D(u_placa, f, 6.0)
         + texture2D(u_placa, f, 8.0) * 0.5;
-      vec3 r = p0.a > 0.5 ? p0.rgb / p0.a : (pc.a > 0.0005 ? pc.rgb / pc.a : vec3(0.45));
+      // Sin placa (al empezar, tras mover la cámara): NUNCA un color plano (prueba real b1e69b3e). El fondo real de
+      // justo fuera de la cabeza, llevado hacia dentro en la dirección radial y desenfocado.
+      vec2 dd = (v_uv - u_cabeza.xy) * vec2(u_cabeza.w, 1.0);
+      float dl = max(length(dd), 1e-4);
+      vec2 q = u_cabeza.xy + dd / dl * max(dl, 1.9 * u_cabeza.z) /* = Composicion.RELLENO_RADIOS */ / vec2(u_cabeza.w, 1.0);
+      vec2 fq = vec2(q.x, 1.0 - q.y);
+      vec2 e = u_pasoPiel * 3.0;
+      vec3 rad = (texture2D(u_tex, fq).rgb + texture2D(u_tex, fq + vec2(e.x, 0.0)).rgb + texture2D(u_tex, fq - vec2(e.x, 0.0)).rgb
+        + texture2D(u_tex, fq + vec2(0.0, e.y)).rgb + texture2D(u_tex, fq - vec2(0.0, e.y)).rgb) * 0.2;
+      vec3 gr = pc.a > 0.0005 ? pc.rgb / pc.a : rad;
+      vec3 r = p0.a > 0.5 ? p0.rgb / p0.a : mix(rad, gr, clamp(pc.a * 20.0, 0.0, 1.0));
       c = mix(c, r, t);
     }
   }

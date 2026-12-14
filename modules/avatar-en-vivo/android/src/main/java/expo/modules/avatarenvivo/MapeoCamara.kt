@@ -44,6 +44,48 @@ object MapeoCamara {
   }
 
   /**
+   * u_matTex del fondo SIN la matriz del SurfaceTexture (prueba real b1e69b3e: la cámara salía girada 90°). Con
+   * CameraX ≥ 1.4 la superficie puede llevar la orientación de la cámara dentro de getTransformMatrix
+   * (TransformationInfo.hasCameraTransform) y sumarle rotationDegrees la giraba dos veces. El contenido del búfer está
+   * siempre en la orientación del sensor (la transformación es solo metadato), y en la textura OES el píxel (x, y) del
+   * búfer está en (x/ancho, y/alto). Así que la cadena se calcula entera aquí, con la MISMA geometría que el detector
+   * (afinDerecho con el recorte y el giro de la vista previa):
+   *   (u, v) del cuadro lógico (v hacia abajo) → center-crop a la proporción lógica dentro del fotograma derecho de la
+   *   vista previa → inversa de afinDerecho → píxel del búfer → coordenada de textura.
+   * `recorte` = [l, t, w, h] en px del búfer, o null (entero). Devuelve mat4 en columna mayor.
+   */
+  fun matrizBuffer(bufAncho: Int, bufAlto: Int, rotacion: Int, lw: Int, lh: Int, recorte: IntArray?, m: FloatArray) {
+    val bw = bufAncho.coerceAtLeast(1); val bh = bufAlto.coerceAtLeast(1)
+    val r = recorte ?: intArrayOf(0, 0, bw, bh)
+    val tam = IntArray(2)
+    val af = afinDerecho(r[0], r[1], r[2], r[3], rotacion, tam)
+    val tw = tam[0].toFloat(); val th = tam[1].toFloat()
+    // zona visible del fotograma derecho: center-crop a lw:lh
+    var vw = tw; var vh = th
+    if (lw > 0 && lh > 0 && tw > 0f && th > 0f) {
+      val al = lw.toFloat() / lh; val ar = tw / th
+      if (ar > al) vw = th * al else vh = tw / al
+    }
+    val ox = (tw - vw) / 2f; val oy = (th - vh) / 2f
+    // inversa de la afín [a b tx; c d ty] (un giro de 90° múltiplo: determinante ±1)
+    val a = af[0]; val b = af[1]; val tx = af[2]; val c = af[3]; val d = af[4]; val ty = af[5]
+    val det = a * d - b * c
+    val ia = d / det; val ib = -b / det; val ic = -c / det; val id = a / det
+    fun tex(u: Float, v: Float, out: FloatArray) {
+      val px = ox + u * vw; val py = oy + v * vh
+      val x = ia * (px - tx) + ib * (py - ty); val y = ic * (px - tx) + id * (py - ty)
+      out[0] = x / bw; out[1] = y / bh
+    }
+    val p0 = FloatArray(2); val pu = FloatArray(2); val pv = FloatArray(2)
+    tex(0f, 0f, p0); tex(1f, 0f, pu); tex(0f, 1f, pv)
+    java.util.Arrays.fill(m, 0f)
+    m[0] = pu[0] - p0[0]; m[1] = pu[1] - p0[1]
+    m[4] = pv[0] - p0[0]; m[5] = pv[1] - p0[1]
+    m[12] = p0[0]; m[13] = p0[1]
+    m[10] = 1f; m[15] = 1f
+  }
+
+  /**
    * u_matTex del fondo: (u, v) del cuadro lógico (v hacia abajo) → coordenada de textura del SurfaceTexture.
    * Cadena: recorte center-crop a la proporción lógica dentro del RECORTE de la vista previa (girado) → v hacia
    * arriba → giro antihorario `rotacion` alrededor del centro → recorte de la vista previa dentro del búfer →

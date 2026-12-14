@@ -94,4 +94,18 @@ object Composicion {
   const val DETALLE_PIEL = 0.1f
   /** Por debajo de ≈ 1,5 muestras de piel la media local no es fiable. */
   const val UMBRAL_PIEL = 1.5f
+
+  /**
+   * Gemela en CPU del relleno SIN placa de FRAG_FONDO (prueba real b1e69b3e: nunca un color plano). Para el punto
+   * (u, v) del cuadro lógico, el punto del fondo real de donde se toma: en la misma dirección desde el centro de la
+   * cabeza, a 1,9 radios como poco (fuera de la cabeza y del pelo). `cabeza` = [cx, cy (uv), radio (en v), lw/lh].
+   */
+  fun puntoDeRelleno(u: Float, v: Float, cabeza: FloatArray, out: FloatArray) {
+    val dx = (u - cabeza[0]) * cabeza[3]; val dy = v - cabeza[1]
+    val dl = kotlin.math.max(kotlin.math.hypot(dx, dy), 1e-4f)
+    val k = kotlin.math.max(dl, RELLENO_RADIOS * cabeza[2]) / dl
+    out[0] = cabeza[0] + dx * k / cabeza[3]; out[1] = cabeza[1] + dy * k
+  }
+
+  const val RELLENO_RADIOS = 1.9f
 }

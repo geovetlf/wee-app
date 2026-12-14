@@ -221,4 +221,18 @@ class MascaraDeCabezaTest {
     assertTrue(MascaraDeCabeza.cambioDeFondo(a.first, a.second, movido.first, movido.second) > MascaraDeCabeza.UMBRAL_MOVIDA)
     assertEquals(-1f, MascaraDeCabeza.cambioDeFondo(null, null, a.first, a.second), 0f)
   }
+
+  @Test
+  fun elBordeDeLaMascaraEsUnaRampaYNoUnPeldano() {
+    val w = 40; val h = 40
+    val out = ByteArray(2 * w * h)
+    for (y in 0 until h) for (x in 0 until w) if (hypot(x - 20.0, y - 20.0) < 10.0) out[2 * (y * w + x)] = -1
+    val antes = ByteArray(out.size).also { System.arraycopy(out, 0, it, 0, out.size) }
+    MascaraDeCabeza.suavizarBorde(out, w, h)
+    for (i in 0 until w * h) if (antes[2 * i].toInt() != 0) assertEquals("lo tapado sigue tapado", 255, out[2 * i].toInt() and 0xff)
+    // fila central hacia la derecha: valores intermedios en el borde (rampa de varios px)
+    val fila = (20 until w).map { out[2 * (20 * w + it)].toInt() and 0xff }
+    val intermedios = fila.count { it in 20..235 }
+    assertTrue("rampa: $fila", intermedios >= 2)
+  }
 }

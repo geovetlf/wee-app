@@ -2,6 +2,7 @@ package expo.modules.avatarenvivo
 
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /*
@@ -138,5 +139,24 @@ class DeformadorTest {
     val b = Deformador(malla()).also { args(it, doubleArrayOf(0.0, 0.0)) }
     for (i in a.Zn.indices) assertEquals("Zn[$i]", a.Zn[i].toDouble(), b.Zn[i].toDouble(), 1e-6)
     for (i in a.P.indices) assertEquals("P[$i]", a.P[i].toDouble(), b.P[i].toDouble(), 1e-3)
+  }
+
+  @Test
+  fun mirandoHaciaAbajoElOjoNoSeQuedaEntrecerradoPeroParpadea() {
+    val p = ParpadoAdaptativo()
+    var c = 0f
+    repeat(150) { c = p.cierre(0.35f) } // 5 s mirando hacia abajo, sin parpadear
+    assertTrue("abierto: $c", c < 0.05f)
+    // parpadeo: 0,35 → 0,85 durante 6 fotogramas
+    var max = 0f
+    repeat(6) { max = maxOf(max, p.cierre(0.85f)) }
+    assertTrue("cerrado en el parpadeo: $max", max > 0.95f)
+    repeat(3) { c = p.cierre(0.35f) }
+    assertTrue("se vuelve a abrir: $c", c < 0.05f)
+    // un ojo cerrado sostenido sigue cerrado
+    val q = ParpadoAdaptativo()
+    q.cierre(0.1f)
+    repeat(300) { c = q.cierre(0.95f) }
+    assertTrue("cerrado sostenido: $c", c > 0.9f)
   }
 }

@@ -108,6 +108,7 @@ class MotorGL : MotorDeAvatar {
     val pielMedia = GLES20.glGetUniformLocation(id, "u_pielMedia")
     val pielAvatar = GLES20.glGetUniformLocation(id, "u_pielAvatar")
     val pasoPiel = GLES20.glGetUniformLocation(id, "u_pasoPiel")
+    val cabeza = GLES20.glGetUniformLocation(id, "u_cabeza")
   }
   private var pMalla: Prog? = null
   private var pOes: Prog? = null
@@ -191,6 +192,8 @@ class MotorGL : MotorDeAvatar {
   private var av: AvatarPreparadoNativo? = null
   private var texAv = 0
   private var texNuca = 0
+  /** Centro y radio de la cabeza en uv (relleno sin placa). */
+  private val cabezaUv = floatArrayOf(0.5f, 0.4f, 0.15f)
   private var texBoca = 0
   private var texW = 1
   private var texH = 1
@@ -233,6 +236,8 @@ class MotorGL : MotorDeAvatar {
   private val bParp = arrayOf(bufF(2 * (Geometria.CONTORNO_DER.size + 1)), bufF(2 * (Geometria.CONTORNO_IZQ.size + 1)))
   private val parpArr = arrayOf(FloatArray(2 * (Geometria.CONTORNO_DER.size + 1)), FloatArray(2 * (Geometria.CONTORNO_IZQ.size + 1)))
   private val parpAlfa = FloatArray(2)
+  private val parpDer = ParpadoAdaptativo()
+  private val parpIzq = ParpadoAdaptativo()
   private val bUvParp = bufF(CapasSinIA.UV_PARPADO.size).also { it.cargar(CapasSinIA.UV_PARPADO) }
   private val idxParp = Geometria.CONTORNO_DER.size.let { n -> bufS(3 * n).also { it.cargar(CapasSinIA.abanico(n)) } }
   private val dSup = FloatArray(4 * Geometria.LABIO_INT_SUP.size)
@@ -321,11 +326,13 @@ class MotorGL : MotorDeAvatar {
   }
 
   override fun pedirSuperficie(anchoBuffer: Int, altoBuffer: Int, listo: (Surface) -> Unit) {
+    // aquí y no en el hilo GL: CameraX puede dar el recorte de esta cámara antes de que corra el bloque de abajo
+    recorteCam = IntArray(4)
     enGL {
       if (!glListo) throw ErrorAvatar(CodigoError.NO_SOPORTADO, "gl context not ready")
       asegurarContexto()
       retirarCamara()
-      recorteCam = IntArray(4) // hasta que CameraX diga el de esta cámara
+      matStRegistrada = false
       val t = IntArray(1)
       GLES20.glGenTextures(1, t, 0)
       GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, t[0])
@@ -915,8 +922,15 @@ class MotorGL : MotorDeAvatar {
     val r = recorteCam
     val rec = if (r[2] > r[0] && r[3] > r[1] && bufAncho > 0 && bufAlto > 0)
       MapeoCamara.recorteValido(r[0], r[1], r[2], r[3], bufAncho, bufAlto) else null
-    MapeoCamara.matrizTextura(bufAncho, bufAlto, rotacion, lw, lh, rec, matSt, matTex)
+    // Sin la matriz del SurfaceTexture: puede traer ya la orientación de la cámara (hasCameraTransform) y se giraba
+    // dos veces (prueba real b1e69b3e). Misma geometría que el detector (MapeoCamara.matrizBuffer).
+    MapeoCamara.matrizBuffer(bufAncho, bufAlto, rotacion, lw, lh, rec, matTex)
+    if (!matStRegistrada) {
+      matStRegistrada = true
+      Log.i(TAG, "surface texture matrix ${matSt.take(2)} ${matSt.slice(4..5)} ${matSt.slice(12..13)} rot=$rotacion buf=${bufAncho}x$bufAlto crop=${rec?.toList()}")
+    }
   }
+  private var matStRegistrada = false
 
   // ---------------------------------------------------------------- persona real: anillo, máscara y placa
 
@@ -1086,6 +1100,7 @@ class MotorGL : MotorDeAvatar {
   }
 
   private fun subirBytes(w: Int, h: Int) {
+    MascaraDeCabeza.suavizarBorde(mascBytes, w, h)
     val b = mascBuf!!
     b.clear(); b.put(mascBytes); b.position(0)
     GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
@@ -1210,7 +1225,9 @@ class MotorGL : MotorDeAvatar {
         val bp = bP ?: return
         // Malla foto → cámara: la cara en los puntos en vivo (misma escala, posición y giro), anillos con forma de cabeza.
         Intercambio.posiciones(U, posV, escala, tmpV)
-        val cDer = cierreDeOjoVivo(bs["eyeBlinkRight"] ?: 0f); val cIzq = cierreDeOjoVivo(bs["eyeBlinkLeft"] ?: 0f)
+        // sin gestos (cara perdida) no se toca la base
+        val cDer = if (bs.isEmpty()) 0f else parpDer.cierre(bs["eyeBlinkRight"] ?: 0f)
+        val cIzq = if (bs.isEmpty()) 0f else parpIzq.cierre(bs["eyeBlinkLeft"] ?: 0f)
         // párpado cerrado: con el contorno del ojo ANTES de cerrarlo
         Intercambio.parpado(posV, Geometria.CONTORNO_DER, parpArr[0]); Intercambio.parpado(posV, Geometria.CONTORNO_IZQ, parpArr[1])
         parpAlfa[0] = Intercambio.alfaParpado(cDer); parpAlfa[1] = Intercambio.alfaParpado(cIzq)
@@ -1342,6 +1359,16 @@ class MotorGL : MotorDeAvatar {
       GLES20.glUniformMatrix3fv(fo.matMasc, 1, false, matMasc, 0)
       GLES20.glUniform1i(fo.mascPiel, 3)
       GLES20.glUniform2f(fo.pasoPiel, 4f / lw.coerceAtLeast(1), 4f / lh.coerceAtLeast(1))
+      estado.get()?.puntos?.let { U ->
+        var cx = 0f; var cy = 0f
+        for (k in Geometria.OVALO) { cx += U[2 * k]; cy += U[2 * k + 1] }
+        cx /= Geometria.N_OVALO; cy /= Geometria.N_OVALO
+        var r = 0f
+        for (k in Geometria.OVALO) r += hypot(U[2 * k] - cx, U[2 * k + 1] - cy)
+        r /= Geometria.N_OVALO
+        cabezaUv[0] = cx / lw.coerceAtLeast(1); cabezaUv[1] = cy / lh.coerceAtLeast(1); cabezaUv[2] = r / lh.coerceAtLeast(1)
+      }
+      GLES20.glUniform4f(fo.cabeza, cabezaUv[0], cabezaUv[1], cabezaUv[2], lw.toFloat() / lh.coerceAtLeast(1))
       val pm = estado.get()?.colorCara; val pa = colorFoto
       val recolor = tapar && pm != null && pa != null && texPiel != 0 && !mascEmergencia
       GLES20.glUniform3f(fo.pielMedia, pm?.get(0) ?: 0.5f, pm?.get(1) ?: 0.4f, pm?.get(2) ?: 0.35f)
