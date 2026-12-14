@@ -40,6 +40,17 @@ export const leerObjetivo = (texto) => {
   return { funciones, otros, errores, solo: [...funciones.map((f) => `functions:${f}`), ...otros].join(',') };
 };
 
+/**
+ * ¿Hace falta `--force`? (paquete B3, dueño 2026-12-14). firebase-tools, sin preguntar, se niega a desplegar una
+ * función de eventos que pasa a reintentar («Pass the --force option to deploy functions with a failure policy»).
+ * Se fuerza SOLO si el objetivo es únicamente de funciones (ni reglas, ni índices, ni Storage, ni Hosting) y alguna
+ * está declarada en `ops/despliegue/grupos.json` → `reintentan` (la lista que functions/test/despliegue-workflow.test.mjs
+ * compara con el `retry` real del compilado). Con `--only functions:a,b` firebase-tools solo calcula borrados entre
+ * las funciones nombradas (planner: haveBackend filtrado por los mismos filtros), así que `--force` no borra ninguna ajena.
+ */
+export const debeForzar = (objetivo, reintentan = []) => !!objetivo && !(objetivo.errores || []).length
+  && (objetivo.otros || []).length === 0 && (objetivo.funciones || []).some((f) => reintentan.includes(f));
+
 /** Los tres niveles de la CI (los `name` de sus cuatro jobs en ci.yml: el nivel 2 son dos, suites y emuladores). */
 export const NIVELES_DE_CI = ['Nivel 1 · TypeScript y build', 'Nivel 2 · suites', 'Nivel 2 · emuladores demo-*', 'Nivel 3 · seguridad y políticas'];
 

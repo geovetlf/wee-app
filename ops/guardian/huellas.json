@@ -2448,7 +2448,7 @@
       ]
     },
     "despliegue-workflow": {
-      "llamadas": 75,
+      "llamadas": 78,
       "titulos": [
         "038c8029a1",
         "13838d9a40",
@@ -2482,7 +2482,9 @@
         "700410a63d",
         "70b939732d",
         "7172a21ad6",
+        "78c42ca60f",
         "7c7ae329fd",
+        "7db3c40572",
         "7f70401032",
         "831a7536bd",
         "8aad0d6531",
@@ -2499,6 +2501,7 @@
         "a3ec95c15e",
         "a739d45cc9",
         "ad66cf2f77",
+        "b2df71bce0",
         "b4b79349c4",
         "b7d286f7a2",
         "bd774c08ce",
@@ -2511,8 +2514,8 @@
         "cbbe4a54ed",
         "cc4c8cd436",
         "cc8755c3ff",
+        "d042b7e288",
         "d20006e6e8",
-        "d3b41c2587",
         "d478072970",
         "d4e2b3f44a",
         "d5d1f578a8",
@@ -2571,13 +2574,15 @@
         "90d8f588c91d",
         "93b90f8ddfc1",
         "9632a0488439",
-        "98ebedb1e423",
+        "9af4bb4cc1c0",
         "a149095f4c16",
         "a29d7dabc818",
         "a82a354ed271",
         "a89b752d1dd0",
         "abde239a4d77",
+        "b1a1b359dab5",
         "b7b1ace03179",
+        "b7d63c2c618e",
         "bb692e0d55a6",
         "bd61570c5d2c",
         "bde09e308574",
@@ -2597,6 +2602,7 @@
         "f0fc0976c81b",
         "f25b109e4806",
         "f3dddf031fad",
+        "f6dc3efc9b74",
         "f74ad05c53ac",
         "f906f15d2bb7",
         "fa4c33ad7d73",
@@ -7714,6 +7720,13 @@
       "motivo": "Ronda 2 de la auditoría correctiva (A-5), encargo del dueño de cerrar A-5/M-1/M-5/B-1/B-2/B-3: en security, «los contadores solo se mueven de uno en uno» pasa de >=8 usos de contadorSano a >=4 porque las cuatro reacciones del post salen del documento (la app ya no las escribe ni con su voto; el servidor las suma a posts/{id}/contadores) y se retira reaccionesCuadranConMiVoto; la comprobación exige ahora que los fragmentos sean de solo lectura para la app y que el cuadre de comentarios siga.",
       "quitado": [
         "security: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 7d24e35fd867"
+      ]
+    },
+    {
+      "motivo": "paquete B3 del dueño 2026-12-14 (coordinador): --force solo para funciones que pasan a reintentar, declaradas en grupos.json → reintentan y comprobadas contra el compilado (9, 9b-9d)",
+      "quitado": [
+        "despliegue-workflow: 1 comprobación(es) con título guardado ya no están (borradas o con otro título): d3b41c2587",
+        "despliegue-workflow: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 98ebedb1e423"
       ]
     }
   ]

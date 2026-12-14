@@ -26,7 +26,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   OBSERVACION, archivosAComparar, comandosDeVueltaAlMapa, compararHashes, digestDeImagen, juzgarHumo, juzgarHumoSinCredenciales,
-  juzgarInvocador, juzgarObservacion, leerObjetivo, politicaSinPublico, privadasDe, mensajeDelRegistro, motivosContraElCommit, planDeMarchaAtras, revisionesSinArreglo, servicioDe,
+  debeForzar, juzgarInvocador, juzgarObservacion, leerObjetivo, politicaSinPublico, privadasDe, mensajeDelRegistro, motivosContraElCommit, planDeMarchaAtras, revisionesSinArreglo, servicioDe,
   tagDeDespliegue, tipoDeFuncion, urlDeFuncion,
 } from './plan.mjs';
 import { crearNube } from './nube.mjs';
@@ -102,6 +102,11 @@ const verificar = async () => {
   salida('funciones', objetivo.funciones.join(','));
   salida('wee_app', sitios.includes('wee-app') ? 'true' : 'false');
   salida('sitios', sitios.join(','));
+  /* --force solo para funciones que pasan a reintentar, declaradas en grupos.json → reintentan (plan.mjs, debeForzar). */
+  const reintentan = (JSON.parse(fs.readFileSync(path.join(RAIZ, 'ops/despliegue/grupos.json'), 'utf8')).reintentan || []).map((r) => r.funcion);
+  const forzar = debeForzar(objetivo, reintentan);
+  salida('forzar', forzar ? 'true' : 'false');
+  if (forzar) console.log(`! --force: ${objetivo.funciones.filter((f) => reintentan.includes(f)).join(', ')} reintentan (ops/despliegue/grupos.json → reintentan); solo funciones, nada más en el objetivo`);
   console.log(`✔ ${sha.slice(0, 7)} está en main, la CI pasó y no pisa producción: ${objetivo.solo}`);
 };
 

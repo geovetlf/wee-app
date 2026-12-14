@@ -45,6 +45,7 @@ jobs:
       funciones: ${{ steps.plan.outputs.funciones }}
       wee_app: ${{ steps.plan.outputs.wee_app }}
       sitios: ${{ steps.plan.outputs.sitios }}
+      forzar: ${{ steps.plan.outputs.forzar }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,10 +126,16 @@ jobs:
           node ops/despliegue/cli.mjs revisiones --funciones "$FUNCIONES" > antes.json
           echo "Revisiones que servían antes (si la marcha atrás automática no pudiera, se vuelve a estas a mano):"
           cat antes.json
+      # --force SOLO si verificar lo decidió (plan.mjs, debeForzar): únicamente funciones, alguna declarada en
+      # grupos.json → reintentan. Con --only functions:… no borra ninguna función ajena.
       - name: Desplegar
         env:
           SOLO: ${{ needs.verificar.outputs.solo }}
-        run: npx --yes firebase-tools@15.29.0 deploy --only "$SOLO" --project get-wee --non-interactive
+          FORZAR: ${{ needs.verificar.outputs.forzar }}
+        run: |
+          FUERZA=""
+          if [ "$FORZAR" = "true" ]; then FUERZA="--force"; echo "Forzado: funciones que pasan a reintentar (grupos.json → reintentan)"; fi
+          npx --yes firebase-tools@15.29.0 deploy --only "$SOLO" --project get-wee --non-interactive $FUERZA
       - name: Humo sin gasto
         if: needs.verificar.outputs.funciones != ''
         env:

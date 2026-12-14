@@ -63,8 +63,11 @@ for (let i = 0; i < lineas.length; i++) {
 }
 check('8) las entradas llegan a los scripts por variables de entorno, nunca pegadas en `run:` (inyección)',
   bloquesRun.length >= 8 && !bloquesRun.some((b) => /\$\{\{/.test(b)), `${bloquesRun.length} bloques run`);
-check('9) despliega con firebase-tools fijado, al proyecto get-wee, sin preguntar y SIN --force',
-  /npx --yes firebase-tools@15\.29\.0 deploy --only "\$SOLO" --project get-wee --non-interactive/.test(sinComentarios) && !/--force/.test(sinComentarios));
+/* Re-anclado (paquete B3, dueño 2026-12-14): --force existe, pero SOLO por la decisión de verificar (debeForzar). */
+check('9) despliega con firebase-tools fijado, al proyecto get-wee, sin preguntar, y --force solo si verificar lo decidió',
+  /npx --yes firebase-tools@15\.29\.0 deploy --only "\$SOLO" --project get-wee --non-interactive \$FUERZA\n/.test(sinComentarios)
+  && (sinComentarios.match(/--force/g) || []).length === 1 && /if \[ "\$FORZAR" = "true" \]; then FUERZA="--force";/.test(job('desplegar'))
+  && /FORZAR: \$\{\{ needs\.verificar\.outputs\.forzar \}\}/.test(job('desplegar')) && /forzar: \$\{\{ steps\.plan\.outputs\.forzar \}\}/.test(job('verificar')));
 check('10) primero verifica (main, CI, no pisa producción); luego humo; y si algo falla, marcha atrás',
   /cli\.mjs verificar/.test(job('verificar')) && /cli\.mjs humo/.test(job('desplegar'))
   && /if:\s*failure\(\)[^\n]*\n[\s\S]*?cli\.mjs marcha-atras --desde antes\.json --ejecutar/.test(job('desplegar')));
@@ -461,6 +464,27 @@ check('52) permitido.mjs: un primer despliegue declarado pasa SOLO; mezclado con
   && /grupos\.json/.test(leer('ops/permitido.mjs')) && /grupos \}\);/.test(leer('ops/permitido.mjs')));
 
 /* ── E. Documentado ─────────────────────────────────────────────────────── */
+/* ── --force solo para funciones que pasan a reintentar (paquete B3, dueño 2026-12-14) ── */
+{
+  const { debeForzar, leerObjetivo: lo } = await importar('ops/despliegue/plan.mjs');
+  const R = ['alEscribirVoto', 'espejoDelPerfilPublico'];
+  check('9b) debeForzar: solo funciones y alguna declarada → sí; con reglas, índices, Storage u Hosting → no; ninguna declarada → no; objetivo con errores → no',
+    debeForzar(lo('functions:alEscribirVoto,functions:medirVideoPublicado'), R) === true
+    && debeForzar(lo('functions:alEscribirVoto,firestore:rules'), R) === false
+    && debeForzar(lo('functions:espejoDelPerfilPublico,hosting:wee-app'), R) === false
+    && debeForzar(lo('functions:alEscribirVoto,storage'), R) === false
+    && debeForzar(lo('functions:votePoll,functions:brainChat'), R) === false
+    && debeForzar(lo('firestore:indexes'), R) === false
+    && debeForzar(lo('functions'), R) === false && debeForzar(null, R) === false);
+  const declaradas = (JSON.parse(leer('ops/despliegue/grupos.json')).reintentan || []).map((r) => r.funcion).sort();
+  const conRetry = Object.entries(require(path.resolve(RAIZ, 'functions/lib/index.js')))
+    .filter(([, x]) => x && x.__endpoint && x.__endpoint.eventTrigger && x.__endpoint.eventTrigger.retry === true).map(([k]) => k).sort();
+  check('9c) grupos.json → reintentan es EXACTAMENTE la lista de funciones con retry: true en el compilado (ni una de más que pueda colar --force)',
+    declaradas.length > 0 && JSON.stringify(declaradas) === JSON.stringify(conRetry), `declaradas ${declaradas.join(',')} · compilado ${conRetry.join(',')}`);
+  const cli = leer('ops/despliegue/cli.mjs');
+  check('9d) verificar decide forzar con debeForzar y la lista de grupos.json, y lo publica como salida', /const forzar = debeForzar\(objetivo, reintentan\);/.test(cli) && /salida\('forzar', forzar \? 'true' : 'false'\);/.test(cli));
+}
+
 const doc = leer('docs/DEPLOYMENT.md');
 check('29) docs/DEPLOYMENT.md explica cómo activarlo', /despliegue\.yml/.test(doc) && /ops\/iam\/wif\.mjs/.test(doc));
 
