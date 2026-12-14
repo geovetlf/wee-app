@@ -131,6 +131,8 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 interface ThemeProviderProps {
   children: ReactNode;
+  /** El tema del primer fotograma: el de la cara con la que se cerró la app (App.tsx, utils/caraActiva.ts). */
+  modoInicial?: 'light' | 'dark';
 }
 
 /*
@@ -163,8 +165,8 @@ const PRESENCIA_MINIMA = 0.9;
  */
 const HILO_NATIVO = Platform.OS !== 'web';
 
-export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
-  const [themeMode, setThemeModeState] = useState<ThemeMode>('light');
+export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children, modoInicial = 'light' }) => {
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(modoInicial);
   const [systemColorScheme, setSystemColorScheme] = useState<ColorSchemeName>(Appearance.getColorScheme());
 
   /** Cuánto se ve la aplicación. Nunca baja de `PRESENCIA_MINIMA`, nunca llega a 0. */

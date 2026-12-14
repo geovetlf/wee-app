@@ -312,6 +312,8 @@ await escenario('Las dos caras de la cuenta (la sesión de antes)', 'contexts/Us
       usersService: { ensureRealProfile: () => d.promesa, getWeeProfile: async () => null, update: async () => {} }, console: consola,
       /* Las caras de la cuenta (alter egos F4 y «un solo Perfil Weë», a963be4b): la carga pide también su lista, a la vez. */
       setAlterEgos: espia(), setAlterEgoPuesto: espia(), alterEgosService: { listar: async () => [] },
+      /* La cara con la que se cerró la app (decisión del dueño, 2026-12-14): se lee a la vez y se devuelve en la primera carga. */
+      caraRestauradaDe: { current: null }, AsyncStorage: {}, leerCaraGuardada: async () => null, caraAlArrancar: () => null, setUltimoAlterEgo: espia(),
     },
   };
 });
