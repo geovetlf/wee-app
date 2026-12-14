@@ -283,7 +283,7 @@ check('F) el registro usa la regla común (veredictoDeEdad + EDAD_MINIMA) y no u
   onboarding.includes("import { EDAD_MINIMA, veredictoDeEdad } from '../utils/edadMinima';")
   && onboarding.includes('const maxYear = currentYear - EDAD_MINIMA;') && !/currentYear - 13/.test(onboarding));
 check('F) a quien no tiene 18 se le dice el mensaje de edad mínima, y la fecha inexistente tiene el suyo',
-  onboarding.includes("notify(t('onboarding.underAgeTitle'), t('onboarding.birthDateHint', { edad: EDAD_MINIMA }));")
+  onboarding.includes("notify(t('onboarding.underAgeTitle', { edad: EDAD_MINIMA }), t('onboarding.birthDateHint', { edad: EDAD_MINIMA }));")
   && onboarding.includes("notify(t('onboarding.birthInvalidTitle'), t('onboarding.birthInvalid'));"));
 check('F) la pista bajo la fecha dice el mensaje de edad mínima', onboarding.includes("{t('onboarding.birthDateHint', { edad: EDAD_MINIMA })}"));
 check('F) la cuenta privada (con la fecha) se guarda ANTES de marcar el registro como terminado',
