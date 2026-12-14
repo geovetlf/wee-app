@@ -282,15 +282,29 @@ object TexturaDeCabeza {
     }
     if (!encontrado) return false
     val b2 = max(2.0, banda)
+    val pliegue = floor(t / b2).toInt()
     var s = t % (2 * b2)
     if (s > b2) s = 2 * b2 - s
-    val h = ((x * 73856093) xor (y * 19349663)) and 0xff
-    val jt = (h % 9) - 4.0
+    // desfase tangencial SUAVE (revisión b3b98c97): ruido de valor por bloques de 8 px interpolado, más un salto por
+    // pliegue para que los reflejos sucesivos no repitan el mismo trozo (anillos). Por píxel daba «arena».
+    val jt = ruidoSuave(x, y) * 4.0 + pliegue * 5.0
     val sx = floor(bx + 0.5 - ux * s - uy * jt).toInt(); val sy = floor(by + 0.5 - uy * s + ux * jt).toInt()
     return when {
       esPelo(sx, sy) -> { out[0] = sx; out[1] = sy; true }
       else -> { out[0] = bx; out[1] = by; true } // al menos el pelo del borde (nunca fondo)
     }
+  }
+
+  private fun hashBloque(bx: Int, by: Int): Double = (((bx * 73856093) xor (by * 19349663)) and 0xffff) / 65535.0 * 2 - 1
+
+  /** Ruido de valor −1..1 por bloques de 8 px, interpolado bilinealmente (continuo de un píxel al siguiente). */
+  fun ruidoSuave(x: Int, y: Int): Double {
+    val fx = x / 8.0; val fy = y / 8.0
+    val bx = floor(fx).toInt(); val by = floor(fy).toInt()
+    val tx = fx - bx; val ty = fy - by
+    val a = hashBloque(bx, by) * (1 - tx) + hashBloque(bx + 1, by) * tx
+    val b = hashBloque(bx, by + 1) * (1 - tx) + hashBloque(bx + 1, by + 1) * tx
+    return a * (1 - ty) + b * ty
   }
 
   /**

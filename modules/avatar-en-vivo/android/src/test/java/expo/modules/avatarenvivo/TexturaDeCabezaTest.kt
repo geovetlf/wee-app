@@ -177,6 +177,19 @@ class TexturaDeCabezaTest {
     return if (n == 0) 0.0 else sum / n
   }
 
+  /** Correlación (Pearson, luminancia) entre cada píxel y su vecino de la derecha. */
+  private fun autocorrelacion(px: IntArray, w: Int, cuales: List<Int>): Double {
+    fun lum(c: Int) = 0.3 * ((c shr 16) and 0xff) + 0.59 * ((c shr 8) and 0xff) + 0.11 * (c and 0xff)
+    val set = cuales.toHashSet()
+    val a = ArrayList<Double>(); val b = ArrayList<Double>()
+    for (i in cuales) if (i % w != w - 1 && (i + 1) in set) { a.add(lum(px[i])); b.add(lum(px[i + 1])) }
+    if (a.size < 10) return 0.0
+    val ma = a.average(); val mb = b.average()
+    var sab = 0.0; var saa = 0.0; var sbb = 0.0
+    for (k in a.indices) { sab += (a[k] - ma) * (b[k] - mb); saa += (a[k] - ma) * (a[k] - ma); sbb += (b[k] - mb) * (b[k] - mb) }
+    return if (saa < 1e-9 || sbb < 1e-9) 0.0 else sab / Math.sqrt(saa * sbb)
+  }
+
   private class Rizado(val px: IntArray, val cat: ByteArray, val w: Int, val h: Int, val puntos: FloatArray, val f: TexturaDeCabeza.Forma)
 
   /** Cabeza rizada que toca el borde de arriba (recortada), fondo de pared con una barra NEGRA del color del pelo. */
@@ -222,6 +235,9 @@ class TexturaDeCabezaTest {
       if (!enFoto && (l.px[i] ushr 24) == 255) completados.add(i)
       if (enFoto && z.cat[(y - arr) * z.w + (x - izq)].toInt() == MascaraDeCabeza.PELO && lf.rho(x + 0.5, y + 0.5) < 1.3) pelo.add(i)
     }
+    // sin «arena»: la autocorrelación a 1 px del relleno es ≥ 70 % de la del pelo (revisión b3b98c97)
+    val cR = autocorrelacion(l.px, l.ancho, completados); val cP = autocorrelacion(l.px, l.ancho, pelo)
+    assertTrue("autocorrelación del relleno $cR ≥ 70 % de la del pelo $cP", cR >= 0.7 * cP)
     val vRelleno = varianzaLocal(l.px, l.ancho, completados)
     val vPelo = varianzaLocal(l.px, l.ancho, pelo)
     assertTrue("varianza del relleno ${vRelleno.toInt()} ≥ 50 % de la del pelo ${vPelo.toInt()}", vRelleno >= 0.5 * vPelo)
