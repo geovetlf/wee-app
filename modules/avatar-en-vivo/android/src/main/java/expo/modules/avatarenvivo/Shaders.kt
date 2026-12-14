@@ -68,6 +68,9 @@ uniform sampler2D u_masc;
 uniform sampler2D u_placa;
 uniform float u_conMasc;
 uniform mat3 u_matMasc;   // uv pintada -> uv de la máscara (la cabeza se movió desde la segmentación)
+uniform sampler2D u_mascPiel; // piel real del cuerpo (cuello, escote): se recolorea al tono del avatar
+uniform vec3 u_pielMedia;  // color medio de la piel real
+uniform vec3 u_pielAvatar; // color medio de la piel del avatar
 varying vec2 v_uv;
 varying float v_alfa;
 void main() {
@@ -75,6 +78,13 @@ void main() {
   vec3 c = texture2D(u_tex, f).rgb;
   if (u_conMasc > 0.5) {
     vec2 m = (u_matMasc * vec3(v_uv, 1.0)).xy;
+    float k = texture2D(u_mascPiel, m).r;
+    if (k > 0.004) {
+      // la luz real (luminancia relativa a la media) con el tono del avatar: sin huecos, sin piel real identificable
+      float lm = max(dot(u_pielMedia, vec3(0.299, 0.587, 0.114)), 0.05);
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(c, u_pielAvatar * clamp(l / lm, 0.4, 1.6), k);
+    }
     float t = texture2D(u_masc, m).r;
     if (t > 0.004) {
       // el tercer argumento es un SESGO de nivel (GLES 2), no un nivel: la placa se muestrea casi 1:1.

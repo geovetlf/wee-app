@@ -126,7 +126,7 @@ class MascaraDeCabezaTest {
   }
 
   @Test
-  fun laMelenaYElCuelloSeTapan() {
+  fun laMelenaSeTapaYElCuelloSeRecolorea() {
     val e = escena()
     val cat = e.cat.copyOf()
     // melena: pelo a los lados hasta 2,8 r bajo el centro; cuello: piel del cuerpo bajo el mentón
@@ -137,14 +137,20 @@ class MascaraDeCabezaTest {
         cat[y * e.w + x] = MascaraDeCabeza.PIEL_CUERPO.toByte()
     }
     val out = ByteArray(2 * e.w * e.h)
-    MascaraDeCabeza.construir(cat, e.w, e.h, e.puntos, out)
+    val piel = ByteArray(e.w * e.h)
+    MascaraDeCabeza.construir(cat, e.w, e.h, e.puntos, out, piel = piel)
     var sinTapar = 0
     for (i in 0 until e.w * e.h) {
       val c = cat[i].toInt()
       val dy = i / e.w + 0.5 - e.cy
-      if ((c == MascaraDeCabeza.PELO && dy > 0) || (c == MascaraDeCabeza.PIEL_CUERPO && dy < 2.0 * e.r && kotlin.math.abs(i % e.w + 0.5 - e.cx) < 0.4 * e.r)) if (l(out, i) == 0) sinTapar++
+      if (c == MascaraDeCabeza.PELO && dy > 0 && l(out, i) == 0) sinTapar++
+      // el cuello real no se borra (nada de fondo entre la cabeza y el pecho): o lo tapa el borde de la cabeza o se recolorea
+      if (c == MascaraDeCabeza.PIEL_CUERPO && dy < 2.0 * e.r && kotlin.math.abs(i % e.w + 0.5 - e.cx) < 0.4 * e.r && l(out, i) == 0) {
+        assertEquals("cuello recoloreado", 255, piel[i].toInt() and 0xff)
+        assertEquals("el cuello no alimenta la placa", 0, a(out, i))
+      }
     }
-    assertEquals("melena o cuello real sin tapar", 0, sinTapar)
+    assertEquals("melena real sin tapar", 0, sinTapar)
   }
 
   @Test

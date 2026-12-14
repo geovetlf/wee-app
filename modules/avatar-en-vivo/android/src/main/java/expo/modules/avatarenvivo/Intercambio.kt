@@ -254,8 +254,9 @@ object Intercambio {
   /** Línea de la mandíbula, de una oreja a la otra pasando por el mentón (152). */
   val MANDIBULA = intArrayOf(172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397)
   /** Filas del cuello en radios del óvalo bajo la mandíbula: opaca hasta CUELLO_OPACO, se funde hasta CUELLO_FIN. */
-  const val CUELLO_OPACO = 0.9
-  const val CUELLO_FIN = 1.35
+  // Solo la sombra de la mandíbula (revisión 32d87a12-1): debajo sigue la piel real recoloreada al tono del avatar.
+  const val CUELLO_OPACO = 0.12
+  const val CUELLO_FIN = 0.25
   val N_CUELLO = 3 * MANDIBULA.size
 
   /**

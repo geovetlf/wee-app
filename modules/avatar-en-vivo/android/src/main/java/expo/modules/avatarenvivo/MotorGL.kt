@@ -104,6 +104,9 @@ class MotorGL : MotorDeAvatar {
     val placa = GLES20.glGetUniformLocation(id, "u_placa")
     val conMasc = GLES20.glGetUniformLocation(id, "u_conMasc")
     val matMasc = GLES20.glGetUniformLocation(id, "u_matMasc")
+    val mascPiel = GLES20.glGetUniformLocation(id, "u_mascPiel")
+    val pielMedia = GLES20.glGetUniformLocation(id, "u_pielMedia")
+    val pielAvatar = GLES20.glGetUniformLocation(id, "u_pielAvatar")
   }
   private var pMalla: Prog? = null
   private var pOes: Prog? = null
@@ -125,6 +128,9 @@ class MotorGL : MotorDeAvatar {
   private var fboPlaca = 0
   private var placaFrontal: Boolean? = null
   private var texMasc = 0
+  private var texPiel = 0
+  private var pielBytes = ByteArray(0)
+  private var pielBuf: ByteBuffer? = null
   private var mascW = 0
   private var mascH = 0
   private var mascBytes = ByteArray(0)
@@ -384,7 +390,9 @@ class MotorGL : MotorDeAvatar {
         var lista: TexturaLista? = null
         var entregada = false
         try {
+          val t0 = System.nanoTime()
           lista = if (gen == cargas.get() && !liberado.get()) prepararTexturaDeCabeza(avatar, copia) else { copia.recycle(); null }
+          Log.i(TAG, "head texture prepared in ${(System.nanoTime() - t0) / 1_000_000} ms") // presupuesto: < 600 ms en el Z Flip3
           if (!liberado.get()) {
             val l = lista
             enGL { if (gen == cargas.get()) aplicarAvatar(avatar, l) else l?.bmp?.recycle() }
@@ -726,6 +734,13 @@ class MotorGL : MotorDeAvatar {
       val izq = lienzo.puntos[0] - pts[0]; val arr = lienzo.puntos[1] - pts[1]
       val cu = FloatArray(2 * Intercambio.N_CUELLO)
       Intercambio.cuello(lienzo.puntos, cu)
+      val nm = Intercambio.MANDIBULA.size
+      for (k in 0 until Intercambio.N_CUELLO) {
+        // donde la foto no tiene cuello (transparente o fuera), la uv de la mandíbula: nunca estirar el borde de la foto
+        val x = cu[2 * k].roundToInt(); val y = cu[2 * k + 1].roundToInt()
+        val opaco = x in 0 until lienzo.ancho && y in 0 until lienzo.alto && (final[y * lienzo.ancho + x] ushr 24) >= 200
+        if (!opaco && k >= nm) { cu[2 * k] = cu[2 * (k % nm)]; cu[2 * k + 1] = cu[2 * (k % nm) + 1] }
+      }
       for (k in 0 until Intercambio.N_CUELLO) { cu[2 * k] = (cu[2 * k] / lienzo.ancho).coerceIn(0f, 1f); cu[2 * k + 1] = (cu[2 * k + 1] / lienzo.alto).coerceIn(0f, 1f) }
       return TexturaLista(nuevo, color, Intercambio.uvs(lienzo.puntos, lienzo.ancho, lienzo.alto)).also {
         it.uvCuello = if (recortada != null) cu else null // sin segmentación no hay cuello de la foto en la textura
@@ -1001,7 +1016,9 @@ class MotorGL : MotorDeAvatar {
       val d = hypot((U[2 * 1] - Useg[2 * 1]) * kx, (U[2 * 1 + 1] - Useg[2 * 1 + 1]) * ky)
       extra += kotlin.math.ceil(d).toInt().coerceAtMost(12)
     }
-    val cab = MascaraDeCabeza.construir(sg.categorias, w, h, pts, mascBytes, extra, ultimaCara)
+    if (pielBytes.size != n) { pielBytes = ByteArray(n); pielBuf = ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder()) }
+    val cab = MascaraDeCabeza.construir(sg.categorias, w, h, pts, mascBytes, extra, ultimaCara, pielBytes)
+    subirPiel(w, h)
     mascEmergencia = false
     if (Useg != null) {
       ovaloSeg = FloatArray(2 * Geometria.N_OVALO) { j -> Useg[2 * Geometria.OVALO[j / 2] + j % 2] }
@@ -1013,6 +1030,30 @@ class MotorGL : MotorDeAvatar {
       cabezaPerdida = cab
     }
     subirBytes(w, h)
+  }
+
+  private fun subirPiel(w: Int, h: Int) {
+    val b = pielBuf ?: return
+    b.clear(); b.put(pielBytes); b.position(0)
+    GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
+    if (texPiel == 0) { val t = IntArray(1); GLES20.glGenTextures(1, t, 0); texPiel = t[0] }
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texPiel)
+    parametrosLineales(false)
+    GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE, w, h, 0, GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, b)
+    GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4)
+  }
+
+  /** Textura 1×1 a cero (para un sampler que no debe aportar nada). */
+  private var texCero = 0
+  private fun texVacia(): Int {
+    if (texCero == 0) {
+      val t = IntArray(1); GLES20.glGenTextures(1, t, 0); texCero = t[0]
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texCero)
+      parametrosLineales(false)
+      val b = ByteBuffer.allocateDirect(4)
+      GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, 1, 1, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, b)
+    }
+    return texCero
   }
 
   private fun subirBytes(w: Int, h: Int) {
@@ -1100,6 +1141,7 @@ class MotorGL : MotorDeAvatar {
     if (fboPlaca != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(fboPlaca), 0)
     borrarTextura(texPlaca); texPlaca = 0; fboPlaca = 0
     borrarTextura(texMasc); texMasc = 0; mascW = 0; mascH = 0
+    borrarTextura(texPiel); texPiel = 0; borrarTextura(texCero); texCero = 0
     anilloW = 0; anilloH = 0; huecoPintar = -1; placaFrontal = null
   }
 
@@ -1264,6 +1306,13 @@ class MotorGL : MotorDeAvatar {
       GLES20.glUniform1i(fo.placa, 2)
       GLES20.glUniform1f(fo.conMasc, if (tapar) 1f else 0f)
       GLES20.glUniformMatrix3fv(fo.matMasc, 1, false, matMasc, 0)
+      GLES20.glUniform1i(fo.mascPiel, 3)
+      val pm = estado.get()?.colorCara; val pa = colorFoto
+      val recolor = tapar && pm != null && pa != null && texPiel != 0 && !mascEmergencia
+      GLES20.glUniform3f(fo.pielMedia, pm?.get(0) ?: 0.5f, pm?.get(1) ?: 0.4f, pm?.get(2) ?: 0.35f)
+      GLES20.glUniform3f(fo.pielAvatar, pa?.get(0) ?: 0.5f, pa?.get(1) ?: 0.4f, pa?.get(2) ?: 0.35f)
+      GLES20.glActiveTexture(GLES20.GL_TEXTURE3)
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, if (recolor) texPiel else texVacia())
       GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
       GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, if (tapar) texMasc else 0)
       GLES20.glActiveTexture(GLES20.GL_TEXTURE2)

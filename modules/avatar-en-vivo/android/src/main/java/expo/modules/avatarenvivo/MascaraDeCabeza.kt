@@ -39,13 +39,24 @@ object MascaraDeCabeza {
   const val DILATA_SIN_CARA = 3
   /** Cuello real tapado bajo el mentón, en radios (provisional hasta el cuerpo del avatar). */
   const val CUELLO = 1.2
+  /** Hasta dónde (radios) se recolorea la piel real del cuerpo alrededor de la cara. */
+  const val ZONA_PIEL = 4.0
 
   /**
    * `cat` = categoría por píxel (ancho × alto); `puntos` = 468 puntos de la cara EN PÍXELES DE LA MÁSCARA, o null
    * si no hay cara (entonces se tapa toda cabeza segmentada). `out` = 2 × ancho × alto bytes.
    */
   /** La cabeza real tapada (sin dilatar), en px de la máscara: centro y anchura. */
-  class Cabeza(val cx: Float, val cy: Float, val ancho: Float)
+  class Cabeza(val cx: Float, val cy: Float, val ancho: Float) {
+    /** Parte de la cabeza que es piel de la cara (≈ 0 de espaldas). */
+    var fraccionCara: Float = 1f
+  }
+
+  private fun fraccion(cat: ByteArray, m: BooleanArray, c: Int): Float {
+    var t = 0; var k = 0
+    for (i in m.indices) if (m[i]) { t++; if (cat[i].toInt() == c) k++ }
+    return if (t == 0) 0f else k.toFloat() / t
+  }
 
   /**
    * `extra` = px de dilatación añadidos (movimiento entre la segmentación y el fotograma pintado). `ultima` = centro
@@ -53,7 +64,9 @@ object MascaraDeCabeza {
    */
   fun construir(
     cat: ByteArray, ancho: Int, alto: Int, puntos: FloatArray?, out: ByteArray, extra: Int = 0, ultima: FloatArray? = null,
+    piel: ByteArray? = null, cuelloEnTapar: Boolean = false,
   ): Cabeza? {
+    if (piel != null) java.util.Arrays.fill(piel, 0, minOf(piel.size, ancho * alto), 0.toByte())
     val n = ancho * alto
     require(cat.size >= n && out.size >= 2 * n)
     if (puntos == null) {
@@ -68,7 +81,7 @@ object MascaraDeCabeza {
         out[2 * i] = if (d1[i]) -1 else 0
         out[2 * i + 1] = if (!d2[i] && cat[i].toInt() == FONDO) -1 else 0
       }
-      return elegida?.let { cabezaDe(it, ancho, alto) }
+      return elegida?.let { e -> cabezaDe(e, ancho, alto)?.also { it.fraccionCara = fraccion(cat, e, PIEL_CARA) } }
     }
     // geometría de la cara: centro y radio medio del óvalo, «arriba» = 152 → 10
     var cx = 0.0; var cy = 0.0
@@ -94,7 +107,9 @@ object MascaraDeCabeza {
       val c = cat[i].toInt()
       val abajo = (dx * ux + dy * uy) / d
       // cuello real (provisional hasta el cuerpo del avatar, revisión 3b1d13e4-4): piel del cuerpo bajo el mentón
-      val cuello = c == PIEL_CUERPO && abajo < -0.3 && d < (1.0 + CUELLO) * r
+      // En vivo el cuello real NO se borra: se recolorea al tono del avatar (`piel`, revisión 32d87a12-1); en la foto
+      // del avatar (cuelloEnTapar) se conserva para su cuello.
+      val cuello = cuelloEnTapar && c == PIEL_CUERPO && abajo < -0.3 && d < (1.0 + CUELLO) * r
       if (c != PELO && c != PIEL_CARA && c != OTROS && !cuello) continue
       // debajo de la barbilla y lejos: mano u objeto, no cabeza. La melena SÍ se tapa (revisión 3b1d13e4-3).
       if (c != PELO && !cuello && d > ZONA_CERCA * r && abajo < -0.5) continue
@@ -126,7 +141,13 @@ object MascaraDeCabeza {
       out[2 * i] = if (t1[i]) -1 else 0
       out[2 * i + 1] = if (!t2[i] && cat[i].toInt() == FONDO) -1 else 0
     }
-    return cabezaDe(tapar, ancho, alto)
+    // piel real del cuerpo cerca de esta persona (cuello, escote, manos): se recolorea, nunca se borra
+    if (piel != null) for (y in max(0, (cy - ZONA_PIEL * r).toInt())..min(alto - 1, (cy + ZONA_PIEL * r).toInt()))
+      for (x in max(0, (cx - ZONA_PIEL * r).toInt())..min(ancho - 1, (cx + ZONA_PIEL * r).toInt())) {
+        val i = y * ancho + x
+        if (cat[i].toInt() == PIEL_CUERPO && !t1[i]) piel[i] = -1
+      }
+    return cabezaDe(tapar, ancho, alto)?.also { it.fraccionCara = fraccion(cat, tapar, PIEL_CARA) }
   }
 
   /** Centro y anchura de lo marcado. null si no hay nada. */
@@ -235,7 +256,7 @@ object MascaraDeCabeza {
     if (dentro == 0 || bien * 2 < dentro) return null
     val m = ByteArray(n)
     val masc = ByteArray(2 * n)
-    construir(cat, ancho, alto, puntos, masc)
+    construir(cat, ancho, alto, puntos, masc, cuelloEnTapar = true)
     // `construir` deja en L la cabeza dilatada; aquí se quiere la cabeza sin dilatar casi nada: se recalcula con
     // dilatación mínima a partir del mismo criterio (L dilatado ∩ categorías de cabeza, más el óvalo).
     for (i in 0 until n) {
