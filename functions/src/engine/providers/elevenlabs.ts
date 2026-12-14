@@ -12,11 +12,12 @@ const base = () => env('ELEVENLABS_BASE_URL') || 'https://api.elevenlabs.io';
 // conviene fijar ELEVENLABS_VOICE_ID con una voz del catálogo de la cuenta.
 const DEFAULT_VOICE = '21m00Tcm4TlvDq8ikWAM';
 
-// Precios oficiales de la API (elevenlabs.io/pricing/api, sept. 2026): USD por 1 000 caracteres.
+// Precios oficiales de la API (elevenlabs.io/pricing/api, revisados el 2026-12-14): USD por 1 000 caracteres, iguales en
+// pago por uso y en todos los planes. v3 y Multilingual v2 bajaron de 0.10 a 0.08; Flash/Turbo, de 0.05 a 0.04.
 export const elevenlabsModels: ModelSpec[] = [
-  { id: 'eleven_v3', provider: 'elevenlabs', capabilities: ['voice.tts'], quality: 5, speed: 3, cost: { unit: 'kchar', usd: 0.1 }, tags: ['máxima expresividad'], note: '70+ idiomas, hasta 5 000 caracteres por petición.', verified: false },
-  { id: 'eleven_multilingual_v2', provider: 'elevenlabs', capabilities: ['voice.tts'], quality: 5, speed: 4, cost: { unit: 'kchar', usd: 0.1 }, note: '29 idiomas, hasta 10 000 caracteres por petición.', verified: false },
-  { id: 'eleven_flash_v2_5', provider: 'elevenlabs', capabilities: ['voice.tts'], quality: 4, speed: 5, cost: { unit: 'kchar', usd: 0.05 }, tags: ['rápido', 'económico'], note: '32 idiomas, hasta 40 000 caracteres por petición.', verified: false },
+  { id: 'eleven_v3', provider: 'elevenlabs', capabilities: ['voice.tts'], quality: 5, speed: 3, cost: { unit: 'kchar', usd: 0.08 }, tags: ['máxima expresividad'], note: '70+ idiomas, hasta 5 000 caracteres por petición.', verified: false },
+  { id: 'eleven_multilingual_v2', provider: 'elevenlabs', capabilities: ['voice.tts'], quality: 5, speed: 4, cost: { unit: 'kchar', usd: 0.08 }, note: '29 idiomas, hasta 10 000 caracteres por petición.', verified: false },
+  { id: 'eleven_flash_v2_5', provider: 'elevenlabs', capabilities: ['voice.tts'], quality: 4, speed: 5, cost: { unit: 'kchar', usd: 0.04 }, tags: ['rápido', 'económico'], note: '32 idiomas, hasta 40 000 caracteres por petición.', verified: false },
 ];
 
 export const elevenlabsAdapter: ProviderAdapter = {

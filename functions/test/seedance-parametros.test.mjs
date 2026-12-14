@@ -109,9 +109,13 @@ const TABLA = {
   '1080p': { '16:9': [1920, 1080], '9:16': [1920, 1080], '4:3': [1440, 1080], '3:4': [1440, 1080], '1:1': [1080, 1080], '21:9': [2520, 1080] },
   '4k': { '16:9': [3840, 2160], '9:16': [3840, 2160], '4:3': [2880, 2160], '3:4': [2880, 2160], '1:1': [2160, 2160], '21:9': [5040, 2160] },
 };
-const pixeles = (res, ratio) => (ratio === 'adaptive' ? TABLA[res]['21:9'] : TABLA[res][ratio]);
+/* Revisión de precios 2× (2026-12-14): los ejemplos oficiales de la serie 2.0 a 480p 16:9 (2.0 USD 0.35, fast 0.28,
+   mini 0.18 por 5 s) solo cuadran con 864×496; Seedance 2.5 sigue en 854×480 (USD 0.514). */
+const SERIE_2_0 = new Set(['SEEDANCE_2_0', 'SEEDANCE_2_0_FAST', 'SEEDANCE_2_0_MINI']);
+const pixeles = (res, ratio, modelId) => (ratio === 'adaptive' ? TABLA[res]['21:9']
+  : res === '480p' && (ratio === '16:9' || ratio === '9:16') && SERIE_2_0.has(SEEDANCE_SPECS[modelId]?.key) ? [864, 496] : TABLA[res][ratio]);
 const tokensOficiales = (body, modelId, inputSec) => {
-  const [w, h] = pixeles(body.resolution, body.ratio);
+  const [w, h] = pixeles(body.resolution, body.ratio, modelId);
   const salida = body.duration === -1 ? SEEDANCE_SPECS[modelId].maxDurationSec : body.duration;
   return Math.round(((inputSec + salida) * w * h * 24) / 1024);
 };

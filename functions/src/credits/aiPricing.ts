@@ -144,8 +144,11 @@ const ceilingOf = (a: { input: number; output: number }, b: { input: number; out
   output: Math.max(a.output, b.output),
 });
 
-/** USD por 1 000 caracteres de voz: ElevenLabs v3 y Multilingual v2, los más caros de la cadena. */
-export const VOICE_USD_PER_KCHAR = 0.1;
+/**
+ * USD por 1 000 caracteres de voz: ElevenLabs v3 y Multilingual v2, los más caros de la cadena
+ * (elevenlabs.io/pricing/api, revisado el 2026-12-14: 0.08 en pago por uso y en todos los planes; antes 0.10).
+ */
+export const VOICE_USD_PER_KCHAR = 0.08;
 /** USD por consulta de búsqueda con fuentes, pasado el cupo mensual gratuito de Google. */
 export const SEARCH_USD_PER_QUERY = 0.014;
 /** Tokens que consume cada entrada, según la documentación oficial de Gemini. */

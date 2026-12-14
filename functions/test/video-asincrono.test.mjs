@@ -348,7 +348,9 @@ const VIDEO = sinComentarios(VIDEO_SRC);
      el suelo del modo prueba y el de la imagen pasan a ser la regla (`usdToCredits`, el doble del coste) en vez del coste pelado.
      La fórmula y su redondeo, intactos. */
   /* + AUDITORÍA RONDA 2 (2026-11-29, encargo del dueño): aiPricing.ts +6 −3 (114/31 → 120/34; M-2: `usdToCredits` aplica `margenEfectivo`, el margen nunca baja de 1). */
-  const DE_LA_CORRECCION_P0 = '120\t34\tfunctions/src/credits/aiPricing.ts';
+  /* + REVISIÓN DE PRECIOS 2× (2026-12-14, encargo del dueño; rama credits/precios-2x): aiPricing.ts +5 −2 (120/34 → 125/36): `VOICE_USD_PER_KCHAR`
+     0.10 → 0.08, la tarifa oficial nueva de ElevenLabs, con su fuente y fecha. La fórmula, el redondeo y el cobro, intactos. */
+  const DE_LA_CORRECCION_P0 = '125\t36\tfunctions/src/credits/aiPricing.ts';
   /* El número de cuenta de doce dígitos (2026-11-28) NO toca core/financial/account.ts: su comentario se revirtió al del commit desplegado (job-queue 63) y la explicación vive en docs/IDENTITY.md § 3. */
   /*
    * + Consolidación W0 (2026-11-06, candidato/desplegable): la compra por importe (creditCosts 18/26 con la misión fal;
@@ -767,7 +769,16 @@ console.log('\n── H · Legacy, F1-A y productions: intactos ──');
     'functions/src/engine/types.ts': '239\t3', // `RoutingPrefs.routeKey`, de la misma ruta propia
     'functions/src/engine/verification.ts': '32\t0', // las fichas de los proveedores nuevos, documentadas y sin verificar con la API real
   };
-  const MOTOR_ESPERADO = Object.fromEntries(Object.entries({ ...MOTOR_F1D_Y_HARNESS, ...DEL_PR50_EN_EL_MOTOR }).sort(([a], [b]) => (a < b ? -1 : 1)));
+  /*
+   * REVISIÓN DE PRECIOS 2× (2026-12-14, encargo del dueño: precio = 2 × coste real con fuente oficial; rama credits/precios-2x,
+   * PRECIOS-2X.md). Solo tablas de coste y a quién se cobra, nada del sondeo, del reclamo, del cobro ni del vídeo:
+   */
+  const DE_LA_REVISION_2X = {
+    'functions/src/engine/providers/elevenlabs.ts': '5\t4', // tarifas oficiales nuevas: v3 y Multilingual v2 0.10 → 0.08, Flash 0.05 → 0.04 (+2 de comentario con la fuente)
+    'functions/src/engine/providers/seedance.ts': '332\t51', // la serie 2.0 a 480p 16:9 cotiza 864×496, lo que cuadra con los ejemplos oficiales (+16 −2, antes 316/49)
+    'functions/src/generateAvatar.ts': '162\t18', // la foto con tu avatar (Nano Banana Pro) se cobra con `wee_avatar`, no con `ai_image_enhance` (+7 −1, antes 155/17)
+  };
+  const MOTOR_ESPERADO = Object.fromEntries(Object.entries({ ...MOTOR_F1D_Y_HARNESS, ...DEL_PR50_EN_EL_MOTOR, ...DE_LA_REVISION_2X }).sort(([a], [b]) => (a < b ? -1 : 1)));
   check('H2) y lo que la sostiene tampoco se movió: sondeo, adaptador, router, motor de vídeo, libro, creatorRun — salvo las dos piezas nominales de F1-D, los arreglos del Harness y lo nombrado del PR #50, del tamaño exacto',
     JSON.stringify(Object.fromEntries(movidos)) === JSON.stringify(MOTOR_ESPERADO) && Object.keys(MOTOR_F1D).every((f) => f in MOTOR_F1D_Y_HARNESS),
     JSON.stringify(Object.fromEntries(movidos)));

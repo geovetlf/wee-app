@@ -321,7 +321,13 @@ export const avatarReplacement = onCall(
     const startTime = Date.now();
     const userId = request.auth.uid;
 
-    return withCredits(userId, 'ai_image_enhance', requestId, 'Foto con tu avatar Weë', async () => {
+    /*
+     * SE COBRA COMO EL AVATAR, NO COMO UNA EDICIÓN ECONÓMICA (regla del doble, revisión de precios 2026-12-14).
+     * `replacePersonWithAvatar` llama a Nano Banana Pro —el mismo modelo y el mismo tamaño que el avatar— con dos
+     * fotos de entrada: ≈ USD 0.149 por foto. Cobrada como `ai_image_enhance` (9 Credits = USD 0.09) se vendía por
+     * debajo de su coste; `wee_avatar` (30) es el doble de lo que cuesta.
+     */
+    return withCredits(userId, 'wee_avatar', requestId, 'Foto con tu avatar Weë', async () => {
     try {
       // Step 1: Download images
       console.log('\n[1/2] Downloading images...');

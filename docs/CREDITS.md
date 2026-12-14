@@ -27,7 +27,7 @@ Cliente → Firebase Auth → Cloud Functions → Credit Engine → Firestore
 | `functions/src/shared/admin.ts` | `isAdmin` / `assertAdmin` (claim `admin: true` o uid en `WEE_ADMIN_UIDS`), compartido con el WEË AI ENGINE |
 | `functions/src/creator/credits.ts` | WEË AI sobre el motor: estimación del plan, reserva al empezar, completar o reembolsar al terminar |
 | `functions/src/engine/pricing.ts` | En modo `simulated` los Credits de cada capacidad salen del catálogo del motor (antes había una tabla aparte) |
-| `functions/src/generateAvatar.ts` | Avatar del Perfil Weë (`wee_avatar`) y foto con avatar (`ai_image_enhance`) cobrados por el motor |
+| `functions/src/generateAvatar.ts` | Avatar del Perfil Weë y foto con avatar, los dos con `wee_avatar` (desde el 2026-12-14), cobrados por el motor |
 | `functions/test/credits.test.mjs` | Pruebas del motor con Firestore en memoria (`npm run test:engine`) |
 | `firestore.rules`, `firestore.indexes.json` | Bloqueo de escritura desde el cliente e índices de `creditTransactions` |
 | `services/creditsService.ts`, `hooks/useWallet.ts` | Cliente: escucha saldo e historial, llama a las funciones; helpers `creditsShortfall`, `describeTransaction`, `newRequestId` |
@@ -125,7 +125,7 @@ Quién lo usa hoy:
 
 - **WEË AI** (`functions/src/creator/credits.ts`): `creatorChat` estima el plan (Σ catálogo por paso) y llama a `ensureAccount`; `creatorRun` autoriza con `requestId = jobId`, y al terminar completa (modo real: cobra lo medido, nunca más de lo estimado) o reembolsa todo si falló. Sin saldo, la app muestra "No tienes suficientes Credits · Credits disponibles: X · Costo: Y · Obtener Credits".
 - **El conductor del Core** (`generateVideo` y `generateWorld` por el Core, detrás de `aiSettings/runtime`, cerrada): la puerta reserva con `spendCredits` y la reserva viaja en el trabajo; el barrido programado (`liquidacionDeWee`) la cobra o la devuelve cuando el trabajo tiene desenlace, devuelve con ella el hueco del cupo del día si lo ocupaba, y antes de liquidar la fila del libro cierra el coste de lo que el proveedor ACEPTÓ (`ledger.closeAccepted`, RUNTIME §25c). Una reserva que ya estaba devuelta se liquida a 0 Credits.
-- **Avatar del Perfil Weë** (`generateAvatar.ts`): `wee_avatar` para generar y `ai_image_enhance` para la foto con avatar. La app manda un `requestId` por intento; si la generación falla se reembolsa; si se repite un `requestId` ya completado se devuelve la misma imagen sin cobrar.
+- **Avatar del Perfil Weë** (`generateAvatar.ts`): `wee_avatar` para generar y también para la foto con avatar (el mismo modelo, Nano Banana Pro; hasta el 2026-12-14 la foto iba por `ai_image_enhance` y se cobraba por debajo de su coste). La app manda un `requestId` por intento; si la generación falla se reembolsa; si se repite un `requestId` ya completado se devuelve la misma imagen sin cobrar.
 
 ---
 
@@ -161,14 +161,14 @@ Credits = techo( coste_USD × creditsPerUsd × (1 + margen) )      creditsPerUsd
 | `ai_video_advanced` | 47 | Seedance 2.5 480p, 4 s, 1:1: USD 0.23 |
 | `ai_video_max` | 169 | Seedance 2.0 1080p, 4 s, 1:1: USD 0.84 |
 | `ai_identity_face` / `_full` / `_animate` (WITE) | 4 / 16 / 10 | sin cambiar: quedan **por debajo** de la regla (3 s de cara = USD 0.03 → 6; completa 3 s = 0.12 → 24; animar 5 s = 0.10 → 20), así que el precio de WITE lo da siempre la regla |
-| `ai_audio` | 4 | ElevenLabs, mínimo 200 caracteres: USD 0.02 |
+| `ai_audio` | 4 | ElevenLabs (USD 0.08 por 1 000 caracteres, revisado el 2026-12-14), mínimo 200 caracteres: USD 0.016 → 3.2 → 4 |
 | `ai_transcribe` | 2 | Gemini 3.5 Flash-Lite, lo mínimo ≈ USD 0.006 |
 | `ai_text` | 1 | paso de texto estándar ≈ USD 0.0037 (0.74 → 1, la moneda es entera) |
 | `ai_text_pro` | 2 | nivel máximo, lo mínimo ≈ USD 0.007 |
 | `ai_search` | 5 | consulta con fuentes + texto ≈ USD 0.020 |
 | `ai_brain` | 9 | precio de un **bloque de 12 respuestas** (2026-11-29): DeepSeek Flash ≈ USD 0.0036 × 12 = 0.043 → × 2 = 8.64 → 9; suelo configurable mientras no se mida el coste por respuesta |
 | `ai_world` | 60 | Hunyuan World vía fal: USD 0.30 por petición |
-| `wee_avatar` | 54 | **precio fijo** que ES la regla: dos llamadas a Nano Banana Pro = USD 0.268 → 53.6 |
+| `wee_avatar` | 30 | **precio fijo** que ES la regla: UNA llamada a Nano Banana Pro a 1K (USD 0.134 de imagen + ≤ USD 0.013 de texto y razonamiento) ≈ USD 0.147 → 29.4. Hasta el 2026-12-14 valía 54 porque contaba dos llamadas; el código hace una. La foto con tu avatar (`avatarReplacement`, el mismo modelo con dos fotos de entrada, ≈ USD 0.149) se cobra también con este servicio: antes iba por `ai_image_enhance` (9) y se vendía por debajo del coste |
 | `ai_video_edit` | 20 | fuera de la regla: montaje propio con ffmpeg, sin proveedor |
 | `ai_music` | 30 | fuera de la regla: Weë Music en pausa, sin proveedor (cuando lo tenga, el doble) |
 | `ai_book` | 100 | fuera de la regla: sin proveedor propio (lo monta Weë) |
