@@ -105,16 +105,19 @@ const WebLandingScreen: React.FC = () => {
 
   // Publicaciones
   useEffect(() => {
+    /* Una carga vieja no pisa a la nueva: con dos publicaciones seguidas, la respuesta que llega tarde ya no escribe. */
+    let vivo = true;
     const loadPosts = async () => {
       try {
         const pagina = await postsService.getMuroGeneralPaginado(VISIBLES_POR_TANDA);
+        if (!vivo) return;
         setPosts(pagina.visibles);
         setLastDoc(pagina.lastDoc || null);
         setHayMas(pagina.hayMas);
       } catch (error) {
         console.error('Error loading posts:', error);
       } finally {
-        setLoading(false);
+        if (vivo) setLoading(false);
       }
     };
     loadPosts();
@@ -122,6 +125,9 @@ const WebLandingScreen: React.FC = () => {
      * También al publicar: el compositor llama a `triggerRefresh` al volver, como en la portada nativa. Sin esto, la
      * publicación recién hecha no salía en el muro hasta recargar la página (QA funcional, 2026-12-14).
      */
+    return () => {
+      vivo = false;
+    };
   }, [refreshTrigger]);
 
   /*
