@@ -48,6 +48,16 @@ const AVATAR_SIZE = 90;
 type UserProfileScreenRouteProp = RouteProp<MainStackParamList, 'UserProfile'>;
 type UserProfileScreenNavigationProp = StackNavigationProp<MainStackParamList, 'UserProfile'>;
 
+/*
+ * «Se unió en …». El Perfil Real guarda `createdAt` como Timestamp de Firestore, pero el alter ego lo guarda en
+ * milisegundos (contrato de `functions/src/core/account-identity.ts`): con `.toDate()` a secas, abrir el perfil de un
+ * alter ego tiraba la pantalla entera («Algo salió mal»; QA funcional, 2026-12-14). Sin fecha legible, la fila no sale.
+ */
+const unidoEn = (v: any): Date | null => {
+  const fecha = typeof v?.toDate === 'function' ? v.toDate() : typeof v === 'number' ? new Date(v) : v instanceof Date ? v : null;
+  return fecha && !Number.isNaN(fecha.getTime()) ? fecha : null;
+};
+
 const UserProfileScreen: React.FC = () => {
   const { t, formato, locale } = useIdioma();
   const { theme } = useTheme();
@@ -608,13 +618,15 @@ const UserProfileScreen: React.FC = () => {
                 </Text>
               </TouchableOpacity>
             )}
+            {unidoEn(userProfile.createdAt) && (
             <View style={styles.infoRow}>
               <IconoDeTrazo name="calendar-outline" size={14} color={theme.colors.textSecondary} />
               {/* El mes y el año los escribe Intl con el locale activo, no un 'es-ES' fijo. */}
               <Text style={[styles.infoText, { color: theme.colors.textSecondary }]}>
-                {t('profile.joinedOn', { fecha: formato.fecha(userProfile.createdAt.toDate(), { month: 'long', year: 'numeric' }) })}
+                {t('profile.joinedOn', { fecha: formato.fecha(unidoEn(userProfile.createdAt)!, { month: 'long', year: 'numeric' }) })}
               </Text>
             </View>
+            )}
           </View>
 
           {/* Estadísticas horizontales */}
