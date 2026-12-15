@@ -2518,12 +2518,12 @@
         "d20006e6e8",
         "d478072970",
         "d4e2b3f44a",
+        "d5cfcf5bcc",
         "d5d1f578a8",
         "dd232ebf30",
         "e243573d33",
         "e43dfb4e23",
         "e7c9a82647",
-        "e9d6b0ddcb",
         "f072dd5557",
         "f162b8921c",
         "f341279fa3",
@@ -2557,6 +2557,7 @@
         "5af69413576a",
         "5bdd1fa1c1fa",
         "5ed3f1af003f",
+        "5f2f40e19711",
         "5f348f315dab",
         "6998c99eb595",
         "6a54897231bf",
@@ -2583,7 +2584,6 @@
         "b1a1b359dab5",
         "b7b1ace03179",
         "b7d63c2c618e",
-        "bb692e0d55a6",
         "bd61570c5d2c",
         "bde09e308574",
         "c2ef48a598a1",
@@ -7727,6 +7727,13 @@
       "quitado": [
         "despliegue-workflow: 1 comprobación(es) con título guardado ya no están (borradas o con otro título): d3b41c2587",
         "despliegue-workflow: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): 98ebedb1e423"
+      ]
+    },
+    {
+      "motivo": "decisión del dueño 2026-12-15 (coordinador): wee.zone pasa a Firebase Hosting; wee-app publica /.well-known y nunca .env/.git (despliegue-workflow 37)",
+      "quitado": [
+        "despliegue-workflow: 1 comprobación(es) con título guardado ya no están (borradas o con otro título): e9d6b0ddcb",
+        "despliegue-workflow: 1 aserción(es) guardadas ya no están EXACTAS (condición cambiada, debilitada, comentada o movida bajo una condición): bb692e0d55a6"
       ]
     }
   ]

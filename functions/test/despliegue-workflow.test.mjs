@@ -337,12 +337,14 @@ fs.rmSync(tmpWif, { recursive: true, force: true });
 check('36) la URL pública de una función gen2', plan.urlDeFuncion('brainChat') === 'https://us-central1-get-wee.cloudfunctions.net/brainChat');
 const hosting = JSON.parse(leer('firebase.json')).hosting;
 const ignorarDe = (sitio) => hosting.find((h) => h.site === sitio).ignore;
-const rutas = ['index.html', '.well-known/x', 'firebase.json', 'assets/node_modules/@expo/vector-icons/Fonts/Ionicons.ttf', '_expo/static/js/web/index-abc.js', 'a/.git/config'];
+const rutas = ['index.html', '.well-known/x', '.well-known/apple-app-site-association', '.env', '.env.local', 'firebase.json', 'assets/node_modules/@expo/vector-icons/Fonts/Ionicons.ttf', '_expo/static/js/web/index-abc.js', 'a/.git/config'];
 const deWeeApp = plan.archivosAComparar(rutas, ignorarDe('wee-app'));
 const deGetWee = plan.archivosAComparar(rutas, ignorarDe('get-wee'));
-check('37) se comparan TODOS los archivos que publica cada sitio: wee-app incluye las fuentes de node_modules (el fallo de septiembre); nadie publica dotfiles ni firebase.json',
+/* Re-anclado (wee.zone en Firebase Hosting, dueño 2026-12-15): wee-app publica /.well-known (enlaces de la app de iOS y Android), nunca .env, .git ni firebase.json. */
+check('37) se comparan TODOS los archivos que publica cada sitio: wee-app incluye las fuentes de node_modules (el fallo de septiembre) y /.well-known; nadie publica .env, .git ni firebase.json; get-wee ningún dotfile',
   deWeeApp.includes('assets/node_modules/@expo/vector-icons/Fonts/Ionicons.ttf') && deWeeApp.includes('index.html') && deWeeApp.includes('_expo/static/js/web/index-abc.js')
-  && !deWeeApp.includes('firebase.json') && !deWeeApp.includes('.well-known/x') && !deWeeApp.includes('a/.git/config')
+  && deWeeApp.includes('.well-known/apple-app-site-association') && !deWeeApp.includes('.env') && !deWeeApp.includes('.env.local')
+  && !deWeeApp.includes('firebase.json') && !deWeeApp.includes('a/.git/config') && !deGetWee.includes('.well-known/x') && !deGetWee.includes('.env')
   && !deGetWee.includes('assets/node_modules/@expo/vector-icons/Fonts/Ionicons.ttf'), deWeeApp.join(' '));
 check('38) los globs de ignore: ** cruza carpetas, * no', plan.globARegex('**/node_modules/**').test('a/b/node_modules/c/d.ttf') && plan.globARegex('**/node_modules/**').test('node_modules/x')
   && !plan.globARegex('*.json').test('a/b.json') && plan.globARegex('*.json').test('b.json') && plan.globARegex('**/.*').test('.env') && plan.globARegex('**/.*').test('a/.env'));
