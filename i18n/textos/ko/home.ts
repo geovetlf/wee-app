@@ -118,8 +118,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Weë 신규',
   suggestionPage: '페이지',
   suggestionView: '보기',
-  contactsEmptyTitle: '아직 {{lista}}의 게시물이 없어요',
-  contactsEmptyHint: '{{lista}} 목록에 게시물이 올라오면 여기에 표시돼요.',
-  communitiesEmptyTitle: '아직 커뮤니티 게시물이 없어요',
-  communitiesEmptyHint: '커뮤니티에 가입하면 공유되는 게시물을 여기서 볼 수 있어요.',
 };

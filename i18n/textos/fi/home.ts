@@ -115,8 +115,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Uusi Weë-palvelussa',
   suggestionPage: 'Sivu',
   suggestionView: 'Näytä',
-  contactsEmptyTitle: 'Ei vielä julkaisuja {{lista}}-yhteyksiltäsi',
-  contactsEmptyHint: 'Kun {{lista}}-yhteytesi julkaisevat jotain, näet sen täällä.',
-  communitiesEmptyTitle: 'Ei vielä julkaisuja yhteisöistäsi',
-  communitiesEmptyHint: 'Liity yhteisöihin, niin näet täällä, mitä ne jakavat.',
 };

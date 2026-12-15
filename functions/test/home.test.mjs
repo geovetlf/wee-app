@@ -1400,7 +1400,7 @@ console.log('\n── M · La marca en el centro del Home ──');
     /paddingTop: insets\.top,/.test(cabecera) && /const insets = useSafeAreaInsets\(\);/.test(cabecera)
       && !/top: -|translateY|marginTop: -/.test(capasDelEncabezado), capasDelEncabezado.match(/top: -[^,]*|translateY[^,]*/g)?.join(' · ') || '');
   check('104b) y la capa se mide desde dentro del área segura, no desde la pantalla',
-    /<View style=\{conMarca \? styles\.banda : undefined\}>\s*<View style=\{\[styles\.content, conMarca && styles\.contentConMarca, portada && styles\.filaDePortada\]\}/.test(cabecera)
+    /<View style=\{conMarca \? styles\.banda : undefined\}>\s*<View style=\{\[styles\.content, conMarca && styles\.contentConMarca\]\}/.test(cabecera)
       && /banda: \{\s*position: 'relative',\s*\}/.test(cabecera));
 
   check('104b) a la altura del logo, no del bloque entero',
@@ -1412,8 +1412,7 @@ console.log('\n── M · La marca en el centro del Home ──');
    * no se come los toques del ☰ ni del selector. Sin esto, la capa que quede
    * encima dejaría muerta a la otra.
    */
-  /* Re-anclada por el cabezal A (decisión del dueño, 2026-11-29: pestañas Para ti · ËContacts/ẄContacts · Comunidades que filtran el muro; revoca las cuatro columnas del 2026-11-15/16). La portada suma una tercera capa, la del logo centrado, también `box-none`. */
-  check('104b) el dedo llega a las dos capas (y a la del logo centrado de la portada)', (cabecera.match(/pointerEvents="box-none"/g) || []).length === 3);
+  check('104b) el dedo llega a las dos capas', (cabecera.match(/pointerEvents="box-none"/g) || []).length === 2);
   /* Control: fuera del Home la fila sigue siendo una fila normal, con su alto. */
   check('104b) control: sin marca, el encabezado no se estira sobre nada', /content: \{\s*flexDirection: 'row',[\s\S]{0,200}paddingVertical: SPACING\.md,/.test(cabecera) && !/content: \{[\s\S]{0,200}position: 'absolute'/.test(cabecera));
 
@@ -1422,9 +1421,8 @@ console.log('\n── M · La marca en el centro del Home ──');
    * `conMarca`. Si los dos pudieran salir a la vez habría dos logos.
    */
   /* Coordinación UX (2026-11-28): en la portada de escritorio la barra lateral ya lleva el logo, así que la fila tampoco lo pinta. */
-  /* Re-anclada por el cabezal A (decisión del dueño, 2026-11-29: pestañas Para ti · ËContacts/ẄContacts · Comunidades que filtran el muro; revoca las cuatro columnas del 2026-11-15/16). En la portada el logo va centrado en su propia capa; la fila no lo pinta. */
-  check('105) el logo no se duplica', /\{!conMarca && !portada && \(/.test(cabecera) && /\{conMarca && \(/.test(cabecera) && /\{portada && !portadaDeEscritorio \? \(/.test(cabecera));
-  check('106) y hace lo de siempre al tocarlo', (cabecera.match(/onPress=\{handleLogoPress\}/g) || []).length === 3);
+  check('105) el logo no se duplica', /\{!conMarca && (?:!portadaDeEscritorio && )?\(/.test(cabecera) && /\{conMarca && \(/.test(cabecera));
+  check('106) y hace lo de siempre al tocarlo', (cabecera.match(/onPress=\{handleLogoPress\}/g) || []).length === 2);
 
   /*
    * ─── Y TODO CABE EN EL TELÉFONO ─────────────────────────────────────────
@@ -1489,7 +1487,7 @@ console.log('\n── M · La marca en el centro del Home ──');
    * sesión el botón de entrar. Ni icono, ni contador, ni el hueco de ninguno.
    */
   check('106c) la campana vuelve al encabezado SOLO en la variante de portada, sin contador ni punto de no leídas',
-    /\{portada && \(/.test(cabecera) && /<CampanaDePortada onPress=\{onNotificationsPress\} \/>/.test(cabecera) && /name="notifications-outline"/.test(leer('components/inicio/CampanaDePortada.tsx')) && !/unreadCount/.test(cabecera));
+    /\{portada && \(/.test(cabecera) && /onPress=\{onNotificationsPress\}/.test(cabecera) && /name="notifications-outline"/.test(cabecera) && !/unreadCount/.test(cabecera));
   check('106c) y con ella se fue su contador, sin tocar el servicio',
     !/notificationService/.test(cabecera) && /subscribeToUnreadCount/.test(leer('services/notificationService.ts')));
   check('106c) los márgenes de la fila también', /content: \{[\s\S]{0,160}paddingHorizontal: SPACING\.md,/.test(cabecera) && /marca: \{[\s\S]{0,160}paddingHorizontal: SPACING\.md,/.test(cabecera));
@@ -1511,10 +1509,9 @@ console.log('\n── M · La marca en el centro del Home ──');
     && (web.match(/\n\s*portada\n/g) || []).length === 1
     && !/conMarca/.test(nativo) && !/conMarca/.test(web));
   /* Decisión del dueño (2026-11-15): el eslogan vuelve, debajo del logo de la portada y del logo del cajón, de la misma clave. */
-  /* Re-anclada por el cabezal A (decisión del dueño, 2026-11-29: pestañas Para ti · ËContacts/ẄContacts · Comunidades que filtran el muro; revoca las cuatro columnas del 2026-11-15/16). El cabezal A lleva el logo centrado y SIN eslogan (el eslogan se queda en la landing, en el ☰ y en el título de la pestaña). */
-  check('109b) la portada pinta el logo centrado, sin eslogan; el lema sigue en la marca centrada (conMarca) y en el cajón',
-    /styles\.logoDePortadaCentrado/.test(cabecera) && !/logoDePortada:/.test(cabecera)
-    && !/\{portada \? \(\s*<Text\s+style=\{\[styles\.lema/.test(cabecera) && /\{t\('nav\.brandSlogan'\)\}/.test(cabecera));
+  check('109b) y la portada pinta el eslogan debajo del logo, en una línea y de la clave de siempre',
+    /\{portada \? \(\s*<Text\s+style=\{\[styles\.lema,[^\]]*\]\}\s+numberOfLines=\{1\}[\s\S]{0,200}\{t\('nav\.brandSlogan'\)\}/.test(cabecera)
+    && /logoDePortada: \{[^}]*flexDirection: 'column'/.test(cabecera));
   check('109c) y el cajón también, bajo su logo',
     /styles\.eslogan[^>]*numberOfLines=\{1\}>\{t\('nav\.brandSlogan'\)\}/.test(leer('components/DrawerMenu.tsx')));
   /*
@@ -1531,8 +1528,8 @@ console.log('\n── M · La marca en el centro del Home ──');
    * la que no pueden correr el logo.
    */
   check('111) control: los controles siguen en su fila, encima de la marca',
-    /<View style=\{\[styles\.content, conMarca && styles\.contentConMarca, portada && styles\.filaDePortada\]\}[^>]*>[\s\S]*?accessibilityLabel=\{t\('home\.openMenu'\)\}/.test(cabecera)
-      && /<View style=\{\[styles\.content, conMarca && styles\.contentConMarca, portada && styles\.filaDePortada\]\}[^>]*>[\s\S]*?styles\.selector,/.test(cabecera));
+    /<View style=\{\[styles\.content, conMarca && styles\.contentConMarca\]\}[^>]*>[\s\S]*?accessibilityLabel=\{t\('home\.openMenu'\)\}/.test(cabecera)
+      && /<View style=\{\[styles\.content, conMarca && styles\.contentConMarca\]\}[^>]*>[\s\S]*?styles\.selector,/.test(cabecera));
 }
 
 console.log('\n── N · Inter, la tipografía de Weë ──');

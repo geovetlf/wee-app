@@ -52,7 +52,6 @@ import type { UbicacionPublica } from '../utils/locationPrivacy';
 import { paginaDelMuroGeneral, sobreconsulta } from '../utils/sectionFeed';
 import { paraBuscar } from '../i18n/caja';
 import { perfilDesactivado, visibleParaLosDemas } from '../utils/cuentaDesactivada';
-import { fusionarLotes, partirEnLotes } from '../utils/muroPorLotes';
 
 /*
  * Una encuesta dentro de una publicación.
@@ -810,49 +809,6 @@ export const postsService = {
     return {
       documents: sortedPosts,
       lastDoc: null // Pagination not fully supported for multi-community queries
-    };
-  },
-
-  /*
-   * EL MURO DE UNA LISTA (pestañas «ËContacts/ẄContacts» y «Comunidades» del Home, decisión del dueño del 2026-11-29).
-   *
-   * La misma colección `posts`, acotada a `campo in lista`, en lotes de 30 con un cursor por lote (utils/muroPorLotes.ts,
-   * docs/MURO-FILTROS.md). Índices: `userId+createdAt` y `communityId+createdAt`, ya declarados en firestore.indexes.json.
-   * El estado de la paginación son los cursores de los lotes: quien llama lo guarda tal cual y lo devuelve en la siguiente.
-   */
-  getMuroDeListaPaginado: async (
-    campo: 'userId' | 'communityId',
-    lista: readonly string[],
-    cuantos = 20,
-    estado?: { lotes: string[][]; cursores: (DocumentSnapshot | null)[]; agotados: boolean[] },
-  ): Promise<{ visibles: Post[]; hayMas: boolean; estado: { lotes: string[][]; cursores: (DocumentSnapshot | null)[]; agotados: boolean[] } }> => {
-    const lotes = estado?.lotes ?? partirEnLotes(lista);
-    const cursores = estado?.cursores ?? lotes.map(() => null);
-    const agotados = estado?.agotados ?? lotes.map(() => false);
-    if (lotes.length === 0) return { visibles: [], hayMas: false, estado: { lotes, cursores, agotados } };
-
-    const tandas = await Promise.all(lotes.map(async (lote, i) => {
-      if (agotados[i]) return { docs: [] as { item: { post: Post; snap: QueryDocumentSnapshot }; ms: number }[], corta: true };
-      const partes = [where(campo, 'in', lote), orderBy('createdAt', 'desc')] as any[];
-      if (cursores[i]) partes.push(startAfter(cursores[i]));
-      partes.push(limit(cuantos));
-      const snap = await getDocs(query(collection(db, 'posts'), ...partes));
-      return {
-        docs: snap.docs.map((d) => ({
-          item: { post: { id: d.id, ...(d.data() as object) } as Post, snap: d },
-          ms: (d.data() as { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0,
-        })),
-        corta: snap.docs.length < cuantos,
-      };
-    }));
-
-    const fusion = fusionarLotes(tandas, cuantos);
-    const nuevosCursores = tandas.map((t, i) => (fusion.ultimoConsumido[i] >= 0 ? t.docs[fusion.ultimoConsumido[i]].item.snap : cursores[i]));
-    return {
-      // Con sus contadores sumados, como el muro general (A-5).
-      visibles: await conContadoresEnLista(fusion.visibles.map((v) => v.post).filter((p) => visibleParaLosDemas(p as unknown as DocumentData))),
-      hayMas: fusion.hayMas,
-      estado: { lotes, cursores: nuevosCursores, agotados: fusion.agotado.map((a, i) => a || agotados[i]) },
     };
   },
 

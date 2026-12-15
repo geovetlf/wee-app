@@ -114,8 +114,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Weëの新メンバー',
   suggestionPage: 'ページ',
   suggestionView: '表示',
-  contactsEmptyTitle: '{{lista}}の投稿はまだありません',
-  contactsEmptyHint: '{{lista}}が投稿すると、ここに表示されます。',
-  communitiesEmptyTitle: 'コミュニティの投稿はまだありません',
-  communitiesEmptyHint: 'コミュニティに参加すると、共有された投稿がここに表示されます。',
 };

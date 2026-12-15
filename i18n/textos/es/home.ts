@@ -110,8 +110,4 @@ export const home = {
   suggestionNewOnWee: 'Nuevo en Weë',
   suggestionPage: 'Página',
   suggestionView: 'Ver',
-  contactsEmptyTitle: 'Todavía no hay publicaciones de tus {{lista}}',
-  contactsEmptyHint: 'Cuando tus {{lista}} publiquen, lo verás aquí.',
-  communitiesEmptyTitle: 'Todavía no hay publicaciones de tus comunidades',
-  communitiesEmptyHint: 'Únete a comunidades para ver aquí lo que comparten.',
 };

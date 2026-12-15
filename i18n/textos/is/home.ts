@@ -115,8 +115,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Nýtt á Weë',
   suggestionPage: 'Síða',
   suggestionView: 'Skoða',
-  contactsEmptyTitle: 'Engar færslur frá {{lista}} þínum enn',
-  contactsEmptyHint: 'Þegar {{lista}} þínir birta eitthvað sérðu það hér.',
-  communitiesEmptyTitle: 'Engar færslur úr samfélögunum þínum enn',
-  communitiesEmptyHint: 'Gakktu í samfélög til að sjá hér hvað þau deila.',
 };

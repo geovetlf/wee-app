@@ -109,8 +109,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Mới trên Weë',
   suggestionPage: 'Trang',
   suggestionView: 'Xem',
-  contactsEmptyTitle: 'Chưa có bài đăng nào từ {{lista}} của bạn',
-  contactsEmptyHint: 'Khi {{lista}} của bạn đăng bài, bạn sẽ thấy ở đây.',
-  communitiesEmptyTitle: 'Chưa có bài đăng nào từ cộng đồng của bạn',
-  communitiesEmptyHint: 'Tham gia cộng đồng để xem những gì họ chia sẻ ở đây.',
 };

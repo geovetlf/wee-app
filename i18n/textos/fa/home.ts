@@ -113,8 +113,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'تازه در Weë',
   suggestionPage: 'صفحه',
   suggestionView: 'مشاهده',
-  contactsEmptyTitle: 'هنوز پستی از {{lista}} شما نیست',
-  contactsEmptyHint: 'وقتی {{lista}} شما پستی بگذارند، اینجا می‌بینید.',
-  communitiesEmptyTitle: 'هنوز پستی از انجمن‌های شما نیست',
-  communitiesEmptyHint: 'به انجمن‌ها بپیوندید تا اینجا ببینید چه به اشتراک می‌گذارند.',
 };

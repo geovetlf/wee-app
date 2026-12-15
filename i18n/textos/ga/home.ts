@@ -125,8 +125,4 @@ export const home: ConPlurales<typeof import('../es/home').home> = {
   suggestionNewOnWee: 'Nua ar Weë',
   suggestionPage: 'Leathanach',
   suggestionView: 'Féach',
-  contactsEmptyTitle: 'Níl aon phostáil ó do {{lista}} fós',
-  contactsEmptyHint: 'Nuair a phostálann do {{lista}}, feicfidh tú anseo é.',
-  communitiesEmptyTitle: 'Níl aon phostáil ó do phobail fós',
-  communitiesEmptyHint: 'Bí i do bhall de phobail chun a bhfuil á roinnt acu a fheiceáil anseo.',
 };

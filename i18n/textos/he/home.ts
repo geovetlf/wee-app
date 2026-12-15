@@ -129,8 +129,4 @@ export const home: ConPlurales<typeof import('../es/home').home> = {
   suggestionNewOnWee: 'חדש ב-Weë',
   suggestionPage: 'עמוד',
   suggestionView: 'צפייה',
-  contactsEmptyTitle: 'עדיין אין פוסטים מה-{{lista}} שלכם',
-  contactsEmptyHint: 'כשה-{{lista}} שלכם יפרסמו, תראו את זה כאן.',
-  communitiesEmptyTitle: 'עדיין אין פוסטים מהקהילות שלכם',
-  communitiesEmptyHint: 'הצטרפו לקהילות כדי לראות כאן מה הן משתפות.',
 };

@@ -129,8 +129,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Ny på Weë',
   suggestionPage: 'Side',
   suggestionView: 'Se',
-  contactsEmptyTitle: 'Ingen opslag fra dine {{lista}} endnu',
-  contactsEmptyHint: 'Når dine {{lista}} slår noget op, ser du det her.',
-  communitiesEmptyTitle: 'Ingen opslag fra dine fællesskaber endnu',
-  communitiesEmptyHint: 'Bliv medlem af fællesskaber for at se, hvad de deler her.',
 };

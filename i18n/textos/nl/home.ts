@@ -111,8 +111,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Nieuw op Weë',
   suggestionPage: 'Pagina',
   suggestionView: 'Bekijken',
-  contactsEmptyTitle: 'Nog geen posts van je {{lista}}',
-  contactsEmptyHint: 'Als je {{lista}} iets posten, zie je het hier.',
-  communitiesEmptyTitle: 'Nog geen posts uit je community\'s',
-  communitiesEmptyHint: 'Word lid van community\'s om hier te zien wat ze delen.',
 };

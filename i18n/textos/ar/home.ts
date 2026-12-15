@@ -130,8 +130,4 @@ export const home: ConPlurales<typeof import('../es/home').home> = {
   suggestionNewOnWee: 'جديد على Weë',
   suggestionPage: 'صفحة',
   suggestionView: 'عرض',
-  contactsEmptyTitle: 'لا توجد منشورات من {{lista}} بعد',
-  contactsEmptyHint: 'عندما ينشر {{lista}} سترى ذلك هنا.',
-  communitiesEmptyTitle: 'لا توجد منشورات من مجتمعاتك بعد',
-  communitiesEmptyHint: 'انضم إلى مجتمعات لترى هنا ما تشاركه.',
 };

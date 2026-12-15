@@ -118,8 +118,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'ថ្មីនៅលើ Weë',
   suggestionPage: 'ទំព័រ',
   suggestionView: 'មើល',
-  contactsEmptyTitle: 'មិនទាន់មានការបង្ហោះពី {{lista}} របស់អ្នកនៅឡើយទេ',
-  contactsEmptyHint: 'ពេល {{lista}} របស់អ្នកបង្ហោះ អ្នកនឹងឃើញវានៅទីនេះ។',
-  communitiesEmptyTitle: 'មិនទាន់មានការបង្ហោះពីសហគមន៍របស់អ្នកនៅឡើយទេ',
-  communitiesEmptyHint: 'ចូលរួមសហគមន៍ ដើម្បីមើលអ្វីដែលពួកគេចែករំលែកនៅទីនេះ។',
 };

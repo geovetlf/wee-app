@@ -39,13 +39,9 @@ import { formatNumber } from '../utils/formatoCorto';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS } from '../constants/design';
 import { scale } from '../utils/scale';
 import { sembrarMuro } from '../utils/semillaDelMuro';
-import PestanasDeInicio, { FiltroDeInicio, ALTO_DE_LAS_PESTANAS } from '../components/inicio/PestanasDeInicio';
-import CampanaDePortada from '../components/inicio/CampanaDePortada';
+import PestanasDeInicio, { AtajoDeInicio } from '../components/inicio/PestanasDeInicio';
 import FilaDeWeels from '../components/inicio/FilaDeWeels';
 import CarruselDeSugerencias from '../components/inicio/CarruselDeSugerencias';
-import MuroVacioDeFiltro from '../components/inicio/MuroVacioDeFiltro';
-import { useIdentidadActiva } from '../hooks/useEContact';
-import { useMuroDeFiltro } from '../hooks/useMuroDeFiltro';
 import { useSugerencias } from '../hooks/useSugerencias';
 import { intercalarMuro, PiezaDelMuro } from '../utils/intercalarMuro';
 import type { Sugerencia } from '../utils/sugerencias';
@@ -66,7 +62,7 @@ const LandingScreen: React.FC = () => {
   const { user } = useAuth();
   const { userProfile, hasWeeProfile } = useUserProfile();
   const { onScroll: reportarScroll } = useScrollDeBarra();
-  const { scrollToTopTrigger, refreshTrigger, isScrollingDown } = useScroll();
+  const { scrollToTopTrigger, refreshTrigger } = useScroll();
   const { abrirComentarios } = useComentariosDeLaPublicacion();
   const navigation = useNavigation<LandingScreenNavigationProp>();
   const route = useRoute<any>();
@@ -88,14 +84,6 @@ const LandingScreen: React.FC = () => {
    * `feedFilters`, compartida con la web.
    */
   const [feedFilter, setFeedFilter] = useState<HomeFeedId>('paraTi');
-  /*
-   * CABEZAL A (decisión del dueño, 2026-11-29): la pestaña puesta filtra ESTE muro —Para ti · ËContacts/ẄContacts ·
-   * Comunidades— sin navegar a ninguna parte, así que la puesta se ve siempre. La del medio es la agenda de la cara puesta.
-   */
-  const [filtro, setFiltro] = useState<FiltroDeInicio>('paraTi');
-  const { identidad, nombrePlural } = useIdentidadActiva();
-  const comunidadesDeLaCara: string[] = Array.isArray(userProfile?.joinedCommunities) ? userProfile!.joinedCommunities : [];
-  const muroDeFiltro = useMuroDeFiltro(filtro, identidad, comunidadesDeLaCara);
   const { sugerencias, nombresDeComunidades, descartar } = useSugerencias(!!user);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -121,16 +109,6 @@ const LandingScreen: React.FC = () => {
   const { isDesktop } = useResponsive();
   const barraDeAbajo = isDesktop ? 0 : ALTO_DE_LA_BARRA_INFERIOR + insets.bottom;
   const alturaVisibleDelMuro = Math.max(0, altoDelArea - headerHeight - barraDeAbajo);
-  /* Lo que sube el cabezal al bajar: todo menos la barra de estado y las pestañas, que se quedan. */
-  const recorridoDelCabezal = Math.max(0, headerHeight - insets.top - ALTO_DE_LAS_PESTANAS);
-  const recogidaDelCabezal = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(recogidaDelCabezal, {
-      toValue: !isDesktop && isScrollingDown ? -recorridoDelCabezal : 0,
-      duration: 200,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, [isScrollingDown, isDesktop, recorridoDelCabezal, recogidaDelCabezal]);
 
   /*
    * EL HOME ES UNA SOLA LISTA.
@@ -421,15 +399,18 @@ const LandingScreen: React.FC = () => {
   }, [user, navigation, handleRegister]);
 
   /*
-   * LAS PESTAÑAS DE ARRIBA (cabezal A, 2026-11-29). Filtran el muro; tocar la
-   * puesta sube al principio. Weëls tiene su pestaña abajo y su fila en el muro;
-   * Explorar es la lupa; el explorador de comunidades, la tarjeta de su pestaña.
+   * LOS ATAJOS DE ARRIBA (Home anterior, decisión del dueño 2026-12-15). «Ẅall»
+   * es esta pantalla: tocarlo sube al principio. Los otros tres abren lo de
+   * siempre: el visor de Weëls, la búsqueda —que se llama Explorar— y el
+   * explorador de comunidades, que vive en esta pila. ËContacts/ẄContacts no
+   * están aquí: viven en el ☰, como en cualquier red social.
    */
-  const elegirFiltro = (f: FiltroDeInicio) => {
-    if (f !== filtro) setFiltro(f);
-    flatListRef.current?.scrollToOffset({ offset: 0, animated: f === filtro });
+  const handleAtajo = (atajo: AtajoDeInicio) => {
+    if (atajo === 'wall') return flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    if (atajo === 'weels') return abrirElVisor();
+    if (atajo === 'explore') return irABuscar();
+    (navigation as any).navigate('ExploreCommunities');
   };
-  const irAComunidades = () => (navigation as any).navigate('ExploreCommunities');
   const abrirSugerencia = (s: Sugerencia) => {
     const raiz = navigation.getParent()?.getParent();
     if (s.clase === 'pagina') (raiz as any)?.navigate('WeePage', { pageId: s.id });
@@ -672,14 +653,13 @@ const LandingScreen: React.FC = () => {
   const filteredFeedPosts = useMemo(() => aplicarPreferencias(filterBySections(feedPosts, seccionesDelFeed(feedFilter)), prefsDeSecciones, paisDeTitulares, idiomaDeTitulares), [feedPosts, feedFilter, prefsDeSecciones, paisDeTitulares, idiomaDeTitulares]);
   /* Lo que el Ẅall inmersivo recibe al tocar una publicación: el muro tal como se ve, y por dónde seguir. */
   /*
-   * LO QUE PINTA LA LISTA. «Para ti»: el Ẅall con la fila de Weëls cada ~10 publicaciones y «Sugerencias para ti» cada
-   * ~15 (máx. 2), nunca pegados a un titular (utils/intercalarMuro.ts). Las otras dos pestañas: el mismo muro acotado a
-   * la cara puesta, sin bloques intercalados.
+   * LO QUE PINTA LA LISTA: el Ẅall con la fila de Weëls cada ~10 publicaciones y «Sugerencias para ti» cada ~15
+   * (máx. 2), nunca pegados a un titular (utils/intercalarMuro.ts).
    */
-  const piezasDelMuro = useMemo<PiezaDelMuro<Post>[]>(() => (filtro === 'paraTi'
-    ? intercalarMuro(filteredFeedPosts, { esTitular: (p) => !!p.motor, idDe: (p) => p.id || '', conWeels: videoPosts.length > 0, conSugerencias: sugerencias.length > 0 })
-    : aplicarPreferencias(muroDeFiltro.posts, prefsDeSecciones, paisDeTitulares, idiomaDeTitulares).map((post, i) => ({ tipo: 'post' as const, post, clave: post.id || `post-${i}` }))),
-  [filtro, filteredFeedPosts, videoPosts.length, sugerencias.length, muroDeFiltro.posts, prefsDeSecciones, paisDeTitulares, idiomaDeTitulares]);
+  const piezasDelMuro = useMemo<PiezaDelMuro<Post>[]>(
+    () => intercalarMuro(filteredFeedPosts, { esTitular: (p) => !!p.motor, idDe: (p) => p.id || '', conWeels: videoPosts.length > 0, conSugerencias: sugerencias.length > 0 }),
+    [filteredFeedPosts, videoPosts.length, sugerencias.length],
+  );
   const filteredFeedPostsRef = useRef(filteredFeedPosts);
   filteredFeedPostsRef.current = filteredFeedPosts;
   const lastDocRef = useRef(lastDoc);
@@ -738,32 +718,19 @@ const LandingScreen: React.FC = () => {
         una página más del Home, con su fondo y su selector, esa segunda capa ya
         no tiene a quién servir.
       */}
-      {/*
-        CABEZAL A: tu cara (abre el ☰) · logo centrado · lupa · campana, y debajo las pestañas. Al bajar, la capa sube lo
-        que mide la fila del cabezal y quedan las pestañas fijas arriba (96 → 44); al subir, vuelve. El hueco de la barra
-        de estado lo tapa su propio fondo, que no se mueve. En escritorio no hay cabezal: la barra lateral ya es el menú;
-        la campana va al final de la banda de pestañas.
-      */}
-      <Animated.View
-        style={[styles.headerOverlay, { pointerEvents: 'box-none', transform: [{ translateY: recogidaDelCabezal }] }]}
+      <View
+        style={[styles.headerOverlay, { pointerEvents: 'box-none' }]}
         onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
       >
-        {!isDesktop && (
-          <Header
-            onMenuPress={() => setDrawerVisible(true)}
-            portada
-            onSearchPress={irABuscar}
-            onNotificationsPress={() => (navigation as any).navigate('Notifications')}
-          />
-        )}
-        <PestanasDeInicio
-          puesto={filtro}
-          onSelect={elegirFiltro}
-          nombreDeContactos={nombrePlural}
-          alFinal={isDesktop && user ? <CampanaDePortada onPress={() => (navigation as any).navigate('Notifications')} /> : null}
+        <Header
+          onMenuPress={() => setDrawerVisible(true)}
+          portada
+          onSearchPress={irABuscar}
+          onNotificationsPress={() => (navigation as any).navigate('Notifications')}
+          onProfilePress={() => (navigation as any).navigate('Profile')}
         />
-      </Animated.View>
-      {!isDesktop && <View pointerEvents="none" style={[styles.fondoDeLaBarraDeEstado, { height: insets.top, backgroundColor: theme.colors.background }]} />}
+        <PestanasDeInicio puesto="wall" onSelect={handleAtajo} />
+      </View>
       {/* StatusBar — after Headers so it takes precedence */}
       <StatusBar
         barStyle={theme.dark ? 'light-content' : 'dark-content'}
@@ -820,16 +787,7 @@ const LandingScreen: React.FC = () => {
           renderItem={renderPieza}
           keyExtractor={(item: PiezaDelMuro<Post>) => item.clave}
           ListHeaderComponent={listHeader}
-          ListEmptyComponent={filtro === 'paraTi' ? ruedaDelMuro : muroDeFiltro.cargando ? (
-            <View style={styles.loadingContainer} accessibilityRole="progressbar" accessibilityLabel={t('common.loading')}>
-              <ActivityIndicator size="large" color={theme.colors.accent} />
-            </View>
-          ) : (
-            <View style={styles.muroVacio}>
-              <MuroVacioDeFiltro filtro={filtro} nombreDeContactos={nombrePlural} onExplorarComunidades={irAComunidades} />
-              {filtro === 'contactos' && <CarruselDeSugerencias sugerencias={sugerencias} nombresDeComunidades={nombresDeComunidades} onAbrir={abrirSugerencia} onDescartar={(s) => descartar(s.id)} />}
-            </View>
-          )}
+          ListEmptyComponent={ruedaDelMuro}
           /*
            * Cuánto se pinta de golpe y cuánto se guarda alrededor de lo visible.
            * Una publicación del muro es alta —foto o vídeo a lo ancho—, así que
@@ -839,7 +797,7 @@ const LandingScreen: React.FC = () => {
           initialNumToRender={6}
           maxToRenderPerBatch={4}
           windowSize={7}
-          ListFooterComponent={(filtro === 'paraTi' ? loadingMore : muroDeFiltro.cargandoMas) ? (
+          ListFooterComponent={loadingMore ? (
             <View style={styles.loadingMore}>
               <ActivityIndicator size="small" color={theme.colors.accent} />
             </View>
@@ -855,7 +813,7 @@ const LandingScreen: React.FC = () => {
               progressViewOffset={headerHeight}
             />
           }
-          onEndReached={filtro === 'paraTi' ? loadMorePosts : muroDeFiltro.cargarMas}
+          onEndReached={loadMorePosts}
           onEndReachedThreshold={0.5}
           onScroll={reportarScroll}
           scrollEventThrottle={16}
@@ -1141,18 +1099,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 20,
-  },
-  /* El fondo de la barra de estado: no se mueve, así el cabezal recogido no asoma por debajo de la hora. */
-  fondoDeLaBarraDeEstado: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 21,
-  },
-  muroVacio: {
-    paddingHorizontal: SPACING.lg,
-    gap: SPACING.md,
   },
 
   loadingMore: {

@@ -112,8 +112,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Nou a Weë',
   suggestionPage: 'Pàgina',
   suggestionView: 'Veure',
-  contactsEmptyTitle: 'Encara no hi ha publicacions dels teus {{lista}}',
-  contactsEmptyHint: 'Quan els teus {{lista}} publiquin, ho veuràs aquí.',
-  communitiesEmptyTitle: 'Encara no hi ha publicacions de les teves comunitats',
-  communitiesEmptyHint: 'Uneix-te a comunitats per veure aquí el que comparteixen.',
 };
