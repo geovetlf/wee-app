@@ -40,7 +40,7 @@ const por = Object.fromEntries(fns.map((f) => [f.funcion, f]));
 
 /* ── A. El mapa ─────────────────────────────────────────────────────────── */
 check('1) es de get-wee, us-central1', mapa.proyecto === 'get-wee' && mapa.region === 'us-central1');
-check('2) tiene las 34 funciones vivas, sin repetir', fns.length === 34 && new Set(fns.map((f) => f.funcion)).size === 34, String(fns.length));
+check('2) tiene las 49 funciones vivas (34 + las 15 de la opción C, 2026-12-13), sin repetir', fns.length === 49 && new Set(fns.map((f) => f.funcion)).size === 49, String(fns.length));
 const malFormadas = fns.filter((f) => !/^[0-9a-f]{40}$/.test(f.commit)
   || !(/^prod\/functions\//.test(f.tag || '') || (!f.tag && String(f.sinTag || '').length > 40))
   || !f.revision || !f.revision.startsWith(f.funcion.toLowerCase() + '-')
