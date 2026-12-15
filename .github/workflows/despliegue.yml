@@ -91,15 +91,16 @@ jobs:
           npm ci --no-audit --no-fund
           npm ci --prefix functions --no-audit --no-fund
           npm run build --prefix functions
+      # La configuración de Firebase de la web sale de fuentes PÚBLICAS (init.json de get-wee y google-services.json), como
+      # el APK de prueba; nunca de .env ni de variables del entorno. Sin las seis obligatorias la construcción FALLA
+      # (scripts/exigir-config-web.cjs, encendido con WEE_EXIGIR_CONFIG_WEB=1): una web sin Firebase no se publica.
+      - name: Configuración web pública (solo hosting:wee-app)
+        if: needs.verificar.outputs.wee_app == 'true'
+        run: node scripts/config-web-publica.mjs >> "$GITHUB_ENV"
       - name: Build de la web (solo hosting:wee-app)
         if: needs.verificar.outputs.wee_app == 'true'
         env:
-          EXPO_PUBLIC_FIREBASE_API_KEY: ${{ vars.EXPO_PUBLIC_FIREBASE_API_KEY }}
-          EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN }}
-          EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
-          EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET }}
-          EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
-          EXPO_PUBLIC_FIREBASE_APP_ID: ${{ vars.EXPO_PUBLIC_FIREBASE_APP_ID }}
+          WEE_EXIGIR_CONFIG_WEB: "1"
         run: |
           npx expo export -p web
           cp public/privacy-policy.html public/support.html public/terms.html dist/
