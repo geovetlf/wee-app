@@ -193,9 +193,25 @@
       "public": "dist",
       "ignore": [
         "firebase.json",
-        "**/.*"
+        "**/.git/**",
+        "**/.env*",
+        "**/.DS_Store",
+        "**/.vercel/**",
+        "**/.expo/**"
       ],
       "rewrites": [
+        {
+          "source": "/privacy",
+          "destination": "/privacy-policy.html"
+        },
+        {
+          "source": "/terms",
+          "destination": "/terms.html"
+        },
+        {
+          "source": "/support",
+          "destination": "/support.html"
+        },
         {
           "source": "**",
           "destination": "/index.html"
@@ -227,6 +243,15 @@
             {
               "key": "Content-Security-Policy",
               "value": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+            }
+          ]
+        },
+        {
+          "source": "/.well-known/apple-app-site-association",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
             }
           ]
         }

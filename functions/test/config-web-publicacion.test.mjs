@@ -30,4 +30,20 @@ const firebase = fs.readFileSync(path.join(raiz, 'config/firebase.ts'), 'utf8');
 check('9) la lista coincide con los campos que config/firebase.ts declara obligatorios', REQUERIDAS.every((n) => firebase.includes(`process.env.${n}`)));
 
 console.log(fallos ? `\n✘ ${fallos} fallo(s)` : '\n✔ todo bien');
+/* ── wee.zone en Firebase Hosting (dueño 2026-12-15): la misma barrera en el workflow, con la configuración PÚBLICA ── */
+check('10) en el despliegue a Firebase Hosting (WEE_EXIGIR_CONFIG_WEB=1) sin variables, la construcción falla y lo dice', /Firebase Hosting/.test(lanza({ WEE_EXIGIR_CONFIG_WEB: '1' }) || ''));
+check('11) …y con todas, pasa; con otro valor (0, vacío) no hace nada', lanza({ WEE_EXIGIR_CONFIG_WEB: '1', ...completo }) === null && lanza({ WEE_EXIGIR_CONFIG_WEB: '0' }) === null && lanza({ WEE_EXIGIR_CONFIG_WEB: '' }) === null);
+const wf = fs.readFileSync(path.join(raiz, '.github/workflows/despliegue.yml'), 'utf8').split('\n').map((l) => l.replace(/(^|\s)#.*$/, '')).join('\n');
+check('12) el workflow toma la configuración de scripts/config-web-publica.mjs (a $GITHUB_ENV) y construye con la barrera encendida; nada de vars.EXPO_PUBLIC_* ni .env',
+  /node scripts\/config-web-publica\.mjs >> "\$GITHUB_ENV"/.test(wf) && /WEE_EXIGIR_CONFIG_WEB: "1"\n\s+run: \|\n\s+npx expo export -p web/.test(wf)
+  && wf.indexOf('config-web-publica.mjs') < wf.indexOf('npx expo export -p web') && !/vars\.EXPO_PUBLIC/.test(wf) && !/\.env(?!\.get-wee)/.test(wf.replace(/functions\/\.env\.get-wee/g, '')));
+const { configWebPublica } = await import(new URL('../../scripts/config-web-publica.mjs', import.meta.url).href);
+const gs = { project_info: { project_id: 'get-wee' }, client: [{ oauth_client: [{ client_type: 3, client_id: 'web-id' }] }] };
+const init = { projectId: 'get-wee', apiKey: 'k', authDomain: 'd', storageBucket: 'b', messagingSenderId: 'm', appId: 'a' };
+const lanzaCfg = (i, g) => { try { configWebPublica(i, g); return null; } catch (e) { return e.message; } };
+check('13) config-web-publica: init.json de get-wee completo → las seis + el client ID web; de otro proyecto, incompleto o con saltos de línea → falla',
+  configWebPublica(init, gs).EXPO_PUBLIC_GOOGLE_CLIENT_ID === 'web-id' && REQUERIDAS.every((n) => configWebPublica(init, gs)[n])
+  && !!lanzaCfg({ ...init, projectId: 'otro' }, gs) && !!lanzaCfg({ ...init, appId: '' }, gs) && !!lanzaCfg(init, { ...gs, project_info: { project_id: 'otro' } })
+  && !!lanzaCfg({ ...init, apiKey: 'k\nEVIL=1' }, gs));
+
 process.exit(fallos ? 1 : 0);
