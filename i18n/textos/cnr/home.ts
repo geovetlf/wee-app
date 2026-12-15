@@ -117,8 +117,4 @@ export const home: ConPlurales<typeof import('../es/home').home> = {
   suggestionNewOnWee: 'Novo na Weë',
   suggestionPage: 'Stranica',
   suggestionView: 'Pogledaj',
-  contactsEmptyTitle: 'Još nema objava tvojih {{lista}}',
-  contactsEmptyHint: 'Kad tvoji {{lista}} nešto objave, vidjećeš to ovdje.',
-  communitiesEmptyTitle: 'Još nema objava iz tvojih zajednica',
-  communitiesEmptyHint: 'Pridruži se zajednicama da ovdje vidiš šta dijele.',
 };

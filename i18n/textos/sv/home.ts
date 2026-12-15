@@ -130,8 +130,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Ny på Weë',
   suggestionPage: 'Sida',
   suggestionView: 'Visa',
-  contactsEmptyTitle: 'Inga inlägg från dina {{lista}} än',
-  contactsEmptyHint: 'När dina {{lista}} publicerar något ser du det här.',
-  communitiesEmptyTitle: 'Inga inlägg från dina communities än',
-  communitiesEmptyHint: 'Gå med i communities för att se vad de delar här.',
 };

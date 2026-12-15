@@ -117,8 +117,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Baru di Weë',
   suggestionPage: 'Halaman',
   suggestionView: 'Lihat',
-  contactsEmptyTitle: 'Belum ada postingan dari {{lista}} Anda',
-  contactsEmptyHint: 'Saat {{lista}} Anda memposting, Anda akan melihatnya di sini.',
-  communitiesEmptyTitle: 'Belum ada postingan dari komunitas Anda',
-  communitiesEmptyHint: 'Gabung ke komunitas untuk melihat apa yang mereka bagikan di sini.',
 };

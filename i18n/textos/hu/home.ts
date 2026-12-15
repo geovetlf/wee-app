@@ -108,8 +108,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Új a Weë-n',
   suggestionPage: 'Oldal',
   suggestionView: 'Megnézem',
-  contactsEmptyTitle: 'A {{lista}} kapcsolataidtól még nincs bejegyzés',
-  contactsEmptyHint: 'Amikor a {{lista}} kapcsolataid posztolnak, itt látod majd.',
-  communitiesEmptyTitle: 'Még nincs bejegyzés a közösségeidből',
-  communitiesEmptyHint: 'Csatlakozz közösségekhez, hogy itt lásd, mit osztanak meg.',
 };

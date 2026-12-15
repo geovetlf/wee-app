@@ -124,8 +124,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Weë\'de yeni',
   suggestionPage: 'Sayfa',
   suggestionView: 'Gör',
-  contactsEmptyTitle: '{{lista}} listendekilerden henüz gönderi yok',
-  contactsEmptyHint: '{{lista}} listendekiler paylaşım yaptığında burada göreceksin.',
-  communitiesEmptyTitle: 'Topluluklarından henüz gönderi yok',
-  communitiesEmptyHint: 'Paylaştıklarını burada görmek için topluluklara katıl.',
 };

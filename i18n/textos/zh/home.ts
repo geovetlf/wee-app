@@ -117,8 +117,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Weë 新人',
   suggestionPage: '主页',
   suggestionView: '查看',
-  contactsEmptyTitle: '你的 {{lista}} 还没有发布内容',
-  contactsEmptyHint: '你的 {{lista}} 发布后，会显示在这里。',
-  communitiesEmptyTitle: '你的社区还没有发布内容',
-  communitiesEmptyHint: '加入社区，在这里查看大家分享的内容。',
 };

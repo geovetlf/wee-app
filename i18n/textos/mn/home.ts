@@ -107,8 +107,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Weë-д шинэ',
   suggestionPage: 'Хуудас',
   suggestionView: 'Үзэх',
-  contactsEmptyTitle: 'Таны {{lista}} жагсаалтаас одоогоор нийтлэл алга',
-  contactsEmptyHint: 'Таны {{lista}} жагсаалтынхан нийтлэл оруулахад энд харагдана.',
-  communitiesEmptyTitle: 'Таны нийгэмлэгүүдээс одоогоор нийтлэл алга',
-  communitiesEmptyHint: 'Нийгэмлэгт нэгдэж, тэдний хуваалцсаныг эндээс үзээрэй.',
 };

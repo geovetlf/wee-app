@@ -132,8 +132,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Bago sa Weë',
   suggestionPage: 'Pahina',
   suggestionView: 'Tingnan',
-  contactsEmptyTitle: 'Wala pang post mula sa iyong mga {{lista}}',
-  contactsEmptyHint: 'Kapag nag-post ang iyong mga {{lista}}, makikita mo ito dito.',
-  communitiesEmptyTitle: 'Wala pang post mula sa iyong mga komunidad',
-  communitiesEmptyHint: 'Sumali sa mga komunidad para makita dito ang ibinabahagi nila.',
 };

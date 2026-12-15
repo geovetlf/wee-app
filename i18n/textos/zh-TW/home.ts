@@ -121,8 +121,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Weë 新成員',
   suggestionPage: '專頁',
   suggestionView: '查看',
-  contactsEmptyTitle: '你的 {{lista}} 還沒有發布內容',
-  contactsEmptyHint: '你的 {{lista}} 發布後，會顯示在這裡。',
-  communitiesEmptyTitle: '你的社群還沒有發布內容',
-  communitiesEmptyHint: '加入社群，在這裡查看大家分享的內容。',
 };

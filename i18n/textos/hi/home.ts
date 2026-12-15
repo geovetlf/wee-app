@@ -131,8 +131,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Weë पर नया',
   suggestionPage: 'पेज',
   suggestionView: 'देखें',
-  contactsEmptyTitle: 'आपके {{lista}} की अभी कोई पोस्ट नहीं है',
-  contactsEmptyHint: 'जब आपके {{lista}} पोस्ट करेंगे, तो आप उसे यहाँ देखेंगे.',
-  communitiesEmptyTitle: 'आपकी कम्यूनिटी की अभी कोई पोस्ट नहीं है',
-  communitiesEmptyHint: 'कम्यूनिटी से जुड़ें और देखें कि वे यहाँ क्या शेयर करती हैं.',
 };

@@ -62,10 +62,8 @@ check(`2) ningún rol literal fuera de la lista en ${archivos.length} archivos (
 
 /* Los roles de web que el proyecto usa van protegidos por plataforma. */
 const protegidos = archivos.filter((rel) => /accessibilityRole=\{Platform\.OS === 'web' \? \('navigation' as never\) : undefined\}/.test(fs.readFileSync(path.join(RAIZ, rel), 'utf8')));
-/* Re-anclada por el cabezal A (decisión del dueño, 2026-11-29: pestañas Para ti · ËContacts/ẄContacts · Comunidades que filtran el muro; revoca las cuatro columnas del 2026-11-15/16). Las pestañas del Home llevan `tablist` solo en la web (Android no conoce el rol de la lista). */
-check('3) la barra inferior lleva `navigation` solo en la web, y las pestañas del Home `tablist` solo en la web',
-  protegidos.includes('components/BarraInferior.tsx')
-  && /\.\.\.\(esWeb \? \(\{ role: 'tablist' \} as object\) : \{\}\)/.test(fs.readFileSync(path.join(RAIZ, 'components/inicio/PestanasDeInicio.tsx'), 'utf8')), protegidos.join(' '));
+check('3) los atajos del Home y la barra inferior llevan `navigation` solo en la web',
+  protegidos.includes('components/inicio/PestanasDeInicio.tsx') && protegidos.includes('components/BarraInferior.tsx'), protegidos.join(' '));
 
 console.log(failures ? `\n✘ ${failures} fallo(s)` : '\n✔ todo bien');
 process.exit(failures ? 1 : 0);

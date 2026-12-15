@@ -117,8 +117,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Ny på Weë',
   suggestionPage: 'Side',
   suggestionView: 'Vis',
-  contactsEmptyTitle: 'Ingen innlegg fra dine {{lista}} ennå',
-  contactsEmptyHint: 'Når dine {{lista}} publiserer noe, ser du det her.',
-  communitiesEmptyTitle: 'Ingen innlegg fra fellesskapene dine ennå',
-  communitiesEmptyHint: 'Bli med i fellesskap for å se hva de deler her.',
 };

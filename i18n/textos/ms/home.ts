@@ -119,8 +119,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Baharu di Weë',
   suggestionPage: 'Halaman',
   suggestionView: 'Lihat',
-  contactsEmptyTitle: 'Belum ada siaran daripada {{lista}} anda',
-  contactsEmptyHint: 'Apabila {{lista}} anda membuat siaran, anda akan melihatnya di sini.',
-  communitiesEmptyTitle: 'Belum ada siaran daripada komuniti anda',
-  communitiesEmptyHint: 'Sertai komuniti untuk melihat apa yang mereka kongsi di sini.',
 };

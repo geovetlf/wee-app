@@ -117,8 +117,4 @@ export const home: typeof import('../es/home').home = {
   suggestionNewOnWee: 'Weë-mi nutaaq',
   suggestionPage: 'Quppersagaq',
   suggestionView: 'Takuuk',
-  contactsEmptyTitle: 'Suli saqqummiussaqanngilaq: {{lista}}',
-  contactsEmptyHint: 'Saqqummiussaqarpata ({{lista}}) maani takussavat.',
-  communitiesEmptyTitle: 'Peqatigiiffinnit suli saqqummiussaqanngilaq',
-  communitiesEmptyHint: 'Peqatigiiffinnut ilaasortanngorit, maani takujumallugit siammarterisaat.',
 };

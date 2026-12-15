@@ -98,10 +98,10 @@ console.log('\n── D · «No me interesa» = 90 días, por cara ──');
 
 console.log('\n── E · El cálculo no lee la cuenta y pregunta con la identidad ACTIVA ──');
 {
-  const piezas = ['utils/sugerencias.ts', 'services/sugerenciasService.ts', 'hooks/useSugerencias.ts', 'components/inicio/CarruselDeSugerencias.tsx', 'hooks/useMuroDeFiltro.ts', 'utils/muroPorLotes.ts'];
+  const piezas = ['utils/sugerencias.ts', 'services/sugerenciasService.ts', 'hooks/useSugerencias.ts', 'components/inicio/CarruselDeSugerencias.tsx'];
   const prohibido = /linkedAccountId|cuentaDeIdentidad|ownerAccountId|identidadesWee|collection\(db, 'accounts'|'accounts'/;
   const conDelito = piezas.filter((p) => prohibido.test(codigo(p)));
-  check('16) ni el vínculo de la cara con la cuenta, ni `accounts`, en ninguna pieza de sugerencias o del muro filtrado', conDelito.length === 0, conDelito.join());
+  check('16) ni el vínculo de la cara con la cuenta, ni `accounts`, en ninguna pieza de sugerencias', conDelito.length === 0, conDelito.join());
   const hook = codigo('hooks/useSugerencias.ts');
   check('17) las sugerencias se piden con la identidad ACTIVA (useIdentidadActiva), no con la cuenta',
     /const \{ identidad, tipo \} = useIdentidadActiva\(\)/.test(hook)
@@ -142,17 +142,18 @@ console.log('\n── F · Reglas ──');
     /allow read: if isAuthenticated\(\) && participo\(\);/.test(econ) && /resource\.data\.users\.hasAny\(misIdentidades\(\)\)/.test(econ));
 }
 
-console.log('\n── G · El muro de contactos es el de la cara puesta ──');
+/*
+ * Re-anclada por la decisión del dueño del 2026-12-15 (Home anterior, ËContacts en el ☰): las pestañas que filtraban el
+ * muro por la agenda de la cara puesta salieron del Home, y con ellas `useMuroDeFiltro`. Lo que queda en la portada son
+ * las sugerencias del muro, y deben seguir saliendo SOLO de la cara puesta.
+ */
+console.log('\n── G · La portada pide las sugerencias por la cara puesta y no lee agendas por su cuenta ──');
 {
-  const muro = codigo('hooks/useMuroDeFiltro.ts');
-  check('25) la pestaña de contactos lee la agenda de la identidad que recibe (la activa) y nada más',
-    /econtactService\.misContactos\(identidad\)/.test(muro) && !/misCaras|user\.uid/.test(muro));
-  check('26) al cambiar de cara o de pestaña se vacía y se vuelve a pedir (la clave lleva la identidad)',
-    /const clave = `\$\{filtro\}\|\$\{identidad \?\? ''\}\|/.test(muro) && /setPosts\(\[\]\)/.test(muro) && /vuelta\.current/.test(muro));
   for (const pantalla of ['screens/WebLandingScreen.tsx', 'screens/LandingScreen.tsx']) {
     const c = codigo(pantalla);
-    check(`27) ${pantalla}: el muro filtrado y las sugerencias se alimentan de useIdentidadActiva`,
-      /const \{ identidad, nombrePlural \} = useIdentidadActiva\(\);/.test(c) && /useMuroDeFiltro\(filtro, identidad, comunidadesDeLaCara\)/.test(c));
+    check(`25) ${pantalla}: las sugerencias llegan de useSugerencias (identidad activa), sin leer agendas ni la cuenta`,
+      /const \{ sugerencias, nombresDeComunidades, descartar \} = useSugerencias\(!!user\);/.test(c)
+      && !/econtactService|misContactos|linkedAccountId|cuentaDeIdentidad/.test(c));
   }
 }
 

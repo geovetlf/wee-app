@@ -115,8 +115,4 @@ export const home: ConPlurales<typeof import('../es/home').home> = {
   suggestionNewOnWee: 'Nou pe Weë',
   suggestionPage: 'Pagină',
   suggestionView: 'Vezi',
-  contactsEmptyTitle: 'Încă nu există postări de la {{lista}} tăi',
-  contactsEmptyHint: 'Când {{lista}} tăi publică, vei vedea aici.',
-  communitiesEmptyTitle: 'Încă nu există postări din comunitățile tale',
-  communitiesEmptyHint: 'Alătură-te comunităților ca să vezi aici ce distribuie.',
 };
