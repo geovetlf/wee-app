@@ -52,7 +52,7 @@ jobs:
           ref: ${{ inputs.commit }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - id: plan
@@ -79,7 +79,7 @@ jobs:
         with:
           ref: ${{ inputs.commit }}
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -106,7 +106,7 @@ jobs:
           cp public/privacy-policy.html public/support.html public/terms.html dist/
       - id: auth
         name: Identidad de despliegue (sin claves)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ vars.WIF_PROVEEDOR }}
           service_account: ${{ vars.CUENTA_DE_DESPLIEGUE }}
@@ -154,7 +154,7 @@ jobs:
       # El token de acceso dura una hora: los pasos largos piden uno nuevo para no quedarse sin él.
       - id: auth-observar
         name: Identidad de despliegue (renovada para observar y registrar)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ vars.WIF_PROVEEDOR }}
           service_account: ${{ vars.CUENTA_DE_DESPLIEGUE }}
@@ -184,7 +184,7 @@ jobs:
       - id: auth-marcha-atras
         name: Identidad de despliegue (renovada para la marcha atrás)
         if: failure() && needs.verificar.outputs.funciones != ''
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ vars.WIF_PROVEEDOR }}
           service_account: ${{ vars.CUENTA_DE_DESPLIEGUE }}
@@ -206,7 +206,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.commit }}
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Tag del despliegue, con el registro como mensaje
